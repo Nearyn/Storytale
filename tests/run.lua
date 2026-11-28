@@ -2640,7 +2640,10 @@ do
             for i, r in ipairs(Lib.RubRows()) do if r.title == "Alliance Military Ranks" then Lib.rubState.index = i end end
             Lib.PreviewRubbing()
             DWE.OpenLibraryBook = real
-            check(got and got.centered and not got.pages[1]:find("^Alliance Military Ranks"), "rubbings: preview laid out like the rubbing, centered")
+            -- (texte de musee, non signe : en paragraphes, pas centre ; le nom repete n'est pas grave
+            -- une deuxieme fois sous le titre)
+            local shown = got and DWE.PlateSplit("Alliance Military Ranks", got.pages[1])
+            check(got and not got.centered and shown and not shown:lower():find("^alliance military ranks"), "rubbings: preview in paragraphs like the plaque, its name not repeated")
         end
         local okR, errR = pcall(Lib.RubRefresh)
         check(okR, "rubbings: a page with its 3D model draws without error (" .. tostring(errR) .. ")")

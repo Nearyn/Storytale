@@ -3679,7 +3679,12 @@ function DWE.PlateSplit(title, text)
     local t = DWE.PlateParagraphs(text):gsub("\r", ""):gsub("^%s+", ""):gsub("%s+$", "")
     if type(title) == "string" and title ~= "" and not (issecretvalue and issecretvalue(title)) then
         local first, rest = t:match("^([^\n]+)\n%s*\n(.+)$")
-        if first and Key(first) == Key(title) then t = rest end
+        if first and Key(first) == Key(title) then
+            t = rest
+        elseif not t:find("\n") and #t > #title + 1 and t:sub(1, #title):lower() == title:lower() and t:sub(#title + 1, #title + 1):find("%s") then
+            -- (texte d'un seul bloc qui commence par le titre)
+            t = t:sub(#title + 1):gsub("^%s+", "")
+        end
     end
     local function Name(s)
         local n = s and s:match("^" .. DASH .. "+%s*(.-)%s*" .. DASH .. "*$")
@@ -4358,7 +4363,8 @@ local function LayoutNote()
         body, sigText = DWE.PlateSplit(plain or title, body)
     end
     -- Texte centre par le jeu (epitaphe en HTML align="center"), ou plaque ronde : centre ici.
-    NOTE.noteText:SetJustifyH((DWE.bookCentered or round) and "CENTER" or "LEFT")
+    -- (plaque signee : centree comme une epitaphe, aussi en jeu)
+    NOTE.noteText:SetJustifyH((DWE.bookCentered or round or sigText) and "CENTER" or "LEFT")
     if NOTE.noteText.dweLast ~= body then
         NOTE.noteText.dweLast = body
         NOTE.noteText:SetText(body)
