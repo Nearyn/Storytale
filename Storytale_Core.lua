@@ -9415,11 +9415,14 @@ function DWE.InitOptionsPanel()
                 cp.dweStrata = cp:GetFrameStrata()
                 cp:HookScript("OnHide", function(self)
                     if self.dweRaised then self.dweRaised = nil; self:SetFrameStrata(self.dweStrata or "DIALOG") end
+                    if DWE.catHold and DWE.BubbleCatHold then DWE.BubbleCatHold(false) end
                 end)
             end
             cp.dweRaised = true
             cp:SetFrameStrata("TOOLTIP")
             cp:Raise()
+            -- (le chat garde sa bulle tant que le selecteur est ouvert)
+            if DWE.BubbleCatHold then DWE.BubbleCatHold(true) end
         end
         local KEYS = { { "bg", L.CUSTOM_BG }, { "border", L.CUSTOM_BORDER }, { "text", L.CUSTOM_TEXT }, { "sel", L.CUSTOM_SEL } }
         -- Couleur du mot lu par la voix : seulement si Spoken est la (5 pastilles plus serrees).
@@ -9594,12 +9597,14 @@ function DWE.InitOptionsPanel()
         AddGroup(fontItems, 16, y - 48, 26, function() return DialogueWheelE_Font or "friz" end, function(id)
             DialogueWheelE_Font = id
             DWE.ApplyFont()
+            if DWE.BubbleCatRestyle then DWE.BubbleCatRestyle() end
         end, 5, 284)
         y = y - 48 - 5 * 26
     end
     AddSlider("DWESliderFont", L.FONT_SIZE, 22, y - 22, 10, 22, 1, function() return tonumber(DialogueWheelE_FontSize) or 14 end, "%d pt", function(v)
         DialogueWheelE_FontSize = v
         DWE.ApplyFont()
+        if DWE.BubbleCatRestyle then DWE.BubbleCatRestyle() end
     end)
     AddSlider("DWESliderChoice", L.CHOICE_SIZE, 306, y - 22, 10, 24, 1, function() return DWE.ChoiceSize() end, "%d pt", function(v)
         DialogueWheelE_ChoiceSize = v
