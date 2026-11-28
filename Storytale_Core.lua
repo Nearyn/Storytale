@@ -3692,6 +3692,9 @@ function DWE.PlateSplit(title, text)
         local l1, l2 = para:match("^([^\n]+)\n?([^\n]*)$")
         local n = Name(l1)
         if n and body:find("%S") and (l2 == "" or (#l2 <= 60 and not l2:find("[%.!%?]%s"))) then
+            -- "Antonidas - Archmage of Dalaran" : le nom, puis son titre sur la ligne suivante.
+            local who, rank = n:match("^(.-)%s+" .. DASH .. "+%s+(.+)$")
+            if who and l2 == "" then n, l2 = who, rank end
             return (body:gsub("%s+$", "")), "\226\128\148 " .. n .. (l2 ~= "" and ("\n" .. l2) or "")
         end
     end
