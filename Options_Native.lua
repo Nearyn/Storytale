@@ -174,8 +174,6 @@ local function MakeWindow()
         pointer.tex:SetTexture("Interface\\Cursor\\Speak")
         pointer:Hide()
         cat.pointer = pointer
-        -- Taille du curseur du jeu a l'ecran (reglage Taille du curseur ; 32 en automatique).
-        local CURSOR_PX = { [0] = 32, [1] = 48, [2] = 64, [3] = 96, [4] = 128 }
         local function Follow()
             local okC, x, y = pcall(GetCursorPosition)
             local s = UIParent:GetEffectiveScale()
@@ -185,11 +183,11 @@ local function MakeWindow()
         end
         local function SmallPointer(on)
             if on then
-                local pref = tonumber(GetCVar and GetCVar("cursorSizePreferred") or nil) or -1
-                local px = (CURSOR_PX[pref] or 32) * 0.75
-                local s = UIParent:GetEffectiveScale()
-                pointer.tex:SetSize(px / s, px / s)
-                if SetCursor and pcall(SetCursor, path .. "CursorBlank.png") then
+                -- (a la mesure du chat : 64 de large, l'icone en fait 26, quelle que soit la
+                -- taille du curseur choisie dans le jeu)
+                local px = 26 * (cat:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+                pointer.tex:SetSize(px, px)
+                if SetCursor and pcall(SetCursor, path .. "CursorBlank.tga") then
                     Follow()
                     pointer:SetScript("OnUpdate", Follow)
                     pointer:Show()
