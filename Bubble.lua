@@ -2676,6 +2676,17 @@ function DWE.BubbleCatEnd()
     bubble:Hide()
     state.raw = nil
 end
+-- Couleurs du theme personnalise changees pendant que le chat parle : sa bulle les prend tout
+-- de suite (fond, bord, texte), sans recommencer sa phrase.
+function DWE.BubbleCatRestyle()
+    if not (DWE.catSaying and bubble:IsShown()) then return end
+    local sk = DWE.ThemeBubbleSkin and DWE.ThemeBubbleSkin()
+    local name = sk and STYLES[sk.bubble] and sk.bubble or "game"
+    styleName = nil
+    pcall(ApplyStyle, name)
+    if DWE.BubbleRecolor then pcall(DWE.BubbleRecolor) end
+    if DWE.Bubble.RefreshHighlight then pcall(DWE.Bubble.RefreshHighlight) end
+end
 function DWE.BubbleCatSay(anchor, phrase)
     if type(anchor) ~= "table" or type(phrase) ~= "string" then return false end
     -- Bulle deja prise par un PNJ : le chat se tait.

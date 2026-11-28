@@ -9381,6 +9381,8 @@ function DWE.InitOptionsPanel()
             RefreshTiles()
             DWE.OnThemeChanged()
             if choiceBox:IsShown() and DWE.UpdateVisuals then DWE.UpdateVisuals() end
+            -- (le chat qui parle montre les nouvelles couleurs en direct)
+            if DWE.BubbleCatRestyle then DWE.BubbleCatRestyle() end
             Repaint()
         end
         local function SetColor(key, r, g, b)
