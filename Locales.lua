@@ -1387,6 +1387,24 @@ for loc, list in pairs(CAT) do
     local dest = (loc == "enUS") and enUS or T[loc]
     if dest then dest.CAT_LINES = list end
 end
+-- Le chat reagit quand on choisit un theme (sa bulle montre le nouveau theme).
+local CAT_THEME = {
+    enUS = { "Interesting choice...", "Oh... pretty!", "Ooh, fancy. I approve.", "Hmm. It matches my fur.", "Purr... this one suits you.", "Bold. I like bold.", "Nice. But I still prefer napping.", "New look? Let me see... yes." },
+    frFR = { "Choix intéressant...", "Oh... joli !", "Ooh, classe. J'approuve.", "Hmm. Ça va bien avec mon pelage.", "Ronron... celui-là te va bien.", "Audacieux. J'aime l'audace.", "Pas mal. Mais je préfère toujours la sieste.", "Nouveau style ? Voyons voir... oui." },
+    deDE = { "Interessante Wahl...", "Oh... hübsch!", "Ooh, edel. Gefällt mir.", "Hmm. Passt zu meinem Fell.", "Schnurr... das steht dir.", "Mutig. Ich mag mutig.", "Nicht schlecht. Aber ein Nickerchen ist mir lieber.", "Neuer Look? Mal sehen... ja." },
+    esES = { "Elección interesante...", "Oh... ¡qué bonito!", "Ooh, elegante. Lo apruebo.", "Mmm. Va con mi pelaje.", "Rrrr... este te queda bien.", "Atrevido. Me gusta lo atrevido.", "No está mal. Pero prefiero la siesta.", "¿Nuevo estilo? A ver... sí." },
+    itIT = { "Scelta interessante...", "Oh... che bello!", "Ooh, elegante. Approvo.", "Mmm. Si intona col mio pelo.", "Purr... questo ti sta bene.", "Audace. Mi piace l'audacia.", "Niente male. Ma preferisco il pisolino.", "Nuovo stile? Vediamo... sì." },
+    ptBR = { "Escolha interessante...", "Oh... que bonito!", "Ooh, chique. Aprovado.", "Hmm. Combina com o meu pelo.", "Rrrr... esse fica bem em você.", "Ousado. Eu gosto de ousadia.", "Nada mal. Mas eu ainda prefiro um cochilo.", "Visual novo? Deixa eu ver... sim." },
+    ruRU = { "Интересный выбор...", "О... красиво!", "Оо, изысканно. Одобряю.", "Хм. Подходит к моей шёрстке.", "Мррр... тебе идёт.", "Смело. Люблю смелость.", "Неплохо. Но я всё равно больше люблю поспать.", "Новый облик? Посмотрим... да." },
+    koKR = { "흥미로운 선택이네...", "오... 예쁘다!", "오, 고급스러운데. 마음에 들어.", "음. 내 털 색이랑 잘 어울려.", "그르릉... 이거 너한테 잘 어울려.", "대담하네. 대담한 거 좋아.", "괜찮네. 그래도 난 낮잠이 더 좋아.", "새 스타일? 어디 보자... 좋아." },
+    zhCN = { "有趣的选择……", "哦……真漂亮！", "哇，好精致。我喜欢。", "嗯。和我的毛色很配。", "呼噜……这个很适合你。", "大胆。我喜欢大胆的。", "不错。不过我还是更想打个盹。", "换新造型了？让我看看……嗯，好看。" },
+    zhTW = { "有趣的選擇……", "哦……真漂亮！", "哇，好精緻。我喜歡。", "嗯。和我的毛色很配。", "呼嚕……這個很適合你。", "大膽。我喜歡大膽的。", "不錯。不過我還是比較想打個盹。", "換新造型了？讓我看看……嗯，好看。" },
+}
+CAT_THEME.esMX = CAT_THEME.esES
+for loc, list in pairs(CAT_THEME) do
+    local dest = (loc == "enUS") and enUS or T[loc]
+    if dest then dest.CAT_THEME_LINES = list end
+end
 
 -- Recherche dans les options.
 local OPT_SEARCH = {

@@ -8777,6 +8777,7 @@ function DWE.InitOptionsPanel()
             DialogueWheelE_Theme = info.id
             RefreshTiles()
             DWE.OnThemeChanged()
+            if DWE.CatReactTheme then DWE.CatReactTheme() end
         end)
         tiles[i] = t
     end
