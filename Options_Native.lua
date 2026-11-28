@@ -162,46 +162,15 @@ local function MakeWindow()
                 self.glow:SetAlpha(a)
             end)
         end
-        -- Survol : le curseur "parler" des PNJ (le chat montre aussi ce que fait Storytale), un
-        -- cran plus petit : le reglage Taille du curseur du jeu est baisse le temps du survol,
-        -- puis remis tel qu'il etait (le jeu refuse un curseur d'addon, on ne peut que le choisir
-        -- parmi les siens et regler sa taille).
-        local function SmallCursor(on)
-            if not (GetCVar and SetCVar) then return end
-            if on then
-                if cat.cursorWas then return end
-                local ok, v = pcall(GetCVar, "cursorSizePreferred")
-                v = ok and tonumber(v)
-                if not v then return end
-                -- (-1 = automatique : 32 ; sinon un cran plus bas, jamais sous 32)
-                local small = (v <= 0) and 0 or (v - 1)
-                if small == v then return end
-                cat.cursorWas = v
-                pcall(SetCVar, "cursorSizePreferred", small)
-            elseif cat.cursorWas then
-                pcall(SetCVar, "cursorSizePreferred", cat.cursorWas)
-                cat.cursorWas = nil
-            end
-        end
-        DWE.CatCursorRestore = function() SmallCursor(false) end
+        -- Survol : le curseur "parler" des PNJ (le chat montre aussi ce que fait Storytale).
         cat:SetScript("OnEnter", function()
             Glow(1)
-            if cat:IsMouseOver() then
-                SmallCursor(true)
-                if SetCursor then pcall(SetCursor, "Interface\\Cursor\\Speak") end
-            end
+            if SetCursor and cat:IsMouseOver() then pcall(SetCursor, "Interface\\Cursor\\Speak") end
         end)
         cat:SetScript("OnLeave", function()
             Glow(0)
-            SmallCursor(false)
             if ResetCursor then pcall(ResetCursor) end
         end)
-        cat:HookScript("OnHide", function() SmallCursor(false) end)
-        -- (deconnexion ou /reload pendant le survol : le reglage du joueur est remis)
-        local guard = CreateFrame("Frame")
-        guard:RegisterEvent("PLAYER_LOGOUT")
-        guard:RegisterEvent("PLAYER_LEAVING_WORLD")
-        guard:SetScript("OnEvent", function() SmallCursor(false) end)
         -- Il parle : une phrase au hasard (jamais deux fois la meme de suite).
         function cat.Say(key)
             key = key or "CAT_LINES"
