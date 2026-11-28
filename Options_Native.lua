@@ -162,53 +162,18 @@ local function MakeWindow()
                 self.glow:SetAlpha(a)
             end)
         end
-        -- Survol : le curseur "parler" des PNJ (le chat montre aussi ce que fait Storytale), en
-        -- plus petit, a la taille du chat : le vrai curseur est cache (image vide) et l'icone du
-        -- jeu, reduite, suit la souris tant qu'elle est sur le chat.
-        local pointer = CreateFrame("Frame", nil, UIParent)
-        pointer:SetFrameStrata("TOOLTIP")
-        pointer:SetFrameLevel(9999)
-        pointer:SetSize(1, 1)
-        pointer:EnableMouse(false)
-        pointer.tex = pointer:CreateTexture(nil, "OVERLAY")
-        pointer.tex:SetTexture("Interface\\Cursor\\Speak")
-        pointer:Hide()
-        cat.pointer = pointer
-        local function Follow()
-            local okC, x, y = pcall(GetCursorPosition)
-            local s = UIParent:GetEffectiveScale()
-            if not (okC and x and s and s > 0) then return end
-            pointer.tex:ClearAllPoints()
-            pointer.tex:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / s, y / s)
-        end
-        local function SmallPointer(on)
-            if on then
-                -- (a la mesure du chat : 64 de large, l'icone en fait 26, quelle que soit la
-                -- taille du curseur choisie dans le jeu)
-                local px = 26 * (cat:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
-                pointer.tex:SetSize(px, px)
-                if SetCursor and pcall(SetCursor, path .. "CursorBlank.tga") then
-                    Follow()
-                    pointer:SetScript("OnUpdate", Follow)
-                    pointer:Show()
-                else
-                    pcall(SetCursor, "Interface\\Cursor\\Speak")
-                end
-            else
-                pointer:SetScript("OnUpdate", nil)
-                pointer:Hide()
-                if ResetCursor then pcall(ResetCursor) end
-            end
-        end
+        -- Survol : le curseur "parler" des PNJ (le chat montre aussi ce que fait Storytale).
+        -- (Plus petit : essaye le 28/11, le jeu n'accepte pas de curseur d'addon et montrait un
+        -- carre noir ; on garde celui du jeu, a sa taille.)
         cat:SetScript("OnEnter", function()
             Glow(1)
-            if cat:IsMouseOver() then SmallPointer(true) end
+            if SetCursor and cat:IsMouseOver() then pcall(SetCursor, "Interface\\Cursor\\Speak") end
         end)
         cat:SetScript("OnLeave", function()
             Glow(0)
-            SmallPointer(false)
+            if ResetCursor then pcall(ResetCursor) end
         end)
-        cat:HookScript("OnHide", function() SmallPointer(false) end)
+        cat:HookScript("OnHide", function() if ResetCursor then pcall(ResetCursor) end end)
         -- Il parle : une phrase au hasard (jamais deux fois la meme de suite).
         function cat.Say(key)
             key = key or "CAT_LINES"
