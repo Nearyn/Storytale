@@ -3609,7 +3609,7 @@ DWE.PLATES = {
     -- Tablette elfique carree, un cercle grave au centre : le texte s'ecrit dans le cercle
     -- (cadre carre qui grandit avec le texte, comme le disque de Dalaran).
     -- `runes` : la meme stele avec ses runes, montree d'abord ("Traduire" passe au texte).
-    Elven = { tex = "PlateElven", runes = "PlateElvenRunes", glow = "PlateElvenGlow", glowColor = { 0.43, 0.69, 1 }, sound = 254764, ringTitle = true, bare = "PlateElvenBare", center = "PlateElvenCenter", ringGlow = "PlateElvenRingGlow", ring = { cx = 0.515, cy = 0.51, a = 0.296, b = 0.282 }, noTitle = true, round = true, disc = { w = 0.36, h = 0.32, cx = 0.525, cy = 0.52 }, plainFont = true, fontAdd = 9, slice = { 0, 0, 0, 0 },
+    Elven = { tex = "PlateElven", runes = "PlateElvenRunes", glow = "PlateElvenGlow", glowColor = { 0.43, 0.69, 1 }, sound = 254764, ringTitle = true, bare = "PlateElvenBare", center = "PlateElvenCenter", ringGlow = "PlateElvenRingGlow", ring = { cx = 0.515, cy = 0.51, a = 0.322, b = 0.279 }, noTitle = true, round = true, disc = { w = 0.36, h = 0.32, cx = 0.525, cy = 0.52 }, plainFont = true, fontAdd = 9, slice = { 0, 0, 0, 0 },
         body = { 0.13, 0.16, 0.21 }, hdr = { 0.08, 0.10, 0.15 }, rule = { 0.20, 0.24, 0.30, 0.45 }, engrave = { 1, 1, 1, 0.45 } },
     -- Steles trolles (pas une matiere du jeu : reconnues par les donnees de Spoken Readables).
     Troll = { tex = "PlateTroll", rep = true, slice = { 124, 124, 124, 124 }, inner = { 92, 96, 92, 96 }, body = { 0.20, 0.11, 0.03 }, hdr = { 0.13, 0.07, 0.02 }, rule = { 0.36, 0.20, 0.06, 0.45 }, engrave = { 1, 0.92, 0.72, 0.5 } },
@@ -4600,10 +4600,20 @@ function DWE.PlaceRingTitle(title, plate, outer, padL, padT, hidden)
     end
     m:SetText("")
     local a, b = outer * g.a, outer * g.b
-    local r = (a + b) / 2
     local cx, cy = -padL + outer * g.cx, padT - outer * g.cy
+    -- La bande est une ellipse (la pierre est vue un peu ecrasee) : chaque lettre est placee a
+    -- sa vraie distance le long de l'ellipse, depuis le haut, et tournee selon sa tangente.
+    local STEP = 0.002
+    local function Arc(t0, dist, dir)
+        local t, d = t0, 0
+        while d < dist and math.abs(t - t0) < math.pi do
+            local t2 = t + dir * STEP
+            d = d + math.sqrt((a * (math.cos(t2) - math.cos(t))) ^ 2 + (b * (math.sin(t2) - math.sin(t))) ^ 2)
+            t = t2
+        end
+        return t
+    end
     local hc = plate.hdr or { 0.1, 0.1, 0.1 }
-    local eg = plate.engrave
     local blue = plate.glowColor or { 0.6, 0.8, 1 }
     for i, ch in ipairs(chars) do
         local L = R.letters[i]
@@ -4611,20 +4621,24 @@ function DWE.PlaceRingTitle(title, plate, outer, padL, padT, hidden)
             L = { ink = textBox:CreateFontString(nil, "OVERLAY"), blue = textBox:CreateFontString(nil, "ARTWORK") }
             R.letters[i] = L
         end
-        local th = math.pi / 2 - (centers[i] - total / 2) / r
+        local off = centers[i] - total / 2
+        local th = Arc(math.pi / 2, math.abs(off), off >= 0 and -1 or 1)
         local x, y = cx + a * math.cos(th), cy + b * math.sin(th)
+        -- (sens de lecture : de gauche a droite le long du haut de l'ellipse)
+        local rot = math.atan2(-b * math.cos(th), a * math.sin(th))
         for _, f in ipairs({ L.ink, L.blue }) do
             pcall(f.SetFont, f, font, size, "")
             f:SetText(ch)
             f:ClearAllPoints()
-            f:SetPoint("CENTER", textBox, "TOPLEFT", x, y)
-            if f.SetRotation then pcall(f.SetRotation, f, th - math.pi / 2) end
+            f:SetPoint("CENTER", textBox, "TOPLEFT", math.floor(x + 0.5), math.floor(y + 0.5))
+            if f.SetRotation then pcall(f.SetRotation, f, rot) end
+            -- (pas d'ombre : tournee, elle laissait des points clairs dans les lettres)
+            f:SetShadowOffset(0, 0)
+            f:SetShadowColor(0, 0, 0, 0)
         end
         -- (un peu plus clair que l'en-tete habituel : grave dans la bande de l'anneau)
         L.ink:SetTextColor(hc[1] + (0.42 - hc[1]) * 0.35, hc[2] + (0.42 - hc[2]) * 0.35, hc[3] + (0.44 - hc[3]) * 0.35)
-        if eg then L.ink:SetShadowColor(eg[1], eg[2], eg[3], eg[4]); L.ink:SetShadowOffset(1, -1) end
         L.blue:SetTextColor(blue[1], blue[2], blue[3])
-        L.blue:SetShadowOffset(0, 0)
         if not (DWE.runeFX and DWE.runeFX.active) then
             L.ink:SetAlpha(hidden and 0 or 1)
             L.blue:SetAlpha(0)
