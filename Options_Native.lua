@@ -162,15 +162,55 @@ local function MakeWindow()
                 self.glow:SetAlpha(a)
             end)
         end
-        -- Survol : le curseur "parler" des PNJ (le chat montre aussi ce que fait Storytale).
+        -- Survol : le curseur "parler" des PNJ (le chat montre aussi ce que fait Storytale), en
+        -- plus petit, a la taille du chat : le vrai curseur est cache (image vide) et l'icone du
+        -- jeu, reduite, suit la souris tant qu'elle est sur le chat.
+        local pointer = CreateFrame("Frame", nil, UIParent)
+        pointer:SetFrameStrata("TOOLTIP")
+        pointer:SetFrameLevel(9999)
+        pointer:SetSize(1, 1)
+        pointer:EnableMouse(false)
+        pointer.tex = pointer:CreateTexture(nil, "OVERLAY")
+        pointer.tex:SetTexture("Interface\\Cursor\\Speak")
+        pointer:Hide()
+        cat.pointer = pointer
+        -- Taille du curseur du jeu a l'ecran (reglage Taille du curseur ; 32 en automatique).
+        local CURSOR_PX = { [0] = 32, [1] = 48, [2] = 64, [3] = 96, [4] = 128 }
+        local function Follow()
+            local okC, x, y = pcall(GetCursorPosition)
+            local s = UIParent:GetEffectiveScale()
+            if not (okC and x and s and s > 0) then return end
+            pointer.tex:ClearAllPoints()
+            pointer.tex:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / s, y / s)
+        end
+        local function SmallPointer(on)
+            if on then
+                local pref = tonumber(GetCVar and GetCVar("cursorSizePreferred") or nil) or -1
+                local px = (CURSOR_PX[pref] or 32) * 0.75
+                local s = UIParent:GetEffectiveScale()
+                pointer.tex:SetSize(px / s, px / s)
+                if SetCursor and pcall(SetCursor, path .. "CursorBlank.png") then
+                    Follow()
+                    pointer:SetScript("OnUpdate", Follow)
+                    pointer:Show()
+                else
+                    pcall(SetCursor, "Interface\\Cursor\\Speak")
+                end
+            else
+                pointer:SetScript("OnUpdate", nil)
+                pointer:Hide()
+                if ResetCursor then pcall(ResetCursor) end
+            end
+        end
         cat:SetScript("OnEnter", function()
             Glow(1)
-            if SetCursor and cat:IsMouseOver() then pcall(SetCursor, "Interface\\Cursor\\Speak") end
+            if cat:IsMouseOver() then SmallPointer(true) end
         end)
         cat:SetScript("OnLeave", function()
             Glow(0)
-            if ResetCursor then pcall(ResetCursor) end
+            SmallPointer(false)
         end)
+        cat:HookScript("OnHide", function() SmallPointer(false) end)
         -- Il parle : une phrase au hasard (jamais deux fois la meme de suite).
         function cat.Say()
             local lines = DWE.L and DWE.L.CAT_LINES

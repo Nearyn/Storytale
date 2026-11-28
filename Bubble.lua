@@ -2695,7 +2695,8 @@ function DWE.BubbleCatSay(anchor, phrase)
     bubble:ClearAllPoints()
     -- Pointe sur la tete du chat, comme sur un PNJ (meme decalage que DWE.Bubble.Pin) ; pas de
     -- poignee de taille ni de deplacement : cette bulle n'est pas celle des PNJ (vu le 28/11).
-    bubble:SetPoint("BOTTOM", anchor, "TOP", DWE.bubbleTipDX or 0, 4)
+    -- (un peu d'air au-dessus des oreilles : la pointe ne touche pas sa tete, vu le 28/11)
+    bubble:SetPoint("BOTTOM", anchor, "TOP", DWE.bubbleTipDX or 0, 12)
     bubble.dweNoGrip = true
     if DWE.SetGripCorner then DWE.SetGripCorner(bubble, "BOTTOM") end
     state.raw = nil

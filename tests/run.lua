@@ -2614,6 +2614,8 @@ do
         local fb, fs = DWE.PlateSplit("X", "One block of text. It ends here. - A Name")
         check(fb == "One block of text. It ends here." and fs == "\226\128\148 A Name", "plaque: signature found at the end of a single block")
         check(select(2, DWE.PlateSplit("X", "A - B is fine. And more text.")) == nil, "plaque: a dash inside a sentence is not a signature")
+        local kb, ks = DWE.PlateSplit("Archmage Khadgar", "Archmage Khadgar\n\nFormer apprentice.\nPresumed deceased.\n\n\226\128\148 Antonidas \226\128\148\nArchmage of Dalaran")
+        check(kb == "Former apprentice.\nPresumed deceased." and ks == "\226\128\148 Antonidas\nArchmage of Dalaran", "plaque: two-line signature (name, then title)")
         -- (deux fondus l'un apres l'autre : le premier n'est pas oublie, la fenetre reapparait)
         DWE.FadeInFrames({ Lib.frame }, 0.3)
         DWE.FadeInFrames({ Lib.rubFrame }, 0.3)

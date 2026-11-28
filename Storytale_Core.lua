@@ -3622,51 +3622,83 @@ DWE.PLATES = {
 function DWE.PlateKey(s)
     return (s:lower():gsub("[^%w]", ""))
 end
+DWE.PLATE_DASH = "[%-\226\128\147\226\128\148]"
+-- Signature d'un texte d'un seul bloc : (texte, nom, suite) pour "... heroes. - Nom - Suite"
+-- ou "... heroes. - Nom".
+function DWE.PlateFlatSig(t)
+    local DASH = DWE.PLATE_DASH
+    local b, n, after = t:match("^(.-[%.!%?\"])%s+" .. DASH .. "+%s+([^%.!%?]-)%s+" .. DASH .. "+%s*([^%.!%?]*)$")
+    if b and n ~= "" and #n <= 60 then return b, n, (after ~= "" and after or nil) end
+    b, n = t:match("^(.-[%.!%?\"])%s+" .. DASH .. "+%s+([^%.!%?]+)$")
+    if b and #n <= 80 then return b, (n:gsub("%s+$", "")), nil end
+    return t, nil, nil
+end
 function DWE.PlateParagraphs(text)
-    local PlateKey = DWE.PlateKey
-    local plateParaIndex = DWE.plateParaIndex
+    local DASH = DWE.PLATE_DASH
     if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) or text:find("\n") then return text end
-    if not plateParaIndex then
-        plateParaIndex = {}
-        DWE.plateParaIndex = plateParaIndex
+    local Key = DWE.PlateKey
+    local idx = DWE.plateParaIndex
+    if not idx then
+        idx = { whole = {}, body = {} }
+        DWE.plateParaIndex = idx
         local R = rawget(_G, "StorytaleReadables")
         local pages = type(R) == "table" and R.pages
         if type(pages) == "table" then
             for _, t in pairs(pages) do
                 if type(t) == "string" and #t < 4000 and t:find("\n") then
-                    local k = PlateKey(t)
-                    if k ~= "" and not plateParaIndex[k] then plateParaIndex[k] = t end
+                    local k = Key(t)
+                    if k ~= "" and not idx.whole[k] then idx.whole[k] = t end
+                    -- (sans sa signature : le jeu ne signe pas toujours pareil que la base)
+                    local body, last = t:match("^(.-)\n%s*\n%s*([^\n]+)%s*$")
+                    if body and last:find("^" .. DASH) then
+                        local kb = Key(body)
+                        if kb ~= "" and not idx.body[kb] then idx.body[kb] = body end
+                    end
                 end
             end
         end
     end
-    return plateParaIndex[PlateKey(text)] or text
+    local found = idx.whole[Key(text)]
+    if found then return found end
+    -- Meme texte, autre signature : les paragraphes de la base, la signature du jeu.
+    local b, name, after = DWE.PlateFlatSig(text)
+    if name then
+        local body = idx.body[Key(b)]
+        if body then return body .. "\n\n- " .. name .. (after and ("\n" .. after) or "") end
+    end
+    return text
 end
 -- Separe le texte d'une plaque : (corps, signature ou nil). Le premier paragraphe est retire
--- s'il ne fait que repeter le titre (deja grave en haut).
+-- s'il ne fait que repeter le titre (deja grave en haut). La signature : le dernier paragraphe
+-- s'il commence par un tiret ("- Thoras Trollbane", "- Falstad Wildhammer -" puis son titre
+-- sur la ligne suivante).
 function DWE.PlateSplit(title, text)
-    local PlateKey = DWE.PlateKey
+    local DASH = DWE.PLATE_DASH
+    local Key = DWE.PlateKey
     if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then return text, nil end
     local t = DWE.PlateParagraphs(text):gsub("\r", ""):gsub("^%s+", ""):gsub("%s+$", "")
     if type(title) == "string" and title ~= "" and not (issecretvalue and issecretvalue(title)) then
         local first, rest = t:match("^([^\n]+)\n%s*\n(.+)$")
-        if first and PlateKey(first) == PlateKey(title) then t = rest end
+        if first and Key(first) == Key(title) then t = rest end
     end
-    -- Derniere ligne qui commence par un tiret : la signature (aussi "- Antonidas -").
-    local body, last = t:match("^(.-)\n%s*([^\n]+)$")
-    local function Sig(s)
-        local name = s and s:match("^[%-\226\128\147\226\128\148]+%s*(.-)%s*[%-\226\128\147\226\128\148]*$")
-        if name and name ~= "" and #name <= 80 and not name:find("[%.!%?]%s") then return name end
+    local function Name(s)
+        local n = s and s:match("^" .. DASH .. "+%s*(.-)%s*" .. DASH .. "*$")
+        if n and n ~= "" and #n <= 80 and not n:find("[%.!%?]%s") then return n end
     end
-    local name = Sig(last)
-    if name and body and body:find("%S") then
-        return (body:gsub("%s+$", "")), "\226\128\148 " .. name
+    -- Dernier paragraphe (ou derniere ligne) : 1 ou 2 lignes, la premiere avec un tiret.
+    local body, para = t:match("^(.-)\n%s*\n([^\n]+\n?[^\n]*)$")
+    if not body then body, para = t:match("^(.-)\n([^\n]+)$") end
+    if para then
+        local l1, l2 = para:match("^([^\n]+)\n?([^\n]*)$")
+        local n = Name(l1)
+        if n and body:find("%S") and (l2 == "" or (#l2 <= 60 and not l2:find("[%.!%?]%s"))) then
+            return (body:gsub("%s+$", "")), "\226\128\148 " .. n .. (l2 ~= "" and ("\n" .. l2) or "")
+        end
     end
     -- Texte d'un seul bloc : " ... heroes. - Thoras Trollbane, Lord of Stromgarde" a la fin.
     if not t:find("\n") then
-        local b, n = t:match("^(.-[%.!%?\"])%s+[%-\226\128\147\226\128\148]+%s+([^%.!%?]+)$")
-        n = n and n:gsub("%s*[%-\226\128\147\226\128\148]+%s*$", "")
-        if b and n and n ~= "" and #n <= 80 then return b, "\226\128\148 " .. n end
+        local b, n, after = DWE.PlateFlatSig(t)
+        if n then return b, "\226\128\148 " .. n .. (after and ("\n" .. after) or "") end
     end
     return t, nil
 end
