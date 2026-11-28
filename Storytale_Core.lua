@@ -4747,6 +4747,12 @@ do
         m:SetWidth(0); m:SetText("A"); local h1 = TextHeight(m, 14)
         m:SetText("A\nA"); local h2 = TextHeight(m, 30); m:SetText("")
         local lh = (h2 - h1 > 4) and (h2 - h1) or (h1 + 5)
+        -- (pas des lignes mesure sur le vrai texte : les copies tombent pile sur ses lignes, rien
+        -- ne bouge quand il les remplace a la fin)
+        local nl = 0
+        for _ in (body .. "\n"):gmatch("(.-)\n") do nl = nl + 1 end
+        local realH = TextHeight(NOTE.noteText, 0)
+        if #lines > 1 and realH > h1 then lh = (realH - h1) / (#lines - 1) end
         local total = 0
         for i = 1, #lines do total = total + lw[i] + 40 end
         fx.speed = math.max(1, total / fx.SPAN)
