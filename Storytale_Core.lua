@@ -4336,7 +4336,8 @@ local function LayoutNote()
     -- le texte occupe tout le cercle.
     local noTitle = plate and plate.noTitle
     if noTitle then textHeader:SetText("") end
-    local hdrH = noTitle and 0 or (TextHeight(textHeader, 22) + 24)
+    -- (mesure au moment voulu : un titre long passe sur deux lignes une fois sa largeur fixee)
+    local function HdrH() return noTitle and 0 or (TextHeight(textHeader, 22) + 24) end
     noteRule:ClearAllPoints()
     noteRule:SetHeight(1)
     noteRule:SetPoint("TOPLEFT", textHeader, "BOTTOMLEFT", 0, -10)
@@ -4430,7 +4431,7 @@ local function LayoutNote()
             NOTE.noteHi:SetWidth(w)
             sigFs:SetWidth(w)
             textBox:SetWidth(w)
-            local hh = hdrH + TextHeight(NOTE.noteText, 20) + SigHeight()
+            local hh = HdrH() + TextHeight(NOTE.noteText, 20) + SigHeight()
             if hh <= w * 0.9 then break end
         end
     else
@@ -4475,7 +4476,7 @@ local function LayoutNote()
     noteScroll:SetSize(noteW, math.max(20, view))
     noteScroll:Show()
     NOTE.PlaceThumb()
-    local h = hdrH + view + glyphSpace
+    local h = HdrH() + view + glyphSpace
     -- (une plaque garde la hauteur de son texte ; la page de papier, une hauteur minimale)
     textBox:SetHeight(round and h or math.max(plate and 60 or 160, h))
     if round then
