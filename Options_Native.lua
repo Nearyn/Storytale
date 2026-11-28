@@ -162,18 +162,33 @@ local function MakeWindow()
                 self.glow:SetAlpha(a)
             end)
         end
-        -- Survol : le curseur "parler" des PNJ (le chat montre aussi ce que fait Storytale).
-        -- (Plus petit : essaye le 28/11, le jeu n'accepte pas de curseur d'addon et montrait un
-        -- carre noir ; on garde celui du jeu, a sa taille.)
+        -- Survol : une petite icone "parler" des PNJ apparait pres de sa tete (le chat montre
+        -- aussi ce que fait Storytale). Le curseur du jeu, lui, ne peut pas etre reduit (le jeu
+        -- refuse un curseur d'addon : carre noir, vu le 28/11) : la fleche reste normale.
+        cat.speak = cat:CreateTexture(nil, "OVERLAY")
+        cat.speak:SetTexture("Interface\\Cursor\\Speak")
+        cat.speak:SetSize(20, 20)
+        cat.speak:SetPoint("BOTTOMLEFT", cat, "TOP", 6, -16)
+        cat.speak:SetAlpha(0)
+        cat.speakFader = CreateFrame("Frame", nil, cat)
+        local function Speak(target)
+            local fd = cat.speakFader
+            fd.target = target
+            fd:SetScript("OnUpdate", function(self, elapsed)
+                local a = cat.speak:GetAlpha() + (self.target - cat.speak:GetAlpha()) * math.min(1, elapsed * 10)
+                if math.abs(a - self.target) < 0.01 then a = self.target; self:SetScript("OnUpdate", nil) end
+                cat.speak:SetAlpha(a)
+            end)
+        end
         cat:SetScript("OnEnter", function()
             Glow(1)
-            if SetCursor and cat:IsMouseOver() then pcall(SetCursor, "Interface\\Cursor\\Speak") end
+            Speak(1)
         end)
         cat:SetScript("OnLeave", function()
             Glow(0)
-            if ResetCursor then pcall(ResetCursor) end
+            Speak(0)
         end)
-        cat:HookScript("OnHide", function() if ResetCursor then pcall(ResetCursor) end end)
+        cat:HookScript("OnHide", function() cat.speakFader:SetScript("OnUpdate", nil); cat.speak:SetAlpha(0) end)
         -- Il parle : une phrase au hasard (jamais deux fois la meme de suite).
         function cat.Say(key)
             key = key or "CAT_LINES"
