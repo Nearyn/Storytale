@@ -4562,7 +4562,9 @@ do
             fx.tint:SetAlpha(0.9 * glow)
             fx.shine:SetAlpha(0.55 * glow)
             fx.runes:SetAlpha(1 - fade)
-            for _, f in ipairs(Texts()) do f:SetAlpha(fade) end
+            -- (le texte arrive quand les runes sont deja presque parties : pas de melange)
+            local txt = Ease((fx.t - fx.RISE - fx.FADE * 0.35) / (fx.FADE * 0.65))
+            for _, f in ipairs(Texts()) do f:SetAlpha(txt) end
             if fx.t >= fx.RISE + fx.FADE or not textBox:IsShown() then fx.Stop() end
         end)
     end
