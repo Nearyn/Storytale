@@ -4552,9 +4552,10 @@ function DWE.PlaceRingTitle(title, plate, outer, padL, padT, hidden)
     title = (string.utf8upper and string.utf8upper(title)) or title:upper()
     local chars = {}
     for ch in title:gmatch("[%z\1-\127\194-\244][\128-\191]*") do chars[#chars + 1] = ch end
-    local font = (DWE.IS_CYRILLIC and "Fonts\\MORPHEUS_CYR.TTF") or "Fonts\\MORPHEUS.TTF"
-    if DWE.IS_CJK then font = (textHeader:GetFont()) end
-    local size = math.max(9, math.floor(outer * 0.05 + 0.5))
+    -- (police du texte de la stele, en capitales espacees : la police gravee des titres,
+    -- tres ornee, devenait illisible une fois courbee, vu le 28/11)
+    local font = (NOTE.noteText:GetFont()) or "Fonts\\FRIZQT__.TTF"
+    local size = math.max(9, math.floor(outer * 0.04 + 0.5))
     local m = NOTE.measure
     pcall(m.SetFont, m, font, size, "")
     -- Centre de chaque lettre mesure sur le debut du titre (espaces et approches compris) : un
@@ -4564,14 +4565,30 @@ function DWE.PlaceRingTitle(title, plate, outer, padL, padT, hidden)
         local ok, w = pcall(m.GetUnboundedStringWidth or m.GetStringWidth, m)
         return ok and w or 0
     end
-    local TRACK = size * 0.08
-    local centers, prev = {}, 0
-    for i = 1, #chars do
-        local cur = W(table.concat(chars, "", 1, i)) + TRACK * i
-        centers[i] = (prev + cur - TRACK) / 2
-        prev = cur
+    -- Lettres espacees, comme gravees une a une (chacune mesuree seule, puis un ecart fixe).
+    local TRACK = size * 0.32
+    local cw = {}
+    for i, ch in ipairs(chars) do cw[i] = (ch == " ") and size * 0.45 or W(ch) end
+    local function Lay(track)
+        local c, x = {}, 0
+        for i = 1, #chars do
+            c[i] = x + cw[i] / 2
+            x = x + cw[i] + (i < #chars and track or 0)
+        end
+        return c, x
     end
-    local total = prev - TRACK
+    local centers, total = Lay(TRACK)
+    -- (pas plus d'un tiers de l'anneau : le titre reste en haut, lisible d'un coup d'oeil)
+    local rMid = outer * (g.a + g.b) / 2
+    local maxLen = rMid * math.rad(120)
+    if total > maxLen then
+        local k = maxLen / total
+        size = math.max(8, math.floor(size * k + 0.5))
+        pcall(m.SetFont, m, font, size, "")
+        for i, ch in ipairs(chars) do cw[i] = (ch == " ") and size * 0.45 or W(ch) end
+        TRACK = size * 0.32
+        centers, total = Lay(TRACK)
+    end
     m:SetText("")
     local a, b = outer * g.a, outer * g.b
     local r = (a + b) / 2
@@ -4645,6 +4662,9 @@ do
         local f = parent:CreateFontString(nil, layer or "OVERLAY")
         f:SetFontObject(questFontObj)
         f:SetJustifyH("CENTER")
+        -- (meme largeur et meme point d'ancrage que le vrai texte : le jeu centre chaque ligne
+        -- au meme pixel, rien ne glisse quand il les remplace)
+        if f.SetNonSpaceWrap then f:SetNonSpaceWrap(false) end
         return f
     end
     -- Une ligne : son cadre principal + ses bandes (copies bleues), et sa copie gravee.
@@ -4681,7 +4701,7 @@ do
             local line = ""
             for word in para:gmatch("%S+") do
                 local cand = line == "" and word or (line .. " " .. word)
-                if line ~= "" and W(cand) > width + 1 then
+                if line ~= "" and W(cand) > width then
                     out[#out + 1] = line
                     line = word
                 else
@@ -4777,7 +4797,7 @@ do
             for b = 0, fx.BANDS do
                 local cl = L.clips[b]
                 if font then pcall(cl.fs.SetFont, cl.fs, font, size, flags or "") end
-                cl.fs:SetWidth(width + 40)
+                cl.fs:SetWidth(width)
                 cl.fs:SetText(text)
                 cl.fs:SetTextColor(ink[1], ink[2], ink[3], 1)
                 cl.fs:SetShadowOffset(0, 0)
@@ -4785,13 +4805,13 @@ do
                 cl:SetAlpha(b == 0 and 1 or (1 - b / (fx.BANDS + 1)))
             end
             if font then pcall(L.ink.SetFont, L.ink, font, size, flags or "") end
-            L.ink:SetWidth(width + 40)
+            L.ink:SetWidth(width)
             L.ink:SetText(text)
             if tc[1] then L.ink:SetTextColor(tc[1], tc[2], tc[3]) end
             if okS and sr then L.ink:SetShadowColor(sr, sg, sb, sa) end
             if okO and ox then L.ink:SetShadowOffset(ox, oy) end
             L.ink:ClearAllPoints()
-            L.ink:SetPoint("TOPLEFT", NOTE.noteChild, "TOPLEFT", -20, y)
+            L.ink:SetPoint("TOPLEFT", NOTE.noteChild, "TOPLEFT", 0, y)
             L.ink:SetAlpha(0)
             L.ink:Show()
             fx.plan[i] = { x0 = x0, y = y, w = lw[i], t0 = start / fx.speed, t1 = (start + lw[i]) / fx.speed }
@@ -4862,7 +4882,7 @@ do
                         cl:SetPoint("TOPLEFT", NOTE.noteChild, "TOPLEFT", P.x0, P.y + 2)
                         cl:SetWidth(wv)
                         cl.fs:ClearAllPoints()
-                        cl.fs:SetPoint("TOPLEFT", cl, "TOPLEFT", -P.x0 - 20, -2)
+                        cl.fs:SetPoint("TOPLEFT", cl, "TOPLEFT", -P.x0, -2)
                         cl:Show()
                     else
                         cl:Hide()
