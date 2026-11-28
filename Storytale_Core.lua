@@ -4548,7 +4548,7 @@ end
 DWE.ringFX = { letters = {}, count = 0 }
 function DWE.HideRingTitle()
     local R = DWE.ringFX
-    for _, L in ipairs(R.letters) do L.ink:Hide(); L.blue:Hide() end
+    for _, L in ipairs(R.letters) do L.ink:Hide(); L.blue:Hide(); L.lit:Hide() end
     R.count = 0
 end
 function DWE.PlaceRingTitle(title, plate, outer, padL, padT, hidden)
@@ -4618,7 +4618,8 @@ function DWE.PlaceRingTitle(title, plate, outer, padL, padT, hidden)
     for i, ch in ipairs(chars) do
         local L = R.letters[i]
         if not L then
-            L = { ink = textBox:CreateFontString(nil, "OVERLAY"), blue = textBox:CreateFontString(nil, "ARTWORK") }
+            L = { ink = textBox:CreateFontString(nil, "OVERLAY", nil, 2), blue = textBox:CreateFontString(nil, "ARTWORK"),
+                lit = textBox:CreateFontString(nil, "OVERLAY", nil, 1) }
             R.letters[i] = L
         end
         local off = centers[i] - total / 2
@@ -4626,26 +4627,37 @@ function DWE.PlaceRingTitle(title, plate, outer, padL, padT, hidden)
         local x, y = cx + a * math.cos(th), cy + b * math.sin(th)
         -- (sens de lecture : de gauche a droite le long du haut de l'ellipse)
         local rot = math.atan2(-b * math.cos(th), a * math.sin(th))
-        for _, f in ipairs({ L.ink, L.blue }) do
-            pcall(f.SetFont, f, font, size, "")
+        -- (lettre dessinee deux fois plus grande puis reduite : plus nette une fois tournee)
+        local big = 2
+        for _, f in ipairs({ L.ink, L.blue, L.lit }) do
+            local ok = f.SetTextScale and pcall(f.SetFont, f, font, size * big, "") and pcall(f.SetTextScale, f, 1 / big)
+            if not ok then pcall(f.SetFont, f, font, size, ""); if f.SetTextScale then pcall(f.SetTextScale, f, 1) end end
             f:SetText(ch)
             f:ClearAllPoints()
             f:SetPoint("CENTER", textBox, "TOPLEFT", math.floor(x + 0.5), math.floor(y + 0.5))
             if f.SetRotation then pcall(f.SetRotation, f, rot) end
-            -- (pas d'ombre : tournee, elle laissait des points clairs dans les lettres)
+            -- (pas d'ombre du jeu : tournee, elle laissait des points clairs dans les lettres)
             f:SetShadowOffset(0, 0)
             f:SetShadowColor(0, 0, 0, 0)
         end
+        -- Gravure : une copie claire de la lettre, decalee d'un pixel vers le bas de la pierre,
+        -- sous la lettre (le rebord eclaire du creux), comme l'ombre des plaques mais propre.
+        L.lit:ClearAllPoints()
+        L.lit:SetPoint("CENTER", textBox, "TOPLEFT", math.floor(x + 0.5) + 1, math.floor(y + 0.5) - 1)
+        local eg = plate.engrave
+        L.lit:SetTextColor(eg and eg[1] or 1, eg and eg[2] or 1, eg and eg[3] or 1)
+        L.litA = (eg and eg[4] or 0.6) * 0.8
         -- (un peu plus clair que l'en-tete habituel : grave dans la bande de l'anneau)
         L.ink:SetTextColor(hc[1] + (0.42 - hc[1]) * 0.35, hc[2] + (0.42 - hc[2]) * 0.35, hc[3] + (0.44 - hc[3]) * 0.35)
         L.blue:SetTextColor(blue[1], blue[2], blue[3])
         if not (DWE.runeFX and DWE.runeFX.active) then
             L.ink:SetAlpha(hidden and 0 or 1)
+            L.lit:SetAlpha(hidden and 0 or L.litA)
             L.blue:SetAlpha(0)
         end
-        L.ink:Show(); L.blue:Show()
+        L.ink:Show(); L.blue:Show(); L.lit:Show()
     end
-    for i = #chars + 1, #R.letters do R.letters[i].ink:Hide(); R.letters[i].blue:Hide() end
+    for i = #chars + 1, #R.letters do R.letters[i].ink:Hide(); R.letters[i].blue:Hide(); R.letters[i].lit:Hide() end
     R.count = #chars
 end
 
@@ -4766,7 +4778,7 @@ do
         if wasActive then
             fx.active = nil
             local R = DWE.ringFX
-            for i = 1, R.count do R.letters[i].ink:SetAlpha(1); R.letters[i].blue:SetAlpha(0) end
+            for i = 1, R.count do local L = R.letters[i]; L.ink:SetAlpha(1); L.lit:SetAlpha(L.litA or 0.5); L.blue:SetAlpha(0) end
             if fx.hdrC then textHeader:SetTextColor(fx.hdrC[1], fx.hdrC[2], fx.hdrC[3]) end
             if fx.sigC then NOTE.noteSig:SetTextColor(fx.sigC[1], fx.sigC[2], fx.sigC[3]); NOTE.noteOrn:SetVertexColor(fx.sigC[1], fx.sigC[2], fx.sigC[3], 1) end
             for _, f in ipairs({ textHeader, NOTE.noteText, NOTE.noteHi, NOTE.noteSig, NOTE.noteOrn }) do f:SetAlpha(1) end
@@ -4794,7 +4806,7 @@ do
         if fx.two then
             fx.center:SetTexture(ADDON_PATH .. pl.center .. ".png")
             fx.center:SetAlpha(1); fx.center:Show()
-            for i = 1, R.count do R.letters[i].ink:SetAlpha(0); R.letters[i].blue:SetAlpha(0) end
+            for i = 1, R.count do R.letters[i].ink:SetAlpha(0); R.letters[i].lit:SetAlpha(0); R.letters[i].blue:SetAlpha(0) end
             fx.ringN = R.count
         end
         -- (couleurs d'arrivee : celles que la mise en page vient de donner)
@@ -4883,6 +4895,7 @@ do
                     local cool = Ease((t - ti - 0.25) / 0.6)
                     L.blue:SetAlpha(Ease((t - ti) / 0.15) * (1 - cool))
                     L.ink:SetAlpha(cool)
+                    L.lit:SetAlpha(cool * (L.litA or 0.5))
                 end
                 if t < fx.T0 then
                     local glow = ra * (1 - fa)
