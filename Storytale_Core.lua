@@ -4519,7 +4519,7 @@ end
 -- puis le texte s'ecrit petit a petit, d'abord lumineux, et refroidit dans sa couleur gravee
 -- (environ 1,5 s, un son du jeu). Un clic termine tout de suite ; rien si l'animation des pages
 -- est coupee dans les options.
-DWE.runeFX = { RISE = 0.5, FADE = 0.45, HEAD = 0.95, WRITE = 1.0, SPAN = 1.25, LAG = 0.3, SIG = 2.15, END = 2.6 }
+DWE.runeFX = { RISE = 0.5, FADE = 0.45, HEAD = 0.95, WRITE = 1.0, SPAN = 1.25, LAG = 0.3, SIG = 2.3, END = 2.95 }
 -- Son de "Traduire" (choisi par Nearyn le 28/11 ; /storytale runesound pour en essayer d'autres).
 DWE.RUNE_SOUND = 254764
 do
@@ -4546,9 +4546,11 @@ do
     fx.driver:Hide()
     local function Ease(x) x = math.max(0, math.min(1, x)) return x * x * (3 - 2 * x) end
     local function Len(t) return (strlenutf8 and strlenutf8(t)) or #t end
-    local function Grad(f, n)
-        if f.SetAlphaGradient then pcall(f.SetAlphaGradient, f, n, 6) end
+    local function Grad(f, n, w)
+        if f.SetAlphaGradient then pcall(f.SetAlphaGradient, f, math.max(0, n), w or 6) end
     end
+    -- (le bleu laisse la place a la couleur gravee sur une trentaine de lettres : un fondu doux)
+    local COOL = 30
     local function Mix(a, b, k) return a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k end
     function fx.Stop()
         fx.driver:SetScript("OnUpdate", nil)
@@ -4592,9 +4594,10 @@ do
         fx.t, fx.active, fx.color = 0, true, ink
         fx.runes:SetAlpha(1); fx.tint:SetAlpha(0); fx.shine:SetAlpha(0)
         fx.runes:Show(); fx.tint:Show(); fx.shine:Show()
-        Grad(fx.glowText, 0); Grad(NOTE.noteText, 0)
-        fx.glowText:SetAlpha(1); fx.glowText:Show()
-        NOTE.noteText:SetAlpha(1)
+        Grad(fx.glowText, 0); Grad(NOTE.noteText, 0, COOL)
+        -- (rien du texte tant que les runes sont la : meme pas ses premieres lettres)
+        fx.glowText:SetAlpha(0); fx.glowText:Show()
+        NOTE.noteText:SetAlpha(0)
         for _, f in ipairs({ textHeader, NOTE.noteHi, NOTE.noteSig, NOTE.noteOrn }) do f:SetAlpha(0) end
         -- (son de la stele ; /storytale runesound en essaie un autre jusqu'au /reload)
         local snd = DWE.RUNE_SOUND or pl.sound
@@ -4615,10 +4618,15 @@ do
             textHeader:SetAlpha(h)
             if fx.hdrC then textHeader:SetTextColor(Mix(fx.color, fx.hdrC, Ease((t - fx.HEAD - 0.2) / 0.45))) end
             -- 3. le texte s'ecrit : la copie lumineuse devant, le vrai texte la rattrape
-            local lead = fx.len * Ease((t - fx.WRITE) / fx.SPAN)
-            local done = fx.len * Ease((t - fx.WRITE - fx.LAG) / fx.SPAN)
+            local writing = t >= fx.WRITE
+            fx.glowText:SetAlpha(writing and 1 or 0)
+            NOTE.noteText:SetAlpha(writing and 1 or 0)
+            local lead = (fx.len + 6) * Ease((t - fx.WRITE) / fx.SPAN)
+            local done = (fx.len + COOL) * Ease((t - fx.WRITE - fx.LAG) / (fx.SPAN + 0.35))
             Grad(fx.glowText, lead)
-            Grad(NOTE.noteText, done)
+            -- (la couleur gravee ne depasse jamais la tete bleue)
+            done = math.min(done, lead)
+            if done < COOL then Grad(NOTE.noteText, 0, math.max(1, done)) else Grad(NOTE.noteText, done - COOL, COOL) end
             NOTE.noteHi:SetAlpha(Ease((t - fx.WRITE - fx.LAG - fx.SPAN * 0.8) / 0.2))
             -- 4. la signature et son losange, en dernier
             local s = Ease((t - fx.SIG) / 0.3)
