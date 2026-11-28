@@ -4627,11 +4627,8 @@ function DWE.PlaceRingTitle(title, plate, outer, padL, padT, hidden)
         local x, y = cx + a * math.cos(th), cy + b * math.sin(th)
         -- (sens de lecture : de gauche a droite le long du haut de l'ellipse)
         local rot = math.atan2(-b * math.cos(th), a * math.sin(th))
-        -- (lettre dessinee deux fois plus grande puis reduite : plus nette une fois tournee)
-        local big = 2
         for _, f in ipairs({ L.ink, L.blue, L.lit }) do
-            local ok = f.SetTextScale and pcall(f.SetFont, f, font, size * big, "") and pcall(f.SetTextScale, f, 1 / big)
-            if not ok then pcall(f.SetFont, f, font, size, ""); if f.SetTextScale then pcall(f.SetTextScale, f, 1) end end
+            pcall(f.SetFont, f, font, size, "")
             f:SetText(ch)
             f:ClearAllPoints()
             f:SetPoint("CENTER", textBox, "TOPLEFT", math.floor(x + 0.5), math.floor(y + 0.5))
@@ -4642,13 +4639,17 @@ function DWE.PlaceRingTitle(title, plate, outer, padL, padT, hidden)
         end
         -- Gravure : une copie claire de la lettre, decalee d'un pixel vers le bas de la pierre,
         -- sous la lettre (le rebord eclaire du creux), comme l'ombre des plaques mais propre.
+        -- (meme gravure que le texte du centre : sa couleur, son rebord clair, son decalage)
+        local okS, sr, sg, sb, sa = pcall(NOTE.noteText.GetShadowColor, NOTE.noteText)
+        local okO, ox, oy = pcall(NOTE.noteText.GetShadowOffset, NOTE.noteText)
+        ox, oy = (okO and ox) or 1, (okO and oy) or -1
         L.lit:ClearAllPoints()
-        L.lit:SetPoint("CENTER", textBox, "TOPLEFT", math.floor(x + 0.5) + 1, math.floor(y + 0.5) - 1)
-        local eg = plate.engrave
-        L.lit:SetTextColor(eg and eg[1] or 1, eg and eg[2] or 1, eg and eg[3] or 1)
-        L.litA = (eg and eg[4] or 0.6) * 0.8
-        -- (un peu plus clair que l'en-tete habituel : grave dans la bande de l'anneau)
-        L.ink:SetTextColor(hc[1] + (0.42 - hc[1]) * 0.35, hc[2] + (0.42 - hc[2]) * 0.35, hc[3] + (0.44 - hc[3]) * 0.35)
+        L.lit:SetPoint("CENTER", textBox, "TOPLEFT", math.floor(x + 0.5) + ox, math.floor(y + 0.5) + oy)
+        L.lit:SetTextColor((okS and sr) or 1, (okS and sg) or 1, (okS and sb) or 1)
+        L.litA = (okS and sa) or 0.6
+        -- (meme encre que le texte du centre)
+        local tr, tg, tb = NOTE.noteText:GetTextColor()
+        if type(tr) == "number" then L.ink:SetTextColor(tr, tg, tb) else L.ink:SetTextColor(hc[1], hc[2], hc[3]) end
         L.blue:SetTextColor(blue[1], blue[2], blue[3])
         if not (DWE.runeFX and DWE.runeFX.active) then
             L.ink:SetAlpha(hidden and 0 or 1)
