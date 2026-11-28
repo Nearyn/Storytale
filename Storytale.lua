@@ -3605,12 +3605,12 @@ SlashCmdList.DIALOGUEWHEELE = function(msg)
     elseif msg:match("^%s*plate") then
         -- Test : force une matiere de plaque sur le texte ouvert (et les suivants) jusqu'a "off".
         local arg = (msg:match("plate%s+(%a+)") or ""):lower()
-        local names = { stone = "Stone", marble = "Marble", bronze = "Bronze", silver = "Silver", troll = "Troll", tablet = "Tablet" }
+        local names = { stone = "Stone", marble = "Marble", bronze = "Bronze", silver = "Silver", troll = "Troll", tablet = "Tablet", dalaran = "Dalaran", elven = "Elven" }
         DWE.testPlate = names[arg]
         if DWE.testPlate then
             Out("plaque de test : " .. DWE.testPlate .. " (/storytale plate off pour arreter)")
         else
-            Out("plaque de test arretee. Usage : /storytale plate stone | marble | bronze | silver | troll | tablet | off")
+            Out("plaque de test arretee. Usage : /storytale plate stone | marble | bronze | silver | troll | tablet | dalaran | elven | off")
         end
         if DWE.bookMode and DWE.UpdateTextPanelVisuals then DWE.UpdateTextPanelVisuals() end
         if DWE.RefreshSpoken then DWE.RefreshSpoken() end
