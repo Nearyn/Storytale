@@ -3609,7 +3609,7 @@ DWE.PLATES = {
     -- Tablette elfique carree, un cercle grave au centre : le texte s'ecrit dans le cercle
     -- (cadre carre qui grandit avec le texte, comme le disque de Dalaran).
     -- `runes` : la meme stele avec ses runes, montree d'abord ("Traduire" passe au texte).
-    Elven = { tex = "PlateElven", runes = "PlateElvenRunes", glow = "PlateElvenGlow", glowColor = { 0.43, 0.69, 1 }, round = true, disc = { w = 0.36, h = 0.32, cx = 0.525, cy = 0.52 }, plainFont = true, fontAdd = 5, slice = { 0, 0, 0, 0 },
+    Elven = { tex = "PlateElven", runes = "PlateElvenRunes", glow = "PlateElvenGlow", glowColor = { 0.43, 0.69, 1 }, inkColor = { 0.20, 0.45, 0.92 }, round = true, disc = { w = 0.36, h = 0.32, cx = 0.525, cy = 0.52 }, plainFont = true, fontAdd = 5, slice = { 0, 0, 0, 0 },
         body = { 0.13, 0.16, 0.21 }, hdr = { 0.08, 0.10, 0.15 }, rule = { 0.20, 0.24, 0.30, 0.45 }, engrave = { 1, 1, 1, 0.45 } },
     -- Steles trolles (pas une matiere du jeu : reconnues par les donnees de Spoken Readables).
     Troll = { tex = "PlateTroll", rep = true, slice = { 124, 124, 124, 124 }, inner = { 92, 96, 92, 96 }, body = { 0.20, 0.11, 0.03 }, hdr = { 0.13, 0.07, 0.02 }, rule = { 0.36, 0.20, 0.06, 0.45 }, engrave = { 1, 0.92, 0.72, 0.5 } },
@@ -4510,7 +4510,7 @@ end
 -- puis le texte s'ecrit petit a petit, d'abord lumineux, et refroidit dans sa couleur gravee
 -- (environ 1,5 s, un son du jeu). Un clic termine tout de suite ; rien si l'animation des pages
 -- est coupee dans les options.
-DWE.runeFX = { RISE = 0.35, FADE = 0.3, HEAD = 0.45, WRITE = 0.55, SPAN = 0.8, LAG = 0.22, SIG = 1.2, END = 1.55 }
+DWE.runeFX = { RISE = 0.35, FADE = 0.3, HEAD = 0.38, WRITE = 0.45, SPAN = 0.8, LAG = 0.22, SIG = 1.1, END = 1.45 }
 do
     local fx = DWE.runeFX
     fx.runes = textBox:CreateTexture(nil, "BACKGROUND", nil, -6)
@@ -4574,9 +4574,11 @@ do
         if font then pcall(fx.glowText.SetFont, fx.glowText, font, size, flags or "") end
         fx.glowText:SetWidth(NOTE.noteText:GetWidth() or 300)
         fx.glowText:SetJustifyH(NOTE.noteText:GetJustifyH() or "CENTER")
-        fx.glowText:SetTextColor(c[1], c[2], c[3])
+        -- (texte qui s'ecrit : un bleu plus soutenu que la lueur des runes, lisible sur la pierre)
+        local ink = pl.inkColor or c
+        fx.glowText:SetTextColor(ink[1], ink[2], ink[3])
         fx.glowText:SetText(body)
-        fx.t, fx.active, fx.color = 0, true, c
+        fx.t, fx.active, fx.color = 0, true, ink
         fx.runes:SetAlpha(1); fx.tint:SetAlpha(0); fx.shine:SetAlpha(0)
         fx.runes:Show(); fx.tint:Show(); fx.shine:Show()
         Grad(fx.glowText, 0); Grad(NOTE.noteText, 0)
