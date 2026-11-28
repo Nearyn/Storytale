@@ -970,7 +970,8 @@ do
     local function Texts()
         local list = {}
         local note = DWE.NOTE and DWE.NOTE.noteText
-        for _, fs in ipairs({ DWE.textBody, DWE.textBody2, note }) do
+        local sig = DWE.NOTE and DWE.NOTE.noteSig
+        for _, fs in ipairs({ DWE.textBody, DWE.textBody2, note, sig }) do
             if fs and fs:IsVisible() then list[#list + 1] = fs end
         end
         return list

@@ -2608,6 +2608,12 @@ do
         check(Lib.rui.title:GetText() ~= nil and Lib.rui.text:GetFont() ~= nil, "rubbings: titled, text has a font")
         check(Lib.Inscription("Archmage Khadgar", "Archmage Khadgar Former apprentice. Presumed deceased. We wish you well. - Antonidas - Archmage of Dalaran")
             == "Archmage Khadgar\n\nFormer apprentice.\nPresumed deceased.\nWe wish you well.\n\n\226\128\148 Antonidas \226\128\148\nArchmage of Dalaran", "rubbings: inscription laid out like an engraving")
+        -- Plaque : paragraphes repris de la base, titre repete retire, signature a part
+        local pb, ps = DWE.PlateSplit("Title", "Title\n\nFirst part.\n\nSecond part.\n\n- Lord Someone, of Somewhere")
+        check(pb == "First part.\n\nSecond part." and ps == "\226\128\148 Lord Someone, of Somewhere", "plaque: signature engraved apart, repeated title dropped")
+        local fb, fs = DWE.PlateSplit("X", "One block of text. It ends here. - A Name")
+        check(fb == "One block of text. It ends here." and fs == "\226\128\148 A Name", "plaque: signature found at the end of a single block")
+        check(select(2, DWE.PlateSplit("X", "A - B is fine. And more text.")) == nil, "plaque: a dash inside a sentence is not a signature")
         -- (deux fondus l'un apres l'autre : le premier n'est pas oublie, la fenetre reapparait)
         DWE.FadeInFrames({ Lib.frame }, 0.3)
         DWE.FadeInFrames({ Lib.rubFrame }, 0.3)

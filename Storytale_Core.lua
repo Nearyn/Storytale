@@ -3615,6 +3615,61 @@ DWE.PLATES = {
     Troll = { tex = "PlateTroll", rep = true, slice = { 124, 124, 124, 124 }, inner = { 92, 96, 92, 96 }, body = { 0.20, 0.11, 0.03 }, hdr = { 0.13, 0.07, 0.02 }, rule = { 0.36, 0.20, 0.06, 0.45 }, engrave = { 1, 0.92, 0.72, 0.5 } },
     Tablet = { tex = "PlateTablet", rep = true, slice = { 124, 124, 124, 124 }, inner = { 92, 96, 92, 96 }, body = { 0.20, 0.11, 0.03 }, hdr = { 0.13, 0.07, 0.02 }, rule = { 0.36, 0.20, 0.06, 0.45 }, engrave = { 1, 0.92, 0.72, 0.5 } },
 }
+-- Texte d'une plaque mis en forme comme un monument : ses paragraphes, et la signature
+-- ("- Thoras Trollbane, Lord of Stromgarde") a part, gravee seule en bas.
+-- Le jeu (ou Spoken Readables) donne souvent le texte sans ses retours a la ligne : on reprend
+-- alors la version de la base de Storytale, qui les a, quand c'est le meme texte.
+function DWE.PlateKey(s)
+    return (s:lower():gsub("[^%w]", ""))
+end
+function DWE.PlateParagraphs(text)
+    local PlateKey = DWE.PlateKey
+    local plateParaIndex = DWE.plateParaIndex
+    if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) or text:find("\n") then return text end
+    if not plateParaIndex then
+        plateParaIndex = {}
+        DWE.plateParaIndex = plateParaIndex
+        local R = rawget(_G, "StorytaleReadables")
+        local pages = type(R) == "table" and R.pages
+        if type(pages) == "table" then
+            for _, t in pairs(pages) do
+                if type(t) == "string" and #t < 4000 and t:find("\n") then
+                    local k = PlateKey(t)
+                    if k ~= "" and not plateParaIndex[k] then plateParaIndex[k] = t end
+                end
+            end
+        end
+    end
+    return plateParaIndex[PlateKey(text)] or text
+end
+-- Separe le texte d'une plaque : (corps, signature ou nil). Le premier paragraphe est retire
+-- s'il ne fait que repeter le titre (deja grave en haut).
+function DWE.PlateSplit(title, text)
+    local PlateKey = DWE.PlateKey
+    if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then return text, nil end
+    local t = DWE.PlateParagraphs(text):gsub("\r", ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if type(title) == "string" and title ~= "" and not (issecretvalue and issecretvalue(title)) then
+        local first, rest = t:match("^([^\n]+)\n%s*\n(.+)$")
+        if first and PlateKey(first) == PlateKey(title) then t = rest end
+    end
+    -- Derniere ligne qui commence par un tiret : la signature (aussi "- Antonidas -").
+    local body, last = t:match("^(.-)\n%s*([^\n]+)$")
+    local function Sig(s)
+        local name = s and s:match("^[%-\226\128\147\226\128\148]+%s*(.-)%s*[%-\226\128\147\226\128\148]*$")
+        if name and name ~= "" and #name <= 80 and not name:find("[%.!%?]%s") then return name end
+    end
+    local name = Sig(last)
+    if name and body and body:find("%S") then
+        return (body:gsub("%s+$", "")), "\226\128\148 " .. name
+    end
+    -- Texte d'un seul bloc : " ... heroes. - Thoras Trollbane, Lord of Stromgarde" a la fin.
+    if not t:find("\n") then
+        local b, n = t:match("^(.-[%.!%?\"])%s+[%-\226\128\147\226\128\148]+%s+([^%.!%?]+)$")
+        n = n and n:gsub("%s*[%-\226\128\147\226\128\148]+%s*$", "")
+        if b and n and n ~= "" and #n <= 80 then return b, "\226\128\148 " .. n end
+    end
+    return t, nil
+end
 -- Zones et donjons des tablettes trolles (Strangleronce, Zul'Farrak).
 DWE.TROLL_ZONES, DWE.TROLL_DUNGEONS = { [1434] = true }, { [209] = true }
 -- Carte de Strangleronce (1434) ou instance de Zul'Gurub (309, puis 859 depuis Cataclysm).
@@ -4020,6 +4075,15 @@ NOTE.noteHi:SetSpacing(5)
 NOTE.noteHi:SetPoint("TOPLEFT", NOTE.noteChild, "TOPLEFT", -1, 1)
 NOTE.noteHi:SetShadowOffset(0, 0)
 NOTE.noteHi:Hide()
+-- Plaque : la signature gravee seule en bas, sous un petit losange (voir DWE.PlateSplit).
+NOTE.noteSig = NOTE.noteChild:CreateFontString(nil, "OVERLAY")
+NOTE.noteSig:SetFontObject(questFontObj)
+NOTE.noteSig:SetJustifyH("CENTER")
+NOTE.noteSig:Hide()
+NOTE.noteOrn = NOTE.noteChild:CreateTexture(nil, "OVERLAY")
+NOTE.noteOrn:SetTexture(ADDON_PATH .. "PlateOrnament.png")
+NOTE.noteOrn:SetTexCoord(32 / 256, 224 / 256, 14 / 64, 50 / 64)
+NOTE.noteOrn:Hide()
 NOTE.noteThumb = noteScroll:CreateTexture(nil, "OVERLAY")
 NOTE.noteThumb:SetColorTexture(0.42, 0.26, 0.10, 0.45)
 NOTE.noteThumb:SetWidth(3)
@@ -4251,12 +4315,44 @@ local function LayoutNote()
         SafeSetFont(textHeader, hFont, math.floor(hSize / (nsc ^ 0.6) + 0.5))
     end
     local body = DWE.bookRawBody or ""
+    -- Plaque : paragraphes, et signature gravee a part sous un losange (pas pour un hommage).
+    local sigText
+    if plate and DWE.PlateSplit and not (DWE.MemorialOpen and DWE.MemorialOpen()) then
+        body, sigText = DWE.PlateSplit(plain or title, body)
+    end
     -- Texte centre par le jeu (epitaphe en HTML align="center"), ou plaque ronde : centre ici.
     NOTE.noteText:SetJustifyH((DWE.bookCentered or round) and "CENTER" or "LEFT")
     if NOTE.noteText.dweLast ~= body then
         NOTE.noteText.dweLast = body
         NOTE.noteText:SetText(body)
         noteScroll:SetVerticalScroll(0)
+    end
+    local sigFs, orn = NOTE.noteSig, NOTE.noteOrn
+    if sigText then
+        if font then pcall(sigFs.SetFont, sigFs, font, math.max(9, math.floor(nsz * 0.88 + 0.5)), "") end
+        -- (un peu plus claire que le texte, comme une gravure moins profonde)
+        local sc = {}
+        for i = 1, 3 do sc[i] = bodyC[i] + (0.6 - bodyC[i]) * 0.25 end
+        sigFs:SetTextColor(sc[1], sc[2], sc[3])
+        orn:SetVertexColor(sc[1], sc[2], sc[3], 1)
+        local okS, r, g, b, a = pcall(NOTE.noteText.GetShadowColor, NOTE.noteText)
+        if okS and r then sigFs:SetShadowColor(r, g, b, a) end
+        local okO, ox, oy = pcall(NOTE.noteText.GetShadowOffset, NOTE.noteText)
+        if okO and ox then sigFs:SetShadowOffset(ox, oy) end
+        sigFs:SetText(sigText)
+        sigFs:Show()
+        orn:Show()
+    else
+        sigFs:Hide()
+        orn:Hide()
+    end
+    -- Place prise par le losange et la signature sous le texte.
+    local ornW = nsz * 5.2
+    local ornH = ornW * 36 / 192
+    local gap1, gap2 = math.floor(nsz * 0.9 + 0.5), math.floor(nsz * 0.5 + 0.5)
+    local function SigHeight()
+        if not sigText then return 0 end
+        return gap1 + ornH + gap2 + TextHeight(sigFs, nsz)
     end
     local hi = NOTE.noteHi
     if round and plate.bevel then
@@ -4277,8 +4373,9 @@ local function LayoutNote()
             noteW = w
             NOTE.noteText:SetWidth(w)
             NOTE.noteHi:SetWidth(w)
+            sigFs:SetWidth(w)
             textBox:SetWidth(w)
-            local hh = TextHeight(textHeader, 22) + 24 + TextHeight(NOTE.noteText, 20)
+            local hh = TextHeight(textHeader, 22) + 24 + TextHeight(NOTE.noteText, 20) + SigHeight()
             if hh <= w * 0.9 then break end
         end
     else
@@ -4300,9 +4397,18 @@ local function LayoutNote()
             textBox:SetWidth(noteW)
         end
         NOTE.noteText:SetWidth(noteW)
+        sigFs:SetWidth(noteW)
     end
     NOTE.noteChild:SetWidth(noteW)
     local th = TextHeight(NOTE.noteText, 20)
+    if sigText then
+        orn:SetSize(ornW, ornH)
+        orn:ClearAllPoints()
+        orn:SetPoint("TOP", NOTE.noteChild, "TOP", 0, -(th + gap1))
+        sigFs:ClearAllPoints()
+        sigFs:SetPoint("TOP", NOTE.noteChild, "TOP", 0, -(th + gap1 + ornH + gap2))
+        th = th + SigHeight()
+    end
     NOTE.noteChild:SetHeight(th)
     local view = round and th or math.min(th, NOTE_MAX_H)
     noteScroll:ClearAllPoints()
@@ -4332,7 +4438,7 @@ local function LayoutNote()
         textBox.dwePadL, textBox.dwePadT = padL, padT
     end
     -- (runes montrees : le texte est la, mais invisible, pour garder la meme taille de stele)
-    for _, fs in ipairs({ textHeader, NOTE.noteText, NOTE.noteHi }) do fs:SetAlpha(runesShown and 0 or 1) end
+    for _, fs in ipairs({ textHeader, NOTE.noteText, NOTE.noteHi, NOTE.noteSig, NOTE.noteOrn }) do fs:SetAlpha(runesShown and 0 or 1) end
     textBox.dweGripAnchor, textBox.dweGripX, textBox.dweGripY = noteBg, 0, 0
     textBox.dweNoGrip = nil
     noteBg:ClearAllPoints()

@@ -3589,6 +3589,8 @@ function Lib.PreviewRubbing()
     local libBack = room and room:IsShown()
     -- (le texte mis en page comme sur l'estampage, sans le nom, deja en titre de la plaque)
     local plain = DWE.PlainItemText and DWE.PlainItemText(table.concat(pages, "\n\n")) or table.concat(pages, "\n\n")
+    -- (texte sans ses retours a la ligne : ses paragraphes repris de la base quand elle l'a)
+    if DWE.PlateParagraphs then plain = DWE.PlateParagraphs(plain) end
     local laid = Lib.Inscription(row.title, plain)
     if type(row.title) == "string" and laid:sub(1, #row.title + 2) == row.title .. "\n\n" then
         laid = laid:sub(#row.title + 3)
