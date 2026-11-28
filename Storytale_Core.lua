@@ -3609,7 +3609,7 @@ DWE.PLATES = {
     -- Tablette elfique carree, un cercle grave au centre : le texte s'ecrit dans le cercle
     -- (cadre carre qui grandit avec le texte, comme le disque de Dalaran).
     -- `runes` : la meme stele avec ses runes, montree d'abord ("Traduire" passe au texte).
-    Elven = { tex = "PlateElven", runes = "PlateElvenRunes", round = true, disc = { w = 0.36, h = 0.32, cx = 0.525, cy = 0.52 }, plainFont = true, fontAdd = 5, slice = { 0, 0, 0, 0 },
+    Elven = { tex = "PlateElven", runes = "PlateElvenRunes", glow = "PlateElvenGlow", glowColor = { 0.43, 0.69, 1 }, round = true, disc = { w = 0.36, h = 0.32, cx = 0.525, cy = 0.52 }, plainFont = true, fontAdd = 5, slice = { 0, 0, 0, 0 },
         body = { 0.13, 0.16, 0.21 }, hdr = { 0.08, 0.10, 0.15 }, rule = { 0.20, 0.24, 0.30, 0.45 }, engrave = { 1, 1, 1, 0.45 } },
     -- Steles trolles (pas une matiere du jeu : reconnues par les donnees de Spoken Readables).
     Troll = { tex = "PlateTroll", rep = true, slice = { 124, 124, 124, 124 }, inner = { 92, 96, 92, 96 }, body = { 0.20, 0.11, 0.03 }, hdr = { 0.13, 0.07, 0.02 }, rule = { 0.36, 0.20, 0.06, 0.45 }, engrave = { 1, 0.92, 0.72, 0.5 } },
@@ -4481,7 +4481,9 @@ local function LayoutNote()
         textBox.dwePadL, textBox.dwePadT = padL, padT
     end
     -- (runes montrees : le texte est la, mais invisible, pour garder la meme taille de stele)
-    for _, fs in ipairs({ textHeader, NOTE.noteText, NOTE.noteHi, NOTE.noteSig, NOTE.noteOrn }) do fs:SetAlpha(runesShown and 0 or 1) end
+    if not (DWE.runeFX and DWE.runeFX.active) then
+        for _, fs in ipairs({ textHeader, NOTE.noteText, NOTE.noteHi, NOTE.noteSig, NOTE.noteOrn }) do fs:SetAlpha(runesShown and 0 or 1) end
+    end
     textBox.dweGripAnchor, textBox.dweGripX, textBox.dweGripY = noteBg, 0, 0
     textBox.dweNoGrip = nil
     noteBg:ClearAllPoints()
@@ -4502,6 +4504,70 @@ local function LayoutNote()
     if textBox.SetHitRectInsets then textBox:SetHitRectInsets(-padL, -padR, -padT, -padB) end
     DWE.SetGripCorner(textBox, "BOTTOMRIGHT")
     BookPosition()
+end
+
+-- "Traduire" sur une stele a runes : les runes s'illuminent (couleur de la stele), puis s'effacent
+-- pendant que le texte apparait (moins d'une seconde, un son du jeu). Un clic termine tout de
+-- suite ; rien si l'animation des pages est coupee dans les options.
+DWE.runeFX = { RISE = 0.35, FADE = 0.55 }
+do
+    local fx = DWE.runeFX
+    fx.runes = textBox:CreateTexture(nil, "BACKGROUND", nil, -6)
+    fx.runes:SetAllPoints(noteBg)
+    fx.runes:Hide()
+    fx.tint = textBox:CreateTexture(nil, "BACKGROUND", nil, -5)
+    fx.tint:SetAllPoints(noteBg)
+    fx.tint:Hide()
+    fx.shine = textBox:CreateTexture(nil, "BACKGROUND", nil, -4)
+    fx.shine:SetAllPoints(noteBg)
+    fx.shine:SetBlendMode("ADD")
+    fx.shine:Hide()
+    fx.driver = CreateFrame("Frame", nil, textBox)
+    fx.driver:Hide()
+    local function Texts()
+        return { textHeader, NOTE.noteText, NOTE.noteHi, NOTE.noteSig, NOTE.noteOrn }
+    end
+    function fx.Stop()
+        fx.driver:SetScript("OnUpdate", nil)
+        fx.driver:Hide()
+        fx.runes:Hide(); fx.tint:Hide(); fx.shine:Hide()
+        if fx.active then
+            fx.active = nil
+            for _, f in ipairs(Texts()) do f:SetAlpha(1) end
+        end
+    end
+    local function Ease(x) x = math.max(0, math.min(1, x)) return x * x * (3 - 2 * x) end
+    function DWE.RuneTranslateFX()
+        local m = DWE.PlateMaterial and DWE.PlateMaterial()
+        local pl = m and DWE.PLATES[m]
+        if not (pl and pl.runes and pl.glow) or DialogueWheelE_BookTurnFX == false then return end
+        local c = pl.glowColor or { 0.6, 0.8, 1 }
+        fx.runes:SetTexture(ADDON_PATH .. pl.runes .. ".png")
+        fx.tint:SetTexture(ADDON_PATH .. pl.glow .. ".png")
+        fx.tint:SetVertexColor(c[1], c[2], c[3], 1)
+        fx.shine:SetTexture(ADDON_PATH .. pl.glow .. ".png")
+        fx.shine:SetVertexColor(c[1], c[2], c[3], 1)
+        fx.t, fx.active = 0, true
+        fx.runes:SetAlpha(1); fx.tint:SetAlpha(0); fx.shine:SetAlpha(0)
+        fx.runes:Show(); fx.tint:Show(); fx.shine:Show()
+        for _, f in ipairs(Texts()) do f:SetAlpha(0) end
+        local snd = DWE.RUNE_SOUND
+        if snd and PlaySound then pcall(PlaySound, snd) end
+        fx.driver:Show()
+        fx.driver:SetScript("OnUpdate", function(_, elapsed)
+            fx.t = fx.t + (elapsed or 0)
+            local rise = Ease(fx.t / fx.RISE)
+            local fade = Ease((fx.t - fx.RISE) / fx.FADE)
+            local glow = rise * (1 - fade)
+            fx.tint:SetAlpha(0.9 * glow)
+            fx.shine:SetAlpha(0.55 * glow)
+            fx.runes:SetAlpha(1 - fade)
+            for _, f in ipairs(Texts()) do f:SetAlpha(fade) end
+            if fx.t >= fx.RISE + fx.FADE or not textBox:IsShown() then fx.Stop() end
+        end)
+    end
+    textBox:HookScript("OnHide", fx.Stop)
+    textBox:HookScript("OnMouseDown", function() if fx.active then fx.Stop() end end)
 end
 
 -- Sous-pages du livre. Decoupe `raw` en doubles pages (colonne gauche, colonne droite) qui

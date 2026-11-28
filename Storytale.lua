@@ -1647,8 +1647,11 @@ function BuildOptions(event, keepSelection)
                 DWE.plateTranslated = DWE.PlateRunesShown() or nil
                 local o = DWE.currentOptions[DWE.selectedIndex]
                 if o then o.rawLabel = DWE.plateTranslated and (L.RUNE_ORIGINAL or "Original") or (L.RUNE_TRANSLATE or "Translate") end
+                if DWE.runeFX and DWE.runeFX.active then DWE.runeFX.Stop() end
                 if DWE.UpdateTextPanelVisuals then DWE.UpdateTextPanelVisuals() end
                 if DWE.UpdateVisuals then DWE.UpdateVisuals() end
+                -- (les runes s'illuminent puis laissent place au texte)
+                if DWE.plateTranslated and DWE.RuneTranslateFX then DWE.RuneTranslateFX() end
             end,
         })
     end
@@ -3614,6 +3617,26 @@ SlashCmdList.DIALOGUEWHEELE = function(msg)
         end
         if DWE.bookMode and DWE.UpdateTextPanelVisuals then DWE.UpdateTextPanelVisuals() end
         if DWE.RefreshSpoken then DWE.RefreshSpoken() end
+    elseif msg:match("^%s*runesound") then
+        -- Test : ecouter un son pour "Traduire" (/storytale runesound 123), ou la liste des sons
+        -- du jeu dont le nom evoque la magie (/storytale runesound list).
+        local arg = msg:match("runesound%s+(%S+)")
+        if arg == "list" then
+            local found = {}
+            for k, v in pairs(SOUNDKIT or {}) do
+                if type(k) == "string" and (k:find("ENCHANT") or k:find("ARCANE") or k:find("MAGIC") or k:find("SPELL") or k:find("GLYPH") or k:find("RUNE") or k:find("SPARKLE") or k:find("SHIMMER")) then
+                    found[#found + 1] = k .. "=" .. tostring(v)
+                end
+            end
+            table.sort(found)
+            Out(#found > 0 and table.concat(found, "  ") or "aucun")
+        elseif tonumber(arg) then
+            DWE.RUNE_SOUND = tonumber(arg)
+            local ok, will = pcall(PlaySound, DWE.RUNE_SOUND)
+            Out("son " .. arg .. (ok and will and " joue (garde pour Traduire jusqu'au /reload)" or " : rien (inconnu ou son coupe)"))
+        else
+            Out("Usage : /storytale runesound list | <numero>")
+        end
     elseif msg:match("material") then
         local m = ItemTextGetMaterial and ItemTextGetMaterial()
         Out("matiere du texte ouvert : " .. tostring(m) .. (m and DWE.PLATES[m] and " (plaque)" or ""))
