@@ -3609,7 +3609,7 @@ DWE.PLATES = {
     -- Tablette elfique carree, un cercle grave au centre : le texte s'ecrit dans le cercle
     -- (cadre carre qui grandit avec le texte, comme le disque de Dalaran).
     -- `runes` : la meme stele avec ses runes, montree d'abord ("Traduire" passe au texte).
-    Elven = { tex = "PlateElven", runes = "PlateElvenRunes", glow = "PlateElvenGlow", glowColor = { 0.43, 0.69, 1 }, sound = 254764, ringTitle = true, bare = "PlateElvenBare", center = "PlateElvenCenter", ringGlow = "PlateElvenRingGlow", ring = { cx = 0.509, cy = 0.505, a = 0.304, b = 0.281 }, noTitle = true, round = true, disc = { w = 0.36, h = 0.32, cx = 0.525, cy = 0.52 }, plainFont = true, fontAdd = 9, slice = { 0, 0, 0, 0 },
+    Elven = { tex = "PlateElven", runes = "PlateElvenRunes", glow = "PlateElvenGlow", glowColor = { 0.43, 0.69, 1 }, sound = 254764, ringTitle = true, bare = "PlateElvenBare", center = "PlateElvenCenter", ringGlow = "PlateElvenRingGlow", ring = { cx = 0.515, cy = 0.51, a = 0.296, b = 0.282 }, noTitle = true, round = true, disc = { w = 0.36, h = 0.32, cx = 0.525, cy = 0.52 }, plainFont = true, fontAdd = 9, slice = { 0, 0, 0, 0 },
         body = { 0.13, 0.16, 0.21 }, hdr = { 0.08, 0.10, 0.15 }, rule = { 0.20, 0.24, 0.30, 0.45 }, engrave = { 1, 1, 1, 0.45 } },
     -- Steles trolles (pas une matiere du jeu : reconnues par les donnees de Spoken Readables).
     Troll = { tex = "PlateTroll", rep = true, slice = { 124, 124, 124, 124 }, inner = { 92, 96, 92, 96 }, body = { 0.20, 0.11, 0.03 }, hdr = { 0.13, 0.07, 0.02 }, rule = { 0.36, 0.20, 0.06, 0.45 }, engrave = { 1, 0.92, 0.72, 0.5 } },
@@ -4547,21 +4547,31 @@ function DWE.PlaceRingTitle(title, plate, outer, padL, padT, hidden)
     local R = DWE.ringFX
     local g = plate.ring
     if not g then return end
+    -- (tout en capitales : la police gravee met les minuscules en petites capitales, ce qui
+    -- donnait un "is" plus petit a la fin)
+    title = (string.utf8upper and string.utf8upper(title)) or title:upper()
     local chars = {}
     for ch in title:gmatch("[%z\1-\127\194-\244][\128-\191]*") do chars[#chars + 1] = ch end
     local font = (DWE.IS_CYRILLIC and "Fonts\\MORPHEUS_CYR.TTF") or "Fonts\\MORPHEUS.TTF"
     if DWE.IS_CJK then font = (textHeader:GetFont()) end
-    local size = math.max(8, math.floor(outer * 0.042 + 0.5))
+    local size = math.max(9, math.floor(outer * 0.05 + 0.5))
     local m = NOTE.measure
     pcall(m.SetFont, m, font, size, "")
-    local widths, total = {}, 0
-    for i, ch in ipairs(chars) do
-        m:SetWidth(0); m:SetText(ch == " " and "a" or ch)
-        local ok, w = pcall(m.GetStringWidth, m)
-        w = (ok and w or size * 0.5) * (ch == " " and 0.6 or 1) + size * 0.06
-        widths[i] = w
-        total = total + w
+    -- Centre de chaque lettre mesure sur le debut du titre (espaces et approches compris) : un
+    -- espacement regulier, comme si le titre etait ecrit d'un trait puis courbe.
+    local function W(t)
+        m:SetWidth(0); m:SetText(t)
+        local ok, w = pcall(m.GetUnboundedStringWidth or m.GetStringWidth, m)
+        return ok and w or 0
     end
+    local TRACK = size * 0.08
+    local centers, prev = {}, 0
+    for i = 1, #chars do
+        local cur = W(table.concat(chars, "", 1, i)) + TRACK * i
+        centers[i] = (prev + cur - TRACK) / 2
+        prev = cur
+    end
+    local total = prev - TRACK
     m:SetText("")
     local a, b = outer * g.a, outer * g.b
     local r = (a + b) / 2
@@ -4569,15 +4579,13 @@ function DWE.PlaceRingTitle(title, plate, outer, padL, padT, hidden)
     local hc = plate.hdr or { 0.1, 0.1, 0.1 }
     local eg = plate.engrave
     local blue = plate.glowColor or { 0.6, 0.8, 1 }
-    local s = -total / 2
     for i, ch in ipairs(chars) do
         local L = R.letters[i]
         if not L then
             L = { ink = textBox:CreateFontString(nil, "OVERLAY"), blue = textBox:CreateFontString(nil, "ARTWORK") }
             R.letters[i] = L
         end
-        local th = math.pi / 2 - (s + widths[i] / 2) / r
-        s = s + widths[i]
+        local th = math.pi / 2 - (centers[i] - total / 2) / r
         local x, y = cx + a * math.cos(th), cy + b * math.sin(th)
         for _, f in ipairs({ L.ink, L.blue }) do
             pcall(f.SetFont, f, font, size, "")
@@ -4586,7 +4594,8 @@ function DWE.PlaceRingTitle(title, plate, outer, padL, padT, hidden)
             f:SetPoint("CENTER", textBox, "TOPLEFT", x, y)
             if f.SetRotation then pcall(f.SetRotation, f, th - math.pi / 2) end
         end
-        L.ink:SetTextColor(hc[1], hc[2], hc[3])
+        -- (un peu plus clair que l'en-tete habituel : grave dans la bande de l'anneau)
+        L.ink:SetTextColor(hc[1] + (0.42 - hc[1]) * 0.35, hc[2] + (0.42 - hc[2]) * 0.35, hc[3] + (0.44 - hc[3]) * 0.35)
         if eg then L.ink:SetShadowColor(eg[1], eg[2], eg[3], eg[4]); L.ink:SetShadowOffset(1, -1) end
         L.blue:SetTextColor(blue[1], blue[2], blue[3])
         L.blue:SetShadowOffset(0, 0)
