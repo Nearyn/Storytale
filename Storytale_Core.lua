@@ -4506,10 +4506,11 @@ local function LayoutNote()
     BookPosition()
 end
 
--- "Traduire" sur une stele a runes : les runes s'illuminent (couleur de la stele), puis s'effacent
--- pendant que le texte apparait (moins d'une seconde, un son du jeu). Un clic termine tout de
--- suite ; rien si l'animation des pages est coupee dans les options.
-DWE.runeFX = { RISE = 0.35, FADE = 0.55 }
+-- "Traduire" sur une stele a runes : les runes s'illuminent (couleur de la stele) et s'effacent,
+-- puis le texte s'ecrit petit a petit, d'abord lumineux, et refroidit dans sa couleur gravee
+-- (environ 1,5 s, un son du jeu). Un clic termine tout de suite ; rien si l'animation des pages
+-- est coupee dans les options.
+DWE.runeFX = { RISE = 0.35, FADE = 0.3, HEAD = 0.45, WRITE = 0.55, SPAN = 0.8, LAG = 0.22, SIG = 1.2, END = 1.55 }
 do
     local fx = DWE.runeFX
     fx.runes = textBox:CreateTexture(nil, "BACKGROUND", nil, -6)
@@ -4522,21 +4523,34 @@ do
     fx.shine:SetAllPoints(noteBg)
     fx.shine:SetBlendMode("ADD")
     fx.shine:Hide()
+    -- Copie lumineuse du texte, sous le vrai : les lettres ecrites brillent tant que le vrai
+    -- texte (qui les recouvre exactement) ne les a pas rattrapees.
+    fx.glowText = NOTE.noteChild:CreateFontString(nil, "ARTWORK")
+    fx.glowText:SetFontObject(questFontObj)
+    fx.glowText:SetSpacing(5)
+    fx.glowText:SetPoint("TOPLEFT", NOTE.noteChild, "TOPLEFT", 0, 0)
+    fx.glowText:SetShadowOffset(0, 0)
+    fx.glowText:Hide()
     fx.driver = CreateFrame("Frame", nil, textBox)
     fx.driver:Hide()
-    local function Texts()
-        return { textHeader, NOTE.noteText, NOTE.noteHi, NOTE.noteSig, NOTE.noteOrn }
+    local function Ease(x) x = math.max(0, math.min(1, x)) return x * x * (3 - 2 * x) end
+    local function Len(t) return (strlenutf8 and strlenutf8(t)) or #t end
+    local function Grad(f, n)
+        if f.SetAlphaGradient then pcall(f.SetAlphaGradient, f, n, 6) end
     end
+    local function Mix(a, b, k) return a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k end
     function fx.Stop()
         fx.driver:SetScript("OnUpdate", nil)
         fx.driver:Hide()
-        fx.runes:Hide(); fx.tint:Hide(); fx.shine:Hide()
+        fx.runes:Hide(); fx.tint:Hide(); fx.shine:Hide(); fx.glowText:Hide()
         if fx.active then
             fx.active = nil
-            for _, f in ipairs(Texts()) do f:SetAlpha(1) end
+            Grad(NOTE.noteText, 100000)
+            if fx.hdrC then textHeader:SetTextColor(fx.hdrC[1], fx.hdrC[2], fx.hdrC[3]) end
+            if fx.sigC then NOTE.noteSig:SetTextColor(fx.sigC[1], fx.sigC[2], fx.sigC[3]); NOTE.noteOrn:SetVertexColor(fx.sigC[1], fx.sigC[2], fx.sigC[3], 1) end
+            for _, f in ipairs({ textHeader, NOTE.noteText, NOTE.noteHi, NOTE.noteSig, NOTE.noteOrn }) do f:SetAlpha(1) end
         end
     end
-    local function Ease(x) x = math.max(0, math.min(1, x)) return x * x * (3 - 2 * x) end
     function DWE.RuneTranslateFX()
         local m = DWE.PlateMaterial and DWE.PlateMaterial()
         local pl = m and DWE.PLATES[m]
@@ -4547,25 +4561,61 @@ do
         fx.tint:SetVertexColor(c[1], c[2], c[3], 1)
         fx.shine:SetTexture(ADDON_PATH .. pl.glow .. ".png")
         fx.shine:SetVertexColor(c[1], c[2], c[3], 1)
-        fx.t, fx.active = 0, true
+        -- (couleurs d'arrivee : celles que la mise en page vient de donner)
+        local function Col(f)
+            local r, g, b = f:GetTextColor()
+            return (type(r) == "number" and g and b) and { r, g, b } or nil
+        end
+        fx.hdrC = Col(textHeader)
+        fx.sigC = NOTE.noteSig:IsShown() and Col(NOTE.noteSig) or nil
+        local body = NOTE.noteText:GetText() or ""
+        fx.len = Len(body)
+        local font, size, flags = NOTE.noteText:GetFont()
+        if font then pcall(fx.glowText.SetFont, fx.glowText, font, size, flags or "") end
+        fx.glowText:SetWidth(NOTE.noteText:GetWidth() or 300)
+        fx.glowText:SetJustifyH(NOTE.noteText:GetJustifyH() or "CENTER")
+        fx.glowText:SetTextColor(c[1], c[2], c[3])
+        fx.glowText:SetText(body)
+        fx.t, fx.active, fx.color = 0, true, c
         fx.runes:SetAlpha(1); fx.tint:SetAlpha(0); fx.shine:SetAlpha(0)
         fx.runes:Show(); fx.tint:Show(); fx.shine:Show()
-        for _, f in ipairs(Texts()) do f:SetAlpha(0) end
+        Grad(fx.glowText, 0); Grad(NOTE.noteText, 0)
+        fx.glowText:SetAlpha(1); fx.glowText:Show()
+        NOTE.noteText:SetAlpha(1)
+        for _, f in ipairs({ textHeader, NOTE.noteHi, NOTE.noteSig, NOTE.noteOrn }) do f:SetAlpha(0) end
         local snd = DWE.RUNE_SOUND
         if snd and PlaySound then pcall(PlaySound, snd) end
         fx.driver:Show()
         fx.driver:SetScript("OnUpdate", function(_, elapsed)
             fx.t = fx.t + (elapsed or 0)
-            local rise = Ease(fx.t / fx.RISE)
-            local fade = Ease((fx.t - fx.RISE) / fx.FADE)
+            local t = fx.t
+            -- 1. les runes s'allument, puis s'effacent
+            local rise = Ease(t / fx.RISE)
+            local fade = Ease((t - fx.RISE) / fx.FADE)
             local glow = rise * (1 - fade)
             fx.tint:SetAlpha(0.9 * glow)
             fx.shine:SetAlpha(0.55 * glow)
             fx.runes:SetAlpha(1 - fade)
-            -- (le texte arrive quand les runes sont deja presque parties : pas de melange)
-            local txt = Ease((fx.t - fx.RISE - fx.FADE * 0.35) / (fx.FADE * 0.65))
-            for _, f in ipairs(Texts()) do f:SetAlpha(txt) end
-            if fx.t >= fx.RISE + fx.FADE or not textBox:IsShown() then fx.Stop() end
+            -- 2. le titre apparait, lumineux, puis prend sa couleur
+            local h = Ease((t - fx.HEAD) / 0.35)
+            textHeader:SetAlpha(h)
+            if fx.hdrC then textHeader:SetTextColor(Mix(fx.color, fx.hdrC, Ease((t - fx.HEAD - 0.2) / 0.45))) end
+            -- 3. le texte s'ecrit : la copie lumineuse devant, le vrai texte la rattrape
+            local lead = fx.len * Ease((t - fx.WRITE) / fx.SPAN)
+            local done = fx.len * Ease((t - fx.WRITE - fx.LAG) / fx.SPAN)
+            Grad(fx.glowText, lead)
+            Grad(NOTE.noteText, done)
+            NOTE.noteHi:SetAlpha(Ease((t - fx.WRITE - fx.LAG - fx.SPAN * 0.8) / 0.2))
+            -- 4. la signature et son losange, en dernier
+            local s = Ease((t - fx.SIG) / 0.3)
+            NOTE.noteSig:SetAlpha(s)
+            NOTE.noteOrn:SetAlpha(s)
+            if fx.sigC then
+                local r, g, b = Mix(fx.color, fx.sigC, Ease((t - fx.SIG - 0.1) / 0.3))
+                NOTE.noteSig:SetTextColor(r, g, b)
+                NOTE.noteOrn:SetVertexColor(r, g, b, 1)
+            end
+            if t >= fx.END or not textBox:IsShown() then fx.Stop() end
         end)
     end
     textBox:HookScript("OnHide", fx.Stop)

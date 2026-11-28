@@ -3860,8 +3860,8 @@ do
             local fx = DWE.runeFX
             check(fx.active and fx.runes:IsShown() and DWE.textHeader:GetAlpha() == 0, "translate: the runes light up first, the text not yet shown")
             local up = fx.driver:GetScript("OnUpdate")
-            for _ = 1, 30 do if fx.driver:GetScript("OnUpdate") then fx.driver:GetScript("OnUpdate")(fx.driver, 0.05) end end
-            check(up ~= nil and not fx.active and not fx.runes:IsShown(), "translate: the light fades out in under a second")
+            for _ = 1, 40 do if fx.driver:GetScript("OnUpdate") then fx.driver:GetScript("OnUpdate")(fx.driver, 0.05) end end
+            check(up ~= nil and not fx.active and not fx.runes:IsShown(), "translate: the runes turn into the text in about a second and a half")
             check(DWE.textHeader:GetAlpha() == 1, "translated: the text is visible")
         end
         DWE.CloseAllDialogue()
