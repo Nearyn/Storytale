@@ -3609,7 +3609,7 @@ DWE.PLATES = {
     -- Tablette elfique carree, un cercle grave au centre : le texte s'ecrit dans le cercle
     -- (cadre carre qui grandit avec le texte, comme le disque de Dalaran).
     -- `runes` : la meme stele avec ses runes, montree d'abord ("Traduire" passe au texte).
-    Elven = { tex = "PlateElven", runes = "PlateElvenRunes", glow = "PlateElvenGlow", glowColor = { 0.43, 0.69, 1 }, sound = 254764, noTitle = true, round = true, disc = { w = 0.36, h = 0.32, cx = 0.525, cy = 0.52 }, plainFont = true, fontAdd = 9, slice = { 0, 0, 0, 0 },
+    Elven = { tex = "PlateElven", runes = "PlateElvenRunes", glow = "PlateElvenGlow", glowColor = { 0.43, 0.69, 1 }, sound = 254764, ringTitle = true, bare = "PlateElvenBare", center = "PlateElvenCenter", ringGlow = "PlateElvenRingGlow", ring = { cx = 0.509, cy = 0.505, a = 0.304, b = 0.281 }, noTitle = true, round = true, disc = { w = 0.36, h = 0.32, cx = 0.525, cy = 0.52 }, plainFont = true, fontAdd = 9, slice = { 0, 0, 0, 0 },
         body = { 0.13, 0.16, 0.21 }, hdr = { 0.08, 0.10, 0.15 }, rule = { 0.20, 0.24, 0.30, 0.45 }, engrave = { 1, 1, 1, 0.45 } },
     -- Steles trolles (pas une matiere du jeu : reconnues par les donnees de Spoken Readables).
     Troll = { tex = "PlateTroll", rep = true, slice = { 124, 124, 124, 124 }, inner = { 92, 96, 92, 96 }, body = { 0.20, 0.11, 0.03 }, hdr = { 0.13, 0.07, 0.02 }, rule = { 0.36, 0.20, 0.06, 0.45 }, engrave = { 1, 0.92, 0.72, 0.5 } },
@@ -4304,7 +4304,13 @@ local function LayoutNote()
     NOTE.noteThumb:SetColorTexture(ruleC[1], ruleC[2], ruleC[3], 0.5)
     -- Stele gravee de runes : ses runes d'abord, le texte apres "Traduire" (ou si Spoken la lit).
     local runesShown = DWE.PlateRunesShown and DWE.PlateRunesShown()
-    local texName = (runesShown and plate.runes) or (plate and plate.tex) or "BookPaper"
+    -- (stele elfique : son en-tete, "The Shrine of Mel'Thandris", grave sur l'anneau, a la place
+    -- de ses runes ; la pierre est alors sans aucune rune)
+    local ringTitle, ringRest
+    if plate and plate.ringTitle and DWE.RingTitle and not (DWE.MemorialOpen and DWE.MemorialOpen()) then
+        ringTitle, ringRest = DWE.RingTitle(DWE.bookRawBody)
+    end
+    local texName = (runesShown and plate.runes) or (ringTitle and plate.bare) or (plate and plate.tex) or "BookPaper"
     if noteBg.dweTex ~= texName then
         noteBg.dweTex = texName
         noteBg:SetTexture(ADDON_PATH .. texName .. ".png")
@@ -4362,6 +4368,7 @@ local function LayoutNote()
         SafeSetFont(textHeader, hFont, math.floor(hSize / (nsc ^ 0.6) + 0.5))
     end
     local body = DWE.bookRawBody or ""
+    if ringRest then body = ringRest end
     -- Plaque : paragraphes, et signature gravee a part sous un losange (pas pour un hommage).
     local sigText
     if plate and DWE.PlateSplit and not (DWE.MemorialOpen and DWE.MemorialOpen()) then
@@ -4499,6 +4506,11 @@ local function LayoutNote()
     noteBg:SetPoint("TOPLEFT", textBox, "TOPLEFT", -padL, padT)
     noteBg:SetPoint("BOTTOMRIGHT", textBox, "BOTTOMRIGHT", padR, -padB)
     noteBg:Show()
+    if ringTitle and textBox.dweOuter and DWE.PlaceRingTitle then
+        DWE.PlaceRingTitle(ringTitle, plate, textBox.dweOuter, padL, padT, runesShown)
+    elseif DWE.HideRingTitle then
+        DWE.HideRingTitle()
+    end
     DWE.NoteRepFrame(plate, noteW + padL + padR, (textBox:GetHeight() or 160) + padT + padB)
     local pe = DWE.memorialPetals
     if DWE.MemorialOpen and DWE.MemorialOpen() then
@@ -4515,22 +4527,99 @@ local function LayoutNote()
     BookPosition()
 end
 
+-- En-tete grave sur l'anneau d'une stele (une lettre par texte, posee le long de l'arc).
+-- "The Shrine of Mel'Thandris \"May the light...\"" -> en-tete, reste (ou nil).
+function DWE.RingTitle(text)
+    if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then return nil end
+    local t = text:gsub("^%s+", "")
+    local head, rest = t:match('^([^"\n]-)%s*(".+)$')
+    if not head then head, rest = t:match("^([^\n]+)\n%s*\n?(.+)$") end
+    if head and #head >= 4 and #head <= 40 and rest and rest:find("%S") then return head, rest end
+    return nil
+end
+DWE.ringFX = { letters = {}, count = 0 }
+function DWE.HideRingTitle()
+    local R = DWE.ringFX
+    for _, L in ipairs(R.letters) do L.ink:Hide(); L.blue:Hide() end
+    R.count = 0
+end
+function DWE.PlaceRingTitle(title, plate, outer, padL, padT, hidden)
+    local R = DWE.ringFX
+    local g = plate.ring
+    if not g then return end
+    local chars = {}
+    for ch in title:gmatch("[%z\1-\127\194-\244][\128-\191]*") do chars[#chars + 1] = ch end
+    local font = (DWE.IS_CYRILLIC and "Fonts\\MORPHEUS_CYR.TTF") or "Fonts\\MORPHEUS.TTF"
+    if DWE.IS_CJK then font = (textHeader:GetFont()) end
+    local size = math.max(8, math.floor(outer * 0.042 + 0.5))
+    local m = NOTE.measure
+    pcall(m.SetFont, m, font, size, "")
+    local widths, total = {}, 0
+    for i, ch in ipairs(chars) do
+        m:SetWidth(0); m:SetText(ch == " " and "a" or ch)
+        local ok, w = pcall(m.GetStringWidth, m)
+        w = (ok and w or size * 0.5) * (ch == " " and 0.6 or 1) + size * 0.06
+        widths[i] = w
+        total = total + w
+    end
+    m:SetText("")
+    local a, b = outer * g.a, outer * g.b
+    local r = (a + b) / 2
+    local cx, cy = -padL + outer * g.cx, padT - outer * g.cy
+    local hc = plate.hdr or { 0.1, 0.1, 0.1 }
+    local eg = plate.engrave
+    local blue = plate.glowColor or { 0.6, 0.8, 1 }
+    local s = -total / 2
+    for i, ch in ipairs(chars) do
+        local L = R.letters[i]
+        if not L then
+            L = { ink = textBox:CreateFontString(nil, "OVERLAY"), blue = textBox:CreateFontString(nil, "ARTWORK") }
+            R.letters[i] = L
+        end
+        local th = math.pi / 2 - (s + widths[i] / 2) / r
+        s = s + widths[i]
+        local x, y = cx + a * math.cos(th), cy + b * math.sin(th)
+        for _, f in ipairs({ L.ink, L.blue }) do
+            pcall(f.SetFont, f, font, size, "")
+            f:SetText(ch)
+            f:ClearAllPoints()
+            f:SetPoint("CENTER", textBox, "TOPLEFT", x, y)
+            if f.SetRotation then pcall(f.SetRotation, f, th - math.pi / 2) end
+        end
+        L.ink:SetTextColor(hc[1], hc[2], hc[3])
+        if eg then L.ink:SetShadowColor(eg[1], eg[2], eg[3], eg[4]); L.ink:SetShadowOffset(1, -1) end
+        L.blue:SetTextColor(blue[1], blue[2], blue[3])
+        L.blue:SetShadowOffset(0, 0)
+        if not (DWE.runeFX and DWE.runeFX.active) then
+            L.ink:SetAlpha(hidden and 0 or 1)
+            L.blue:SetAlpha(0)
+        end
+        L.ink:Show(); L.blue:Show()
+    end
+    for i = #chars + 1, #R.letters do R.letters[i].ink:Hide(); R.letters[i].blue:Hide() end
+    R.count = #chars
+end
+
 -- "Traduire" sur une stele a runes : les runes s'illuminent (couleur de la stele) et s'effacent,
 -- puis le texte s'ecrit petit a petit, d'abord lumineux, et refroidit dans sa couleur gravee
 -- (environ 1,5 s, un son du jeu). Un clic termine tout de suite ; rien si l'animation des pages
 -- est coupee dans les options.
-DWE.runeFX = { RISE = 0.5, FADE = 0.45, HEAD = 0.95, WRITE = 1.0, SPAN = 1.6, COOLT = 1.1, SIG = 2.6, END = 3.95 }
+DWE.runeFX = { RISE = 0.5, FADE = 0.45, HEAD = 0.95, WRITE = 1.0, SPAN = 1.6, COOLT = 1.1, SIG = 2.6, END = 3.95, SB = 2.0 }
 -- Son de "Traduire" (choisi par Nearyn le 28/11 ; /storytale runesound pour en essayer d'autres).
 DWE.RUNE_SOUND = 254764
 do
     local fx = DWE.runeFX
-    fx.runes = textBox:CreateTexture(nil, "BACKGROUND", nil, -6)
+    -- (stele en deux temps : sous les runes, la pierre avec seulement les runes du centre)
+    fx.center = textBox:CreateTexture(nil, "BACKGROUND", nil, -6)
+    fx.center:SetAllPoints(noteBg)
+    fx.center:Hide()
+    fx.runes = textBox:CreateTexture(nil, "BACKGROUND", nil, -5)
     fx.runes:SetAllPoints(noteBg)
     fx.runes:Hide()
-    fx.tint = textBox:CreateTexture(nil, "BACKGROUND", nil, -5)
+    fx.tint = textBox:CreateTexture(nil, "BACKGROUND", nil, -4)
     fx.tint:SetAllPoints(noteBg)
     fx.tint:Hide()
-    fx.shine = textBox:CreateTexture(nil, "BACKGROUND", nil, -4)
+    fx.shine = textBox:CreateTexture(nil, "BACKGROUND", nil, -3)
     fx.shine:SetAllPoints(noteBg)
     fx.shine:SetBlendMode("ADD")
     fx.shine:Hide()
@@ -4601,10 +4690,12 @@ do
     function fx.Stop()
         fx.driver:SetScript("OnUpdate", nil)
         fx.driver:Hide()
-        fx.runes:Hide(); fx.tint:Hide(); fx.shine:Hide()
+        fx.runes:Hide(); fx.tint:Hide(); fx.shine:Hide(); fx.center:Hide()
         HideLines()
         if fx.active then
             fx.active = nil
+            local R = DWE.ringFX
+            for i = 1, R.count do R.letters[i].ink:SetAlpha(1); R.letters[i].blue:SetAlpha(0) end
             if fx.hdrC then textHeader:SetTextColor(fx.hdrC[1], fx.hdrC[2], fx.hdrC[3]) end
             if fx.sigC then NOTE.noteSig:SetTextColor(fx.sigC[1], fx.sigC[2], fx.sigC[3]); NOTE.noteOrn:SetVertexColor(fx.sigC[1], fx.sigC[2], fx.sigC[3], 1) end
             for _, f in ipairs({ textHeader, NOTE.noteText, NOTE.noteHi, NOTE.noteSig, NOTE.noteOrn }) do f:SetAlpha(1) end
@@ -4615,11 +4706,25 @@ do
         local pl = m and DWE.PLATES[m]
         if not (pl and pl.runes and pl.glow) or DialogueWheelE_BookTurnFX == false then return end
         local c = pl.glowColor or { 0.6, 0.8, 1 }
+        -- En deux temps si l'en-tete est grave sur l'anneau : d'abord les runes de l'anneau
+        -- deviennent l'en-tete, puis celles du centre deviennent le texte.
+        local R = DWE.ringFX
+        fx.two = R.count > 0 and pl.center and pl.ringGlow and true or nil
+        fx.T0 = fx.two and fx.SB or 0
+        fx.glowTex, fx.ringTex = ADDON_PATH .. pl.glow .. ".png", pl.ringGlow and (ADDON_PATH .. pl.ringGlow .. ".png")
         fx.runes:SetTexture(ADDON_PATH .. pl.runes .. ".png")
-        fx.tint:SetTexture(ADDON_PATH .. pl.glow .. ".png")
+        local first = fx.two and fx.ringTex or fx.glowTex
+        fx.tint:SetTexture(first)
         fx.tint:SetVertexColor(c[1], c[2], c[3], 1)
-        fx.shine:SetTexture(ADDON_PATH .. pl.glow .. ".png")
+        fx.shine:SetTexture(first)
         fx.shine:SetVertexColor(c[1], c[2], c[3], 1)
+        fx.stage = 1
+        if fx.two then
+            fx.center:SetTexture(ADDON_PATH .. pl.center .. ".png")
+            fx.center:SetAlpha(1); fx.center:Show()
+            for i = 1, R.count do R.letters[i].ink:SetAlpha(0); R.letters[i].blue:SetAlpha(0) end
+            fx.ringN = R.count
+        end
         -- (couleurs d'arrivee : celles que la mise en page vient de donner)
         local function Col(f)
             local r, g, b = f:GetTextColor()
@@ -4687,13 +4792,42 @@ do
         fx.driver:SetScript("OnUpdate", function(_, elapsed)
             fx.t = fx.t + (elapsed or 0)
             local t = fx.t
+            if fx.two then
+                -- 0. l'anneau : ses runes s'allument, s'effacent, l'en-tete s'ecrit lettre a lettre
+                local ra = Ease(t / fx.RISE)
+                local fa = Ease((t - fx.RISE) / fx.FADE)
+                local R = DWE.ringFX
+                local per = 0.9 / math.max(1, fx.ringN)
+                for i = 1, fx.ringN do
+                    local L = R.letters[i]
+                    local ti = fx.RISE + fx.FADE * 0.7 + (i - 1) * per
+                    local cool = Ease((t - ti - 0.25) / 0.6)
+                    L.blue:SetAlpha(Ease((t - ti) / 0.15) * (1 - cool))
+                    L.ink:SetAlpha(cool)
+                end
+                if t < fx.T0 then
+                    local glow = ra * (1 - fa)
+                    fx.tint:SetAlpha(0.9 * glow)
+                    fx.shine:SetAlpha(0.55 * glow)
+                    fx.runes:SetAlpha(1 - fa)
+                elseif fx.stage == 1 then
+                    -- (puis le centre : sa lueur, et ses runes qui laissent la pierre nue)
+                    fx.stage = 2
+                    fx.runes:SetAlpha(0)
+                    fx.tint:SetTexture(fx.glowTex); fx.shine:SetTexture(fx.glowTex)
+                end
+                t = t - fx.T0
+            end
+            local over = fx.two and fx.center or fx.runes
             -- 1. les runes s'allument, puis s'effacent
             local rise = Ease(t / fx.RISE)
             local fade = Ease((t - fx.RISE) / fx.FADE)
             local glow = rise * (1 - fade)
-            fx.tint:SetAlpha(0.9 * glow)
-            fx.shine:SetAlpha(0.55 * glow)
-            fx.runes:SetAlpha(1 - fade)
+            if t >= 0 then
+                fx.tint:SetAlpha(0.9 * glow)
+                fx.shine:SetAlpha(0.55 * glow)
+                over:SetAlpha(1 - fade)
+            end
             -- 2. le titre apparait, lumineux, puis prend sa couleur
             local h = Ease((t - fx.HEAD) / 0.35)
             textHeader:SetAlpha(h)

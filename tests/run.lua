@@ -3860,9 +3860,10 @@ do
             local fx = DWE.runeFX
             check(fx.active and fx.runes:IsShown() and DWE.textHeader:GetAlpha() == 0, "translate: the runes light up first, the text not yet shown")
             local up = fx.driver:GetScript("OnUpdate")
-            for _ = 1, 90 do if fx.driver:GetScript("OnUpdate") then fx.driver:GetScript("OnUpdate")(fx.driver, 0.05) end end
+            for _ = 1, 140 do if fx.driver:GetScript("OnUpdate") then fx.driver:GetScript("OnUpdate")(fx.driver, 0.05) end end
             check(up ~= nil and not fx.active and not fx.runes:IsShown(), "translate: the runes turn into the text in a few seconds")
             check(DWE.textHeader:GetAlpha() == 1, "translated: the text is visible")
+            check(DWE.RingTitle('The Shrine of Mel\'Thandris "May the light shine."') == "The Shrine of Mel'Thandris", "elven stele: its heading goes on the ring")
         end
         DWE.CloseAllDialogue()
         M.FlushPending()
