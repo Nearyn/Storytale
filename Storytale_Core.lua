@@ -4555,7 +4555,7 @@ function DWE.PlaceRingTitle(title, plate, outer, padL, padT, hidden)
     -- (police du texte de la stele, en capitales espacees : la police gravee des titres,
     -- tres ornee, devenait illisible une fois courbee, vu le 28/11)
     local font = (NOTE.noteText:GetFont()) or "Fonts\\FRIZQT__.TTF"
-    local size = math.max(9, math.floor(outer * 0.04 + 0.5))
+    local size = math.max(10, math.floor(outer * 0.052 + 0.5))
     local m = NOTE.measure
     pcall(m.SetFont, m, font, size, "")
     -- Centre de chaque lettre mesure sur le debut du titre (espaces et approches compris) : un
@@ -4578,9 +4578,9 @@ function DWE.PlaceRingTitle(title, plate, outer, padL, padT, hidden)
         return c, x
     end
     local centers, total = Lay(TRACK)
-    -- (pas plus d'un tiers de l'anneau : le titre reste en haut, lisible d'un coup d'oeil)
+    -- (pas plus de 150 degres de l'anneau : le titre reste en haut, lisible d'un coup d'oeil)
     local rMid = outer * (g.a + g.b) / 2
-    local maxLen = rMid * math.rad(120)
+    local maxLen = rMid * math.rad(150)
     if total > maxLen then
         local k = maxLen / total
         size = math.max(8, math.floor(size * k + 0.5))
@@ -4630,7 +4630,7 @@ end
 -- puis le texte s'ecrit petit a petit, d'abord lumineux, et refroidit dans sa couleur gravee
 -- (environ 1,5 s, un son du jeu). Un clic termine tout de suite ; rien si l'animation des pages
 -- est coupee dans les options.
-DWE.runeFX = { RISE = 0.5, FADE = 0.45, HEAD = 0.95, WRITE = 1.0, SPAN = 1.6, COOLT = 1.1, SIG = 2.6, END = 3.95, SB = 2.0 }
+DWE.runeFX = { RISE = 0.5, FADE = 0.45, HEAD = 0.95, WRITE = 1.0, SPAN = 1.6, COOLT = 1.1, SIG = 2.6, END = 4.3, SB = 2.0, HAND = 0.35 }
 -- Son de "Traduire" (choisi par Nearyn le 28/11 ; /storytale runesound pour en essayer d'autres).
 DWE.RUNE_SOUND = 254764
 do
@@ -4662,9 +4662,7 @@ do
         local f = parent:CreateFontString(nil, layer or "OVERLAY")
         f:SetFontObject(questFontObj)
         f:SetJustifyH("CENTER")
-        -- (meme largeur et meme point d'ancrage que le vrai texte : le jeu centre chaque ligne
-        -- au meme pixel, rien ne glisse quand il les remplace)
-        if f.SetNonSpaceWrap then f:SetNonSpaceWrap(false) end
+        f:SetWordWrap(false)
         return f
     end
     -- Une ligne : son cadre principal + ses bandes (copies bleues), et sa copie gravee.
@@ -4701,7 +4699,7 @@ do
             local line = ""
             for word in para:gmatch("%S+") do
                 local cand = line == "" and word or (line .. " " .. word)
-                if line ~= "" and W(cand) > width then
+                if line ~= "" and W(cand) > width + 1 then
                     out[#out + 1] = line
                     line = word
                 else
@@ -4797,7 +4795,7 @@ do
             for b = 0, fx.BANDS do
                 local cl = L.clips[b]
                 if font then pcall(cl.fs.SetFont, cl.fs, font, size, flags or "") end
-                cl.fs:SetWidth(width)
+                cl.fs:SetWidth(width + 40)
                 cl.fs:SetText(text)
                 cl.fs:SetTextColor(ink[1], ink[2], ink[3], 1)
                 cl.fs:SetShadowOffset(0, 0)
@@ -4805,13 +4803,13 @@ do
                 cl:SetAlpha(b == 0 and 1 or (1 - b / (fx.BANDS + 1)))
             end
             if font then pcall(L.ink.SetFont, L.ink, font, size, flags or "") end
-            L.ink:SetWidth(width)
+            L.ink:SetWidth(width + 40)
             L.ink:SetText(text)
             if tc[1] then L.ink:SetTextColor(tc[1], tc[2], tc[3]) end
             if okS and sr then L.ink:SetShadowColor(sr, sg, sb, sa) end
             if okO and ox then L.ink:SetShadowOffset(ox, oy) end
             L.ink:ClearAllPoints()
-            L.ink:SetPoint("TOPLEFT", NOTE.noteChild, "TOPLEFT", 0, y)
+            L.ink:SetPoint("TOPLEFT", NOTE.noteChild, "TOPLEFT", -20, y)
             L.ink:SetAlpha(0)
             L.ink:Show()
             fx.plan[i] = { x0 = x0, y = y, w = lw[i], t0 = start / fx.speed, t1 = (start + lw[i]) / fx.speed }
@@ -4882,7 +4880,7 @@ do
                         cl:SetPoint("TOPLEFT", NOTE.noteChild, "TOPLEFT", P.x0, P.y + 2)
                         cl:SetWidth(wv)
                         cl.fs:ClearAllPoints()
-                        cl.fs:SetPoint("TOPLEFT", cl, "TOPLEFT", -P.x0, -2)
+                        cl.fs:SetPoint("TOPLEFT", cl, "TOPLEFT", -P.x0 - 20, -2)
                         cl:Show()
                     else
                         cl:Hide()
@@ -4906,6 +4904,12 @@ do
                 local r, g, b = Mix(fx.color, fx.sigC, Ease((t - fx.SIG - 0.1) / 0.3))
                 NOTE.noteSig:SetTextColor(r, g, b)
                 NOTE.noteOrn:SetVertexColor(r, g, b, 1)
+            end
+            -- 5. la fin : les copies laissent la place au vrai texte en fondu (pas de saut)
+            local hand = Ease((t - fx.END + fx.HAND) / fx.HAND)
+            if hand > 0 then
+                NOTE.noteText:SetAlpha(hand)
+                for i = 1, fx.nlines or 0 do fx.lines[i].ink:SetAlpha(1 - hand) end
             end
             if t >= fx.END or not textBox:IsShown() then fx.Stop() end
         end)
