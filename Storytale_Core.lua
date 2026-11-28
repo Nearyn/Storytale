@@ -3609,7 +3609,7 @@ DWE.PLATES = {
     -- Tablette elfique carree, un cercle grave au centre : le texte s'ecrit dans le cercle
     -- (cadre carre qui grandit avec le texte, comme le disque de Dalaran).
     -- `runes` : la meme stele avec ses runes, montree d'abord ("Traduire" passe au texte).
-    Elven = { tex = "PlateElven", runes = "PlateElvenRunes", glow = "PlateElvenGlow", glowColor = { 0.43, 0.69, 1 }, inkColor = { 0.20, 0.45, 0.92 }, round = true, disc = { w = 0.36, h = 0.32, cx = 0.525, cy = 0.52 }, plainFont = true, fontAdd = 5, slice = { 0, 0, 0, 0 },
+    Elven = { tex = "PlateElven", runes = "PlateElvenRunes", glow = "PlateElvenGlow", glowColor = { 0.43, 0.69, 1 }, inkColor = { 0.20, 0.45, 0.92 }, sound = 254764, round = true, disc = { w = 0.36, h = 0.32, cx = 0.525, cy = 0.52 }, plainFont = true, fontAdd = 5, slice = { 0, 0, 0, 0 },
         body = { 0.13, 0.16, 0.21 }, hdr = { 0.08, 0.10, 0.15 }, rule = { 0.20, 0.24, 0.30, 0.45 }, engrave = { 1, 1, 1, 0.45 } },
     -- Steles trolles (pas une matiere du jeu : reconnues par les donnees de Spoken Readables).
     Troll = { tex = "PlateTroll", rep = true, slice = { 124, 124, 124, 124 }, inner = { 92, 96, 92, 96 }, body = { 0.20, 0.11, 0.03 }, hdr = { 0.13, 0.07, 0.02 }, rule = { 0.36, 0.20, 0.06, 0.45 }, engrave = { 1, 0.92, 0.72, 0.5 } },
@@ -4511,6 +4511,8 @@ end
 -- (environ 1,5 s, un son du jeu). Un clic termine tout de suite ; rien si l'animation des pages
 -- est coupee dans les options.
 DWE.runeFX = { RISE = 0.35, FADE = 0.3, HEAD = 0.38, WRITE = 0.45, SPAN = 0.8, LAG = 0.22, SIG = 1.1, END = 1.45 }
+-- Son de "Traduire" (choisi par Nearyn le 28/11 ; /storytale runesound pour en essayer d'autres).
+DWE.RUNE_SOUND = 254764
 do
     local fx = DWE.runeFX
     fx.runes = textBox:CreateTexture(nil, "BACKGROUND", nil, -6)
@@ -4585,7 +4587,8 @@ do
         fx.glowText:SetAlpha(1); fx.glowText:Show()
         NOTE.noteText:SetAlpha(1)
         for _, f in ipairs({ textHeader, NOTE.noteHi, NOTE.noteSig, NOTE.noteOrn }) do f:SetAlpha(0) end
-        local snd = DWE.RUNE_SOUND
+        -- (son de la stele ; /storytale runesound en essaie un autre jusqu'au /reload)
+        local snd = DWE.RUNE_SOUND or pl.sound
         if snd and PlaySound then pcall(PlaySound, snd) end
         fx.driver:Show()
         fx.driver:SetScript("OnUpdate", function(_, elapsed)
