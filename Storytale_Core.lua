@@ -3824,6 +3824,8 @@ function DWE.RawPlate()
     -- Ecrit relu depuis la bibliotheque : sa matiere gardee a la lecture (le jeu n'en dit rien).
     local lb = DWE.libraryBook
     if lb then
+        -- (/storytale plate : aussi pour un ecrit relu depuis la bibliotheque ou le carnet)
+        if DWE.testPlate and lb.material and DWE.PLATES[lb.material] then return DWE.testPlate end
         local m = lb.material
         local pick = DialogueWheelE_PlateLook
         if m and DWE.PLATES[m] and pick and DWE.PLATES[pick] then m = pick end
