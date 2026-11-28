@@ -4519,7 +4519,7 @@ end
 -- puis le texte s'ecrit petit a petit, d'abord lumineux, et refroidit dans sa couleur gravee
 -- (environ 1,5 s, un son du jeu). Un clic termine tout de suite ; rien si l'animation des pages
 -- est coupee dans les options.
-DWE.runeFX = { RISE = 0.5, FADE = 0.45, HEAD = 0.95, WRITE = 1.0, SPAN = 1.25, LAG = 0.3, SIG = 2.3, END = 2.95 }
+DWE.runeFX = { RISE = 0.5, FADE = 0.45, HEAD = 0.95, WRITE = 1.0, SPAN = 1.6, COOLT = 0.7, SIG = 2.6, END = 3.5 }
 -- Son de "Traduire" (choisi par Nearyn le 28/11 ; /storytale runesound pour en essayer d'autres).
 DWE.RUNE_SOUND = 254764
 do
@@ -4534,31 +4534,78 @@ do
     fx.shine:SetAllPoints(noteBg)
     fx.shine:SetBlendMode("ADD")
     fx.shine:Hide()
-    -- Copie lumineuse du texte, sous le vrai : les lettres ecrites brillent tant que le vrai
-    -- texte (qui les recouvre exactement) ne les a pas rattrapees.
-    fx.glowText = NOTE.noteChild:CreateFontString(nil, "ARTWORK")
-    fx.glowText:SetFontObject(questFontObj)
-    fx.glowText:SetSpacing(5)
-    fx.glowText:SetPoint("TOPLEFT", NOTE.noteChild, "TOPLEFT", 0, 0)
-    fx.glowText:SetShadowOffset(0, 0)
-    fx.glowText:Hide()
+    -- Ecriture comme dans les bulles de Storytale : chaque ligne est devoilee par un cadre qui
+    -- s'elargit (bord adouci par quelques bandes de plus en plus transparentes), d'abord en bleu ;
+    -- la meme ligne dans sa couleur gravee apparait ensuite par-dessus en fondu.
+    fx.lines = {}
+    fx.BANDS, fx.BAND_W = 5, 6
     fx.driver = CreateFrame("Frame", nil, textBox)
     fx.driver:Hide()
     local function Ease(x) x = math.max(0, math.min(1, x)) return x * x * (3 - 2 * x) end
     local function Len(t) return (strlenutf8 and strlenutf8(t)) or #t end
-    local function Grad(f, n, w)
-        if f.SetAlphaGradient then pcall(f.SetAlphaGradient, f, math.max(0, n), w or 6) end
+    local function NewFS(parent, layer)
+        local f = parent:CreateFontString(nil, layer or "OVERLAY")
+        f:SetFontObject(questFontObj)
+        f:SetJustifyH("CENTER")
+        f:SetWordWrap(false)
+        return f
     end
-    -- (le bleu laisse la place a la couleur gravee sur une trentaine de lettres : un fondu doux)
-    local COOL = 30
+    -- Une ligne : son cadre principal + ses bandes (copies bleues), et sa copie gravee.
+    local function Line(i)
+        local L = fx.lines[i]
+        if L then return L end
+        L = { clips = {} }
+        for b = 0, fx.BANDS do
+            local c = CreateFrame("Frame", nil, NOTE.noteChild)
+            c:SetClipsChildren(true)
+            c.fs = NewFS(c, "ARTWORK")
+            c:Hide()
+            L.clips[b] = c
+        end
+        L.ink = NewFS(NOTE.noteChild, "OVERLAY")
+        L.ink:Hide()
+        fx.lines[i] = L
+        return L
+    end
+    local function HideLines()
+        for _, L in ipairs(fx.lines) do
+            for b = 0, fx.BANDS do L.clips[b]:Hide() end
+            L.ink:Hide()
+        end
+    end
+    -- Le texte coupe en lignes comme le jeu le fait (meme police, meme largeur).
+    local function Wrap(body, width)
+        local m = NOTE.measure
+        local font, size, flags = NOTE.noteText:GetFont()
+        if font then pcall(m.SetFont, m, font, size, flags or "") end
+        local function W(t) m:SetWidth(0); m:SetText(t); local ok, w = pcall(m.GetStringWidth, m); return ok and w or 0 end
+        local out = {}
+        for para in (body .. "\n"):gmatch("(.-)\n") do
+            local line = ""
+            for word in para:gmatch("%S+") do
+                local cand = line == "" and word or (line .. " " .. word)
+                if line ~= "" and W(cand) > width + 1 then
+                    out[#out + 1] = line
+                    line = word
+                else
+                    line = cand
+                end
+            end
+            out[#out + 1] = line
+        end
+        local lw = {}
+        for i, l in ipairs(out) do lw[i] = W(l) end
+        m:SetText("")
+        return out, lw
+    end
     local function Mix(a, b, k) return a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k end
     function fx.Stop()
         fx.driver:SetScript("OnUpdate", nil)
         fx.driver:Hide()
-        fx.runes:Hide(); fx.tint:Hide(); fx.shine:Hide(); fx.glowText:Hide()
+        fx.runes:Hide(); fx.tint:Hide(); fx.shine:Hide()
+        HideLines()
         if fx.active then
             fx.active = nil
-            Grad(NOTE.noteText, 100000)
             if fx.hdrC then textHeader:SetTextColor(fx.hdrC[1], fx.hdrC[2], fx.hdrC[3]) end
             if fx.sigC then NOTE.noteSig:SetTextColor(fx.sigC[1], fx.sigC[2], fx.sigC[3]); NOTE.noteOrn:SetVertexColor(fx.sigC[1], fx.sigC[2], fx.sigC[3], 1) end
             for _, f in ipairs({ textHeader, NOTE.noteText, NOTE.noteHi, NOTE.noteSig, NOTE.noteOrn }) do f:SetAlpha(1) end
@@ -4581,22 +4628,57 @@ do
         end
         fx.hdrC = Col(textHeader)
         fx.sigC = NOTE.noteSig:IsShown() and Col(NOTE.noteSig) or nil
-        local body = NOTE.noteText:GetText() or ""
-        fx.len = Len(body)
-        local font, size, flags = NOTE.noteText:GetFont()
-        if font then pcall(fx.glowText.SetFont, fx.glowText, font, size, flags or "") end
-        fx.glowText:SetWidth(NOTE.noteText:GetWidth() or 300)
-        fx.glowText:SetJustifyH(NOTE.noteText:GetJustifyH() or "CENTER")
-        -- (texte qui s'ecrit : un bleu plus soutenu que la lueur des runes, lisible sur la pierre)
         local ink = pl.inkColor or c
-        fx.glowText:SetTextColor(ink[1], ink[2], ink[3])
-        fx.glowText:SetText(body)
         fx.t, fx.active, fx.color = 0, true, ink
         fx.runes:SetAlpha(1); fx.tint:SetAlpha(0); fx.shine:SetAlpha(0)
         fx.runes:Show(); fx.tint:Show(); fx.shine:Show()
-        Grad(fx.glowText, 0); Grad(NOTE.noteText, 0, COOL)
-        -- (rien du texte tant que les runes sont la : meme pas ses premieres lettres)
-        fx.glowText:SetAlpha(0); fx.glowText:Show()
+        -- Lignes a ecrire, et ou commence chacune dans le temps (vitesse constante en pixels).
+        HideLines()
+        local body = NOTE.noteText:GetText() or ""
+        local width = NOTE.noteText:GetWidth() or 300
+        local font, size, flags = NOTE.noteText:GetFont()
+        local lines, lw = Wrap(body, width)
+        local m = NOTE.measure
+        if font then pcall(m.SetFont, m, font, size, flags or "") end
+        m:SetWidth(0); m:SetText("A"); local h1 = TextHeight(m, 14)
+        m:SetText("A\nA"); local h2 = TextHeight(m, 30); m:SetText("")
+        local lh = (h2 - h1 > 4) and (h2 - h1) or (h1 + 5)
+        local total = 0
+        for i = 1, #lines do total = total + lw[i] + 40 end
+        fx.speed = math.max(1, total / fx.SPAN)
+        fx.plan = {}
+        local tc = { NOTE.noteText:GetTextColor() }
+        local okS, sr, sg, sb, sa = pcall(NOTE.noteText.GetShadowColor, NOTE.noteText)
+        local okO, ox, oy = pcall(NOTE.noteText.GetShadowOffset, NOTE.noteText)
+        local start = 0
+        for i, text in ipairs(lines) do
+            local L = Line(i)
+            local x0 = (width - lw[i]) / 2
+            local y = -(i - 1) * lh
+            for b = 0, fx.BANDS do
+                local cl = L.clips[b]
+                if font then pcall(cl.fs.SetFont, cl.fs, font, size, flags or "") end
+                cl.fs:SetWidth(width)
+                cl.fs:SetText(text)
+                cl.fs:SetTextColor(ink[1], ink[2], ink[3], 1)
+                cl.fs:SetShadowOffset(0, 0)
+                cl:SetHeight(lh + 4)
+                cl:SetAlpha(b == 0 and 1 or (1 - b / (fx.BANDS + 1)))
+            end
+            if font then pcall(L.ink.SetFont, L.ink, font, size, flags or "") end
+            L.ink:SetWidth(width)
+            L.ink:SetText(text)
+            if tc[1] then L.ink:SetTextColor(tc[1], tc[2], tc[3]) end
+            if okS and sr then L.ink:SetShadowColor(sr, sg, sb, sa) end
+            if okO and ox then L.ink:SetShadowOffset(ox, oy) end
+            L.ink:ClearAllPoints()
+            L.ink:SetPoint("TOPLEFT", NOTE.noteChild, "TOPLEFT", 0, y)
+            L.ink:SetAlpha(0)
+            L.ink:Show()
+            fx.plan[i] = { x0 = x0, y = y, w = lw[i], t0 = start / fx.speed, t1 = (start + lw[i]) / fx.speed }
+            start = start + lw[i] + 40
+        end
+        fx.nlines = #lines
         NOTE.noteText:SetAlpha(0)
         for _, f in ipairs({ textHeader, NOTE.noteHi, NOTE.noteSig, NOTE.noteOrn }) do f:SetAlpha(0) end
         -- (son de la stele ; /storytale runesound en essaie un autre jusqu'au /reload)
@@ -4617,17 +4699,30 @@ do
             local h = Ease((t - fx.HEAD) / 0.35)
             textHeader:SetAlpha(h)
             if fx.hdrC then textHeader:SetTextColor(Mix(fx.color, fx.hdrC, Ease((t - fx.HEAD - 0.2) / 0.45))) end
-            -- 3. le texte s'ecrit : la copie lumineuse devant, le vrai texte la rattrape
-            local writing = t >= fx.WRITE
-            fx.glowText:SetAlpha(writing and 1 or 0)
-            NOTE.noteText:SetAlpha(writing and 1 or 0)
-            local lead = (fx.len + 6) * Ease((t - fx.WRITE) / fx.SPAN)
-            local done = (fx.len + COOL) * Ease((t - fx.WRITE - fx.LAG) / (fx.SPAN + 0.35))
-            Grad(fx.glowText, lead)
-            -- (la couleur gravee ne depasse jamais la tete bleue)
-            done = math.min(done, lead)
-            if done < COOL then Grad(NOTE.noteText, 0, math.max(1, done)) else Grad(NOTE.noteText, done - COOL, COOL) end
-            NOTE.noteHi:SetAlpha(Ease((t - fx.WRITE - fx.LAG - fx.SPAN * 0.8) / 0.2))
+            -- 3. le texte s'ecrit ligne apres ligne, en bleu, puis chaque ligne prend sa couleur
+            -- gravee en fondu
+            local tw = t - fx.WRITE
+            for i = 1, fx.nlines or 0 do
+                local P, L = fx.plan[i], fx.lines[i]
+                local k = (tw - P.t0) / math.max(0.01, P.t1 - P.t0)
+                local rev = math.max(0, math.min(1, k)) * (P.w + fx.BANDS * fx.BAND_W)
+                for b = 0, fx.BANDS do
+                    local cl = L.clips[b]
+                    local wv = rev - b * fx.BAND_W
+                    if tw > P.t0 and wv > 0 then
+                        cl:ClearAllPoints()
+                        cl:SetPoint("TOPLEFT", NOTE.noteChild, "TOPLEFT", P.x0, P.y + 2)
+                        cl:SetWidth(wv)
+                        cl.fs:ClearAllPoints()
+                        cl.fs:SetPoint("TOPLEFT", cl, "TOPLEFT", -P.x0, -2)
+                        cl:Show()
+                    else
+                        cl:Hide()
+                    end
+                end
+                L.ink:SetAlpha(Ease((tw - P.t1 - 0.15) / fx.COOLT))
+            end
+            NOTE.noteHi:SetAlpha(Ease((t - fx.WRITE - fx.SPAN - 0.15) / fx.COOLT))
             -- 4. la signature et son losange, en dernier
             local s = Ease((t - fx.SIG) / 0.3)
             NOTE.noteSig:SetAlpha(s)
