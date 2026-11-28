@@ -4635,30 +4635,25 @@ function DWE.PlaceRingTitle(title, plate, outer, padL, padT, hidden)
             f:ClearAllPoints()
             f:SetPoint("CENTER", textBox, "TOPLEFT", math.floor(x + 0.5), math.floor(y + 0.5))
             if f.SetRotation then pcall(f.SetRotation, f, rot) end
-            -- (pas d'ombre du jeu : tournee, elle laissait des points clairs dans les lettres)
             f:SetShadowOffset(0, 0)
             f:SetShadowColor(0, 0, 0, 0)
         end
-        -- Gravure : une copie claire de la lettre, decalee d'un pixel vers le bas de la pierre,
-        -- sous la lettre (le rebord eclaire du creux), comme l'ombre des plaques mais propre.
-        -- (meme gravure que le texte du centre : sa couleur, son rebord clair, son decalage)
+        -- (exactement la gravure du texte du centre : sa couleur, son ombre, son decalage)
         local okS, sr, sg, sb, sa = pcall(NOTE.noteText.GetShadowColor, NOTE.noteText)
         local okO, ox, oy = pcall(NOTE.noteText.GetShadowOffset, NOTE.noteText)
-        ox, oy = (okO and ox) or 1, (okO and oy) or -1
-        L.lit:ClearAllPoints()
-        L.lit:SetPoint("CENTER", textBox, "TOPLEFT", math.floor(x + 0.5) + ox, math.floor(y + 0.5) + oy)
-        L.lit:SetTextColor((okS and sr) or 1, (okS and sg) or 1, (okS and sb) or 1)
-        -- (rebord clair plus discret que sur le texte droit : tourne, il ressortait en dents de scie)
-        L.litA = ((okS and sa) or 0.6) * 0.55
+        if okS and sr then L.ink:SetShadowColor(sr, sg, sb, sa) end
+        if okO and ox then L.ink:SetShadowOffset(ox, oy) end
+        L.litA = 0
         -- (meme encre que le texte du centre)
         local tr, tg, tb = NOTE.noteText:GetTextColor()
         if type(tr) == "number" then L.ink:SetTextColor(tr, tg, tb) else L.ink:SetTextColor(hc[1], hc[2], hc[3]) end
         L.ink2:SetTextColor(L.ink:GetTextColor())
+        L.ink2:SetAlpha(0); L.lit:SetAlpha(0)
         L.blue:SetTextColor(blue[1], blue[2], blue[3])
         if not (DWE.runeFX and DWE.runeFX.active) then
             L.ink:SetAlpha(hidden and 0 or 1)
-            L.ink2:SetAlpha(hidden and 0 or 1)
-            L.lit:SetAlpha(hidden and 0 or L.litA)
+            L.ink2:SetAlpha(0)
+            L.lit:SetAlpha(0)
             L.blue:SetAlpha(0)
         end
         L.ink:Show(); L.ink2:Show(); L.blue:Show(); L.lit:Show()
@@ -4784,7 +4779,7 @@ do
         if wasActive then
             fx.active = nil
             local R = DWE.ringFX
-            for i = 1, R.count do local L = R.letters[i]; L.ink:SetAlpha(1); L.ink2:SetAlpha(1); L.lit:SetAlpha(L.litA or 0.5); L.blue:SetAlpha(0) end
+            for i = 1, R.count do local L = R.letters[i]; L.ink:SetAlpha(1); L.blue:SetAlpha(0) end
             if fx.hdrC then textHeader:SetTextColor(fx.hdrC[1], fx.hdrC[2], fx.hdrC[3]) end
             if fx.sigC then NOTE.noteSig:SetTextColor(fx.sigC[1], fx.sigC[2], fx.sigC[3]); NOTE.noteOrn:SetVertexColor(fx.sigC[1], fx.sigC[2], fx.sigC[3], 1) end
             for _, f in ipairs({ textHeader, NOTE.noteText, NOTE.noteHi, NOTE.noteSig, NOTE.noteOrn }) do f:SetAlpha(1) end
@@ -4901,8 +4896,7 @@ do
                     local cool = Ease((t - ti - 0.25) / 0.6)
                     L.blue:SetAlpha(Ease((t - ti) / 0.15) * (1 - cool))
                     L.ink:SetAlpha(cool)
-                    L.ink2:SetAlpha(cool)
-                    L.lit:SetAlpha(cool * (L.litA or 0.5))
+
                 end
                 if t < fx.T0 then
                     local glow = ra * (1 - fa)
