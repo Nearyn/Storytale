@@ -1986,6 +1986,16 @@ do
     check(DWE.CustomPresetApply(1) and DialogueWheelE_CustomColors.bg[3] == 1 and DWE.THEME_STYLES.custom.bg[3] == 1, "presets: applying restores the colors")
     check(DWE.CustomPresetDelete(1) and #DWE.CustomPresets() == 1 and DWE.CustomPresets()[1].name == "Autre", "presets: delete")
     check(not DWE.CustomPresetApply(5), "presets: missing preset ignored")
+    do
+        local f0, s0, c0, o0 = DialogueWheelE_Font, DialogueWheelE_FontSize, DialogueWheelE_ChoiceSize, DialogueWheelE_Opacity
+        DialogueWheelE_Font, DialogueWheelE_FontSize, DialogueWheelE_ChoiceSize, DialogueWheelE_Opacity = "lora", 17, 15, 0.6
+        local n = DWE.CustomPresetSave("With settings")
+        DialogueWheelE_Font, DialogueWheelE_FontSize, DialogueWheelE_ChoiceSize, DialogueWheelE_Opacity = f0, s0, c0, o0
+        DWE.CustomPresetApply(n)
+        check(DialogueWheelE_Font == "lora" and DialogueWheelE_FontSize == 17 and DialogueWheelE_ChoiceSize == 15 and DialogueWheelE_Opacity == 0.6, "presets: font, sizes and opacity saved with the theme")
+        DWE.CustomPresetDelete(n)
+        DialogueWheelE_Font, DialogueWheelE_FontSize, DialogueWheelE_ChoiceSize, DialogueWheelE_Opacity = f0, s0, c0, o0
+    end
     DialogueWheelE_CustomPresets = saveP
     -- Opacite : les choix de la roue la suivent aussi (theme Personnalise et autres).
     local saveFrames = DialogueWheelE_ThemeFrames

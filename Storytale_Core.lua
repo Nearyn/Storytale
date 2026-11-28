@@ -942,8 +942,11 @@ do
         for _, k in ipairs(PRESET_KEYS) do
             if k == "word" then pr[k] = DWE.CustomWordColor() else pr[k] = DWE.CustomColor(k) end
         end
-        -- (la police choisie fait partie du theme)
+        -- (police, tailles et opacite font partie du theme)
         if type(DialogueWheelE_Font) == "string" then pr.font = DialogueWheelE_Font end
+        pr.fontSize = tonumber(DialogueWheelE_FontSize)
+        pr.choiceSize = tonumber(DialogueWheelE_ChoiceSize)
+        pr.opacity = tonumber(DialogueWheelE_Opacity)
         for i, old in ipairs(list) do
             if old.name:lower() == name:lower() then list[i] = pr return i end
         end
@@ -960,11 +963,14 @@ do
             if Valid(v) then c[k] = { v[1], v[2], v[3] } end
         end
         DialogueWheelE_CustomColors = c
-        if type(pr.font) == "string" then
-            DialogueWheelE_Font = pr.font
+        if type(pr.font) == "string" then DialogueWheelE_Font = pr.font end
+        if tonumber(pr.fontSize) then DialogueWheelE_FontSize = tonumber(pr.fontSize) end
+        if tonumber(pr.choiceSize) then DialogueWheelE_ChoiceSize = tonumber(pr.choiceSize) end
+        if tonumber(pr.opacity) then DialogueWheelE_Opacity = tonumber(pr.opacity) end
+        if pr.font or pr.fontSize then
             if DWE.ApplyFont then DWE.ApplyFont() end
-            for _, r in ipairs(DWE.optionRefreshers or {}) do pcall(r) end
         end
+        if pr.opacity and DWE.ApplyBubbleOpacity then DWE.ApplyBubbleOpacity() end
         DWE.CustomRefresh()
         return true
     end
