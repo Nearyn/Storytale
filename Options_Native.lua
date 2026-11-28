@@ -162,33 +162,55 @@ local function MakeWindow()
                 self.glow:SetAlpha(a)
             end)
         end
-        -- Survol : une petite icone "parler" des PNJ apparait pres de sa tete (le chat montre
-        -- aussi ce que fait Storytale). Le curseur du jeu, lui, ne peut pas etre reduit (le jeu
-        -- refuse un curseur d'addon : carre noir, vu le 28/11) : la fleche reste normale.
-        cat.speak = cat:CreateTexture(nil, "OVERLAY")
-        cat.speak:SetTexture("Interface\\Cursor\\Speak")
-        cat.speak:SetSize(20, 20)
-        cat.speak:SetPoint("BOTTOMLEFT", cat, "TOP", 6, -16)
-        cat.speak:SetAlpha(0)
-        cat.speakFader = CreateFrame("Frame", nil, cat)
-        local function Speak(target)
-            local fd = cat.speakFader
-            fd.target = target
-            fd:SetScript("OnUpdate", function(self, elapsed)
-                local a = cat.speak:GetAlpha() + (self.target - cat.speak:GetAlpha()) * math.min(1, elapsed * 10)
-                if math.abs(a - self.target) < 0.01 then a = self.target; self:SetScript("OnUpdate", nil) end
-                cat.speak:SetAlpha(a)
-            end)
+        -- Survol : une petite bulle "parler" des PNJ accrochee a la fleche, qui la suit (le chat
+        -- montre aussi ce que fait Storytale). Le vrai curseur, lui, ne peut pas etre change ni
+        -- reduit : le jeu refuse un curseur d'addon (carre noir, vu le 28/11).
+        local badge = CreateFrame("Frame", nil, UIParent)
+        badge:SetFrameStrata("TOOLTIP")
+        badge:SetFrameLevel(9999)
+        badge:SetSize(1, 1)
+        badge:EnableMouse(false)
+        badge.tex = badge:CreateTexture(nil, "OVERLAY")
+        badge.tex:SetTexture("Interface\\Cursor\\Speak")
+        badge:SetAlpha(0)
+        badge:Hide()
+        cat.badge = badge
+        local function Follow(self, elapsed)
+            local okC, x, y = pcall(GetCursorPosition)
+            local s = UIParent:GetEffectiveScale()
+            if okC and x and s and s > 0 then
+                self.tex:ClearAllPoints()
+                -- (en bas a droite de la pointe de la fleche)
+                self.tex:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / s + 10, y / s - 14)
+            end
+            if elapsed and self.target then
+                local a = self:GetAlpha() + (self.target - self:GetAlpha()) * math.min(1, elapsed * 12)
+                if math.abs(a - self.target) < 0.01 then a = self.target end
+                self:SetAlpha(a)
+                if a == 0 and self.target == 0 then self:SetScript("OnUpdate", nil); self:Hide() end
+            end
+        end
+        local function Badge(on)
+            if on then
+                local px = 18 * (cat:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+                badge.tex:SetSize(px, px)
+                badge.target = 1
+                Follow(badge)
+                badge:Show()
+                badge:SetScript("OnUpdate", Follow)
+            elseif badge:IsShown() then
+                badge.target = 0
+            end
         end
         cat:SetScript("OnEnter", function()
             Glow(1)
-            Speak(1)
+            Badge(true)
         end)
         cat:SetScript("OnLeave", function()
             Glow(0)
-            Speak(0)
+            Badge(false)
         end)
-        cat:HookScript("OnHide", function() cat.speakFader:SetScript("OnUpdate", nil); cat.speak:SetAlpha(0) end)
+        cat:HookScript("OnHide", function() badge:SetScript("OnUpdate", nil); badge:SetAlpha(0); badge:Hide() end)
         -- Il parle : une phrase au hasard (jamais deux fois la meme de suite).
         function cat.Say(key)
             key = key or "CAT_LINES"
