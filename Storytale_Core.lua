@@ -3609,7 +3609,7 @@ DWE.PLATES = {
     -- Tablette elfique carree, un cercle grave au centre : le texte s'ecrit dans le cercle
     -- (cadre carre qui grandit avec le texte, comme le disque de Dalaran).
     -- `runes` : la meme stele avec ses runes, montree d'abord ("Traduire" passe au texte).
-    Elven = { tex = "PlateElven", runes = "PlateElvenRunes", glow = "PlateElvenGlow", glowColor = { 0.43, 0.69, 1 }, inkColor = { 0.20, 0.45, 0.92 }, sound = 254764, round = true, disc = { w = 0.36, h = 0.32, cx = 0.525, cy = 0.52 }, plainFont = true, fontAdd = 5, slice = { 0, 0, 0, 0 },
+    Elven = { tex = "PlateElven", runes = "PlateElvenRunes", glow = "PlateElvenGlow", glowColor = { 0.43, 0.69, 1 }, inkColor = { 0.20, 0.45, 0.92 }, sound = 254764, noTitle = true, round = true, disc = { w = 0.36, h = 0.32, cx = 0.525, cy = 0.52 }, plainFont = true, fontAdd = 9, slice = { 0, 0, 0, 0 },
         body = { 0.13, 0.16, 0.21 }, hdr = { 0.08, 0.10, 0.15 }, rule = { 0.20, 0.24, 0.30, 0.45 }, engrave = { 1, 1, 1, 0.45 } },
     -- Steles trolles (pas une matiere du jeu : reconnues par les donnees de Spoken Readables).
     Troll = { tex = "PlateTroll", rep = true, slice = { 124, 124, 124, 124 }, inner = { 92, 96, 92, 96 }, body = { 0.20, 0.11, 0.03 }, hdr = { 0.13, 0.07, 0.02 }, rule = { 0.36, 0.20, 0.06, 0.45 }, engrave = { 1, 0.92, 0.72, 0.5 } },
@@ -4326,6 +4326,11 @@ local function LayoutNote()
     local title = DWE.rawHeader or textHeader:GetText() or ""
     local plain, page = DWE.SplitPageTitle(title)
     if plain then textHeader:SetText(plain) end
+    -- Stele sans titre grave (tablette elfique : son titre, generique, reste dans la bibliotheque) :
+    -- le texte occupe tout le cercle.
+    local noTitle = plate and plate.noTitle
+    if noTitle then textHeader:SetText("") end
+    local hdrH = noTitle and 0 or (TextHeight(textHeader, 22) + 24)
     noteRule:ClearAllPoints()
     noteRule:SetHeight(1)
     noteRule:SetPoint("TOPLEFT", textHeader, "BOTTOMLEFT", 0, -10)
@@ -4418,7 +4423,7 @@ local function LayoutNote()
             NOTE.noteHi:SetWidth(w)
             sigFs:SetWidth(w)
             textBox:SetWidth(w)
-            local hh = TextHeight(textHeader, 22) + 24 + TextHeight(NOTE.noteText, 20) + SigHeight()
+            local hh = hdrH + TextHeight(NOTE.noteText, 20) + SigHeight()
             if hh <= w * 0.9 then break end
         end
     else
@@ -4455,11 +4460,15 @@ local function LayoutNote()
     NOTE.noteChild:SetHeight(th)
     local view = round and th or math.min(th, NOTE_MAX_H)
     noteScroll:ClearAllPoints()
-    noteScroll:SetPoint("TOPLEFT", noteRule, "BOTTOMLEFT", 0, -14)
+    if noTitle then
+        noteScroll:SetPoint("TOPLEFT", textBox, "TOPLEFT", 0, -2)
+    else
+        noteScroll:SetPoint("TOPLEFT", noteRule, "BOTTOMLEFT", 0, -14)
+    end
     noteScroll:SetSize(noteW, math.max(20, view))
     noteScroll:Show()
     NOTE.PlaceThumb()
-    local h = TextHeight(textHeader, 22) + 24 + view + glyphSpace
+    local h = hdrH + view + glyphSpace
     -- (une plaque garde la hauteur de son texte ; la page de papier, une hauteur minimale)
     textBox:SetHeight(round and h or math.max(plate and 60 or 160, h))
     if round then
@@ -4510,7 +4519,7 @@ end
 -- puis le texte s'ecrit petit a petit, d'abord lumineux, et refroidit dans sa couleur gravee
 -- (environ 1,5 s, un son du jeu). Un clic termine tout de suite ; rien si l'animation des pages
 -- est coupee dans les options.
-DWE.runeFX = { RISE = 0.35, FADE = 0.3, HEAD = 0.38, WRITE = 0.45, SPAN = 0.8, LAG = 0.22, SIG = 1.1, END = 1.45 }
+DWE.runeFX = { RISE = 0.35, FADE = 0.35, HEAD = 0.5, WRITE = 0.55, SPAN = 1.0, LAG = 0.25, SIG = 1.5, END = 1.85 }
 -- Son de "Traduire" (choisi par Nearyn le 28/11 ; /storytale runesound pour en essayer d'autres).
 DWE.RUNE_SOUND = 254764
 do
