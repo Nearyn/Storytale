@@ -4548,7 +4548,7 @@ end
 DWE.ringFX = { letters = {}, count = 0 }
 function DWE.HideRingTitle()
     local R = DWE.ringFX
-    for _, L in ipairs(R.letters) do L.ink:Hide(); L.blue:Hide(); L.lit:Hide() end
+    for _, L in ipairs(R.letters) do L.ink:Hide(); L.ink2:Hide(); L.blue:Hide(); L.lit:Hide() end
     R.count = 0
 end
 function DWE.PlaceRingTitle(title, plate, outer, padL, padT, hidden)
@@ -4619,7 +4619,7 @@ function DWE.PlaceRingTitle(title, plate, outer, padL, padT, hidden)
         local L = R.letters[i]
         if not L then
             L = { ink = textBox:CreateFontString(nil, "OVERLAY", nil, 2), blue = textBox:CreateFontString(nil, "ARTWORK"),
-                lit = textBox:CreateFontString(nil, "OVERLAY", nil, 1) }
+                lit = textBox:CreateFontString(nil, "OVERLAY", nil, 1), ink2 = textBox:CreateFontString(nil, "OVERLAY", nil, 3) }
             R.letters[i] = L
         end
         local off = centers[i] - total / 2
@@ -4627,7 +4627,9 @@ function DWE.PlaceRingTitle(title, plate, outer, padL, padT, hidden)
         local x, y = cx + a * math.cos(th), cy + b * math.sin(th)
         -- (sens de lecture : de gauche a droite le long du haut de l'ellipse)
         local rot = math.atan2(-b * math.cos(th), a * math.sin(th))
-        for _, f in ipairs({ L.ink, L.blue, L.lit }) do
+        -- (encre posee deux fois : une lettre tournee sort plus fine et plus grise que le texte
+        -- droit du centre ; deux couches lui rendent son noir plein)
+        for _, f in ipairs({ L.ink, L.ink2, L.blue, L.lit }) do
             pcall(f.SetFont, f, font, size, "")
             f:SetText(ch)
             f:ClearAllPoints()
@@ -4646,19 +4648,22 @@ function DWE.PlaceRingTitle(title, plate, outer, padL, padT, hidden)
         L.lit:ClearAllPoints()
         L.lit:SetPoint("CENTER", textBox, "TOPLEFT", math.floor(x + 0.5) + ox, math.floor(y + 0.5) + oy)
         L.lit:SetTextColor((okS and sr) or 1, (okS and sg) or 1, (okS and sb) or 1)
-        L.litA = (okS and sa) or 0.6
+        -- (rebord clair plus discret que sur le texte droit : tourne, il ressortait en dents de scie)
+        L.litA = ((okS and sa) or 0.6) * 0.55
         -- (meme encre que le texte du centre)
         local tr, tg, tb = NOTE.noteText:GetTextColor()
         if type(tr) == "number" then L.ink:SetTextColor(tr, tg, tb) else L.ink:SetTextColor(hc[1], hc[2], hc[3]) end
+        L.ink2:SetTextColor(L.ink:GetTextColor())
         L.blue:SetTextColor(blue[1], blue[2], blue[3])
         if not (DWE.runeFX and DWE.runeFX.active) then
             L.ink:SetAlpha(hidden and 0 or 1)
+            L.ink2:SetAlpha(hidden and 0 or 1)
             L.lit:SetAlpha(hidden and 0 or L.litA)
             L.blue:SetAlpha(0)
         end
-        L.ink:Show(); L.blue:Show(); L.lit:Show()
+        L.ink:Show(); L.ink2:Show(); L.blue:Show(); L.lit:Show()
     end
-    for i = #chars + 1, #R.letters do R.letters[i].ink:Hide(); R.letters[i].blue:Hide(); R.letters[i].lit:Hide() end
+    for i = #chars + 1, #R.letters do R.letters[i].ink:Hide(); R.letters[i].ink2:Hide(); R.letters[i].blue:Hide(); R.letters[i].lit:Hide() end
     R.count = #chars
 end
 
@@ -4779,7 +4784,7 @@ do
         if wasActive then
             fx.active = nil
             local R = DWE.ringFX
-            for i = 1, R.count do local L = R.letters[i]; L.ink:SetAlpha(1); L.lit:SetAlpha(L.litA or 0.5); L.blue:SetAlpha(0) end
+            for i = 1, R.count do local L = R.letters[i]; L.ink:SetAlpha(1); L.ink2:SetAlpha(1); L.lit:SetAlpha(L.litA or 0.5); L.blue:SetAlpha(0) end
             if fx.hdrC then textHeader:SetTextColor(fx.hdrC[1], fx.hdrC[2], fx.hdrC[3]) end
             if fx.sigC then NOTE.noteSig:SetTextColor(fx.sigC[1], fx.sigC[2], fx.sigC[3]); NOTE.noteOrn:SetVertexColor(fx.sigC[1], fx.sigC[2], fx.sigC[3], 1) end
             for _, f in ipairs({ textHeader, NOTE.noteText, NOTE.noteHi, NOTE.noteSig, NOTE.noteOrn }) do f:SetAlpha(1) end
@@ -4807,7 +4812,7 @@ do
         if fx.two then
             fx.center:SetTexture(ADDON_PATH .. pl.center .. ".png")
             fx.center:SetAlpha(1); fx.center:Show()
-            for i = 1, R.count do R.letters[i].ink:SetAlpha(0); R.letters[i].lit:SetAlpha(0); R.letters[i].blue:SetAlpha(0) end
+            for i = 1, R.count do R.letters[i].ink:SetAlpha(0); R.letters[i].ink2:SetAlpha(0); R.letters[i].lit:SetAlpha(0); R.letters[i].blue:SetAlpha(0) end
             fx.ringN = R.count
         end
         -- (couleurs d'arrivee : celles que la mise en page vient de donner)
@@ -4896,6 +4901,7 @@ do
                     local cool = Ease((t - ti - 0.25) / 0.6)
                     L.blue:SetAlpha(Ease((t - ti) / 0.15) * (1 - cool))
                     L.ink:SetAlpha(cool)
+                    L.ink2:SetAlpha(cool)
                     L.lit:SetAlpha(cool * (L.litA or 0.5))
                 end
                 if t < fx.T0 then
