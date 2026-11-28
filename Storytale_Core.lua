@@ -4519,7 +4519,7 @@ end
 -- puis le texte s'ecrit petit a petit, d'abord lumineux, et refroidit dans sa couleur gravee
 -- (environ 1,5 s, un son du jeu). Un clic termine tout de suite ; rien si l'animation des pages
 -- est coupee dans les options.
-DWE.runeFX = { RISE = 0.5, FADE = 0.45, HEAD = 0.95, WRITE = 1.0, SPAN = 1.6, COOLT = 0.7, SIG = 2.6, END = 3.5 }
+DWE.runeFX = { RISE = 0.5, FADE = 0.45, HEAD = 0.95, WRITE = 1.0, SPAN = 1.6, COOLT = 1.1, SIG = 2.6, END = 3.95 }
 -- Son de "Traduire" (choisi par Nearyn le 28/11 ; /storytale runesound pour en essayer d'autres).
 DWE.RUNE_SOUND = 254764
 do
@@ -4547,7 +4547,6 @@ do
         local f = parent:CreateFontString(nil, layer or "OVERLAY")
         f:SetFontObject(questFontObj)
         f:SetJustifyH("CENTER")
-        f:SetWordWrap(false)
         return f
     end
     -- Une ligne : son cadre principal + ses bandes (copies bleues), et sa copie gravee.
@@ -4658,7 +4657,7 @@ do
             for b = 0, fx.BANDS do
                 local cl = L.clips[b]
                 if font then pcall(cl.fs.SetFont, cl.fs, font, size, flags or "") end
-                cl.fs:SetWidth(width)
+                cl.fs:SetWidth(width + 40)
                 cl.fs:SetText(text)
                 cl.fs:SetTextColor(ink[1], ink[2], ink[3], 1)
                 cl.fs:SetShadowOffset(0, 0)
@@ -4666,13 +4665,13 @@ do
                 cl:SetAlpha(b == 0 and 1 or (1 - b / (fx.BANDS + 1)))
             end
             if font then pcall(L.ink.SetFont, L.ink, font, size, flags or "") end
-            L.ink:SetWidth(width)
+            L.ink:SetWidth(width + 40)
             L.ink:SetText(text)
             if tc[1] then L.ink:SetTextColor(tc[1], tc[2], tc[3]) end
             if okS and sr then L.ink:SetShadowColor(sr, sg, sb, sa) end
             if okO and ox then L.ink:SetShadowOffset(ox, oy) end
             L.ink:ClearAllPoints()
-            L.ink:SetPoint("TOPLEFT", NOTE.noteChild, "TOPLEFT", 0, y)
+            L.ink:SetPoint("TOPLEFT", NOTE.noteChild, "TOPLEFT", -20, y)
             L.ink:SetAlpha(0)
             L.ink:Show()
             fx.plan[i] = { x0 = x0, y = y, w = lw[i], t0 = start / fx.speed, t1 = (start + lw[i]) / fx.speed }
@@ -4714,13 +4713,20 @@ do
                         cl:SetPoint("TOPLEFT", NOTE.noteChild, "TOPLEFT", P.x0, P.y + 2)
                         cl:SetWidth(wv)
                         cl.fs:ClearAllPoints()
-                        cl.fs:SetPoint("TOPLEFT", cl, "TOPLEFT", -P.x0, -2)
+                        cl.fs:SetPoint("TOPLEFT", cl, "TOPLEFT", -P.x0 - 20, -2)
                         cl:Show()
                     else
                         cl:Hide()
                     end
                 end
-                L.ink:SetAlpha(Ease((tw - P.t1 - 0.15) / fx.COOLT))
+                -- (la lueur de la ligne s'eteint doucement pendant que sa couleur gravee apparait :
+                -- le bleu est au-dessus, il doit donc s'estomper lui-meme)
+                local cool = Ease((tw - P.t1 - 0.15) / fx.COOLT)
+                L.ink:SetAlpha(cool)
+                for b = 0, fx.BANDS do
+                    local base = (b == 0) and 1 or (1 - b / (fx.BANDS + 1))
+                    L.clips[b]:SetAlpha(base * (1 - cool))
+                end
             end
             NOTE.noteHi:SetAlpha(Ease((t - fx.WRITE - fx.SPAN - 0.15) / fx.COOLT))
             -- 4. la signature et son losange, en dernier
