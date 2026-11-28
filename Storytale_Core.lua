@@ -3677,6 +3677,8 @@ function DWE.PlateSplit(title, text)
     local Key = DWE.PlateKey
     if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then return text, nil end
     local t = DWE.PlateParagraphs(text):gsub("\r", ""):gsub("^%s+", ""):gsub("%s+$", "")
+    -- (espace oublie apres un point dans le texte du jeu : "Stromgarde.Tactical")
+    t = t:gsub("(%l%l)%.(%u%l)", "%1. %2")
     if type(title) == "string" and title ~= "" and not (issecretvalue and issecretvalue(title)) then
         local first, rest = t:match("^([^\n]+)\n%s*\n(.+)$")
         if first and Key(first) == Key(title) then
