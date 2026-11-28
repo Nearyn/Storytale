@@ -3609,7 +3609,7 @@ DWE.PLATES = {
     -- Tablette elfique carree, un cercle grave au centre : le texte s'ecrit dans le cercle
     -- (cadre carre qui grandit avec le texte, comme le disque de Dalaran).
     -- `runes` : la meme stele avec ses runes, montree d'abord ("Traduire" passe au texte).
-    Elven = { tex = "PlateElven", runes = "PlateElvenRunes", glow = "PlateElvenGlow", glowColor = { 0.43, 0.69, 1 }, inkColor = { 0.20, 0.45, 0.92 }, sound = 254764, noTitle = true, round = true, disc = { w = 0.36, h = 0.32, cx = 0.525, cy = 0.52 }, plainFont = true, fontAdd = 9, slice = { 0, 0, 0, 0 },
+    Elven = { tex = "PlateElven", runes = "PlateElvenRunes", glow = "PlateElvenGlow", glowColor = { 0.43, 0.69, 1 }, sound = 254764, noTitle = true, round = true, disc = { w = 0.36, h = 0.32, cx = 0.525, cy = 0.52 }, plainFont = true, fontAdd = 9, slice = { 0, 0, 0, 0 },
         body = { 0.13, 0.16, 0.21 }, hdr = { 0.08, 0.10, 0.15 }, rule = { 0.20, 0.24, 0.30, 0.45 }, engrave = { 1, 1, 1, 0.45 } },
     -- Steles trolles (pas une matiere du jeu : reconnues par les donnees de Spoken Readables).
     Troll = { tex = "PlateTroll", rep = true, slice = { 124, 124, 124, 124 }, inner = { 92, 96, 92, 96 }, body = { 0.20, 0.11, 0.03 }, hdr = { 0.13, 0.07, 0.02 }, rule = { 0.36, 0.20, 0.06, 0.45 }, engrave = { 1, 0.92, 0.72, 0.5 } },
@@ -4519,7 +4519,7 @@ end
 -- puis le texte s'ecrit petit a petit, d'abord lumineux, et refroidit dans sa couleur gravee
 -- (environ 1,5 s, un son du jeu). Un clic termine tout de suite ; rien si l'animation des pages
 -- est coupee dans les options.
-DWE.runeFX = { RISE = 0.35, FADE = 0.35, HEAD = 0.5, WRITE = 0.55, SPAN = 1.0, LAG = 0.25, SIG = 1.5, END = 1.85 }
+DWE.runeFX = { RISE = 0.5, FADE = 0.45, HEAD = 0.95, WRITE = 1.0, SPAN = 1.25, LAG = 0.3, SIG = 2.15, END = 2.6 }
 -- Son de "Traduire" (choisi par Nearyn le 28/11 ; /storytale runesound pour en essayer d'autres).
 DWE.RUNE_SOUND = 254764
 do
