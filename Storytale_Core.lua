@@ -4545,16 +4545,84 @@ function DWE.RingTitle(text)
     if head and #head >= 4 and #head <= 40 and rest and rest:find("%S") then return head, rest end
     return nil
 end
+-- Titre de l'anneau de la stele elfique dessine en image (lettres nettes une fois courbees ; le
+-- jeu pixelise le texte tourne). Une case par lettre : { u0, v0, u1, v1 de l'atlas, x, y, w, h sur
+-- la stele (fractions de la texture) }. Genere a part (police Quattrocento gras, licence OFL).
+DWE.RING_TITLE_IMG = {
+    Elven = { tex = "PlateElvenTitle", blue = "PlateElvenTitleBlue", text = "THE SHRINE OF MEL'THANDRIS", letters = {
+        { 0.00000, 0.00000, 0.12500, 0.25000, 0.23258, 0.62938, 0.12500, 0.12500 },
+        { 0.12500, 0.00000, 0.25000, 0.25000, 0.19855, 0.58736, 0.12500, 0.12500 },
+        { 0.25000, 0.00000, 0.37500, 0.25000, 0.17374, 0.53989, 0.12500, 0.12500 },
+        { 0.37500, 0.00000, 0.50000, 0.25000, 0.15596, 0.43022, 0.12500, 0.12500 },
+        { 0.50000, 0.00000, 0.62500, 0.25000, 0.16475, 0.37777, 0.12500, 0.12500 },
+        { 0.62500, 0.00000, 0.75000, 0.25000, 0.18566, 0.32538, 0.12500, 0.12500 },
+        { 0.75000, 0.00000, 0.87500, 0.25000, 0.20895, 0.28892, 0.12500, 0.12500 },
+        { 0.87500, 0.00000, 1.00000, 0.25000, 0.24035, 0.25401, 0.12500, 0.12500 },
+        { 0.00000, 0.25000, 0.12500, 0.50000, 0.28291, 0.22084, 0.12500, 0.12500 },
+        { 0.12500, 0.25000, 0.25000, 0.50000, 0.39167, 0.17746, 0.12500, 0.12500 },
+        { 0.25000, 0.25000, 0.37500, 0.50000, 0.44233, 0.17169, 0.12500, 0.12500 },
+        { 0.37500, 0.25000, 0.50000, 0.50000, 0.56348, 0.19084, 0.12500, 0.12500 },
+        { 0.50000, 0.25000, 0.62500, 0.50000, 0.61694, 0.21638, 0.12500, 0.12500 },
+        { 0.62500, 0.25000, 0.75000, 0.50000, 0.65411, 0.24288, 0.12500, 0.12500 },
+        { 0.75000, 0.25000, 0.87500, 0.50000, 0.67846, 0.26580, 0.12500, 0.12500 },
+        { 0.87500, 0.25000, 1.00000, 0.50000, 0.70107, 0.29299, 0.12500, 0.12500 },
+        { 0.00000, 0.50000, 0.12500, 0.75000, 0.72835, 0.33961, 0.12500, 0.12500 },
+        { 0.12500, 0.50000, 0.25000, 0.75000, 0.74629, 0.39448, 0.12500, 0.12500 },
+        { 0.25000, 0.50000, 0.37500, 0.75000, 0.75141, 0.45213, 0.12500, 0.12500 },
+        { 0.37500, 0.50000, 0.50000, 0.75000, 0.74280, 0.51122, 0.12500, 0.12500 },
+        { 0.50000, 0.50000, 0.62500, 0.75000, 0.72258, 0.56325, 0.12500, 0.12500 },
+        { 0.62500, 0.50000, 0.75000, 0.75000, 0.69975, 0.59981, 0.12500, 0.12500 },
+        { 0.75000, 0.50000, 0.87500, 0.75000, 0.67382, 0.62999, 0.12500, 0.12500 }
+    } },
+}
 DWE.ringFX = { letters = {}, count = 0 }
 function DWE.HideRingTitle()
     local R = DWE.ringFX
     for _, L in ipairs(R.letters) do L.ink:Hide(); L.ink2:Hide(); L.blue:Hide(); L.lit:Hide() end
+    for _, L in ipairs(R.imgLetters or {}) do L.ink:Hide(); L.blue:Hide() end
     R.count = 0
 end
 function DWE.PlaceRingTitle(title, plate, outer, padL, padT, hidden)
     local R = DWE.ringFX
     local g = plate.ring
     if not g then return end
+    -- Titre en image quand il y en a un pour ce texte (sinon : lettres du jeu, tournees).
+    local img
+    for k, v in pairs(DWE.RING_TITLE_IMG) do
+        if DWE.PLATES[k] == plate and v.text == ((string.utf8upper and string.utf8upper(title)) or title:upper()) then img = v end
+    end
+    if img then
+        local W, H = noteBg:GetWidth() or outer, noteBg:GetHeight() or outer
+        for _, L in ipairs(R.letters) do L.ink:Hide(); L.ink2:Hide(); L.blue:Hide(); L.lit:Hide() end
+        R.imgLetters = R.imgLetters or {}
+        for i, c in ipairs(img.letters) do
+            local L = R.imgLetters[i]
+            if not L then
+                L = { ink = textBox:CreateTexture(nil, "OVERLAY", nil, 2), blue = textBox:CreateTexture(nil, "OVERLAY", nil, 3) }
+                L.ink2, L.lit = L.ink, L.ink   -- (memes champs que les lettres en texte)
+                R.imgLetters[i] = L
+            end
+            for _, t in ipairs({ L.ink, L.blue }) do
+                t:SetTexture(ADDON_PATH .. (t == L.ink and img.tex or img.blue) .. ".png")
+                t:SetTexCoord(c[1], c[3], c[2], c[4])
+                t:ClearAllPoints()
+                t:SetPoint("TOPLEFT", noteBg, "TOPLEFT", c[5] * W, -c[6] * H)
+                t:SetSize(c[7] * W, c[8] * H)
+            end
+            if not (DWE.runeFX and DWE.runeFX.active) then
+                L.ink:SetAlpha(hidden and 0 or 1)
+                L.blue:SetAlpha(0)
+            end
+            L.ink:Show(); L.blue:Show()
+        end
+        for i = #img.letters + 1, #R.imgLetters do R.imgLetters[i].ink:Hide(); R.imgLetters[i].blue:Hide() end
+        R.active = R.imgLetters
+        R.count = #img.letters
+        return
+    end
+    if R.imgLetters then for _, L in ipairs(R.imgLetters) do L.ink:Hide(); L.blue:Hide() end end
+    R.active = R.letters
+    for _, L in ipairs(R.letters) do L.ink2:SetAlpha(0); L.lit:SetAlpha(0) end
     -- (tout en capitales : la police gravee met les minuscules en petites capitales, ce qui
     -- donnait un "is" plus petit a la fin)
     title = (string.utf8upper and string.utf8upper(title)) or title:upper()
@@ -4779,7 +4847,8 @@ do
         if wasActive then
             fx.active = nil
             local R = DWE.ringFX
-            for i = 1, R.count do local L = R.letters[i]; L.ink:SetAlpha(1); L.blue:SetAlpha(0) end
+            local LS = R.active or R.letters
+            for i = 1, R.count do local L = LS[i]; L.ink:SetAlpha(1); L.blue:SetAlpha(0) end
             if fx.hdrC then textHeader:SetTextColor(fx.hdrC[1], fx.hdrC[2], fx.hdrC[3]) end
             if fx.sigC then NOTE.noteSig:SetTextColor(fx.sigC[1], fx.sigC[2], fx.sigC[3]); NOTE.noteOrn:SetVertexColor(fx.sigC[1], fx.sigC[2], fx.sigC[3], 1) end
             for _, f in ipairs({ textHeader, NOTE.noteText, NOTE.noteHi, NOTE.noteSig, NOTE.noteOrn }) do f:SetAlpha(1) end
@@ -4807,7 +4876,8 @@ do
         if fx.two then
             fx.center:SetTexture(ADDON_PATH .. pl.center .. ".png")
             fx.center:SetAlpha(1); fx.center:Show()
-            for i = 1, R.count do R.letters[i].ink:SetAlpha(0); R.letters[i].ink2:SetAlpha(0); R.letters[i].lit:SetAlpha(0); R.letters[i].blue:SetAlpha(0) end
+            local LS = R.active or R.letters
+            for i = 1, R.count do LS[i].ink:SetAlpha(0); LS[i].blue:SetAlpha(0) end
             fx.ringN = R.count
         end
         -- (couleurs d'arrivee : celles que la mise en page vient de donner)
@@ -4891,7 +4961,7 @@ do
                 local R = DWE.ringFX
                 local per = 0.9 / math.max(1, fx.ringN)
                 for i = 1, fx.ringN do
-                    local L = R.letters[i]
+                    local L = (R.active or R.letters)[i]
                     local ti = fx.RISE + fx.FADE * 0.7 + (i - 1) * per
                     local cool = Ease((t - ti - 0.25) / 0.6)
                     L.blue:SetAlpha(Ease((t - ti) / 0.15) * (1 - cool))
