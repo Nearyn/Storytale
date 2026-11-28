@@ -1647,7 +1647,7 @@ function BuildOptions(event, keepSelection)
                 DWE.plateTranslated = DWE.PlateRunesShown() or nil
                 local o = DWE.currentOptions[DWE.selectedIndex]
                 if o then o.rawLabel = DWE.plateTranslated and (L.RUNE_ORIGINAL or "Original") or (L.RUNE_TRANSLATE or "Translate") end
-                if DWE.runeFX and DWE.runeFX.active then DWE.runeFX.Stop() end
+                if DWE.runeFX then if DWE.runeFX.active then DWE.runeFX.Stop(false) end; DWE.runeFX.ClearKept() end
                 if DWE.UpdateTextPanelVisuals then DWE.UpdateTextPanelVisuals() end
                 if DWE.UpdateVisuals then DWE.UpdateVisuals() end
                 -- (les runes s'illuminent puis laissent place au texte)

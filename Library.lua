@@ -3577,15 +3577,34 @@ end
 Lib.PLATE_MAT = { [189534] = "Stone", [189536] = "Stone", [190635] = "Stone", [190929] = "Marble", [199349] = "Bronze",
     [199981] = "Bronze", [199983] = "Bronze", [199985] = "Silver", [199989] = "Stone", [200640] = "Troll",
     [201080] = "Stone", [203051] = "Bronze", [204142] = "Marble" }
+-- Matiere d'un estampage, dans l'ordre : celle vue en jeu ; un support propre a Storytale (stele
+-- elfique, trolle, Dalaran) ; celle que le jeu donne pour ce titre (base des ecrits) ; puis ce
+-- que Storytale devine du titre ou du modele. (Les plaques du hall des Explorateurs sont en
+-- bronze dans le jeu : la tablette ne servait qu'a defaut, vu le 28/11.)
+local SPECIAL = { Elven = true, Troll = true, Dalaran = true }
+local dbMat
+function Lib.RubbingMaterial(row)
+    local title = row.title or ""
+    if row.entry and row.entry.m then return row.entry.m end
+    local guess = DWE.STONE_TEXTS and DWE.STONE_TEXTS[title]
+    if guess and SPECIAL[guess] then return guess end
+    if not dbMat then
+        dbMat = {}
+        local R = rawget(_G, "StorytaleReadables")
+        for _, b in pairs(type(R) == "table" and R.books or {}) do
+            if type(b) == "table" and b.t and b.m and not dbMat[b.t] then dbMat[b.t] = b.m end
+        end
+    end
+    if dbMat[title] and DWE.PLATES[dbMat[title]] then return dbMat[title] end
+    return guess or (title:find("Troll Legend", 1, true) and "Troll")
+        or Lib.PLATE_MAT[Lib.ModelFor(row, "lectern") or 0] or "Stone"
+end
 function Lib.PreviewRubbing()
     local row = RubRows()[rstate.index]
     if not (row and DWE.OpenLibraryBook) then return end
     local pages = Lib.Pages(row)
     if #pages == 0 then return end
-    -- (matiere : celle vue en jeu, sinon celle que Storytale connait pour ce titre ou ce modele)
-    local mat = (row.entry and row.entry.m) or (DWE.STONE_TEXTS and DWE.STONE_TEXTS[row.title or ""])
-        or ((row.title or ""):find("Troll Legend", 1, true) and "Troll")
-        or Lib.PLATE_MAT[Lib.ModelFor(row, "lectern") or 0] or "Stone"
+    local mat = Lib.RubbingMaterial(row)
     local libBack = room and room:IsShown()
     -- (le texte en paragraphes, comme sur la plaque en jeu : repris de la base quand le jeu les a
     -- perdus ; centre comme une epitaphe s'il est signe, sinon comme un texte de musee)

@@ -4499,6 +4499,14 @@ local function LayoutNote()
     -- (runes montrees : le texte est la, mais invisible, pour garder la meme taille de stele)
     if not (DWE.runeFX and DWE.runeFX.active) then
         for _, fs in ipairs({ textHeader, NOTE.noteText, NOTE.noteHi, NOTE.noteSig, NOTE.noteOrn }) do fs:SetAlpha(runesShown and 0 or 1) end
+        local fx = DWE.runeFX
+        if fx and fx.kept then
+            if runesShown or NOTE.noteText:GetText() ~= fx.kept.text or math.abs((NOTE.noteText:GetWidth() or 0) - (fx.kept.w or 0)) > 0.5 then
+                fx.ClearKept()
+            else
+                NOTE.noteText:SetAlpha(0)
+            end
+        end
     end
     textBox.dweGripAnchor, textBox.dweGripX, textBox.dweGripY = noteBg, 0, 0
     textBox.dweNoGrip = nil
@@ -4555,7 +4563,7 @@ function DWE.PlaceRingTitle(title, plate, outer, padL, padT, hidden)
     -- (police du texte de la stele, en capitales espacees : la police gravee des titres,
     -- tres ornee, devenait illisible une fois courbee, vu le 28/11)
     local font = (NOTE.noteText:GetFont()) or "Fonts\\FRIZQT__.TTF"
-    local size = math.max(10, math.floor(outer * 0.052 + 0.5))
+    local size = math.max(11, math.floor(outer * 0.066 + 0.5))
     local m = NOTE.measure
     pcall(m.SetFont, m, font, size, "")
     -- Centre de chaque lettre mesure sur le debut du titre (espaces et approches compris) : un
@@ -4566,9 +4574,10 @@ function DWE.PlaceRingTitle(title, plate, outer, padL, padT, hidden)
         return ok and w or 0
     end
     -- Lettres espacees, comme gravees une a une (chacune mesuree seule, puis un ecart fixe).
-    local TRACK = size * 0.32
+    -- (lettres d'un mot proches, mots bien separes)
+    local TRACK = size * 0.14
     local cw = {}
-    for i, ch in ipairs(chars) do cw[i] = (ch == " ") and size * 0.45 or W(ch) end
+    for i, ch in ipairs(chars) do cw[i] = (ch == " ") and size * 0.85 or W(ch) end
     local function Lay(track)
         local c, x = {}, 0
         for i = 1, #chars do
@@ -4578,15 +4587,15 @@ function DWE.PlaceRingTitle(title, plate, outer, padL, padT, hidden)
         return c, x
     end
     local centers, total = Lay(TRACK)
-    -- (pas plus de 150 degres de l'anneau : le titre reste en haut, lisible d'un coup d'oeil)
+    -- (pas plus de 200 degres de l'anneau : le titre reste en haut, lisible d'un coup d'oeil)
     local rMid = outer * (g.a + g.b) / 2
-    local maxLen = rMid * math.rad(150)
+    local maxLen = rMid * math.rad(200)
     if total > maxLen then
         local k = maxLen / total
         size = math.max(8, math.floor(size * k + 0.5))
         pcall(m.SetFont, m, font, size, "")
-        for i, ch in ipairs(chars) do cw[i] = (ch == " ") and size * 0.45 or W(ch) end
-        TRACK = size * 0.32
+        for i, ch in ipairs(chars) do cw[i] = (ch == " ") and size * 0.85 or W(ch) end
+        TRACK = size * 0.14
         centers, total = Lay(TRACK)
     end
     m:SetText("")
@@ -4630,7 +4639,7 @@ end
 -- puis le texte s'ecrit petit a petit, d'abord lumineux, et refroidit dans sa couleur gravee
 -- (environ 1,5 s, un son du jeu). Un clic termine tout de suite ; rien si l'animation des pages
 -- est coupee dans les options.
-DWE.runeFX = { RISE = 0.5, FADE = 0.45, HEAD = 0.95, WRITE = 1.0, SPAN = 1.6, COOLT = 1.1, SIG = 2.6, END = 4.3, SB = 2.0, HAND = 0.35 }
+DWE.runeFX = { RISE = 0.5, FADE = 0.45, HEAD = 0.95, WRITE = 1.0, SPAN = 1.6, COOLT = 1.1, SIG = 2.6, END = 3.95, SB = 2.0 }
 -- Son de "Traduire" (choisi par Nearyn le 28/11 ; /storytale runesound pour en essayer d'autres).
 DWE.RUNE_SOUND = 254764
 do
@@ -4714,18 +4723,40 @@ do
         return out, lw
     end
     local function Mix(a, b, k) return a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k end
-    function fx.Stop()
+    -- Fin : les lignes ecrites RESTENT le texte affiche (le vrai texte, juste en dessous, reste
+    -- invisible pour Spoken) : rien n'est remplace, rien ne bouge. Effacees des que la stele
+    -- change (Original, autre texte, autre largeur, fermeture).
+    function fx.ClearKept()
+        if fx.kept then
+            fx.kept = nil
+            HideLines()
+            NOTE.noteText:SetAlpha(1)
+        end
+    end
+    function fx.Stop(keep)
         fx.driver:SetScript("OnUpdate", nil)
         fx.driver:Hide()
         fx.runes:Hide(); fx.tint:Hide(); fx.shine:Hide(); fx.center:Hide()
-        HideLines()
-        if fx.active then
+        local wasActive = fx.active
+        if keep and wasActive and (fx.nlines or 0) > 0 then
+            for i = 1, fx.nlines do
+                local L = fx.lines[i]
+                for b = 0, fx.BANDS do L.clips[b]:Hide() end
+                L.ink:SetAlpha(1); L.ink:Show()
+            end
+            fx.kept = { text = NOTE.noteText:GetText(), w = NOTE.noteText:GetWidth() }
+        else
+            fx.kept = nil
+            HideLines()
+        end
+        if wasActive then
             fx.active = nil
             local R = DWE.ringFX
             for i = 1, R.count do R.letters[i].ink:SetAlpha(1); R.letters[i].blue:SetAlpha(0) end
             if fx.hdrC then textHeader:SetTextColor(fx.hdrC[1], fx.hdrC[2], fx.hdrC[3]) end
             if fx.sigC then NOTE.noteSig:SetTextColor(fx.sigC[1], fx.sigC[2], fx.sigC[3]); NOTE.noteOrn:SetVertexColor(fx.sigC[1], fx.sigC[2], fx.sigC[3], 1) end
             for _, f in ipairs({ textHeader, NOTE.noteText, NOTE.noteHi, NOTE.noteSig, NOTE.noteOrn }) do f:SetAlpha(1) end
+            if fx.kept then NOTE.noteText:SetAlpha(0) end
         end
     end
     function DWE.RuneTranslateFX()
@@ -4764,6 +4795,7 @@ do
         fx.runes:SetAlpha(1); fx.tint:SetAlpha(0); fx.shine:SetAlpha(0)
         fx.runes:Show(); fx.tint:Show(); fx.shine:Show()
         -- Lignes a ecrire, et ou commence chacune dans le temps (vitesse constante en pixels).
+        fx.kept = nil
         HideLines()
         local body = NOTE.noteText:GetText() or ""
         local width = NOTE.noteText:GetWidth() or 300
@@ -4905,17 +4937,11 @@ do
                 NOTE.noteSig:SetTextColor(r, g, b)
                 NOTE.noteOrn:SetVertexColor(r, g, b, 1)
             end
-            -- 5. la fin : les copies laissent la place au vrai texte en fondu (pas de saut)
-            local hand = Ease((t - fx.END + fx.HAND) / fx.HAND)
-            if hand > 0 then
-                NOTE.noteText:SetAlpha(hand)
-                for i = 1, fx.nlines or 0 do fx.lines[i].ink:SetAlpha(1 - hand) end
-            end
-            if t >= fx.END or not textBox:IsShown() then fx.Stop() end
+            if t >= fx.END or not textBox:IsShown() then fx.Stop(textBox:IsShown()) end
         end)
     end
-    textBox:HookScript("OnHide", fx.Stop)
-    textBox:HookScript("OnMouseDown", function() if fx.active then fx.Stop() end end)
+    textBox:HookScript("OnHide", function() fx.Stop(false) end)
+    textBox:HookScript("OnMouseDown", function() if fx.active then fx.Stop(true) end end)
 end
 
 -- Sous-pages du livre. Decoupe `raw` en doubles pages (colonne gauche, colonne droite) qui
