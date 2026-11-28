@@ -9407,6 +9407,17 @@ function DWE.InitOptionsPanel()
                 cp:SetColorRGB(c[1], c[2], c[3])
                 cp:Hide(); cp:Show()
             end
+            -- (au-dessus de la fenetre d'options, qui est en plein ecran : sinon il s'ouvrait
+            -- derriere elle ; son niveau d'origine est remis a sa fermeture)
+            if not cp.dweStrata then
+                cp.dweStrata = cp:GetFrameStrata()
+                cp:HookScript("OnHide", function(self)
+                    if self.dweRaised then self.dweRaised = nil; self:SetFrameStrata(self.dweStrata or "DIALOG") end
+                end)
+            end
+            cp.dweRaised = true
+            cp:SetFrameStrata("TOOLTIP")
+            cp:Raise()
         end
         local KEYS = { { "bg", L.CUSTOM_BG }, { "border", L.CUSTOM_BORDER }, { "text", L.CUSTOM_TEXT }, { "sel", L.CUSTOM_SEL } }
         -- Couleur du mot lu par la voix : seulement si Spoken est la (5 pastilles plus serrees).
