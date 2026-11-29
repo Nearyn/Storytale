@@ -2696,8 +2696,14 @@ do
         -- Options ouvertes par-dessus : B les ferme, la bibliotheque reste.
         DWE.OpenOptionsWindow()
         local ow = rawget(_G, "StorytaleOptionsWindow")
+        local gm = rawget(_G, "GameMenuFrame") or CreateFrame("Frame", "GameMenuFrame", UIParent)
+        gm:Show()
         press("PAD2")
-        check(ow and not ow:IsShown() and Lib.frame:IsShown(), "library pad: with the options open over it, B closes the options first (library stays)")
+        check(ow and not ow:IsShown() and gm:IsShown() and Lib.frame:IsShown(), "library pad: B closes Storytale's options first (game menu and library stay)")
+        press("PADDDOWN")
+        check(gm:IsShown(), "library pad: the game menu keeps its other buttons")
+        press("PAD2")
+        check(not gm:IsShown() and Lib.frame:IsShown(), "library pad: B again closes the game menu, the library stays")
         if ow then ow:Hide() end
         local f0 = Lib.state.filter
         press("PADRTRIGGER")

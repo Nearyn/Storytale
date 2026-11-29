@@ -3914,6 +3914,19 @@ function Lib.PadButton(button)
         if ow.Pad then ow.Pad(button) end
         return true
     end
+    -- Menus du jeu ouverts (menu principal, options du jeu) : B les ferme d'abord, un par un ; les
+    -- autres boutons leur restent. Ensuite seulement, B ferme la bibliotheque.
+    for _, name in ipairs({ "SettingsPanel", "InterfaceOptionsFrame", "VideoOptionsFrame", "GameMenuFrame" }) do
+        local w = rawget(_G, name)
+        if Visible(w) then
+            if button == "PAD2" and not (InCombatLockdown and InCombatLockdown()) then
+                if HideUIPanel then pcall(HideUIPanel, w) end
+                if w:IsShown() then pcall(w.Hide, w) end
+                return true
+            end
+            return false
+        end
+    end
     if Visible(rub) then return RubButton(button) end
     if Visible(room) then return RoomButton(button) end
     return false
