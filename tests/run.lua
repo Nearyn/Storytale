@@ -376,12 +376,17 @@ do -- manette : croix, A et B pris seulement si le mode manette est actif
             _G.GetBindingText = function(k) return "|A:Gamepad_Shp_" .. k .. "_32:14:14|a" end
             _G.C_GamePad = { GetActiveDeviceID = function() return 1 end,
                 GetDeviceMappedState = function() return { labelStyle = "Shapes" } end }
-            check(DWE.PadText("{A} {SHARE}") == "|A:Gamepad_Shp_PAD1_32:14:14|a |A:Gamepad_Shp_PADSOCIAL_32:14:14|a",
+            local n = DWE.PAD_ICON_SIZE
+            check(DWE.PadText("{A} {SHARE}") == "|A:Gamepad_Shp_PAD1_32:" .. n .. ":" .. n .. "|a |A:Gamepad_Shp_PADSOCIAL_32:" .. n .. ":" .. n .. "|a",
                 "pad text: the game's icons for the buttons")
             local savedN = DialogueWheelE_PadNext
             DialogueWheelE_PadNext = "PADLTRIGGER"
             check(DWE.PadText("{NEXT}"):find("PADLTRIGGER", 1, true), "pad text: {NEXT} follows the chosen button")
             DialogueWheelE_PadNext = savedN
+            local savedP = DialogueWheelE_PadPrev
+            DialogueWheelE_PadPrev = nil
+            check(DWE.PadText("{PREV}"):find("PADLSHOULDER", 1, true), "pad text: {PREV} shows the default go-back button")
+            DialogueWheelE_PadPrev = savedP
             _G.C_GamePad.GetDeviceMappedState = function() return { labelStyle = "Letters" } end
             check(DWE.PadText("{SHARE}"):find("PADBACK", 1, true), "pad text: Xbox shows View next to Share")
             local left = {}

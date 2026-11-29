@@ -2303,10 +2303,15 @@ function DWE.PadLabelStyle()
     local ok, st = pcall(function() return gp.GetDeviceMappedState(gp.GetActiveDeviceID()) end)
     return ok and type(st) == "table" and st.labelStyle or nil
 end
+DWE.PAD_ICON_SIZE = 18
 function DWE.PadIcon(key)
     if not key or not GetBindingText then return nil end
     local ok, t = pcall(GetBindingText, key, "KEY_ABBR_")
-    if ok and type(t) == "string" and t:find("|A:", 1, true) then return t end
+    if ok and type(t) == "string" and t:find("|A:", 1, true) then
+        -- Le jeu les donne en 14 px : trop petites dans nos textes.
+        local n = DWE.PAD_ICON_SIZE
+        return (t:gsub(":%d+:%d+|a", ":" .. n .. ":" .. n .. "|a"))
+    end
     return nil
 end
 local function PadFallback(token)
@@ -2339,7 +2344,8 @@ function DWE.PadKeyText(key)
 end
 function DWE.PadButtonText(token)
     if token == "NEXT" or token == "PREV" then
-        local nx, pv = DWE.PadManualKeys and DWE.PadManualKeys()
+        if not DWE.PadManualKeys then return DWE.PadKeyText("NONE") end
+        local nx, pv = DWE.PadManualKeys()
         return DWE.PadKeyText((token == "NEXT" and nx or pv) or "NONE")
     end
     local key = DWE.PAD_TOKEN_KEYS[token]
@@ -10202,13 +10208,20 @@ function DWE.InitOptionsPanel()
     end)
     -- Lignes d'aide empilees (icones des boutons de la manette branchee), un petit blanc entre
     -- chaque paragraphe.
-    local cursor = 58
+    -- Chaque bloc s'accroche sous le precedent : la hauteur suit le texte (icones, retours a la
+    -- ligne), quelle que soit la langue. "cursor" n'est qu'une estimation pour la page.
+    local cursor, prev, prevX = 58, nil, 0
     local function Help(key)
         local fs = AddText("", 20, y - cursor, "GameFontHighlightSmall")
         fs:SetWidth(560)
         fs:SetJustifyH("LEFT")
         DWE.PadTextSet(fs, L[key] or "")
-        cursor = cursor + math.max(14, math.ceil(fs:GetStringHeight() or 14)) + 8
+        if prev then
+            fs:ClearAllPoints()
+            fs:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 20 - prevX, -10)
+        end
+        prev, prevX = fs, 20
+        cursor = cursor + math.max(18, math.ceil(fs:GetStringHeight() or 18)) + 10
         return fs
     end
     for _, key in ipairs({ "PAD_HELP1", "PAD_HELP2", "PAD_HELP4", "PAD_HELP3", "PAD_HELP5" }) do Help(key) end
@@ -10216,10 +10229,19 @@ function DWE.InitOptionsPanel()
     local PAD_NAMES = {}
     for _, id in ipairs(DWE.PAD_MANUAL_CHOICES) do PAD_NAMES[id] = DWE.PadKeyText(id) end
     local function PadRow(label, rowY, get, set)
-        AddText(label, 20, y - rowY, "GameFontNormalSmall")
+        local lbl = AddText(label, 20, y - rowY, "GameFontNormalSmall")
+        if prev then
+            lbl:ClearAllPoints()
+            lbl:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 20 - prevX, -12)
+        end
         local items = {}
         for i, id in ipairs(DWE.PAD_MANUAL_CHOICES) do items[i] = { id = id, label = PAD_NAMES[id] } end
-        AddGroup(items, 16, y - rowY - 18, 0, get, set, 1, 80)
+        local list = AddGroup(items, 16, y - rowY - 18, 0, get, set, 1, 80)
+        for i, cb in ipairs(list or {}) do
+            cb:ClearAllPoints()
+            cb:SetPoint("TOPLEFT", lbl, "BOTTOMLEFT", -4 + (i - 1) * 80, -4)
+        end
+        if list and list[1] then prev, prevX = list[1], 16 else prev, prevX = lbl, 20 end
     end
     PadRow(L.PAD_MANUAL_NEXT or "Manual advance, next part:", cursor + 2, function()
         local nx = DWE.PadManualKeys()
@@ -10235,7 +10257,7 @@ function DWE.InitOptionsPanel()
     Help("PAD_HELP7")
 
     ---------------------------------------------------------------- Spoken
-    y = y - math.max(388, cursor + 20)
+    y = y - math.max(420, cursor + 60)
     NewPage(L.SEC_SPOKEN, y)
     AddSection(L.SEC_SPOKEN, y)
     local spokenOn = DWE.SpokenFocus and DWE.SpokenFocus.Available()
