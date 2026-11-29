@@ -395,7 +395,7 @@ do -- manette : croix, A et B pris seulement si le mode manette est actif
             check(DWE.PadText("{SHARE}"):find("PADBACK", 1, true), "pad text: Xbox shows View next to Share")
             local left = {}
             for _, k in ipairs({ "PAD_HELP1", "PAD_HELP2", "PAD_HELP3", "PAD_HELP4", "PAD_HELP5", "PAD_HELP6", "PAD_HELP7",
-                "PAD_TIP", "PAD_TIP_BOOK", "PAD_TIP_SPOKEN", "PAD_TIP_MANUAL", "PAD_TIP_LIBRARY", "OPT_WINDOW_HINT", "SPOKEN_QUEUE_PAD" }) do
+                "PAD_TIP", "PAD_TIP_BOOK", "PAD_TIP_SPOKEN", "PAD_TIP_MANUAL", "PAD_TIP_LIBRARY", "PAD_TIP_RUBBINGS", "OPT_WINDOW_HINT", "SPOKEN_QUEUE_PAD" }) do
                 local t = DWE.PadText(DWE.L[k] or "")
                 if t:find("{", 1, true) or t:find(" / L1", 1, true) or t:find("R1 (", 1, true) then left[#left + 1] = k end
             end
@@ -2919,6 +2919,18 @@ do
         else
             check(Lib.warmed, "library warm-up: nothing to show, marked done")
         end
+    end
+    -- Aides des boutons : celle du carnet quand il est ouvert, celle de la bibliotheque sinon.
+    if Lib.OpenRubbings and Lib.PadTipCheck then
+        DWE.padTipsShown = {}
+        Lib.OpenRubbings()
+        Lib.PadTipCheck(true)
+        check(DWE.padTip and DWE.padTip:IsShown() and DWE.padTip.text:GetText() == DWE.PadText(DWE.L.PAD_TIP_RUBBINGS),
+            "rubbings notebook: its own gamepad tip")
+        if DWE.padTip then DWE.padTip:Hide() end
+        if Lib.rubFrame then Lib.rubFrame:Hide() end
+        if Lib.frame then Lib.frame:Hide() end
+        Lib.PadSync()
     end
     -- Menu du ruban d'un livre du jeu : une entree ouvre la bibliotheque (le livre se ferme).
     do

@@ -3316,7 +3316,7 @@ end
 -- Astuce manette, montree une seule fois (premiere conversation en mode manette).
 -- Astuces manette, chacune montree une seule fois, la premiere fois que l'element sert a la
 -- manette : conversation, livre (pages, ruban), lecteur miniature de Spoken (Share).
-DWE.PAD_TIPS = { talk = "PAD_TIP", book = "PAD_TIP_BOOK", spoken = "PAD_TIP_SPOKEN", manual = "PAD_TIP_MANUAL", library = "PAD_TIP_LIBRARY" }
+DWE.PAD_TIPS = { talk = "PAD_TIP", book = "PAD_TIP_BOOK", spoken = "PAD_TIP_SPOKEN", manual = "PAD_TIP_MANUAL", library = "PAD_TIP_LIBRARY", rubbings = "PAD_TIP_RUBBINGS" }
 -- Chaque aide revient une fois par session (connexion ou /reload) ; la case "Afficher les aides
 -- des boutons" (options > Manette) les coupe toutes.
 DWE.padTipsShown = {}
@@ -3372,7 +3372,7 @@ function DWE.ShowPadTip(kind)
         DWE.padTip = tip
     end
     -- (au-dessus de la bibliotheque, qui est plus haut que les conversations)
-    tip:SetFrameStrata(kind == "library" and "FULLSCREEN_DIALOG" or "DIALOG")
+    tip:SetFrameStrata((kind == "library" or kind == "rubbings") and "FULLSCREEN_DIALOG" or "DIALOG")
     tip.text:SetText(DWE.PadText(DWE.L[DWE.PAD_TIPS[kind]]))
     tip:SetWidth((tip.text:GetStringWidth() or 600) + 40)
     tip.t = 0

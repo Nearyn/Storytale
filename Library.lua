@@ -4076,7 +4076,7 @@ if pad.EnableGamePadButton then
     pad:SetScript("OnGamePadButtonDown", function(self, button)
         DWE.padUsed, DWE.padUsedAt = true, GetTime and GetTime() or 0
         -- (premiere fois a la manette dans la bibliotheque : ses boutons, une seule fois)
-        if DWE.PadTipSeen and not DWE.PadTipSeen("library") and DWE.ShowPadTip then DWE.ShowPadTip("library") end
+        Lib.PadTipCheck(true)
         local mine = Lib.PadButton(button) and true or false
         Propagate(not mine)
     end)
@@ -4084,6 +4084,13 @@ if pad.EnableGamePadButton then
     pad:SetScript("OnGamePadButtonUp", function() Propagate(true) end)
 end
 
+-- Aide des boutons (une fois par session) : celle du carnet s'il est ouvert, sinon celle de la
+-- bibliotheque.
+function Lib.PadTipCheck(used)
+    if not (used or (DWE.PadInUse and DWE.PadInUse())) or not (DWE.PadTipSeen and DWE.ShowPadTip) then return end
+    local kind = (rub and rub:IsShown()) and "rubbings" or ((room and room:IsShown()) and "library" or nil)
+    if kind and not DWE.PadTipSeen(kind) then DWE.ShowPadTip(kind) end
+end
 -- Le cadre n'ecoute que bibliotheque ou carnet ouvert, en mode manette, hors combat.
 local hooked = {}
 function Lib.PadSync()
@@ -4099,9 +4106,6 @@ function Lib.PadSync()
     if want and not pad:IsShown() then
         pad:Show()
         Propagate(true)
-        if DWE.PadInUse and DWE.PadInUse() and DWE.PadTipSeen and not DWE.PadTipSeen("library") and DWE.ShowPadTip then
-            DWE.ShowPadTip("library")
-        end
         if room and room:IsShown() and not (rub and rub:IsShown()) then Refocus() end
     elseif not want and pad:IsShown() then
         if padState.focus ~= nil then SetFocus(nil) end
@@ -4110,6 +4114,7 @@ function Lib.PadSync()
     elseif want and room and room:IsShown() and padState.focus == nil and not (rub and rub:IsShown()) then
         Refocus()
     end
+    if want then Lib.PadTipCheck() end
 end
 pad:RegisterEvent("PLAYER_REGEN_DISABLED")
 pad:RegisterEvent("PLAYER_REGEN_ENABLED")
