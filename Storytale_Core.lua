@@ -10112,23 +10112,11 @@ function DWE.InitOptionsPanel()
         local _, pv = DWE.PadManualKeys()
         return pv or "NONE"
     end, function(id) DialogueWheelE_PadPrev = id end)
-    -- Bibliotheque : une combinaison pour l'ouvrir de partout (aucune par defaut).
-    do
-        AddText(L.PAD_LIBRARY or "Open the library:", 20, y - 296, "GameFontNormalSmall")
-        local items = {}
-        for i, id in ipairs(DWE.PAD_LIBRARY_CHOICES or { "NONE" }) do
-            items[i] = { id = id, label = id == "NONE" and (L.PAD_NONE or "None") or (DWE.PAD_LIBRARY_NAMES or {})[id] or id }
-        end
-        AddGroup(items, 16, y - 314, 0, function() return DialogueWheelE_PadLibrary or "NONE" end, function(id)
-            DialogueWheelE_PadLibrary = id ~= "NONE" and id or nil
-            if DWE.Library and DWE.Library.ComboSync then DWE.Library.ComboSync() end
-        end, 1, 140)
-    end
-    local ps = AddText(L.PAD_PS_NAMES or "", 20, y - 346, "GameFontDisableSmall")
+    local ps = AddText(L.PAD_PS_NAMES or "", 20, y - 296, "GameFontDisableSmall")
     if ps and ps.SetWidth then ps:SetWidth(560); ps:SetJustifyH("LEFT") end
 
     ---------------------------------------------------------------- Spoken
-    y = y - 374
+    y = y - 324
     NewPage(L.SEC_SPOKEN, y)
     AddSection(L.SEC_SPOKEN, y)
     local spokenOn = DWE.SpokenFocus and DWE.SpokenFocus.Available()

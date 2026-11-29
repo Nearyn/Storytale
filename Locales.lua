@@ -1358,18 +1358,6 @@ local PAD_MANUAL = {
         PAD_MANUAL_NEXT = "泡泡文字，前進：", PAD_MANUAL_PREV = "泡泡文字，後退：",
         PAD_NONE = "無", PAD_PS_NAMES = "PlayStation：A = 叉，X = 方塊，LB/RB = L1/R1，LT/RT = L2/R2。" },
 }
--- Bibliotheque a la manette : la combinaison qui l'ouvre de partout.
-local PAD_LIB = { enUS = "Open the library (hold the first button, then press the second):",
-    frFR = "Ouvrir la bibliothèque (tenir le premier bouton, puis appuyer sur le second) :",
-    deDE = "Bibliothek öffnen (erste Taste halten, dann die zweite drücken):",
-    esES = "Abrir la biblioteca (mantén el primer botón y pulsa el segundo):",
-    itIT = "Apri la biblioteca (tieni premuto il primo tasto, poi premi il secondo):",
-    ptBR = "Abrir a biblioteca (segure o primeiro botão e aperte o segundo):",
-    ruRU = "Открыть библиотеку (удерживайте первую кнопку и нажмите вторую):",
-    koKR = "서재 열기 (첫 번째 버튼을 누른 채 두 번째 버튼을 누르세요):",
-    zhCN = "打开藏书馆（按住第一个按钮，再按第二个）：",
-    zhTW = "打開藏書館（按住第一個按鈕，再按第二個）：" }
-for loc, v in pairs(PAD_LIB) do if PAD_MANUAL[loc] then PAD_MANUAL[loc].PAD_LIBRARY = v end end
 for loc, list in pairs(PAD_MANUAL) do
     local h = PAD_HELP[loc]
     if h then for k, v in pairs(list) do h[k] = v end end

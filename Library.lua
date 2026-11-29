@@ -3909,9 +3909,17 @@ function Lib.PadButton(button)
     -- Options de Storytale par-dessus : on leur passe le bouton directement (leurs raccourcis
     -- ne recevaient rien tant que la bibliotheque ecoutait la manette, 29/11) ; B les ferme, un
     -- second B ferme la bibliotheque.
+    local share = DWE.PAD_PLAYER_KEYS and DWE.PAD_PLAYER_KEYS[button]
+    -- (Share pendant que Spoken lit : il reste au lecteur de Spoken, comme ailleurs)
+    if share and DWE.PadPlayerActive and DWE.PadPlayerActive() then return false end
     local ow = rawget(_G, "StorytaleOptionsWindow")
     if Visible(ow) then
-        if ow.Pad then ow.Pad(button) end
+        -- Share ferme les options comme il les ouvre (son raccourci ne passait plus).
+        if share then
+            if DWE.ToggleOptionsWindow then DWE.ToggleOptionsWindow() end
+        elseif ow.Pad then
+            ow.Pad(button)
+        end
         return true
     end
     -- Menus du jeu ouverts (menu principal, options du jeu) : B les ferme d'abord, un par un ; les
@@ -3926,6 +3934,15 @@ function Lib.PadButton(button)
             end
             return false
         end
+    end
+    -- Share ferme la bibliotheque (et le carnet), comme B / Rond et comme pour les options.
+    if share and (Visible(rub) or Visible(room)) then
+        if Visible(rub) then rub:Hide() end
+        if Visible(room) then
+            SetFocus(nil)
+            room:Hide()
+        end
+        return true
     end
     if Visible(rub) then return RubButton(button) end
     if Visible(room) then return RoomButton(button) end
@@ -3994,85 +4011,3 @@ do
         return r
     end
 end
-
--- Ouvrir la bibliotheque de partout a la manette : une combinaison au choix (options > Manette),
--- aucune par defaut. Le second bouton, presse pendant que le premier est tenu, ouvre ou ferme
--- la bibliotheque ; il ne va pas au jeu (le premier, lui, a deja servi au jeu).
-DWE.PAD_LIBRARY_CHOICES = { "NONE", "PADLSTICK+PADRSTICK", "PADLSHOULDER+PAD4", "PADRSHOULDER+PAD4" }
-DWE.PAD_LIBRARY_NAMES = { ["PADLSTICK+PADRSTICK"] = "LS + RS / L3 + R3",
-    ["PADLSHOULDER+PAD4"] = "LB + Y / L1 + Triangle", ["PADRSHOULDER+PAD4"] = "RB + Y / R1 + Triangle" }
-function DWE.PadLibraryCombo()
-    local v = DialogueWheelE_PadLibrary
-    if type(v) ~= "string" or v == "NONE" then return nil end
-    local a, b = v:match("^(%w+)%+(%w+)$")
-    if a then return a, b end
-end
-local combo = CreateFrame("Frame", "StorytaleLibraryCombo", UIParent)
-combo:SetSize(1, 1)
-combo:SetPoint("TOPLEFT")
-combo:Hide()
-Lib.combo = combo
-combo.held = {}
-local function ComboPropagate(on)
-    if combo.SetPropagateGamePadInput and not (InCombatLockdown and InCombatLockdown()) then
-        pcall(combo.SetPropagateGamePadInput, combo, on)
-    end
-end
-if combo.EnableGamePadButton then
-    combo:EnableGamePadButton(true)
-    combo:SetScript("OnGamePadButtonDown", function(self, button)
-        self.held[button] = true
-        DWE.padUsed, DWE.padUsedAt = true, GetTime and GetTime() or 0
-        local a, b = DWE.PadLibraryCombo()
-        -- (pas pendant une conversation ou un livre : la manette y sert a Storytale)
-        local busy = DWE.padCatcher and DWE.padCatcher:IsShown()
-        if a and button == b and self.held[a] and not busy and not (InCombatLockdown and InCombatLockdown()) then
-            self.swallow = self.swallow or {}
-            self.swallow[a], self.swallow[b] = true, true
-            ComboPropagate(false)
-            if Lib.Enabled() then Lib.Toggle() end
-            return
-        end
-        ComboPropagate(true)
-    end)
-    combo:SetScript("OnGamePadButtonUp", function(self, button)
-        self.held[button] = nil
-        -- (le relachement des deux boutons reste a Storytale : LB / RB ciblent au relachement)
-        if self.swallow and self.swallow[button] then
-            self.swallow[button] = nil
-            ComboPropagate(false)
-            if C_Timer and C_Timer.After then
-                C_Timer.After(0, function() ComboPropagate(true) end)
-            end
-            return
-        end
-        ComboPropagate(true)
-    end)
-end
-function Lib.ComboSync()
-    -- (pas besoin d'attendre le mode manette : sans manette, le cadre ne recoit rien. A la
-    -- connexion, la manette n'est parfois pas encore vue, et la combinaison ne marchait pas, 29/11)
-    local on = DWE.PadLibraryCombo() ~= nil and Lib.Enabled()
-    if on and not combo:IsShown() then
-        combo.held = {}
-        combo:Show()
-        ComboPropagate(true)
-    elseif not on and combo:IsShown() then
-        ComboPropagate(true)
-        combo:Hide()
-    end
-end
-combo:RegisterEvent("PLAYER_LOGIN")
-combo:RegisterEvent("PLAYER_ENTERING_WORLD")
-combo:RegisterEvent("PLAYER_REGEN_DISABLED")
--- (manette branchee ou debranchee en jeu)
-for _, ev in ipairs({ "GAME_PAD_CONNECTED", "GAME_PAD_DISCONNECTED", "GAME_PAD_ACTIVE_CHANGED" }) do
-    pcall(combo.RegisterEvent, combo, ev)
-end
-combo:SetScript("OnEvent", function(self, event)
-    -- (en combat, la manette reste au jeu : le cadre ne peut plus choisir quoi garder)
-    if event == "PLAYER_REGEN_DISABLED" then self.held = {} return end
-    Lib.ComboSync()
-    if event == "PLAYER_ENTERING_WORLD" and C_Timer and C_Timer.After then C_Timer.After(2, Lib.ComboSync) end
-end)
-

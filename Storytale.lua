@@ -12,7 +12,7 @@ do
     local EXTRA = { "BookAutoScroll", "BookHighlight", "BookTurnFX", "BookVoiceTurn", "BookStopOnClose",
         "BookVoiceOff", "RibbonSeen", "GamePad", "PadTipSeen", "PadTips", "DUIPos", "SpokenStyleChosen",
         "SpokenSkin", "SpokenButton", "BookSkin", "PlateSkin", "CustomColors", "CustomPresets", "HideUI", "HideKeep", "NameCVars", "ZoneArt", "ZoneArtPaper", "MinimapHide", "MinimapAngle", "DefaultsV", "SpokenTipSeen", "RoundScale", "RoundPos", "RoundRibbonSeen", "Profiles", "PlateRestore", "BubbleHighlight", "BubbleMode",
-        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadLibrary" }
+        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound" }
     DWE.EXTRA_VARS = EXTRA
     local me = ...
 
@@ -23,12 +23,12 @@ do
     local NOT_IN_PROFILE = { CustomPresets = true, SpokenStyleChosen = true,
         RibbonSeen = true, PadTipSeen = true, SpokenTipSeen = true, RoundRibbonSeen = true, Profiles = true, PlateRestore = true,
         SpokenHeard = true, ReadBooks = true, Bookmarks = true,
-        MinimapAngle = true } -- (le bouton de la mini-carte reste a sa place, quel que soit le profil)
+        MinimapAngle = true, PadOptionsBound = true } -- (le bouton de la mini-carte reste a sa place, quel que soit le profil)
     local function ProfileVars()
         local list, seen = {}, {}
         local function Add(k) if not seen[k] and not NOT_IN_PROFILE[k] then seen[k] = true; list[#list + 1] = k end end
         for _, k in ipairs(DWE.OPTION_VARS or {}) do Add(k) end
-        for _, k in ipairs({ "GamePad", "PadTips", "PadFreeLook", "DUIPos", "PadNext", "PadPrev", "PadLibrary" }) do Add(k) end
+        for _, k in ipairs({ "GamePad", "PadTips", "PadFreeLook", "DUIPos", "PadNext", "PadPrev" }) do Add(k) end
         return list
     end
     DWE.ProfileVars = ProfileVars
@@ -4471,3 +4471,28 @@ end
 -- Evenements surveilles (voir DWE.Guard) : une erreur est notee, jamais coupee.
 if DWE.GuardScripts then DWE.GuardScripts(f, "events") end
 
+-- Share (manette) ouvre et ferme les options de Storytale par defaut : une seule fois, et
+-- seulement si le joueur n'a rien mis sur ce bouton (on n'ecrase jamais ses raccourcis). Pendant
+-- une conversation ou un livre, Share reste au lecteur de Spoken comme avant.
+function DWE.BindShareToOptions()
+    if DialogueWheelE_PadOptionsBound or (InCombatLockdown and InCombatLockdown()) then return end
+    if not (SetBinding and GetBindingAction) then return end
+    local done = false
+    for _, key in ipairs({ "PADSOCIAL", "PADBACK" }) do
+        local cur = GetBindingAction(key)
+        if cur == nil or cur == "" then
+            if pcall(SetBinding, key, "STORYTALE_OPTIONS") then done = true end
+        end
+    end
+    if done and SaveBindings and GetCurrentBindingSet then pcall(SaveBindings, GetCurrentBindingSet()) end
+    DialogueWheelE_PadOptionsBound = true
+end
+do
+    local f = CreateFrame("Frame")
+    f:RegisterEvent("PLAYER_ENTERING_WORLD")
+    f:SetScript("OnEvent", function(self)
+        self:UnregisterAllEvents()
+        -- (un peu apres l'arrivee : les raccourcis du joueur sont charges)
+        if C_Timer and C_Timer.After then C_Timer.After(1, DWE.BindShareToOptions) else DWE.BindShareToOptions() end
+    end)
+end

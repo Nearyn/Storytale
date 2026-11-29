@@ -2762,6 +2762,14 @@ do
         press("PAD2")
         check(not gm:IsShown() and Lib.frame:IsShown(), "library pad: B again closes the game menu, the library stays")
         if ow then ow:Hide() end
+        -- Share : ferme les options par-dessus, puis la bibliotheque (comme B / Rond).
+        DWE.OpenOptionsWindow()
+        press("PADSOCIAL")
+        check(not ow:IsShown() and Lib.frame:IsShown(), "library pad: Share closes the options over the library")
+        press("PADSOCIAL")
+        check(not Lib.frame:IsShown(), "library pad: Share again closes the library")
+        Lib.Open()
+        Lib.PadSync()
         local f0 = Lib.state.filter
         press("PADRTRIGGER")
         check(Lib.state.filter ~= f0, "library pad: RT goes to the next filter (" .. tostring(f0) .. " > " .. tostring(Lib.state.filter) .. ")")
@@ -2789,25 +2797,6 @@ do
         Lib.Open()
         check(not Lib.pad:IsShown(), "library pad: nothing taken without gamepad mode")
         Lib.frame:Hide()
-        -- Combinaison pour l'ouvrir de partout : aucune par defaut ; choisie, elle ouvre la bibliotheque.
-        DWE.GamePadOn = function() return true end
-        DialogueWheelE_PadLibrary = nil
-        Lib.ComboSync()
-        check(not Lib.combo:IsShown(), "library pad: no combination by default")
-        DialogueWheelE_PadLibrary = "PADLSHOULDER+PAD4"
-        Lib.ComboSync()
-        local c = Lib.combo
-        c._scripts.OnGamePadButtonDown(c, "PAD4")
-        check(not Lib.frame:IsShown(), "library pad: the second button alone does nothing")
-        c._scripts.OnGamePadButtonUp(c, "PAD4")
-        c._scripts.OnGamePadButtonDown(c, "PADLSHOULDER")
-        c._scripts.OnGamePadButtonDown(c, "PAD4")
-        check(c:IsShown() and Lib.frame:IsShown(), "library pad: LB held then Y opens the library")
-        c._scripts.OnGamePadButtonUp(c, "PAD4"); c._scripts.OnGamePadButtonUp(c, "PADLSHOULDER")
-        Lib.frame:Hide()
-        DialogueWheelE_PadLibrary = nil
-        Lib.ComboSync()
-        check(not Lib.combo:IsShown(), "library pad: combination turned off again")
         DWE.GamePadOn, DialogueWheelE_Locked = oldPad, oldLocked
     end
     -- Menu du ruban d'un livre du jeu : une entree ouvre la bibliotheque (le livre se ferme).
@@ -4836,6 +4825,23 @@ do
     if seen then for line in (seen .. "\n"):gmatch("([^\n]*)\n") do if #line * 7 > bw then ok = false end end end
     check(ok, "chinese: every written line stays inside the bubble (" .. tostring(seen and select(2, seen:gsub("\n", "")) + 1) .. " lines, " .. bw .. " px)")
     M.FireEvent("GOSSIP_CLOSED")
+end
+-- Share ouvre les options par defaut : seulement sur un bouton libre, une seule fois.
+do
+    local binds, saved = { PADBACK = "TOGGLEWORLDMAP" }, 0
+    local oG, oS, oSv, oC = GetBindingAction, SetBinding, SaveBindings, GetCurrentBindingSet
+    GetBindingAction = function(k) return binds[k] or "" end
+    SetBinding = function(k, a) binds[k] = a return true end
+    SaveBindings = function() saved = saved + 1 end
+    GetCurrentBindingSet = function() return 2 end
+    DialogueWheelE_PadOptionsBound = nil
+    DWE.BindShareToOptions()
+    check(binds.PADSOCIAL == "STORYTALE_OPTIONS" and binds.PADBACK == "TOGGLEWORLDMAP" and saved == 1 and DialogueWheelE_PadOptionsBound,
+        "Share: opens Storytale's options by default, never over the player's own binding")
+    binds.PADSOCIAL = "SCREENSHOT"
+    DWE.BindShareToOptions()
+    check(binds.PADSOCIAL == "SCREENSHOT" and saved == 1, "Share: done once only (the player can change it)")
+    GetBindingAction, SetBinding, SaveBindings, GetCurrentBindingSet = oG, oS, oSv, oC
 end
 for t in pairs(M.missingTextures) do check(false, "missing texture file: " .. t) end
 print(string.format("[%s DUI=%s Spoken=%s] %d checks, %d failed, %d runtime errors", locale, tostring(withDUI), tostring(withSpoken), checks, failed, #M.errors))
