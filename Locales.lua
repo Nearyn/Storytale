@@ -1358,6 +1358,22 @@ local PAD_MANUAL = {
         PAD_MANUAL_NEXT = "泡泡文字，前進：", PAD_MANUAL_PREV = "泡泡文字，後退：",
         PAD_NONE = "無", PAD_PS_NAMES = "PlayStation：A = 叉，X = 方塊，LB/RB = L1/R1，LT/RT = L2/R2。" },
 }
+-- Aide de la file de lecture ouverte a la manette.
+local PAD_QUEUE = {
+    enUS = "A / Cross: play  ·  Y / Triangle: remove  ·  X / Square: stop everything  ·  B / Circle: close",
+    frFR = "A / Croix : lire  ·  Y / Triangle : retirer  ·  X / Carré : tout arrêter  ·  B / Rond : fermer",
+    deDE = "A / Kreuz: abspielen  ·  Y / Dreieck: entfernen  ·  X / Quadrat: alles stoppen  ·  B / Kreis: schließen",
+    esES = "A / Cruz: reproducir  ·  Y / Triángulo: quitar  ·  X / Cuadrado: detener todo  ·  B / Círculo: cerrar",
+    itIT = "A / Croce: ascolta  ·  Y / Triangolo: rimuovi  ·  X / Quadrato: ferma tutto  ·  B / Cerchio: chiudi",
+    ptBR = "A / X: tocar  ·  Y / Triângulo: remover  ·  X / Quadrado: parar tudo  ·  B / Círculo: fechar",
+    ruRU = "A / Крест: слушать  ·  Y / Треугольник: убрать  ·  X / Квадрат: остановить всё  ·  B / Круг: закрыть",
+    koKR = "A / X: 재생  ·  Y / 세모: 제거  ·  X / 네모: 모두 정지  ·  B / 동그라미: 닫기",
+    zhCN = "A / 叉：播放  ·  Y / 三角：移除  ·  X / 方块：全部停止  ·  B / 圆圈：关闭",
+    zhTW = "A / 叉：播放  ·  Y / 三角：移除  ·  X / 方塊：全部停止  ·  B / 圓圈：關閉",
+}
+for loc, text in pairs(PAD_QUEUE) do
+    if PAD_HELP[loc] then PAD_HELP[loc].SPOKEN_QUEUE_PAD = text end
+end
 for loc, list in pairs(PAD_MANUAL) do
     local h = PAD_HELP[loc]
     if h then for k, v in pairs(list) do h[k] = v end end

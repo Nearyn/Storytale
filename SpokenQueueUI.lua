@@ -54,6 +54,13 @@ local function BuildList()
     f.empty = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     f.empty:SetPoint("TOPLEFT", 14, -32)
     f.empty:SetText(DWE.L.SPOKEN_QUEUE_EMPTY)
+    -- Touches de la manette, en bas, seulement quand la liste est ouverte a la manette.
+    f.padHint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    f.padHint:SetPoint("BOTTOMLEFT", 12, 8)
+    f.padHint:SetWidth(LIST_W - 24)
+    f.padHint:SetJustifyH("LEFT")
+    f.padHint:SetText(DWE.L.SPOKEN_QUEUE_PAD or "")
+    f.padHint:Hide()
     f.rows = {}
     -- Un clic ailleurs ferme la liste.
     f:RegisterEvent("GLOBAL_MOUSE_DOWN")
@@ -148,7 +155,13 @@ function UI.Refresh()
         end
         if C_Timer and C_Timer.After then C_Timer.After(1.5, closeIfEmpty) else closeIfEmpty() end
     end
-    f:SetSize(LIST_W, 34 + math.max(1, #groups) * ROW_H)
+    local hintH = 0
+    if f.padHint then
+        local pad = UI.padIdx ~= nil and (DWE.L.SPOKEN_QUEUE_PAD or "") ~= ""
+        f.padHint:SetShown(pad)
+        if pad then hintH = math.ceil((f.padHint.GetStringHeight and f.padHint:GetStringHeight() or 24) or 24) + 8 end
+    end
+    f:SetSize(LIST_W, 34 + math.max(1, #groups) * ROW_H + hintH)
 end
 
 function UI.Toggle(button)
