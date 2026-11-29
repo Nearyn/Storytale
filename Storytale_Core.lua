@@ -1050,6 +1050,18 @@ end
 
 -- Habillage bulle en cours (nil = pas de bulle : theme en cadre, Sans cadre ou livre ouvert).
 -- Habillage bulle du theme choisi, meme en mode cadre (la bulle du chat des options).
+-- Opacite du fond : celle du curseur, sauf pour les themes papier (fond clair, encre foncee)
+-- si la case "Le papier reste opaque" est cochee.
+function DWE.ThemeIsPaper(id)
+    id = id or CurrentTheme()
+    if LIGHT_BACKGROUND[id] then return true end
+    local sk = BUBBLE_SKINS[id]
+    return sk ~= nil and sk.palette == WHEEL_INK
+end
+function DWE.ThemeOpacity(id)
+    if DialogueWheelE_PaperOpaque == true and DWE.ThemeIsPaper(id) then return 1 end
+    return tonumber(DialogueWheelE_Opacity) or 1
+end
 function DWE.ThemeBubbleSkin()
     return BUBBLE_SKINS[CurrentTheme()]
 end
@@ -1135,7 +1147,7 @@ function PaintThemeParts(parts, content, divAnchor, id)
     local cfg = THEME_STYLES[id]
     if not cfg then return nil end
     if cfg.none then return cfg end
-    local op = tonumber(DialogueWheelE_Opacity) or 1
+    local op = DWE.ThemeOpacity(id)
     local bg, top, bot, div = parts.bg, parts.top, parts.bot, parts.div
 
     if cfg.bg then
@@ -7932,7 +7944,7 @@ local function SkinPill(frame, style, selected, tail)
             end
         end
         -- Opacite du fond (option) : la bulle du choix, pas son texte.
-        t:SetAlpha(tonumber(DialogueWheelE_Opacity) or 1)
+        t:SetAlpha(DWE.ThemeOpacity())
         t:Show()
     end
     -- GW2 UI installe : chaque choix dans une vraie bulle de GW2 UI (sans encoche, comme elles).
@@ -7953,7 +7965,7 @@ local function SkinPill(frame, style, selected, tail)
     frame.dweTexPath, frame.dweShape = t.dweTexPath, t.dweShape
     -- (Dans le jeu, l'alpha de la couleur de sommet EST l'alpha de la texture : l'opacite
     -- choisie doit donc y etre, sinon SetVertexColor l'efface.)
-    local op = tonumber(DialogueWheelE_Opacity) or 1
+    local op = DWE.ThemeOpacity()
     if tex.edge then
         -- Personnalise : fond et contour dans les couleurs choisies.
         if not frame.dweEdge then frame.dweEdge = frame:CreateTexture(nil, "BORDER") end
@@ -8863,7 +8875,7 @@ function DWE.PaintWheelTheme()
             local f = (sk and sk.palette == WHEEL_INK) and 0.88 or 0.62
             DWE.previewShade = f
             previewPanel.dweTex:SetVertexColor(f * k[1], f * k[2], f * k[3])
-            previewPanel.dweTex:SetAlpha(0.85 * (tonumber(DialogueWheelE_Opacity) or 1))
+            previewPanel.dweTex:SetAlpha(0.85 * DWE.ThemeOpacity())
         end
         previewPanel:ClearAllPoints()
         previewPanel:SetPoint("TOP", choiceBox, "BOTTOM", 0, -6)
@@ -9643,8 +9655,16 @@ function DWE.InitOptionsPanel()
         if DWE.ApplyBubbleOpacity then DWE.ApplyBubbleOpacity() end
         if choiceBox:IsShown() and DWE.UpdateVisuals then DWE.UpdateVisuals() end
     end)
+    local opacityRefresher = refreshers[#refreshers]
+    -- Themes papier : le curseur peut ne pas les toucher (encre foncee sur fond clair).
+    AddCheck(L.PAPER_OPAQUE or "Paper stays opaque", 290, y - 44, function() return DialogueWheelE_PaperOpaque == true end, function(self)
+        DialogueWheelE_PaperOpaque = self:GetChecked() and true or false
+        DWE.OnThemeChanged()
+        if DWE.ApplyBubbleOpacity then DWE.ApplyBubbleOpacity() end
+        if choiceBox:IsShown() and DWE.UpdateVisuals then DWE.UpdateVisuals() end
+    end)
     -- Reglages repris par un theme Personnalise enregistre : leurs controles se remettent a jour.
-    DWE.presetRefreshers = { refreshers[#refreshers] }
+    DWE.presetRefreshers = { opacityRefresher }
 
     -- Couleurs du theme Personnalise : 4 pastilles (palette de couleurs du jeu) et un bouton
     -- pour partir des couleurs du theme affiche. Choisir une couleur passe au theme Personnalise.

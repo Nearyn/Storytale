@@ -1400,6 +1400,22 @@ local PAD_HINTS_LABEL = {
 for loc, t in pairs(PAD_HINTS_LABEL) do
     if PAD_HELP[loc] then PAD_HELP[loc].PAD_HINTS = t end
 end
+-- Case a cote du curseur d'opacite : les themes papier n'en tiennent pas compte.
+local PAPER_OPAQUE_LABEL = {
+    enUS = "Paper stays opaque",
+    frFR = "Le papier reste opaque",
+    deDE = "Papier bleibt deckend",
+    esES = "El papel sigue opaco",
+    itIT = "La carta resta opaca",
+    ptBR = "O papel fica opaco",
+    ruRU = "Бумага остаётся непрозрачной",
+    koKR = "종이는 불투명하게",
+    zhCN = "纸张保持不透明",
+    zhTW = "紙張保持不透明",
+}
+for loc, t in pairs(PAPER_OPAQUE_LABEL) do
+    if PAD_HELP[loc] then PAD_HELP[loc].PAPER_OPAQUE = t end
+end
 for loc, w in pairs(PAD_DPAD_WORDS) do
     if PAD_HELP[loc] then PAD_HELP[loc].PAD_DPAD, PAD_HELP[loc].PAD_DPAD_LR = w[1], w[2] end
 end

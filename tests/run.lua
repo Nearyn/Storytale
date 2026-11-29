@@ -2219,6 +2219,21 @@ do
     check(DWE.CustomPresetDelete(1) and #DWE.CustomPresets() == 1 and DWE.CustomPresets()[1].name == "Autre", "presets: delete")
     check(not DWE.CustomPresetApply(5), "presets: missing preset ignored")
     do
+        do -- Opacite : les themes papier peuvent rester opaques (case a cote du curseur).
+            local t0, op0 = DialogueWheelE_Theme, DialogueWheelE_Opacity
+            DialogueWheelE_Opacity = 0.5
+            DialogueWheelE_Theme = "parchment"
+            check(DWE.ThemeIsPaper() and DWE.ThemeOpacity() == 0.5, "paper theme follows the opacity slider by default")
+            DialogueWheelE_PaperOpaque = true
+            check(DWE.ThemeOpacity() == 1, "paper stays opaque when asked")
+            local dark
+            for _, id in ipairs({ "dark", "obsidian", "custom", "transparent" }) do
+                if not DWE.ThemeIsPaper(id) then dark = id break end
+            end
+            check(dark and DWE.ThemeOpacity(dark) == 0.5, "other themes still follow the slider (" .. tostring(dark) .. ")")
+            DialogueWheelE_PaperOpaque = nil
+            DialogueWheelE_Theme, DialogueWheelE_Opacity = t0, op0
+        end
         local f0, s0, c0, o0 = DialogueWheelE_Font, DialogueWheelE_FontSize, DialogueWheelE_ChoiceSize, DialogueWheelE_Opacity
         DialogueWheelE_Font, DialogueWheelE_FontSize, DialogueWheelE_ChoiceSize, DialogueWheelE_Opacity = "lora", 17, 15, 0.6
         local n = DWE.CustomPresetSave("With settings")
