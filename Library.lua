@@ -3904,10 +3904,15 @@ function Lib.PadButton(button)
     -- (un livre de Storytale ouvert par-dessus : la manette est a lui ; bookMode seul reste vrai
     -- apres un livre du jeu, jusqu'a la conversation suivante)
     if DWE.bookMode and DWE.textBox and DWE.textBox:IsShown() then return false end
-    -- (options de Storytale ou petite fenetre de choix ouvertes par-dessus : la manette est a
-    -- elles ; B ferme les options sans fermer la bibliotheque)
-    for _, w in ipairs({ rawget(_G, "StorytaleOptionsWindow"), DWE.askFrame }) do
-        if Visible(w) then return false end
+    -- Petite fenetre de choix par-dessus : elle prend la manette elle-meme.
+    if Visible(DWE.askFrame) then return false end
+    -- Options de Storytale par-dessus : on leur passe le bouton directement (leurs raccourcis
+    -- ne recevaient rien tant que la bibliotheque ecoutait la manette, 29/11) ; B les ferme, un
+    -- second B ferme la bibliotheque.
+    local ow = rawget(_G, "StorytaleOptionsWindow")
+    if Visible(ow) then
+        if ow.Pad then ow.Pad(button) end
+        return true
     end
     if Visible(rub) then return RubButton(button) end
     if Visible(room) then return RoomButton(button) end
