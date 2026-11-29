@@ -230,6 +230,12 @@ do -- maitre de guilde : sa fenetre "Services disponibles" passe dans la roue
     check(ask and ask:IsShown() and ask.edit:IsShown(), "guild registrar: purchase asks for the guild name")
     check((ask.text:GetText() or ""):find("10|TInterface\\MoneyFrame\\UI-SilverIcon", 1, true) and not (ask.text:GetText() or ""):find("1000", 1, true),
         "guild registrar: 1000 copper shown as 10 silver coins")
+    M.FireEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", Enum.PlayerInteractionType.Registrar)
+    check(not ask:IsShown() and not bought, "guild registrar: walking away closes the purchase window, nothing bought")
+    M.FireEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", Enum.PlayerInteractionType.Registrar)
+    M.RunTimers()
+    for _, o in ipairs(DWE.currentOptions) do if o.rawLabel == "Purchase a Guild Charter" then o.action() end end
+    check(ask:IsShown(), "guild registrar: purchase window opens again")
     ask.edit:SetText("  Les Herissons ")
     ask.Done(true)
     check(bought == "Les Herissons" and closed, "guild registrar: the charter is bought under that name")

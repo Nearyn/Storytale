@@ -7554,9 +7554,18 @@ function DWE.CloseAllDialogue()
     DWE.CloseRegistrar()
 end
 
+-- La fenetre d'achat de la charte part avec le maitre de guilde (on s'eloigne, Au revoir).
+function DWE.CloseRegistrarAsk()
+    local f = DWE.askFrame
+    if f and f.dweRegistrar then
+        f.dweRegistrar = nil
+        if f:IsShown() then f.Done(false) end
+    end
+end
 -- Ferme vraiment le maitre de guilde : sa fenetre du jeu (cachee sous la roue) restait ouverte
 -- et reapparaissait des que la roue se fermait (vu en jeu le 29/11).
 function DWE.CloseRegistrar()
+    DWE.CloseRegistrarAsk()
     local fr = rawget(_G, "GuildRegistrarFrame")
     if fr and fr.IsShown and fr:IsShown() and not (InCombatLockdown and InCombatLockdown()) then
         if HideUIPanel then pcall(HideUIPanel, fr) else pcall(fr.Hide, fr) end
@@ -7588,7 +7597,7 @@ function DWE.BuildRegistrarOptions(AddOption)
                 if name == "" or not BuyGuildCharter then return end
                 BuyGuildCharter(name)
                 DWE.CloseRegistrar()
-            end })
+            end }).dweRegistrar = true
     end })
     AddOption({ icon = icon, rawLabel = rawget(_G, "GUILD_CHARTER_REGISTER") or "Register a Guild Charter", action = function()
         if TurnInGuildCharter then TurnInGuildCharter() end
@@ -9022,6 +9031,7 @@ function DWE.Ask(opts)
         end
         f:Hide()
     end
+    f.dweRegistrar = nil
     local text = opts.text or ""
     if opts.arg ~= nil then text = text:format(opts.arg) end
     f.text:SetText(text)

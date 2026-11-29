@@ -3833,6 +3833,7 @@ f:SetScript("OnEvent", function(_, event, arg1)
         -- Conversation fermee : on ne passe plus a la salutation (QUEST_FINISHED peut arriver
         -- juste apres la salutation rouverte par le jeu : on ne s'y fie pas).
         if event ~= "ITEM_TEXT_CLOSED" and event ~= "QUEST_FINISHED" then DWE.heldWatch = nil end
+        if event == "GUILD_REGISTRAR_CLOSED" and DWE.CloseRegistrarAsk then DWE.CloseRegistrarAsk() end
         if event == "ITEM_TEXT_CLOSED" then
             DWE.bookLookHold = nil
             -- Le jeu ferme et rouvre parfois le meme livre aussitot : on se souvient de son allure.
