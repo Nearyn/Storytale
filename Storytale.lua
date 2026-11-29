@@ -2273,6 +2273,26 @@ if DWE.padCatcher.EnableGamePadButton then
     DWE.padCatcher:RegisterEvent("PLAYER_REGEN_DISABLED")
     DWE.padCatcher:SetScript("OnEvent", function(self) self:Hide() end)
     DWE.padHeld = {}
+    -- Bouton de defilement tenu (croix haut / bas, ou LB / RB dans une note) : apres un court
+    -- instant, le texte defile en continu jusqu'au relachement, comme la molette.
+    local rep = CreateFrame("Frame")
+    rep:Hide()
+    DWE.padScrollRep = rep
+    function DWE.PadScrollHold(button, dir)
+        rep.button, rep.dir, rep.t = button, dir, -0.35
+        rep:Show()
+    end
+    rep:SetScript("OnUpdate", function(self, elapsed)
+        if not (DWE.bookMode and DWE.NoteCanScroll and DWE.NoteCanScroll()) or not DWE.padHeld[self.button] then
+            self:Hide()
+            return
+        end
+        self.t = self.t + elapsed
+        while self.t >= 0.05 do
+            self.t = self.t - 0.05
+            DWE.NoteScrollBy(-self.dir * 0.5)
+        end
+    end)
     DWE.padCatcher:SetScript("OnGamePadButtonDown", function(self, button)
         DWE.padHeld[button] = true
         DWE.padUsed, DWE.padUsedAt = true, GetTime and GetTime() or 0
@@ -2309,6 +2329,21 @@ if DWE.padCatcher.EnableGamePadButton then
             local other = button == "PADLSHOULDER" and "PADRSHOULDER" or button == "PADRSHOULDER" and "PADLSHOULDER"
             if d and not (other and DWE.padHeld[other]) then
                 DWE.NoteScrollBy(-d)
+                DWE.PadScrollHold(button, d)
+                DWE.padNoteKey = button
+                if self.SetPropagateGamePadInput and not InCombatLockdown() then self:SetPropagateGamePadInput(false) end
+                return
+            end
+        end
+        -- Livre a pages : ces memes boutons tournent les pages (comme la croix gauche / droite).
+        if DWE.bookMode and DWE.textBox:IsShown() and DWE.BookLook and DWE.BookLook() == "book" then
+            local nx, pv = DWE.PadManualKeys()
+            local d = (button == nx and 1) or (button == pv and -1) or nil
+            local other = button == "PADLSHOULDER" and "PADRSHOULDER" or button == "PADRSHOULDER" and "PADLSHOULDER"
+            if d and not (other and DWE.padHeld[other]) then
+                local b = d > 0 and DWE.padNext or DWE.padPrev
+                local fn = b:GetScript("OnClick")
+                if fn then fn(b) end
                 DWE.padNoteKey = button
                 if self.SetPropagateGamePadInput and not InCombatLockdown() then self:SetPropagateGamePadInput(false) end
                 return
@@ -2357,6 +2392,9 @@ if DWE.padCatcher.EnableGamePadButton then
         if btn then
             local fn = btn:GetScript("OnClick")
             if fn then fn(btn) end
+            if (button == "PADDUP" or button == "PADDDOWN") and DWE.bookMode and DWE.NoteCanScroll and DWE.NoteCanScroll() then
+                DWE.PadScrollHold(button, button == "PADDDOWN" and 1 or -1)
+            end
         end
     end)
 end
@@ -2364,6 +2402,7 @@ end
 if DWE.padCatcher.EnableGamePadButton then
     DWE.padCatcher:SetScript("OnGamePadButtonUp", function(self, button)
         if DWE.padHeld then DWE.padHeld[button] = nil end
+        if DWE.padScrollRep and DWE.padScrollRep.button == button then DWE.padScrollRep:Hide() end
         -- (relachement du bouton de defilement : garde aussi, le jeu cible au relachement)
         if DWE.padNoteKey == button then
             DWE.padNoteKey = nil

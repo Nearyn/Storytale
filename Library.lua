@@ -4050,7 +4050,9 @@ if combo.EnableGamePadButton then
     end)
 end
 function Lib.ComboSync()
-    local on = DWE.PadLibraryCombo() ~= nil and PadOn() and Lib.Enabled()
+    -- (pas besoin d'attendre le mode manette : sans manette, le cadre ne recoit rien. A la
+    -- connexion, la manette n'est parfois pas encore vue, et la combinaison ne marchait pas, 29/11)
+    local on = DWE.PadLibraryCombo() ~= nil and Lib.Enabled()
     if on and not combo:IsShown() then
         combo.held = {}
         combo:Show()
@@ -4071,5 +4073,6 @@ combo:SetScript("OnEvent", function(self, event)
     -- (en combat, la manette reste au jeu : le cadre ne peut plus choisir quoi garder)
     if event == "PLAYER_REGEN_DISABLED" then self.held = {} return end
     Lib.ComboSync()
+    if event == "PLAYER_ENTERING_WORLD" and C_Timer and C_Timer.After then C_Timer.After(2, Lib.ComboSync) end
 end)
 

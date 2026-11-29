@@ -1904,11 +1904,47 @@ do
             h(DWE.padCatcher, "PADLSHOULDER"); u(DWE.padCatcher, "PADLSHOULDER")
             DWE.NoteScrollBy = orig
             check(got[1] == -1 and got[2] == 1 and DWE.padNoteKey == nil, "note: RB scrolls down, LB scrolls back up (" .. tostring(got[1]) .. " " .. tostring(got[2]) .. ")")
+            -- Tenu : apres un court instant, le texte defile en continu ; relache, il s'arrete.
+            local rep = DWE.padScrollRep
+            local function run(sec) for _ = 1, math.floor(sec / 0.05 + 0.5) do if rep:IsShown() then rep._scripts.OnUpdate(rep, 0.05) end end end
+            for _, key in ipairs({ "PADRSHOULDER", "PADDDOWN" }) do
+                got = {}
+                DWE.NoteScrollBy = function(d) got[#got + 1] = d return orig(d) end
+                h(DWE.padCatcher, key)
+                run(0.3)
+                local early = #got
+                run(1)
+                local held = #got
+                u(DWE.padCatcher, key)
+                run(1)
+                DWE.NoteScrollBy = orig
+                check(early == 1 and held > 10 and #got == held and got[held] < 0 and not rep:IsShown(), "note: " .. key .. " held scrolls on after a short moment, stops when released (" .. early .. "/" .. held .. "/" .. #got .. ")")
+            end
         else
             check(false, "note: long note can scroll (" .. tostring(can) .. ")")
         end
     end
     check(DWE.noteText:GetJustifyH() == "LEFT" and not DWE.NOTE.noteHi:IsShown(), "note: text left-aligned, no bevel layer")
+    do -- Livre a pages : RB / LB tournent les pages, comme la croix gauche / droite
+        M.FireEvent("ITEM_TEXT_CLOSED"); M.RunTimers()
+        local keepBook, keepPage = M.book, M.bookPage
+        M.book = { title = "Paged", pages = { "Page one.", "Page two.", "Page three." } }
+        M.bookPage = 1
+        DialogueWheelE_BookStyle = nil
+        M.FireEvent("ITEM_TEXT_BEGIN"); M.FireEvent("ITEM_TEXT_READY")
+        local h = DWE.padCatcher._scripts.OnGamePadButtonDown
+        local u = DWE.padCatcher._scripts.OnGamePadButtonUp
+        local turns, orig = {}, DWE.BookWheelTurn
+        DWE.BookWheelTurn = function(d) turns[#turns + 1] = d end
+        h(DWE.padCatcher, "PADRSHOULDER"); u(DWE.padCatcher, "PADRSHOULDER")
+        h(DWE.padCatcher, "PADLSHOULDER"); u(DWE.padCatcher, "PADLSHOULDER")
+        DWE.BookWheelTurn = orig
+        check(DWE.BookLook() == "book" and turns[1] == -1 and turns[2] == 1 and DWE.padNoteKey == nil, "book: RB turns to the next page, LB to the previous one (" .. tostring(turns[1]) .. " " .. tostring(turns[2]) .. ")")
+        -- (la note des tests suivants revient)
+        M.FireEvent("ITEM_TEXT_CLOSED"); M.RunTimers()
+        M.book, M.bookPage = keepBook, keepPage
+        M.FireEvent("ITEM_TEXT_BEGIN"); M.FireEvent("ITEM_TEXT_READY")
+    end
     M.FireEvent("ITEM_TEXT_CLOSED"); M.RunTimers()
     -- Plaque ronde de Dalaran : texte centre, police anguleuse du jeu, reflet grave.
     local oldPM = DWE.PlateMaterial
