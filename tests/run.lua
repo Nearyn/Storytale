@@ -2807,6 +2807,23 @@ do
         Lib.frame:Hide()
         DWE.GamePadOn, DialogueWheelE_Locked = oldPad, oldLocked
     end
+    -- Modeles montres une fois en coulisse (bibliotheque invisible) ; l'ouvrir pendant ce temps
+    -- l'arrete et la montre normalement.
+    do
+        Lib.frame:Hide()
+        Lib.warmed = nil
+        local sc0 = Lib.frame:GetScale()
+        for _ = 1, 300 do Lib.RunQueue() end -- (les modeles en attente d'abord)
+        Lib.WarmShow()
+        if Lib.warmShow then
+            check(Lib.frame:IsShown() and Lib.frame:GetAlpha() == 0 and Lib.frame:GetScale() < 0.1, "library warm-up: shown invisible and tiny while the models load")
+            Lib.Open()
+            check(not Lib.warmShow and Lib.warmed and Lib.frame:IsShown() and Lib.frame:GetAlpha() == 1 and Lib.frame:GetScale() == sc0, "library warm-up: opening the library stops it, normal size and alpha")
+            Lib.frame:Hide()
+        else
+            check(Lib.warmed, "library warm-up: nothing to show, marked done")
+        end
+    end
     -- Menu du ruban d'un livre du jeu : une entree ouvre la bibliotheque (le livre se ferme).
     do
         local oldBook, oldPage = M.book, M.bookPage

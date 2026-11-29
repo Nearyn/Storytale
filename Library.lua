@@ -2681,6 +2681,55 @@ function Lib.Warm()
     Refresh()
     local t3 = Now()
     Lib.perf.warm = { build = t1 - t0, titles = t2 - t1, refresh = t3 - t2, queue = #loadQueue }
+    -- Le jeu ne charge vraiment les modeles 3D que la premiere fois qu'ils sont visibles : a la
+    -- premiere ouverture, tous d'un coup (une image de 300 ms mesuree le 29/11). On les montre
+    -- donc une fois en coulisse, bibliotheque invisible et minuscule, quelques-uns par image.
+    if C_Timer and C_Timer.After then C_Timer.After(1, function() pcall(Lib.WarmShow) end) end
+end
+Lib.WARM_PER_FRAME = 6
+function Lib.WarmShow()
+    if Lib.warmShow or Lib.warmed or not room or room:IsShown() then return end
+    if InCombatLockdown and InCombatLockdown() then return end
+    -- (les modeles en attente de chargement d'abord)
+    if loadQueue[1] then
+        if C_Timer and C_Timer.After then C_Timer.After(0.5, function() pcall(Lib.WarmShow) end) end
+        return
+    end
+    local models = {}
+    for _, b in ipairs(ui and ui.spines or {}) do
+        local m = b.model
+        if b:IsShown() and m and m:IsShown() then models[#models + 1] = m; m:Hide() end
+    end
+    if ui and ui.cover and ui.cover.model and ui.cover.model:IsShown() then
+        models[#models + 1] = ui.cover.model; ui.cover.model:Hide()
+    end
+    if #models == 0 then Lib.warmed = true return end
+    local scale, alpha = room:GetScale(), room:GetAlpha()
+    local t0 = Now()
+    Lib.warmShow = true
+    room:SetAlpha(0)
+    room:SetScale(0.05)
+    room:Show()
+    local i, f = 0, CreateFrame("Frame")
+    local function Done()
+        f:SetScript("OnUpdate", nil)
+        room:Hide()
+        room:SetScale(scale)
+        room:SetAlpha(alpha)
+        for k = i + 1, #models do models[k]:Show() end
+        Lib.warmShow, Lib.warmed = nil, true
+        Lib.perf.warmShow = { models = #models, ms = Now() - t0 }
+    end
+    f:SetScript("OnUpdate", function()
+        -- (le joueur ouvre la bibliotheque, ou entre en combat : on s'arrete la)
+        if not Lib.warmShow or (InCombatLockdown and InCombatLockdown()) then return Done() end
+        if i >= #models then return Done() end
+        for _ = 1, Lib.WARM_PER_FRAME do
+            i = i + 1
+            if models[i] then models[i]:Show() end
+        end
+    end)
+    Lib.warmStop = Done
 end
 -- Premiere ouverture : la duree de l'ouverture elle-meme, puis les images lentes des 5 s
 -- suivantes (et combien de modeles restaient a charger).
@@ -2710,6 +2759,9 @@ function Lib.PerfReport()
     else
         out[#out + 1] = "prep: not done yet (4 s after login)"
     end
+    if p.warmShow then
+        out[#out + 1] = string.format("models shown once in advance: %d in %.0f ms", p.warmShow.models, p.warmShow.ms)
+    end
     if p.open then
         local o = p.open
         out[#out + 1] = string.format("first open: %.0f ms, models waiting %d, then %d slow frames (> 50 ms) out of %d, worst %.0f ms, still waiting %s",
@@ -2721,6 +2773,7 @@ function Lib.PerfReport()
 end
 function Lib.Open()
     if not Lib.Enabled() then return end
+    if Lib.warmShow and Lib.warmStop then Lib.warmStop() end
     local t0 = Now()
     Build()
     room:SetAlpha(1) -- (jamais rouverte invisible)
@@ -2733,7 +2786,7 @@ end
 function Lib.Toggle()
     if not Lib.Enabled() then if room then room:Hide() end return end
     Build()
-    if room:IsShown() then room:Hide() else Lib.Open() end
+    if room:IsShown() and not Lib.warmShow then room:Hide() else Lib.Open() end
 end
 -- Ouvre la bibliotheque sur l'ecrit `title`, ouvert pour la lecture.
 function Lib.Show(title)
@@ -4041,7 +4094,7 @@ function Lib.PadSync()
             f:HookScript("OnHide", function() Lib.PadSync() end)
         end
     end
-    local want = PadOn() and not (InCombatLockdown and InCombatLockdown())
+    local want = PadOn() and not (InCombatLockdown and InCombatLockdown()) and not Lib.warmShow
         and ((room and room:IsShown()) or (rub and rub:IsShown())) and true or false
     if want and not pad:IsShown() then
         pad:Show()

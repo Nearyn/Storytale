@@ -1,14 +1,14 @@
 <Bindings>
-	<Binding name="STORYTALE_OPTIONS" header="STORYTALE" category="ADDONS">
+	<Binding name="STORYTALE_OPTIONS" category="BINDING_HEADER_STORYTALE">
 		if DWE and DWE.ToggleOptionsWindow then DWE.ToggleOptionsWindow() end
 	</Binding>
-	<Binding name="STORYTALE_BUBBLE_NEXT" category="ADDONS">
+	<Binding name="STORYTALE_BUBBLE_NEXT" category="BINDING_HEADER_STORYTALE">
 		if DWE and DWE.BubbleNext then DWE.BubbleNext() end
 	</Binding>
-	<Binding name="STORYTALE_BUBBLE_PREV" category="ADDONS">
+	<Binding name="STORYTALE_BUBBLE_PREV" category="BINDING_HEADER_STORYTALE">
 		if DWE and DWE.BubblePrev then DWE.BubblePrev() end
 	</Binding>
-	<Binding name="STORYTALE_LIBRARY" category="ADDONS">
+	<Binding name="STORYTALE_LIBRARY" category="BINDING_HEADER_STORYTALE">
 		if DWE and DWE.Library then DWE.Library.Toggle() end
 	</Binding>
 </Bindings>
