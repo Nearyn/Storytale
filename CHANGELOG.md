@@ -1,5 +1,19 @@
 # Changelog / Journal des versions
 
+## 1.17.1
+
+**English**
+
+### Changed
+- The options cat now comments each time you open the colour picker of the custom theme (at most once every 10 seconds), with five new lines in every language.
+
+---
+
+**Français**
+
+### Changements
+- Le chat des options commente maintenant chaque ouverture du sélecteur de couleurs du thème personnalisé (au plus une fois toutes les 10 secondes), avec cinq nouvelles répliques dans toutes les langues.
+
 ## 1.17.0
 
 **English**

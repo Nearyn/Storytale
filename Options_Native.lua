@@ -185,10 +185,14 @@ local function MakeWindow()
         -- Un theme vient d'etre choisi : le chat reagit dans le nouveau theme (sa bulle sert
         -- d'apercu). Plusieurs clics de suite : il ne repond qu'au dernier.
         -- Premiere couleur du theme personnalise touchee (une fois par ouverture des options).
-        f:HookScript("OnShow", function() cat.customSaid = nil end)
+        -- A chaque ouverture du selecteur de couleurs, mais pas plus d'une fois toutes les
+        -- CAT_CUSTOM_GAP secondes (sinon il commentait chaque clic).
+        DWE.CAT_CUSTOM_GAP = 10
         function DWE.CatReactCustom()
-            if cat.customSaid or not (f:IsShown() and cat:IsVisible()) then return end
-            cat.customSaid = true
+            if not (f:IsShown() and cat:IsVisible()) then return end
+            local now = GetTime and GetTime() or 0
+            if cat.customAt and now - cat.customAt < DWE.CAT_CUSTOM_GAP then return end
+            cat.customAt = now
             if cat.Say("CAT_CUSTOM_LINES") then Glow(1) end
         end
         function DWE.CatReactTheme()

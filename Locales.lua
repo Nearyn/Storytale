@@ -1402,16 +1402,16 @@ local CAT_THEME = {
 }
 -- Le chat, la premiere fois qu'on touche une couleur du theme personnalise.
 local CAT_CUSTOM = {
-    enUS = { "Ooh, you're making your own? Show me!", "A custom theme... I'll be your model.", "Careful, I have very refined taste." },
-    frFR = { "Ooh, tu crées le tien ? Montre-moi !", "Un thème sur mesure... Je serai ton modèle.", "Attention, j'ai des goûts très raffinés." },
-    deDE = { "Ooh, du machst dein eigenes? Zeig her!", "Ein eigenes Thema... Ich stehe Modell.", "Vorsicht, ich habe einen sehr feinen Geschmack." },
-    esES = { "Oh, ¿creas el tuyo? ¡Enséñamelo!", "Un tema a medida... Yo seré tu modelo.", "Cuidado, tengo un gusto muy refinado." },
-    itIT = { "Ooh, ne crei uno tuo? Fammi vedere!", "Un tema su misura... Farò io da modello.", "Attento, ho gusti molto raffinati." },
-    ptBR = { "Ooh, está criando o seu? Me mostra!", "Um tema sob medida... Eu serei seu modelo.", "Cuidado, eu tenho um gosto muito refinado." },
-    ruRU = { "О, создаёшь свою? Покажи!", "Своя тема... Я буду твоей моделью.", "Осторожно, у меня очень изысканный вкус." },
-    koKR = { "오, 직접 만드는 거야? 보여 줘!", "나만의 테마라... 내가 모델이 되어 줄게.", "조심해, 난 취향이 아주 까다롭거든." },
-    zhCN = { "哦，你在做自己的主题？给我看看！", "定制主题……我来当你的模特。", "小心，我的品味可是很挑剔的。" },
-    zhTW = { "哦，你在做自己的主題？給我看看！", "訂製主題……我來當你的模特兒。", "小心，我的品味可是很挑剔的。" },
+    enUS = { "Ooh, you're making your own? Show me!", "A custom theme... I'll be your model.", "Careful, I have very refined taste.", "That colour? Bold. Very bold.", "Purr... maybe a little more gold?", "I'm not saying it clashes. I'm just staring.", "Mix, mix, mix... like a potion!", "Don't forget to save it, or I'll forget it too." },
+    frFR = { "Ooh, tu crées le tien ? Montre-moi !", "Un thème sur mesure... Je serai ton modèle.", "Attention, j'ai des goûts très raffinés.", "Cette couleur ? Audacieuse. Très audacieuse.", "Ronron... un peu plus doré, peut-être ?", "Je ne dis pas que ça jure. Je regarde, c'est tout.", "On mélange, on mélange... comme une potion !", "Pense à l'enregistrer, sinon je l'oublie aussi." },
+    deDE = { "Ooh, du machst dein eigenes? Zeig her!", "Ein eigenes Thema... Ich stehe Modell.", "Vorsicht, ich habe einen sehr feinen Geschmack.", "Diese Farbe? Mutig. Sehr mutig.", "Schnurr... vielleicht etwas mehr Gold?", "Ich sage nicht, dass es sich beißt. Ich starre nur.", "Mischen, mischen, mischen... wie ein Trank!", "Vergiss nicht zu speichern, sonst vergesse ich es auch." },
+    esES = { "Oh, ¿creas el tuyo? ¡Enséñamelo!", "Un tema a medida... Yo seré tu modelo.", "Cuidado, tengo un gusto muy refinado.", "¿Ese color? Atrevido. Muy atrevido.", "Rrrr... ¿un poco más dorado, quizá?", "No digo que desentone. Solo lo miro fijamente.", "Mezclar, mezclar, mezclar... ¡como una poción!", "No olvides guardarlo, o yo también lo olvidaré." },
+    itIT = { "Ooh, ne crei uno tuo? Fammi vedere!", "Un tema su misura... Farò io da modello.", "Attento, ho gusti molto raffinati.", "Quel colore? Audace. Molto audace.", "Purr... un po' più d'oro, forse?", "Non dico che stona. Lo sto solo fissando.", "Mescola, mescola, mescola... come una pozione!", "Ricordati di salvarlo, o me lo scordo anch'io." },
+    ptBR = { "Ooh, está criando o seu? Me mostra!", "Um tema sob medida... Eu serei seu modelo.", "Cuidado, eu tenho um gosto muito refinado.", "Essa cor? Ousada. Muito ousada.", "Rrrr... um pouco mais de dourado, talvez?", "Não estou dizendo que não combina. Só estou encarando.", "Mistura, mistura, mistura... como uma poção!", "Não esqueça de salvar, senão eu esqueço também." },
+    ruRU = { "О, создаёшь свою? Покажи!", "Своя тема... Я буду твоей моделью.", "Осторожно, у меня очень изысканный вкус.", "Этот цвет? Смело. Очень смело.", "Мррр... может, чуть больше золота?", "Я не говорю, что не сочетается. Я просто смотрю.", "Смешиваем, смешиваем... как зелье!", "Не забудь сохранить, а то я тоже забуду." },
+    koKR = { "오, 직접 만드는 거야? 보여 줘!", "나만의 테마라... 내가 모델이 되어 줄게.", "조심해, 난 취향이 아주 까다롭거든.", "그 색? 대담하네. 아주 대담해.", "그르릉... 금색을 조금 더 넣어 볼까?", "안 어울린다는 건 아니야. 그냥 빤히 보는 중이야.", "섞고, 섞고, 또 섞고... 물약 같아!", "저장하는 거 잊지 마, 안 그럼 나도 까먹어." },
+    zhCN = { "哦，你在做自己的主题？给我看看！", "定制主题……我来当你的模特。", "小心，我的品味可是很挑剔的。", "这个颜色？大胆。非常大胆。", "呼噜……要不要再多一点金色？", "我没说不搭。我只是盯着看而已。", "调啊调啊调……像在调药水！", "记得保存哦，不然我也会忘的。" },
+    zhTW = { "哦，你在做自己的主題？給我看看！", "訂製主題……我來當你的模特兒。", "小心，我的品味可是很挑剔的。", "這個顏色？大膽。非常大膽。", "呼嚕……要不要再多一點金色？", "我沒說不搭。我只是盯著看而已。", "調啊調啊調……像在調藥水！", "記得儲存喔，不然我也會忘記。" },
 }
 CAT_CUSTOM.esMX = CAT_CUSTOM.esES
 for loc, list in pairs(CAT_CUSTOM) do
