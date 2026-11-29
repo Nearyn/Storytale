@@ -7576,7 +7576,8 @@ function DWE.BuildRegistrarOptions(AddOption)
         -- (or, argent et cuivre avec leurs icones : 1000 = 10 pieces d'argent, pas 1000 cuivre)
         local parts = {}
         for _, c in ipairs({ { 10000, "Gold" }, { 100, "Silver" }, { 1, "Copper" } }) do
-            local n = math.floor(cost / c[1]) % (c[1] == 10000 and math.huge or 100)
+            local n = math.floor(cost / c[1])
+            if c[1] < 10000 then n = n % 100 end -- (x % math.huge donne "nan" en jeu)
             if n > 0 then parts[#parts + 1] = n .. "|TInterface\\MoneyFrame\\UI-" .. c[2] .. "Icon:0:0:2:0|t" end
         end
         local price = #parts > 0 and table.concat(parts, " ") or ("0|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:0|t")
@@ -8974,7 +8975,11 @@ function DWE.Ask(opts)
         f.edit:SetScript("OnEscapePressed", function() Done(false) end)
         local function Pick(i)
             f.sel = i
-            if f.yes.LockHighlight then
+            -- (bouton choisi en surbrillance seulement a la manette : a la souris, "Oui" restait
+            -- allume en permanence, vu en jeu le 29/11)
+            local pad = DWE.GamePadOn and DWE.GamePadOn()
+            if f.yes.UnlockHighlight and not pad then f.yes:UnlockHighlight(); f.no:UnlockHighlight() end
+            if f.yes.LockHighlight and pad then
                 if i == 1 then f.yes:LockHighlight(); f.no:UnlockHighlight() else f.no:LockHighlight(); f.yes:UnlockHighlight() end
             end
         end
