@@ -47,6 +47,7 @@ local function BuildList()
     f:SetScript("OnHide", function()
         UI.padIdx = nil
         if DWE.PadListClosed then DWE.PadListClosed() end
+        if UI.padHelp then UI.padHelp:Hide() end
     end)
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.title:SetPoint("TOPLEFT", 12, -9)
@@ -54,13 +55,6 @@ local function BuildList()
     f.empty = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     f.empty:SetPoint("TOPLEFT", 14, -32)
     f.empty:SetText(DWE.L.SPOKEN_QUEUE_EMPTY)
-    -- Touches de la manette, en bas, seulement quand la liste est ouverte a la manette.
-    f.padHint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    f.padHint:SetPoint("BOTTOMLEFT", 12, 8)
-    f.padHint:SetWidth(LIST_W - 24)
-    f.padHint:SetJustifyH("LEFT")
-    f.padHint:SetText(DWE.L.SPOKEN_QUEUE_PAD or "")
-    f.padHint:Hide()
     f.rows = {}
     -- Un clic ailleurs ferme la liste.
     f:RegisterEvent("GLOBAL_MOUSE_DOWN")
@@ -155,13 +149,7 @@ function UI.Refresh()
         end
         if C_Timer and C_Timer.After then C_Timer.After(1.5, closeIfEmpty) else closeIfEmpty() end
     end
-    local hintH = 0
-    if f.padHint then
-        local pad = UI.padIdx ~= nil and (DWE.L.SPOKEN_QUEUE_PAD or "") ~= ""
-        f.padHint:SetShown(pad)
-        if pad then hintH = math.ceil((f.padHint.GetStringHeight and f.padHint:GetStringHeight() or 24) or 24) + 8 end
-    end
-    f:SetSize(LIST_W, 34 + math.max(1, #groups) * ROW_H + hintH)
+    f:SetSize(LIST_W, 34 + math.max(1, #groups) * ROW_H)
 end
 
 function UI.Toggle(button)
@@ -212,6 +200,52 @@ end
 -- Manette (bouton Share maintenu + Y) : la liste s'ouvre sous le lecteur, la croix choisit une
 -- ligne, A la fait lire, Y la retire, X arrete tout, B ou Share referme.
 function UI.PadIsOpen() return UI.list ~= nil and UI.list:IsShown() end
+-- Les touches de la manette : deux petites lignes (Xbox, PlayStation) au-dessus du lecteur,
+-- quelques secondes a l'ouverture de la liste, puis elles s'effacent.
+UI.PAD_HELP_TIME, UI.PAD_HELP_FADE = 4, 1
+local function TopWindow(b)
+    local f, up = b, b and b.GetParent and b:GetParent()
+    while up and up ~= UIParent and up.GetParent do f, up = up, up:GetParent() end
+    return f
+end
+function UI.ShowPadHelp(anchor)
+    local text = DWE.L.SPOKEN_QUEUE_PAD
+    if not text or text == "" then return end
+    local h = UI.padHelp
+    if not h then
+        h = CreateFrame("Frame", "StorytaleSpokenQueuePadHelp", UIParent)
+        h:SetFrameStrata("TOOLTIP")
+        h:SetSize(1, 1)
+        h.text = h:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        h.text:SetPoint("BOTTOMRIGHT")
+        h.text:SetJustifyH("RIGHT")
+        h.text:SetShadowOffset(1, -1)
+        h:Hide()
+        UI.padHelp = h
+    end
+    h.text:SetText(text)
+    h:ClearAllPoints()
+    local win = anchor and TopWindow(anchor)
+    if anchor and anchor.dweDUIBook and UI.list then win = UI.list end
+    if win then h:SetPoint("BOTTOMRIGHT", win, "TOPRIGHT", -4, 4) else h:SetPoint("CENTER") end
+    h:SetAlpha(1)
+    h:Show()
+    h.stamp = (h.stamp or 0) + 1
+    local stamp = h.stamp
+    local function fade()
+        if h.stamp ~= stamp or not h:IsShown() then return end
+        local fn = rawget(_G, "UIFrameFadeOut")
+        if fn then
+            fn(h, UI.PAD_HELP_FADE, 1, 0)
+            if C_Timer and C_Timer.After then
+                C_Timer.After(UI.PAD_HELP_FADE, function() if h.stamp == stamp then h:Hide() end end)
+            end
+        else
+            h:Hide()
+        end
+    end
+    if C_Timer and C_Timer.After then C_Timer.After(UI.PAD_HELP_TIME, fade) end
+end
 function UI.PadOpen()
     UI.list = UI.list or BuildList()
     local anchor
@@ -221,6 +255,7 @@ function UI.PadOpen()
     if not UI.list:IsShown() then UI.Toggle(anchor) end
     UI.padIdx = 1
     UI.Refresh()
+    UI.ShowPadHelp(anchor)
 end
 function UI.PadClose()
     UI.padIdx = nil

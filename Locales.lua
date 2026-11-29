@@ -1358,18 +1358,18 @@ local PAD_MANUAL = {
         PAD_MANUAL_NEXT = "泡泡文字，前進：", PAD_MANUAL_PREV = "泡泡文字，後退：",
         PAD_NONE = "無", PAD_PS_NAMES = "Xbox：A，B，X，Y，LB，RB，LT，RT\nPlayStation：叉，圓圈，方塊，三角，L1，R1，L2，R2" },
 }
--- Aide de la file de lecture ouverte a la manette.
+-- Aide de la file de lecture ouverte a la manette (deux lignes au-dessus du lecteur, un instant).
 local PAD_QUEUE = {
-    enUS = "A / Cross: play  ·  Y / Triangle: remove  ·  X / Square: stop everything  ·  B / Circle: close",
-    frFR = "A / Croix : lire  ·  Y / Triangle : retirer  ·  X / Carré : tout arrêter  ·  B / Rond : fermer",
-    deDE = "A / Kreuz: abspielen  ·  Y / Dreieck: entfernen  ·  X / Quadrat: alles stoppen  ·  B / Kreis: schließen",
-    esES = "A / Equis: reproducir  ·  Y / Triángulo: quitar  ·  X / Cuadrado: detener todo  ·  B / Círculo: cerrar",
-    itIT = "A / Croce: ascolta  ·  Y / Triangolo: rimuovi  ·  X / Quadrato: ferma tutto  ·  B / Cerchio: chiudi",
-    ptBR = "A / Xis: tocar  ·  Y / Triângulo: remover  ·  X / Quadrado: parar tudo  ·  B / Círculo: fechar",
-    ruRU = "A / Крест: слушать  ·  Y / Треугольник: убрать  ·  X / Квадрат: остановить всё  ·  B / Круг: закрыть",
-    koKR = "A / X 버튼: 재생  ·  Y / 세모: 제거  ·  X / 네모: 모두 정지  ·  B / 동그라미: 닫기",
-    zhCN = "A / 叉：播放  ·  Y / 三角：移除  ·  X / 方块：全部停止  ·  B / 圆圈：关闭",
-    zhTW = "A / 叉：播放  ·  Y / 三角：移除  ·  X / 方塊：全部停止  ·  B / 圓圈：關閉",
+    enUS = "Xbox: A play · Y remove · X stop everything · B close\nPlayStation: Cross play · Triangle remove · Square stop everything · Circle close",
+    frFR = "Xbox : A lire · Y retirer · X tout arrêter · B fermer\nPlayStation : Croix lire · Triangle retirer · Carré tout arrêter · Rond fermer",
+    deDE = "Xbox: A abspielen · Y entfernen · X alles stoppen · B schließen\nPlayStation: Kreuz abspielen · Dreieck entfernen · Quadrat alles stoppen · Kreis schließen",
+    esES = "Xbox: A reproducir · Y quitar · X detener todo · B cerrar\nPlayStation: Equis reproducir · Triángulo quitar · Cuadrado detener todo · Círculo cerrar",
+    itIT = "Xbox: A ascolta · Y rimuovi · X ferma tutto · B chiudi\nPlayStation: Croce ascolta · Triangolo rimuovi · Quadrato ferma tutto · Cerchio chiudi",
+    ptBR = "Xbox: A tocar · Y remover · X parar tudo · B fechar\nPlayStation: Xis tocar · Triângulo remover · Quadrado parar tudo · Círculo fechar",
+    ruRU = "Xbox: A слушать · Y убрать · X остановить всё · B закрыть\nPlayStation: Крест слушать · Треугольник убрать · Квадрат остановить всё · Круг закрыть",
+    koKR = "Xbox: A 재생 · Y 제거 · X 모두 정지 · B 닫기\nPlayStation: X 버튼 재생 · 세모 제거 · 네모 모두 정지 · 동그라미 닫기",
+    zhCN = "Xbox：A 播放 · Y 移除 · X 全部停止 · B 关闭\nPlayStation：叉 播放 · 三角 移除 · 方块 全部停止 · 圆圈 关闭",
+    zhTW = "Xbox：A 播放 · Y 移除 · X 全部停止 · B 關閉\nPlayStation：叉 播放 · 三角 移除 · 方塊 全部停止 · 圓圈 關閉",
 }
 for loc, text in pairs(PAD_QUEUE) do
     if PAD_HELP[loc] then PAD_HELP[loc].SPOKEN_QUEUE_PAD = text end

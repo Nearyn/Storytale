@@ -446,10 +446,16 @@ do -- manette : croix, A et B pris seulement si le mode manette est actif
             ui.PadStopAll = savedStop
             -- La file ouverte a la manette montre ses touches ; a la souris, non.
             ui.PadOpen()
-            check(ui.list.padHint:IsShown() and (DWE.L.SPOKEN_QUEUE_PAD or "") ~= "", "queue opened with the gamepad shows its buttons")
+            local hp = ui.padHelp
+            check(hp and hp:IsShown() and select(2, (DWE.L.SPOKEN_QUEUE_PAD or ""):gsub("\n", "")) == 1,
+                "queue opened with the gamepad: two lines of buttons above the player")
+            M.RunTimers()
+            check(not hp:IsShown(), "the gamepad help goes away after a moment")
+            ui.PadOpen()
             ui.PadClose()
+            check(not hp:IsShown(), "closing the queue takes the gamepad help away")
             ui.Toggle()
-            check(not ui.list.padHint:IsShown(), "queue opened with the mouse: no gamepad help")
+            check(not hp:IsShown(), "queue opened with the mouse: no gamepad help")
             ui.Toggle()
             GetTime = oldT
             DWE.SpokenPlayerShown = function() return false end
