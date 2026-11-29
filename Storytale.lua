@@ -3455,13 +3455,38 @@ SlashCmdList.DIALOGUEWHEELE = function(msg)
     elseif msg:match("^%s*padicons") then
         -- Diagnostic : comment le jeu nomme et dessine les boutons de la manette (icones).
         local function P(t) print("|cffd4af37Storytale|r " .. tostring(t):gsub("|", "||")) end
-        local cv = GetCVar and GetCVar("GamePadIconStyle")
-        P("GamePadIconStyle=" .. tostring(cv))
         for _, k in ipairs({ "PAD1", "PAD2", "PAD3", "PAD4", "PADLSHOULDER", "PADLTRIGGER", "PADSOCIAL", "PADBACK", "PADDUP" }) do
             local a = GetBindingText and GetBindingText(k) or "?"
             local b = GetBindingText and GetBindingText(k, "KEY_ABBR_") or "?"
             local ok, c = pcall(function() return GetBindingText(k, "", true) end)
             P(k .. " = " .. tostring(a) .. " / " .. tostring(b) .. " / " .. tostring(ok and c))
+        end
+        local gp = rawget(_G, "C_GamePad")
+        if type(gp) == "table" then
+            local names = {}
+            for k in pairs(gp) do names[#names + 1] = k end
+            table.sort(names)
+            P("C_GamePad: " .. table.concat(names, ", "))
+            local okA, id = pcall(function() return gp.GetActiveDeviceID and gp.GetActiveDeviceID() end)
+            P("active device=" .. tostring(okA and id))
+            if okA and id and gp.GetDeviceRawState then
+                local okR, st = pcall(gp.GetDeviceRawState, id)
+                if okR and type(st) == "table" then
+                    for k, v in pairs(st) do if type(v) ~= "table" then P("raw." .. tostring(k) .. "=" .. tostring(v)) end end
+                end
+            end
+            if okA and id and gp.GetDeviceMappedState then
+                local okM, st = pcall(gp.GetDeviceMappedState, id)
+                if okM and type(st) == "table" then
+                    for k, v in pairs(st) do if type(v) ~= "table" then P("mapped." .. tostring(k) .. "=" .. tostring(v)) end end
+                end
+            end
+        else
+            P("C_GamePad: none")
+        end
+        for _, c in ipairs({ "GamePadIconStyle", "GamePadButtonStyle", "GamePadGlyphStyle", "GamePadType", "GamePadControllerType" }) do
+            local ok, v = pcall(GetCVar, c)
+            if ok and v ~= nil then P("cvar " .. c .. "=" .. tostring(v)) end
         end
         local atlas = C_Texture and C_Texture.GetAtlasInfo
         local found = {}
