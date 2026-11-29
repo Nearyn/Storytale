@@ -7,7 +7,7 @@
 ### Added
 - Library on gamepad: D-pad to go from book to book and shelf to shelf (the book lifts and shows its name), A / Cross to put it on the lectern then A / Cross again to read it, LB / L1 and RB / R1 for the other shelves, LT / L2 and RT / R2 for the filters, X / Square to sort, Y / Triangle for the rubbings notebook, B / Circle to close.
 - Rubbings notebook on gamepad: D-pad or LB / L1 and RB / R1 to turn the pages, A / Cross to see the plaque, Y / Triangle for the ribbon's menu, B / Circle to close.
-- Share now opens and closes Storytale's options by default (if nothing else is on that button), and closes the library too, like B / Circle. The book ribbon's menu also has a Library entry.
+- Share now opens and closes Storytale's options by default (if nothing else is on that button). You can put it on something else, like the library, in the game's key bindings. The book ribbon's menu also has a Library entry.
 - Scrolls and notes: LB / L1 and RB / R1 scroll the text too (the same buttons as for the bubble), besides the D-pad. Hold the button to keep scrolling.
 - Books with pages: LB / L1 and RB / R1 turn the pages, like the D-pad.
 
@@ -22,7 +22,7 @@
 ### Ajouts
 - Bibliothèque à la manette : la croix pour aller d'un livre à l'autre et d'une étagère à l'autre (le livre se soulève et montre son nom), A / Croix pour le poser sur le pupitre puis A / Croix à nouveau pour le lire, LB / L1 et RB / R1 pour les autres étagères, LT / L2 et RT / R2 pour les filtres, X / Carré pour le tri, Y / Triangle pour le carnet d'estampages, B / Rond pour fermer.
 - Carnet d'estampages à la manette : la croix ou LB / L1 et RB / R1 pour tourner les pages, A / Croix pour voir la plaque, Y / Triangle pour le menu du ruban, B / Rond pour fermer.
-- Share ouvre et ferme maintenant les options de Storytale par défaut (si rien d'autre n'est sur ce bouton), et ferme aussi la bibliothèque, comme B / Rond. Le menu du ruban des livres a aussi une entrée Bibliothèque.
+- Share ouvre et ferme maintenant les options de Storytale par défaut (si rien d'autre n'est sur ce bouton). Vous pouvez le mettre sur autre chose, comme la bibliothèque, dans les raccourcis du jeu. Le menu du ruban des livres a aussi une entrée Bibliothèque.
 - Parchemins et notes : LB / L1 et RB / R1 font aussi défiler le texte (les mêmes boutons que pour la bulle), en plus de la croix. Bouton tenu : le texte continue de défiler.
 - Livres à pages : LB / L1 et RB / R1 tournent les pages, comme la croix.
 

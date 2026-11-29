@@ -4796,6 +4796,28 @@ do
         if w then w:Hide() end
     end
 end
+-- Options a la manette : en bas de la page, la croix fait encore defiler jusqu'au bout (le texte
+-- d'aide sous le dernier reglage restait cache, 29/11).
+do
+    DWE.OpenOptionsWindow()
+    local w = rawget(_G, "StorytaleOptionsWindow")
+    local pg = w and w.Page and w.Page()
+    local sc = pg and pg.scroll
+    if sc then
+        local v = 0
+        sc.GetVerticalScroll = function() return v end
+        sc.SetVerticalScroll = function(_, n) v = n end
+        sc.GetVerticalScrollRange = function() return 500 end
+        -- (le faux jeu ne place pas les reglages : on teste le defilement de secours lui-meme)
+        for _ = 1, 20 do w.ScrollPage(-1) end
+        local bottom = v
+        for _ = 1, 20 do w.ScrollPage(1) end
+        check(bottom == 500 and v == 0, "options pad: the D-pad scrolls the page to its very end and back (" .. bottom .. " / " .. v .. ")")
+    else
+        check(false, "options pad: page has a scroll area")
+    end
+    if w then w:Hide() end
+end
 -- Chinois / japonais : retours a la ligne entre les caracteres (pas d'espaces) --------------------
 do
     local zh = "Mickey，你在闪光平原上到处搜过了吗？找到足够的零件了吗？那些地精把火箭车零件扔得到处都是，我需要三十个零件才能修好我的车。"
