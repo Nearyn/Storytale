@@ -13,6 +13,7 @@
 
 ### Fixed
 - Plaques: the bottom of the signature is no longer slightly cut off (letters like g, p, q and y), on all four materials.
+- Rubbings notebook: the ribbon's menu no longer overlaps the search box.
 
 ---
 
@@ -27,6 +28,7 @@
 
 ### Corrections
 - Plaques : le bas de la signature n'est plus légèrement rogné (les lettres comme g, p, q et y), sur les quatre matières.
+- Carnet d'estampages : le menu du ruban ne chevauche plus la barre de recherche.
 
 ## 1.17.2
 

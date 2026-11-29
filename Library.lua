@@ -3094,7 +3094,7 @@ local function RubBuild()
     title:SetText(L.RUB_TITLE or "Rubbings")
     rui.title = title
     local search = CreateFrame("EditBox", nil, rub, "SearchBoxTemplate")
-    search:SetSize(220, 20)
+    search:SetSize(Lib.RUB_SEARCH_W or 220, 20)
     search:SetPoint("LEFT", title, "RIGHT", 20, -2)
     search:SetAutoFocus(false)
     search:HookScript("OnTextChanged", function(self)
@@ -3529,6 +3529,26 @@ function Lib.RubMenuRefresh()
     menu:SetWidth(math.max(10, x - 24))
     return #list
 end
+-- Le menu du ruban s'ouvre vers la gauche depuis la croix : la recherche se raccourcit pour ne
+-- pas passer dessous (« Marquer cette page » chevauchait la recherche, 29/11).
+Lib.RUB_SEARCH_W = 220
+function Lib.RubSearchFit()
+    local search, menu = rui and rui.search, rui and rui.menu
+    if not search then return end
+    local w = Lib.RUB_SEARCH_W
+    if menu and menu:IsShown() and not menu.closing then
+        local sl = search.GetLeft and search:GetLeft()
+        local cl = rui.close and rui.close.GetLeft and rui.close:GetLeft()
+        local function Sc(f) return f.GetEffectiveScale and f:GetEffectiveScale() or 1 end
+        local ms, ss = Sc(menu), Sc(search)
+        if sl and cl then
+            -- (bord gauche du menu, en coordonnees de la recherche ; 14 de marge)
+            local menuLeft = (cl * Sc(rui.close) - 16 * ms - (menu:GetWidth() or 0) * ms) / ss
+            w = math.max(90, math.min(w, menuLeft - 14 - sl))
+        end
+    end
+    search:SetWidth(w)
+end
 function Lib.RubMenuToggle(close)
     local menu = rui.menu
     if not menu then
@@ -3559,6 +3579,8 @@ function Lib.RubMenuToggle(close)
             end
         end)
         rub:HookScript("OnHide", function() menu:Hide(); menu.closing = nil end)
+        -- (menu ferme : la recherche reprend toute sa largeur)
+        menu:HookScript("OnHide", function() Lib.RubSearchFit() end)
     end
     if close or (menu:IsShown() and not menu.closing) then
         if not menu:IsShown() then return end
@@ -3571,6 +3593,7 @@ function Lib.RubMenuToggle(close)
     menu.closing, menu.t, menu.idle = nil, 0, nil
     for i = 1, menu.count do menu.items[i]:SetAlpha(0) end
     menu:Show()
+    Lib.RubSearchFit()
 end
 
 -- Matiere d'une plaque d'apres son modele, quand elle n'a pas ete notee a la lecture.

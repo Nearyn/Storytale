@@ -2784,11 +2784,19 @@ do
         local i0 = Lib.rubState.index
         press("PADDRIGHT")
         check(Lib.rubState.index >= i0, "rubbings pad: D-pad right turns the page")
+        -- (positions a l'ecran simulees : la recherche a 100, la croix a 400 : trop pres)
+        Lib.rui.search.GetLeft = function() return 100 end
+        Lib.rui.close.GetLeft = function() return 400 end
         press("PAD4")
         check(Lib.rui.menu and Lib.rui.menu:IsShown() and Lib.rui.menu.padIdx == 1 and Lib.rui.menu.items[1].hover, "rubbings pad: Y opens the ribbon's menu, first entry lit")
+        local mw = Lib.rui.menu:GetWidth()
+        local sw = Lib.rui.search:GetWidth()
+        check(100 + sw + 14 <= 400 - 16 - mw + 0.01 and sw < 220, "rubbings: the search box shortens so the ribbon's menu never covers it (" .. sw .. ", menu " .. mw .. ")")
         press("PAD2")
         check(Lib.rui.menu.closing, "rubbings pad: B closes the menu")
         Lib.rui.menu:Hide(); Lib.rui.menu.closing = nil
+        check(Lib.rui.search:GetWidth() == 220, "rubbings: menu closed, the search box gets its full width back")
+        Lib.rui.search.GetLeft, Lib.rui.close.GetLeft = nil, nil
         press("PAD2")
         check(not Lib.rubFrame:IsShown() and Lib.frame:IsShown(), "rubbings pad: B closes the notebook, back to the library")
         press("PAD2")
