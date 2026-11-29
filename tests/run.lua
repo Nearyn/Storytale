@@ -2693,6 +2693,11 @@ do
         check(DWE.libraryBook and DWE.bookMode and not Lib.frame:IsShown() and not Lib.pad:IsShown(), "library pad: A again opens it in Storytale's book (the book has the gamepad)")
         DWE.CloseAllDialogue()
         check(Lib.frame:IsShown() and Lib.pad:IsShown() and ps.focus ~= nil, "library pad: back in the library after the book, a book picked again")
+        -- Options ouvertes par-dessus : B les ferme, la bibliotheque reste.
+        DWE.OpenOptionsWindow()
+        local ow = rawget(_G, "StorytaleOptionsWindow")
+        check(ow and ow:IsShown() and Lib.PadButton("PAD2") == false and Lib.frame:IsShown(), "library pad: with the options open over it, B is left to the options (library stays)")
+        if ow then ow:Hide() end
         local f0 = Lib.state.filter
         press("PADRTRIGGER")
         check(Lib.state.filter ~= f0, "library pad: RT goes to the next filter (" .. tostring(f0) .. " > " .. tostring(Lib.state.filter) .. ")")
