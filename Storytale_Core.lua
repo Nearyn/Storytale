@@ -1050,15 +1050,13 @@ end
 
 -- Habillage bulle en cours (nil = pas de bulle : theme en cadre, Sans cadre ou livre ouvert).
 -- Habillage bulle du theme choisi, meme en mode cadre (la bulle du chat des options).
--- Opacite du fond : celle du curseur, sauf pour les themes papier (fond clair, encre foncee)
--- si la case "Le papier reste opaque" est cochee.
+-- Opacite du fond : celle du curseur, sauf pour les themes papier en cadre si la case "Le papier
+-- reste opaque" est cochee (les bulles suivent toujours le curseur).
 DWE.PAPER_THEMES = { parchment = true, parchment_dark = true, folio = true, folio_dark = true, velin = true,
     bookpaper = true, bookpaper_dark = true, dui_brown = true, dui_dark = true, arcane = true, sylvan = true }
 function DWE.ThemeIsPaper(id)
     id = id or CurrentTheme()
-    if DWE.PAPER_THEMES[id] then return true end
-    local sk = BUBBLE_SKINS[id]
-    return sk ~= nil and sk.palette == WHEEL_INK
+    return DWE.PAPER_THEMES[id] == true
 end
 function DWE.ThemeOpacity(id)
     if DialogueWheelE_PaperOpaque == true and DWE.ThemeIsPaper(id) then return 1 end
@@ -7946,7 +7944,7 @@ local function SkinPill(frame, style, selected, tail)
             end
         end
         -- Opacite du fond (option) : la bulle du choix, pas son texte.
-        t:SetAlpha(DWE.ThemeOpacity())
+        t:SetAlpha(tonumber(DialogueWheelE_Opacity) or 1)
         t:Show()
     end
     -- GW2 UI installe : chaque choix dans une vraie bulle de GW2 UI (sans encoche, comme elles).
@@ -7967,7 +7965,7 @@ local function SkinPill(frame, style, selected, tail)
     frame.dweTexPath, frame.dweShape = t.dweTexPath, t.dweShape
     -- (Dans le jeu, l'alpha de la couleur de sommet EST l'alpha de la texture : l'opacite
     -- choisie doit donc y etre, sinon SetVertexColor l'efface.)
-    local op = DWE.ThemeOpacity()
+    local op = tonumber(DialogueWheelE_Opacity) or 1
     if tex.edge then
         -- Personnalise : fond et contour dans les couleurs choisies.
         if not frame.dweEdge then frame.dweEdge = frame:CreateTexture(nil, "BORDER") end
@@ -8877,7 +8875,7 @@ function DWE.PaintWheelTheme()
             local f = (sk and sk.palette == WHEEL_INK) and 0.88 or 0.62
             DWE.previewShade = f
             previewPanel.dweTex:SetVertexColor(f * k[1], f * k[2], f * k[3])
-            previewPanel.dweTex:SetAlpha(0.85 * DWE.ThemeOpacity())
+            previewPanel.dweTex:SetAlpha(0.85 * (tonumber(DialogueWheelE_Opacity) or 1))
         end
         previewPanel:ClearAllPoints()
         previewPanel:SetPoint("TOP", choiceBox, "BOTTOM", 0, -6)

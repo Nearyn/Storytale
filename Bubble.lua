@@ -496,7 +496,7 @@ end)
 
 -- Opacite du fond (option "Opacite du fond") : le fond et la pointe de la bulle, jamais le texte.
 function DWE.ApplyBubbleOpacity()
-    local op = DWE.ThemeOpacity()
+    local op = tonumber(DialogueWheelE_Opacity) or 1
     for _, t in ipairs({ fantasy, fantasyTail, tail, customEdge, customTailEdge }) do t:SetAlpha(op) end
     -- Personnalise : alpha porte par les couleurs (fond 0.86 x opacite).
     for _, t in pairs(split) do t:SetAlpha(op) end
@@ -557,7 +557,7 @@ local function ShowGw2(on)
         -- Fond a 8 points autour du texte (a l'echelle de GW2 UI), comme ses bulles.
         local pad, m = STYLES.gw2 and STYLES.gw2.pad or 14, 8 * DWE.Gw2Scale(bubble)
         DWE.Gw2Place(gw2Decor, bubble, pad - m, pad - m, pad - m, pad - m)
-        DWE.Gw2Color(gw2Decor, 1, nil, DWE.ThemeOpacity())
+        DWE.Gw2Color(gw2Decor, 1, nil, tonumber(DialogueWheelE_Opacity) or 1)
         gw2Name:Show()
         Gw2NameSize()
         gw2Name:SetText(Gw2NpcName())
@@ -631,7 +631,7 @@ local function ApplyStyle(name)
         customEdge:Hide(); customTailEdge:Hide()
         -- (contour decoupe du theme Personnalise : sinon il restait par-dessus le theme suivant)
         for _, t in pairs(splitEdge) do t:Hide() end
-        local op = DWE.ThemeOpacity()
+        local op = tonumber(DialogueWheelE_Opacity) or 1
         fantasy:SetVertexColor(1, 1, 1, op); fantasyTail:SetVertexColor(1, 1, 1, op)
         for _, t in pairs(split) do t:SetVertexColor(1, 1, 1, 1) end
     end
@@ -2372,7 +2372,7 @@ DWE.Bubble = {}
 function DWE.Bubble.RefreshCustom()
     if styleName ~= "custom" then return end
     local bg, bd, tx = DWE.CustomColor("bg"), DWE.CustomColor("border"), DWE.CustomColor("text")
-    local op = DWE.ThemeOpacity()
+    local op = tonumber(DialogueWheelE_Opacity) or 1
     local a = (DWE.CUSTOM_FILL_ALPHA or 0.86) * op
     fantasy:SetVertexColor(bg[1], bg[2], bg[3], a)
     fantasyTail:SetVertexColor(bg[1], bg[2], bg[3], a)
