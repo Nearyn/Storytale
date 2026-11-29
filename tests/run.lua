@@ -233,6 +233,12 @@ do -- maitre de guilde : sa fenetre "Services disponibles" passe dans la roue
     ask.edit:SetText("  Les Herissons ")
     ask.Done(true)
     check(bought == "Les Herissons" and closed, "guild registrar: the charter is bought under that name")
+    do -- Au revoir : la fenetre du jeu se ferme aussi (elle reapparaissait sous la roue fermee)
+        local gr = CreateFrame("Frame", "GuildRegistrarFrame", UIParent)
+        gr:Show()
+        DWE.CloseAllDialogue()
+        check(not gr:IsShown(), "guild registrar: goodbye closes the game's window too")
+    end
     M.FireEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", Enum.PlayerInteractionType.Registrar)
     M.RunTimers()
     check(not DWE.choiceBox:IsShown(), "guild registrar: wheel closes with it")
