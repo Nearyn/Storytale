@@ -923,12 +923,47 @@ do
     -- Themes Personnalises enregistres (DialogueWheelE_CustomPresets) : a part des options, un
     -- "Reinitialiser les options" ne les efface pas. Liste de { name, bg, border, text, sel }.
     local PRESET_KEYS = { "bg", "border", "text", "sel", "word" }
+    -- Themes Personnalises d'exemple (faits par Nearyn), proposes a tous les joueurs.
+    DWE.CUSTOM_EXAMPLES = {
+        { name = "Bloodwine", bg = { 0.0902, 0.0000, 0.0588 }, border = { 0.5020, 0.0000, 0.2941 }, text = { 0.9490, 0.0000, 0.3804 },
+            sel = { 1.0000, 0.0000, 0.5333 }, word = { 1.0000, 0.0000, 0.5333 }, font = "lora", fontSize = 14, choiceSize = 15, opacity = 0.8 },
+        { name = "Cthulhu", bg = { 0.0431, 0.0549, 0.0902 }, border = { 0.2941, 0.5020, 0.4314 }, text = { 0.9176, 0.9961, 1.0000 },
+            sel = { 0.2941, 0.9843, 1.0000 }, word = { 0.2941, 0.9843, 1.0000 }, font = "lora", fontSize = 14, choiceSize = 15, opacity = 0.8 },
+    }
     function DWE.CustomPresets()
         if type(DialogueWheelE_CustomPresets) ~= "table" then DialogueWheelE_CustomPresets = {} end
         local list = DialogueWheelE_CustomPresets
         for i = #list, 1, -1 do
             local pr = list[i]
             if type(pr) ~= "table" or type(pr.name) ~= "string" then table.remove(list, i) end
+        end
+        -- Exemples offerts une seule fois (list.examples) : supprimes, ils ne reviennent pas.
+        if list.examples ~= 1 then
+            list.examples = 1
+            -- Les themes du joueur ne sont jamais touches : un theme a lui du meme nom (et d'autres
+            -- couleurs) fait arriver l'exemple sous "Nom (Storytale)" ; le meme theme : rien.
+            local function Taken(name)
+                for _, pr in ipairs(list) do if pr.name:lower() == name:lower() then return pr end end
+            end
+            local function Same(a, b)
+                for _, k in ipairs({ "bg", "border", "text", "sel" }) do
+                    local x, y = a[k], b[k]
+                    if type(x) ~= "table" or type(y) ~= "table" then return false end
+                    for c = 1, 3 do if math.abs((tonumber(x[c]) or -1) - y[c]) > 0.01 then return false end end
+                end
+                return true
+            end
+            for _, ex in ipairs(DWE.CUSTOM_EXAMPLES) do
+                local mine = Taken(ex.name)
+                local name = ex.name
+                if mine and not Same(mine, ex) then name = ex.name .. " (Storytale)" end
+                if not (mine and Same(mine, ex)) and not Taken(name) then
+                    local pr = {}
+                    for k, v in pairs(ex) do pr[k] = type(v) == "table" and { v[1], v[2], v[3] } or v end
+                    pr.name = name
+                    list[#list + 1] = pr
+                end
+            end
         end
         return list
     end

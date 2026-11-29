@@ -1974,7 +1974,20 @@ do
     check(c.bg[1] > c.bg[2] and c.sel[1] > c.sel[3], "custom: starting from Ruby gives red colors")
     -- Themes enregistres : a part des options, survivent a un reset.
     local saveP = DialogueWheelE_CustomPresets
+    -- Exemples offerts : une fois, en plus des themes deja la, et pas de retour une fois supprimes.
+    local same = {}
+    for k, v in pairs(DWE.CUSTOM_EXAMPLES[1]) do same[k] = v end
+    DialogueWheelE_CustomPresets = { { name = "cthulhu", bg = { 1, 1, 1 } }, same, { name = "Mine", bg = { 0, 1, 0 } } }
+    local ex = DWE.CustomPresets()
+    check(#ex == 4 and ex[1].name == "cthulhu" and ex[1].bg[1] == 1 and not ex[1].font and ex[2] == same and ex[3].name == "Mine"
+        and ex[4].name == "Cthulhu (Storytale)" and ex[4].font == "lora" and ex[4].opacity == 0.8,
+        "presets: examples added once; the player's own themes untouched, same name gets (Storytale), identical one not doubled")
+    DWE.CustomPresetDelete(4)
+    check(#DWE.CustomPresets() == 3, "presets: a deleted example does not come back")
     DialogueWheelE_CustomPresets = nil
+    ex = DWE.CustomPresets()
+    check(#ex == 2 and ex[1].name == "Bloodwine" and ex[2].name == "Cthulhu", "presets: new players get both examples")
+    DialogueWheelE_CustomPresets = { examples = 1 }
     check(DWE.CustomPresetSave("  Rubis  ") == 1 and DWE.CustomPresets()[1].name == "Rubis", "presets: saved under a trimmed name")
     check(DWE.CustomPresetSave("") == nil, "presets: empty name refused")
     DialogueWheelE_CustomColors = { bg = { 0, 0, 1 } }
@@ -4149,7 +4162,7 @@ do
     check(_G.DWESliderFont and math.abs((_G.DWESliderFont:GetValue() or 0) - 19) < 0.01, "live settings: slider follows the new value")
     do -- theme Personnalise enregistre : les controles des options suivent ses reglages
         local saveP, sO, sC = DialogueWheelE_CustomPresets, DialogueWheelE_Opacity, DialogueWheelE_ChoiceSize
-        DialogueWheelE_CustomPresets = {}
+        DialogueWheelE_CustomPresets = { examples = 1 }
         DialogueWheelE_FontSize, DialogueWheelE_Opacity, DialogueWheelE_ChoiceSize = 16, 0.5, 13
         local n = DWE.CustomPresetSave("Live")
         DialogueWheelE_FontSize, DialogueWheelE_Opacity, DialogueWheelE_ChoiceSize = 19, 1, 18
