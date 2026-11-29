@@ -187,7 +187,7 @@ local function MakeWindow()
         -- Premiere couleur du theme personnalise touchee (une fois par ouverture des options).
         -- A chaque ouverture du selecteur de couleurs, mais pas plus d'une fois toutes les
         -- CAT_CUSTOM_GAP secondes (sinon il commentait chaque clic).
-        DWE.CAT_CUSTOM_GAP = 40
+        DWE.CAT_CUSTOM_GAP = 10
         function DWE.CatReactCustom()
             if not (f:IsShown() and cat:IsVisible()) then return end
             local now = GetTime and GetTime() or 0

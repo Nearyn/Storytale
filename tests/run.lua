@@ -4597,10 +4597,10 @@ do
             c.Say = function() said = said + 1 return false end
             _G.GetTime = function() return t end
             DWE.CatReactCustom(); DWE.CatReactCustom()
-            t = t + 20; DWE.CatReactCustom()
+            t = t + 6; DWE.CatReactCustom()
             local early = said
-            t = t + 25; DWE.CatReactCustom()
-            check(early == 1 and said == 2, "options cat: comments the colour picker again, but not more than once every 40 s (" .. early .. "/" .. said .. ")")
+            t = t + 5; DWE.CatReactCustom()
+            check(early == 1 and said == 2, "options cat: comments the colour picker again, but not more than once every 10 s (" .. early .. "/" .. said .. ")")
             c.Say, _G.GetTime = oldSay, oldGT
         else
             check(false, "options cat: options window has its cat")
