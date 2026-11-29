@@ -4222,6 +4222,10 @@ function DWE.NoteScrollBy(delta)
     NOTE.manual, NOTE.manualAt = true, GetTime() -- le joueur fait defiler : le suivi fait une pause
     return true
 end
+-- Une note qui defile pour de vrai est affichee (texte plus long que la place).
+function DWE.NoteCanScroll()
+    return noteScroll:IsVisible() and NOTE.Range() > 0
+end
 -- Defilement automatique (lecture par Spoken) : garde le mot lu a l'ecran. `upto` = le texte
 -- de la note jusqu'au mot lu ; on mesure sa hauteur avec un texte cache de meme largeur.
 NOTE.measure = NOTE.noteChild:CreateFontString(nil, "OVERLAY")

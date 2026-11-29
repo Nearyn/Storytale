@@ -1887,6 +1887,27 @@ do
     local nb = 0
     for _, o in ipairs(DWE.currentOptions) do if o.rawLabel == DWE.L.NEXT_PAGE or o.rawLabel == DWE.L.PREV_PAGE then nb = nb + 1 end end
     check(nb == 0, "note: no page buttons")
+    do -- LB / RB font defiler la note (comme la croix haut / bas), RB descend
+        local h = DWE.padCatcher._scripts and DWE.padCatcher._scripts.OnGamePadButtonDown
+        local u = DWE.padCatcher._scripts and DWE.padCatcher._scripts.OnGamePadButtonUp
+        -- (une note bien plus longue que la place : elle defile)
+        M.FireEvent("ITEM_TEXT_CLOSED"); M.RunTimers()
+        M.book = { title = "Long Note", pages = { string.rep(long .. "\n\n", 8) } }
+        M.bookPage = 1
+        M.FireEvent("ITEM_TEXT_BEGIN"); M.FireEvent("ITEM_TEXT_READY")
+        local sc = DWE.noteText:GetParent():GetParent()
+        local can = DWE.NoteCanScroll()
+        if h and can then
+            local got, orig = {}, DWE.NoteScrollBy
+            DWE.NoteScrollBy = function(d) got[#got + 1] = d return orig(d) end
+            h(DWE.padCatcher, "PADRSHOULDER"); u(DWE.padCatcher, "PADRSHOULDER")
+            h(DWE.padCatcher, "PADLSHOULDER"); u(DWE.padCatcher, "PADLSHOULDER")
+            DWE.NoteScrollBy = orig
+            check(got[1] == -1 and got[2] == 1 and DWE.padNoteKey == nil, "note: RB scrolls down, LB scrolls back up (" .. tostring(got[1]) .. " " .. tostring(got[2]) .. ")")
+        else
+            check(false, "note: long note can scroll (" .. tostring(can) .. ")")
+        end
+    end
     check(DWE.noteText:GetJustifyH() == "LEFT" and not DWE.NOTE.noteHi:IsShown(), "note: text left-aligned, no bevel layer")
     M.FireEvent("ITEM_TEXT_CLOSED"); M.RunTimers()
     -- Plaque ronde de Dalaran : texte centre, police anguleuse du jeu, reflet grave.

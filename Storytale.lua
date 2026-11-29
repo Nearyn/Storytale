@@ -2301,6 +2301,19 @@ if DWE.padCatcher.EnableGamePadButton then
             elseif button == "PAD2" or button == "PAD4" then DWE.RibbonPadToggle() end
             return
         end
+        -- Parchemin ou note qui defile : les memes boutons que la bulle (RB descend, LB remonte
+        -- par defaut), comme la croix haut / bas. Ailleurs ils restent au jeu.
+        if DWE.bookMode and DWE.NoteCanScroll and DWE.NoteCanScroll() then
+            local nx, pv = DWE.PadManualKeys()
+            local d = (button == nx and 1) or (button == pv and -1) or nil
+            local other = button == "PADLSHOULDER" and "PADRSHOULDER" or button == "PADRSHOULDER" and "PADLSHOULDER"
+            if d and not (other and DWE.padHeld[other]) then
+                DWE.NoteScrollBy(-d)
+                DWE.padNoteKey = button
+                if self.SetPropagateGamePadInput and not InCombatLockdown() then self:SetPropagateGamePadInput(false) end
+                return
+            end
+        end
         -- Avance manuelle : RB (par defaut) montre la suite du texte, LB revient en arriere. Pris
         -- seulement quand il y a une partie ou aller. Le texte tourne au relachement : LB puis RB
         -- appuyes ensemble (le zoom) ne tournent rien, meme si l'un est presse un peu avant l'autre.
@@ -2351,6 +2364,19 @@ end
 if DWE.padCatcher.EnableGamePadButton then
     DWE.padCatcher:SetScript("OnGamePadButtonUp", function(self, button)
         if DWE.padHeld then DWE.padHeld[button] = nil end
+        -- (relachement du bouton de defilement : garde aussi, le jeu cible au relachement)
+        if DWE.padNoteKey == button then
+            DWE.padNoteKey = nil
+            if self.SetPropagateGamePadInput and not InCombatLockdown() then
+                self:SetPropagateGamePadInput(false)
+                if C_Timer and C_Timer.After then
+                    C_Timer.After(0, function()
+                        if not InCombatLockdown() then pcall(self.SetPropagateGamePadInput, self, true) end
+                    end)
+                end
+            end
+            return
+        end
         local pm = DWE.padManual
         if pm and pm.button == button then
             DWE.padManual = nil
