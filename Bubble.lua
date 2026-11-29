@@ -539,7 +539,7 @@ function DWE.BubbleGw2Name()
 end
 do
     local f = CreateFrame("Frame")
-    for _, e in ipairs({ "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "GUILD_REGISTRAR_SHOW" }) do
+    for _, e in ipairs({ "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE" }) do
         pcall(f.RegisterEvent, f, e)
     end
     f:SetScript("OnEvent", function() DWE.BubbleGw2Name() end)

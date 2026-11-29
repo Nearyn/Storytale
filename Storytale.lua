@@ -216,9 +216,10 @@ for _, event in ipairs({
 }) do
     f:RegisterEvent(event)
 end
--- Maitre de guilde (fenetre a part du jeu, "Services disponibles") : dans la roue aussi.
-pcall(f.RegisterEvent, f, "GUILD_REGISTRAR_SHOW")
-pcall(f.RegisterEvent, f, "GUILD_REGISTRAR_CLOSED")
+-- Maitre de guilde (fenetre a part du jeu, "Services disponibles") : dans la roue aussi. Le jeu
+-- l'ouvre par son gestionnaire d'interactions ; on le traduit en GUILD_REGISTRAR_SHOW / _CLOSED.
+pcall(f.RegisterEvent, f, "PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
+pcall(f.RegisterEvent, f, "PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
 
 local function NotSecret(v)
     if issecretvalue and issecretvalue(v) then return nil end
@@ -3743,7 +3744,12 @@ function DWE.ApplyInstallDefaults()
     end
 end
 
-f:SetScript("OnEvent", function(_, event)
+f:SetScript("OnEvent", function(_, event, arg1)
+    if event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" or event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
+        local reg = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.Registrar
+        if reg == nil or arg1 ~= reg then return end
+        event = event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" and "GUILD_REGISTRAR_SHOW" or "GUILD_REGISTRAR_CLOSED"
+    end
     if event == "PLAYER_LOGIN" then
         if DWE.RestoreLeftoverPlates then pcall(DWE.RestoreLeftoverPlates) end
         -- L'ancien dossier DialogueWheelE (avant le nom Storytale) ne doit plus etre installe.

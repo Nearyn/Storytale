@@ -7521,7 +7521,7 @@ end)
 -- (ecran enchaine sans OnShow), on le relance. On retient aussi le PNJ tant qu'il existe.
 do
     local watch = CreateFrame("Frame")
-    for _, e in ipairs({ "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "GUILD_REGISTRAR_SHOW" }) do
+    for _, e in ipairs({ "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE" }) do
         pcall(watch.RegisterEvent, watch, e)
     end
     local function Ensure()
@@ -7551,7 +7551,7 @@ function DWE.CloseAllDialogue()
     end
     if CloseQuest then CloseQuest() end
     if CloseItemText then CloseItemText() end
-    if CloseGuildRegistrar then pcall(CloseGuildRegistrar) end
+    if ClosePetitionRegistrar then pcall(ClosePetitionRegistrar) end
 end
 
 -- Maitre de guilde : acheter une charte (nom de la guilde et prix dans une petite fenetre de
@@ -7567,7 +7567,7 @@ function DWE.BuildRegistrarOptions(AddOption)
                 name = type(name) == "string" and name:gsub("^%s+", ""):gsub("%s+$", "") or ""
                 if name == "" or not BuyGuildCharter then return end
                 BuyGuildCharter(name)
-                if CloseGuildRegistrar then pcall(CloseGuildRegistrar) end
+                if ClosePetitionRegistrar then pcall(ClosePetitionRegistrar) end
             end })
     end })
     AddOption({ icon = icon, rawLabel = rawget(_G, "GUILD_CHARTER_REGISTER") or "Register a Guild Charter", action = function()

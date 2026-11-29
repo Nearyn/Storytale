@@ -210,9 +210,13 @@ do -- maitre de guilde : sa fenetre "Services disponibles" passe dans la roue
     _G.GetGuildCharterCost = function() return 1000 end
     _G.BuyGuildCharter = function(n) bought = n end
     _G.TurnInGuildCharter = function() turned = true end
-    _G.CloseGuildRegistrar = function() closed = true end
+    _G.ClosePetitionRegistrar = function() closed = true end
+    _G.Enum = rawget(_G, "Enum") or {}
+    Enum.PlayerInteractionType = Enum.PlayerInteractionType or { Registrar = 13, Merchant = 5 }
+    M.FireEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", Enum.PlayerInteractionType.Merchant)
+    check(#DWE.currentOptions > 3, "guild registrar: other interaction windows (merchant...) ignored")
     _G.GUILD_CHARTER_PURCHASE, _G.GUILD_CHARTER_REGISTER = "Purchase a Guild Charter", "Register a Guild Charter"
-    M.FireEvent("GUILD_REGISTRAR_SHOW")
+    M.FireEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", Enum.PlayerInteractionType.Registrar)
     M.RunTimers()
     local labels = {}
     for i, o in ipairs(DWE.currentOptions) do labels[o.rawLabel or ("#" .. i)] = o end
@@ -227,7 +231,7 @@ do -- maitre de guilde : sa fenetre "Services disponibles" passe dans la roue
     ask.edit:SetText("  Les Herissons ")
     ask.Done(true)
     check(bought == "Les Herissons" and closed, "guild registrar: the charter is bought under that name")
-    M.FireEvent("GUILD_REGISTRAR_CLOSED")
+    M.FireEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", Enum.PlayerInteractionType.Registrar)
     M.RunTimers()
     check(not DWE.choiceBox:IsShown(), "guild registrar: wheel closes with it")
     M.FireEvent("GOSSIP_SHOW")
