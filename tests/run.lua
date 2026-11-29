@@ -4147,6 +4147,28 @@ do
     DWE.SettingsChanged()
     check(esc and esc:GetChecked() == false, "live settings: checkbox follows the new value")
     check(_G.DWESliderFont and math.abs((_G.DWESliderFont:GetValue() or 0) - 19) < 0.01, "live settings: slider follows the new value")
+    do -- theme Personnalise enregistre : les controles des options suivent ses reglages
+        local saveP, sO, sC = DialogueWheelE_CustomPresets, DialogueWheelE_Opacity, DialogueWheelE_ChoiceSize
+        DialogueWheelE_CustomPresets = {}
+        DialogueWheelE_FontSize, DialogueWheelE_Opacity, DialogueWheelE_ChoiceSize = 16, 0.5, 13
+        local n = DWE.CustomPresetSave("Live")
+        DialogueWheelE_FontSize, DialogueWheelE_Opacity, DialogueWheelE_ChoiceSize = 19, 1, 18
+        DWE.SettingsChanged()
+        DWE.CustomPresetApply(n)
+        local function near(sl, v) return sl and math.abs((sl:GetValue() or 0) - v) < 0.01 end
+        do
+        local sT, sF, sW, sB = DialogueWheelE_Theme, DialogueWheelE_ThemeFrames, DialogueWheelE_WheelTheme, DWE.bookMode
+        DWE.bookMode = nil
+        DialogueWheelE_Theme, DialogueWheelE_ThemeFrames, DialogueWheelE_WheelTheme = "custom", true, true
+        DWE.OnThemeChanged()
+        check(not DWE.BubbleSkin() and DWE.WheelPalette() == DWE.CUSTOM_PALETTE, "custom theme in a frame: the wheel takes its colours")
+        DialogueWheelE_Theme, DialogueWheelE_ThemeFrames, DialogueWheelE_WheelTheme, DWE.bookMode = sT, sF, sW, sB
+        DWE.OnThemeChanged()
+    end
+    check(near(_G.DWESliderFont, 16) and near(_G.DWESliderOpacity, 0.5) and near(_G.DWESliderChoice, 13), "presets: option sliders follow the saved theme")
+        DialogueWheelE_CustomPresets, DialogueWheelE_Opacity, DialogueWheelE_ChoiceSize = saveP, sO, sC
+        DialogueWheelE_FontSize = 19
+    end
     DWE.ResetPage(DWE.optionPages[4].vars)
     check(esc and esc:GetChecked() == true and DialogueWheelE_EscClose ~= false, "page defaults applied at once")
     check(not reloaded, "no interface reload")

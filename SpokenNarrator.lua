@@ -107,7 +107,8 @@ local function InkCaptions()
     if type(tr) ~= "table" or type(tr.SetStyle) ~= "function" then return end
     local _, cfg = Theme()
     if not cfg or not cfg.body then return end
-    pcall(tr.SetStyle, tr, { color = cfg.body, shadow = cfg.shadow == 1,
+    local face = DWE.FontPath and DWE.ThemeFontId and DWE.FontPath(DWE.ThemeFontId()) or nil
+    pcall(tr.SetStyle, tr, { color = cfg.body, shadow = cfg.shadow == 1, font = face,
         highlight = DWE.ThemeMark and DWE.ThemeMark(cfg) or nil })
 end
 

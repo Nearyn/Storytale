@@ -971,6 +971,9 @@ do
             if DWE.ApplyFont then DWE.ApplyFont() end
         end
         if pr.opacity and DWE.ApplyBubbleOpacity then DWE.ApplyBubbleOpacity() end
+        -- (police, tailles et opacite : leurs controles dans les options suivent, sinon on voyait
+        -- encore les anciennes valeurs, vu en jeu le 29/11)
+        for _, f in ipairs(DWE.presetRefreshers or {}) do pcall(f) end
         DWE.CustomRefresh()
         return true
     end
@@ -1040,6 +1043,8 @@ function DWE.WheelPalette()
     local pill = DWE.WheelPillStyle()
     if pill then return DWE.BubbleSkin().palette end
     local id = DWE.WheelThemeId()
+    -- Personnalise en cadre : ses couleurs aussi (avant, surbrillance et barre restaient en or).
+    if id == "custom" then return DWE.CUSTOM_PALETTE end
     if id and DWE.HDR_PALETTE[id] then return DWE.HDR_PALETTE[id] end
     return (id and LIGHT_BACKGROUND[id]) and WHEEL_INK or WHEEL_DEFAULT
 end
@@ -1433,6 +1438,8 @@ function DWE.ApplyFont()
     elseif textBox:IsShown() then
         DWE.UpdateTextPanelVisuals()
     end
+    -- La fenetre de Spoken habillee par le theme prend aussi la police.
+    if DWE.PaintSpokenMinimal then pcall(DWE.PaintSpokenMinimal) end
 end
 
 -- Les cadres ne sont plus zoomes : leur taille se regle avec les poignees, la police avec
@@ -2563,10 +2570,14 @@ local CARD = {
 }
 DWE.SPOKEN_CARD = CARD
 local cardOn
-local function CardFont(fs, size)
+-- `want` : police de Storytale (carte) ; sans elle, celle d'origine de Spoken revient.
+local function CardFont(fs, size, want)
     if type(fs) ~= "table" or not fs.GetFont then return end
     local face, _, flags = fs:GetFont()
-    if face then fs:SetFont(face, size, flags or "") end
+    if want and not fs.dweOrigFace then fs.dweOrigFace = face end
+    if not want and fs.dweOrigFace then want, fs.dweOrigFace = fs.dweOrigFace, nil end
+    face = want or face
+    if face then SafeSetFont(fs, face, size, flags) end
 end
 local function CardScale(mp, env)
     local okC, fs = pcall(function() return env.Addon:Profile("Frame").FrameScale end)
@@ -2643,8 +2654,10 @@ local function CardOn(mp, env, palette, shadow)
         mp.title:SetPoint("RIGHT", ctl, "LEFT", -8, 0)
         if mp.title.SetHeight then mp.title:SetHeight(CARD.titleSize + 6) end
     end
-    CardFont(mp.name, CARD.nameSize)
-    CardFont(mp.title and mp.title.text, CARD.titleSize)
+    -- (police de Storytale, comme la bulle : avant, la carte gardait celle de Spoken)
+    local face = FontPath(DWE.ThemeFontId())
+    CardFont(mp.name, CARD.nameSize, face)
+    CardFont(mp.title and mp.title.text, CARD.titleSize, face)
     local cfg = palette
     local ink = { title = cfg.hdr, name = cfg.body, words = cfg.body, highlight = DWE.ThemeMark(cfg) or SPOKEN_GOLD }
     if DWE.IsMemorialClip(mp.clip or SpokenCurClip()) then
@@ -2658,7 +2671,7 @@ local function CardOn(mp, env, palette, shadow)
     if type(tr) == "table" and type(tr.SetStyle) == "function" then
         local lines = 2
         pcall(function() if env.Addon:Profile("Transcript").Lines == 1 then lines = 1 end end)
-        pcall(tr.SetStyle, tr, { color = ink.words, shadow = shadow, highlight = ink.highlight, lines = lines, size = CARD.wordsSize, lineGap = CARD.wordsGap })
+        pcall(tr.SetStyle, tr, { color = ink.words, shadow = shadow, highlight = ink.highlight, lines = lines, size = CARD.wordsSize, lineGap = CARD.wordsGap, font = face })
     end
     CardDock(mp, env)
 end
@@ -9365,6 +9378,8 @@ function DWE.InitOptionsPanel()
         if DWE.ApplyBubbleOpacity then DWE.ApplyBubbleOpacity() end
         if choiceBox:IsShown() and DWE.UpdateVisuals then DWE.UpdateVisuals() end
     end)
+    -- Reglages repris par un theme Personnalise enregistre : leurs controles se remettent a jour.
+    DWE.presetRefreshers = { refreshers[#refreshers] }
 
     -- Couleurs du theme Personnalise : 4 pastilles (palette de couleurs du jeu) et un bouton
     -- pour partir des couleurs du theme affiche. Choisir une couleur passe au theme Personnalise.
@@ -9613,6 +9628,7 @@ function DWE.InitOptionsPanel()
             DWE.ApplyFont()
             if DWE.BubbleCatRestyle then DWE.BubbleCatRestyle() end
         end, 5, 284)
+        table.insert(DWE.presetRefreshers, refreshers[#refreshers])
         y = y - 48 - 5 * 26
     end
     AddSlider("DWESliderFont", L.FONT_SIZE, 22, y - 22, 10, 22, 1, function() return tonumber(DialogueWheelE_FontSize) or 14 end, "%d pt", function(v)
@@ -9620,10 +9636,12 @@ function DWE.InitOptionsPanel()
         DWE.ApplyFont()
         if DWE.BubbleCatRestyle then DWE.BubbleCatRestyle() end
     end)
+    table.insert(DWE.presetRefreshers, refreshers[#refreshers])
     AddSlider("DWESliderChoice", L.CHOICE_SIZE, 306, y - 22, 10, 24, 1, function() return DWE.ChoiceSize() end, "%d pt", function(v)
         DialogueWheelE_ChoiceSize = v
         if DWE.choiceBox:IsShown() then DWE.UpdateVisuals() end
     end)
+    table.insert(DWE.presetRefreshers, refreshers[#refreshers])
     -- Affichage du texte : ecriture progressive (par defaut), tout d'un coup (chaque partie entiere ;
     -- dans les bulles, quand une voix lit, le mot lu en couleur) ou avance manuelle (comme un livre).
     AddText(L.BUBBLE_MODE, 16, y - 80, "GameFontHighlightSmall")
