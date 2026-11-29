@@ -734,23 +734,78 @@ local function Trim(s)
     return (s:gsub("^%s+", ""):gsub("%s+$", ""))
 end
 
+-- Chinois et japonais : pas d'espaces entre les mots, on peut couper entre deux caracteres
+-- (vu en chinois le 29/11 : toute la replique restait sur une ligne et sortait de la bulle).
+-- Le coreen a des espaces : il garde la coupure entre les mots.
+local function CJKCode(ch)
+    local b1, b2, b3 = ch:byte(1, 3)
+    if not b3 or b1 < 0xE2 or b1 > 0xEF then return nil end
+    local c = (b1 - 0xE0) * 4096 + (b2 - 0x80) * 64 + (b3 - 0x80)
+    if (c >= 0x2E80 and c <= 0x9FFF) or (c >= 0xF900 and c <= 0xFAFF) or (c >= 0xFF00 and c <= 0xFFEF) then return c end
+end
+-- Ponctuation qui ne commence pas une ligne (collee au caractere d'avant) ou qui ne la finit
+-- pas (collee au caractere d'apres).
+local CJK_CLOSE = {}
+for _, ch in ipairs({ "\227\128\129", "\227\128\130", "\239\188\140", "\239\188\142", "\239\188\129", "\239\188\159",
+    "\239\188\154", "\239\188\155", "\239\188\137", "\227\128\141", "\227\128\143", "\226\128\157", "\226\128\153",
+    "\226\128\166", "\227\128\137", "\227\128\139", "\227\128\145", "\227\131\188", "\227\128\156" }) do CJK_CLOSE[ch] = true end
+local CJK_OPEN = {}
+for _, ch in ipairs({ "\239\188\136", "\227\128\140", "\227\128\142", "\226\128\156", "\226\128\152", "\227\128\136",
+    "\227\128\138", "\227\128\144" }) do CJK_OPEN[ch] = true end
+-- Un mot sans espace coupe en morceaux insecables : chaque caractere chinois ou japonais est un
+-- morceau (avec sa ponctuation), le reste (latin, chiffres) reste groupe. Sans chinois : le mot entier.
+local function CJKPieces(word)
+    if not word:find("[\226-\239]") then return { word } end
+    local pieces, cur, curCJK, glue = {}, "", false, false
+    for ch in word:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+        local cjk = CJKCode(ch) ~= nil
+        local joinPrev = cur ~= "" and (glue or CJK_CLOSE[ch] or (not cjk and not curCJK))
+        if cur == "" or joinPrev then
+            cur = cur .. ch
+        else
+            pieces[#pieces + 1] = cur
+            cur = ch
+        end
+        if not CJK_CLOSE[ch] then curCJK = cjk end
+        glue = CJK_OPEN[ch] or false
+    end
+    if cur ~= "" then pieces[#pieces + 1] = cur end
+    return pieces
+end
+DWE.CJKPieces = CJKPieces
+
 -- Coupe en phrases regroupees jusqu'a SEGMENT_MAX ; une phrase trop longue est coupee entre
 -- deux mots.
 local function Split(s)
     s = s:gsub("\r", ""):gsub("%s*\n+%s*", " "):gsub("%s+", " ")
     local segs, cur = {}, ""
     local function push()
-        local t = Trim(cur)
+        local t = Trim((cur:gsub("\1", "")))
         if t ~= "" then segs[#segs + 1] = t end
         cur = ""
     end
-    for sentence in s:gmatch("[^%.!%?]+[%.!%?]*%s*") do
+    -- (fins de phrase chinoises « 。！？ » : un repere invisible ajoute pour les reconnaitre,
+    -- retiree ensuite ; sans elles, un long texte chinois etait une seule enorme page)
+    local cjkEnd = s:find("\227\128\130") or s:find("\239\188\129") or s:find("\239\188\159")
+    if cjkEnd then
+        s = s:gsub("(\227\128\130)", "%1\1"):gsub("(\239\188[\129\159])", "%1\1")
+    end
+    local function addWord(word)
+        if #word > SEGMENT_MAX then
+            -- (mot sans espace trop long : chinois ou japonais, coupe entre deux caracteres)
+            for _, piece in ipairs(CJKPieces(word)) do
+                if #cur > 0 and #cur + #piece > SEGMENT_MAX then push() end
+                cur = cur .. piece
+            end
+            return
+        end
+        if #cur > 0 and #cur + #word > SEGMENT_MAX then push() end
+        cur = cur .. word
+    end
+    for sentence in s:gmatch("[^%.!%?\1]+[%.!%?\1]*%s*") do
         if #cur > 0 and #cur + #sentence > SEGMENT_MAX then push() end
         if #sentence > SEGMENT_MAX then
-            for word in sentence:gmatch("%S+%s*") do
-                if #cur > 0 and #cur + #word > SEGMENT_MAX then push() end
-                cur = cur .. word
-            end
+            for word in sentence:gmatch("[^%s\1]+[%s\1]*") do addWord(word) end
         else
             cur = cur .. sentence
         end
@@ -1106,25 +1161,36 @@ local function Wrapped(seg)
     local key = seg .. "\0" .. math.floor(width) .. "\0" .. tostring(okF and face) .. tostring(okF and size)
     if state.wrapKey == key then return state.wrapText end
     CopyLook(measure)
-    local out, line, pos = {}, "", 1
+    local out, line, pos, eats = {}, "", 1, {}
     for at, word, after in seg:gmatch("()(%S+)()") do
         local gap = seg:sub(pos, at - 1)
-        local cand = line == "" and word or (line .. gap .. word)
-        -- (petite marge : la bulle est taillee a la largeur du texte + 4 ; sans elle, « paladin. »
-        -- passait seul a la ligne chez Nara alors que le jeu le gardait sur la meme ligne)
-        if line ~= "" and Width(cand) > width + 3 then
-            -- retour a la ligne a la place de la premiere espace
-            out[#out + 1] = "\n" .. gap:sub(2)
-            line = word
-        else
-            out[#out + 1] = gap
-            line = cand
+        for pi, piece in ipairs(CJKPieces(word)) do
+            local sep = pi == 1 and gap or ""
+            local cand = line == "" and piece or (line .. sep .. piece)
+            -- (petite marge : la bulle est taillee a la largeur du texte + 4 ; sans elle, « paladin. »
+            -- passait seul a la ligne chez Nara alors que le jeu le gardait sur la meme ligne)
+            if line ~= "" and Width(cand) > width + 3 then
+                if sep ~= "" then
+                    -- retour a la ligne a la place de la premiere espace (meme longueur)
+                    out[#out + 1] = "\n" .. sep:sub(2)
+                    eats[#eats + 1] = true
+                else
+                    -- entre deux caracteres chinois : retour a la ligne ajoute (rien n'est remplace)
+                    out[#out + 1] = "\n"
+                    eats[#eats + 1] = false
+                end
+                line = piece
+            else
+                out[#out + 1] = sep
+                line = cand
+            end
+            out[#out + 1] = piece
         end
-        out[#out + 1] = word
         pos = after
     end
     out[#out + 1] = seg:sub(pos)
     state.wrapKey, state.wrapText, state.lineH = key, table.concat(out), LineHeight()
+    state.wrapEats = eats
     for _, t in ipairs(tails) do CopyLook(t) end
     return state.wrapText
 end
@@ -1242,8 +1308,10 @@ local function SoftSetup(seg)
         fs:Hide()
         local k = 0
         for _ in line:gmatch("[%z\1-\127\194-\244][\128-\191]*") do k = k + 1 end
-        soft.rows[i] = { text = line, start = start, chars = k, y = -(i - 1) * lh }
-        start = start + k + 1 -- (+1 : le retour a la ligne)
+        -- (+1 : l'espace remplacee par le retour a la ligne ; rien entre deux caracteres chinois)
+        local eat = not (state.wrapEats and state.wrapEats[i] == false)
+        soft.rows[i] = { text = line, start = start, chars = k, y = -(i - 1) * lh, eat = eat }
+        start = start + k + (eat and 1 or 0)
     end
     for j = i + 1, #soft.lines do soft.lines[j]:Hide() end
     -- largeurs cumulees (prefixes exacts)
@@ -1285,7 +1353,7 @@ end
 local function SoftShow(pos, limit, hlAt, hlLen)
     local row, ri
     for i, r in ipairs(soft.rows) do
-        if pos < r.start + r.chars + 1 or i == #soft.rows then row, ri = r, i break end
+        if pos < r.start + r.chars + (r.eat and 1 or 0) or i == #soft.rows then row, ri = r, i break end
     end
     if not row then return end
     for i, r in ipairs(soft.rows) do
@@ -1339,7 +1407,7 @@ local function SoftShow(pos, limit, hlAt, hlLen)
     end
     for b = 2, SOFT_BANDS + 1 do
         local c = SoftClip(SOFT_BANDS + b)
-        local x0 = x + (b - 2) * bw - rowW - (soft.sp or 0)
+        local x0 = x + (b - 2) * bw - rowW - (row.eat and soft.sp or 0)
         local s0, s1 = math.max(0, x0), math.min(x0 + bw, xmax2)
         local a = 1 - (b - 1.5) / SOFT_BANDS
         if not nxt or s1 - s0 < 0.5 or a <= 0.02 then

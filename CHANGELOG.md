@@ -1,5 +1,19 @@
 # Changelog / Journal des versions
 
+## 1.17.2
+
+**English**
+
+### Fixed
+- Chinese and Japanese: long lines in the speech bubble now wrap inside the bubble instead of running off the side, and long texts are split into pages at the end of sentences.
+
+---
+
+**Français**
+
+### Corrections
+- Chinois et japonais : les longues lignes de la bulle passent maintenant à la ligne à l'intérieur au lieu de déborder sur le côté, et les longs textes sont découpés en pages à la fin des phrases.
+
 ## 1.17.1
 
 **English**

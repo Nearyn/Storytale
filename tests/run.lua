@@ -4608,6 +4608,44 @@ do
         if w then w:Hide() end
     end
 end
+-- Chinois / japonais : retours a la ligne entre les caracteres (pas d'espaces) --------------------
+do
+    local zh = "Mickey，你在闪光平原上到处搜过了吗？找到足够的零件了吗？那些地精把火箭车零件扔得到处都是，我需要三十个零件才能修好我的车。"
+    local p = DWE.CJKPieces and DWE.CJKPieces(zh) or {}
+    check(#p > 20 and table.concat(p) == zh, "chinese: a sentence without spaces can be cut between characters (" .. #p .. " pieces)")
+    local glued = true
+    for _, piece in ipairs(p) do
+        if piece:find("^\239\188\140") or piece:find("^\239\188\159") or piece:find("^\227\128\130") then glued = false end
+    end
+    check(glued, "chinese: no line starts with a comma, question mark or full stop")
+    check(DWE.CJKPieces and #DWE.CJKPieces("Hello,") == 1 and #DWE.CJKPieces("\226\128\156Hello\226\128\157") == 1, "chinese: latin words with curly quotes stay whole")
+    DialogueWheelE_Theme = "bubble"
+    DialogueWheelE_ShowText = true
+    M.FireEvent("GOSSIP_CLOSED")
+    M.gossipText = zh
+    M.FireEvent("GOSSIP_SHOW")
+    check(DWE.bubble:IsShown(), "chinese: bubble shown")
+    local w = DWE.BubbleWrapped and DWE.BubbleWrapped(zh)
+    local okW, tw = pcall(bt.GetWidth, bt)
+    local fits, lines = true, 0
+    for line in ((w or "") .. "\n"):gmatch("([^\n]*)\n") do
+        lines = lines + 1
+        if #line * 7 > (tw or 300) + 3 then fits = false end
+    end
+    check(lines > 1 and fits, "chinese: the line is cut to fit inside the bubble (" .. lines .. " lines)")
+    local seen
+    for _ = 1, 200 do
+        local prev = vis(); tick(0.3)
+        if vis() == prev and #prev > 0 then seen = prev break end
+    end
+    local flat = seen and seen:gsub("\n", "")
+    check(flat and #flat > 30 and zh:find(flat, 1, true) == 1, "chinese: written letter by letter with nothing lost or doubled")
+    local bw = DWE.bubble:GetWidth()
+    local ok = true
+    if seen then for line in (seen .. "\n"):gmatch("([^\n]*)\n") do if #line * 7 > bw then ok = false end end end
+    check(ok, "chinese: every written line stays inside the bubble (" .. tostring(seen and select(2, seen:gsub("\n", "")) + 1) .. " lines, " .. bw .. " px)")
+    M.FireEvent("GOSSIP_CLOSED")
+end
 for t in pairs(M.missingTextures) do check(false, "missing texture file: " .. t) end
 print(string.format("[%s DUI=%s Spoken=%s] %d checks, %d failed, %d runtime errors", locale, tostring(withDUI), tostring(withSpoken), checks, failed, #M.errors))
 for _, e in ipairs(M.errors) do print("  ERROR: " .. e) end
