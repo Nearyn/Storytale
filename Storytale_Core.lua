@@ -2260,8 +2260,16 @@ function DWE.SpokenPadPress(which)
         local fn = b:GetScript("OnClick")
         if fn then return pcall(fn, b, "LeftButton") and true or false end
     end
-    -- API publique de Spoken : pause / reprise, passer.
+    -- API publique de Spoken : pause / reprise, passer, ligne precedente.
     local api = DWE.SpokenAPI and DWE.SpokenAPI()
+    if which == "prev" then
+        if not (api and type(api.Previous) == "function") then return false end
+        if type(api.CanPrevious) == "function" then
+            local okC, can = pcall(api.CanPrevious, api)
+            if okC and not can then return false end
+        end
+        return pcall(api.Previous, api) and true or false
+    end
     if api and type(api.Skip) == "function" and type(api.Pause) == "function" and type(api.Resume) == "function" then
         if which == "skip" then return pcall(api.Skip, api) and true or false end
         local okP, paused = pcall(api.IsPaused, api)
@@ -2280,6 +2288,15 @@ function DWE.SpokenPadPress(which)
     if b.IsVisible and not b:IsVisible() then return false end
     if b.IsEnabled and not b:IsEnabled() then return false end
     return pcall(b.Click, b) and true or false
+end
+
+-- Tout arreter (X / Carre dans la file de lecture a la manette).
+function DWE.SpokenStopAll()
+    local api = DWE.SpokenAPI and DWE.SpokenAPI()
+    if api and type(api.StopAll) == "function" then return pcall(api.StopAll, api) and true or false end
+    local cmd = type(SlashCmdList) == "table" and SlashCmdList.SPOKEN
+    if type(cmd) == "function" then return pcall(cmd, "stop") and true or false end
+    return false
 end
 
 local spokenHooked = false

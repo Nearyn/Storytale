@@ -3020,6 +3020,7 @@ DWE.padRibbon:SetScript("OnClick", function() DWE.PadMenuButton() end)
 -- Par des raccourcis temporaires sur ces seuls boutons (pas de cadre qui ecoute la manette :
 -- le jeu garde la main sur tout le reste, interagir avec un livre ou un PNJ compris).
 DWE.PAD_HOLD = 0.5
+DWE.PAD_DOUBLE = 0.3 -- deux appuis courts sur Share en moins de 0,3 s : ligne precedente
 DWE.PAD_PLAYER_KEYS = { PADSOCIAL = true, PADBACK = true }
 DWE.padPlayer = CreateFrame("Frame", "DWE_PadPlayer", UIParent) -- proprietaire des raccourcis
 DWE.padPlayer:Hide()
@@ -3061,6 +3062,7 @@ if DWE.padList.EnableGamePadButton then
             elseif button == "PADDDOWN" then ui.PadMove(1)
             elseif button == "PAD1" then ui.PadPlay()
             elseif button == "PAD4" then ui.PadRemove()
+            elseif button == "PAD3" and ui.PadStopAll then ui.PadStopAll()
             elseif button == "PAD2" then ui.PadClose()
             else mine = false end
         elseif DWE.padPlayer.downAt and button == "PAD4" and ui and ui.PadOpen then
@@ -3101,7 +3103,28 @@ PadBtn("DWE_PadShare", function(_, _, down)
         DWE.PadListRefresh()
         return
     end
-    if DWE.SpokenPadPress then DWE.SpokenPadPress(held >= DWE.PAD_HOLD and "skip" or "play") end
+    if not DWE.SpokenPadPress then return end
+    -- Long : ligne suivante. Court : pause / reprise, sauf si un 2e appui court suit vite
+    -- (double appui) : ligne precedente. La pause attend donc PAD_DOUBLE avant de partir.
+    local now = GetTime and GetTime() or 0
+    if held >= DWE.PAD_HOLD then
+        p.tapAt = nil
+        DWE.SpokenPadPress("skip")
+        return
+    end
+    if p.tapAt and now - p.tapAt <= DWE.PAD_DOUBLE then
+        p.tapAt = nil
+        DWE.SpokenPadPress("prev")
+        return
+    end
+    p.tapAt = now
+    local stamp = now
+    local function fire()
+        if p.tapAt ~= stamp then return end
+        p.tapAt = nil
+        DWE.SpokenPadPress("play")
+    end
+    if C_Timer and C_Timer.After then C_Timer.After(DWE.PAD_DOUBLE, fire) else fire() end
 end)
 do
     local watch = CreateFrame("Frame", "DWE_PadPlayerWatch")

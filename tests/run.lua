@@ -341,6 +341,7 @@ do -- manette : croix, A et B pris seulement si le mode manette est actif
             DWE.SpokenPlayerShown = function() return true end
             h(DWE.padCatcher, "PADSOCIAL")
             DWE.padCatcher._scripts.OnGamePadButtonUp(DWE.padCatcher, "PADSOCIAL")
+            M.RunTimers()
             check(sent[1] == "play" and DWE.choiceBox:IsShown(), "Share pauses Spoken during a conversation")
             DWE.SpokenPlayerShown = realShown
             SlashCmdList.SPOKEN = oldS
@@ -378,8 +379,43 @@ do -- manette : croix, A et B pris seulement si le mode manette est actif
             local oldT, t0 = GetTime, 50
             GetTime = function() return t0 end
             press("DWE_PadShare", true); press("DWE_PadShare", false)
+            check(#sent == 0, "share: a tap waits a moment (maybe a double tap)")
+            M.RunTimers()
+            t0 = t0 + 1
             press("DWE_PadShare", true); t0 = t0 + 1; press("DWE_PadShare", false)
             check(table.concat(sent, ",") == "play,skip", "share: tap pauses, hold skips (" .. table.concat(sent, ",") .. ")")
+            -- Double appui : ligne precedente (API publique), sans pause.
+            do
+                local calls, oldApi = {}, DWE.SpokenAPI
+                local api = { CanPrevious = function() return true end,
+                    Previous = function() calls[#calls + 1] = "prev" end,
+                    Skip = function() calls[#calls + 1] = "skip" end,
+                    Pause = function() calls[#calls + 1] = "pause" end,
+                    Resume = function() calls[#calls + 1] = "resume" end,
+                    IsPaused = function() return false end, GetNowPlaying = function() return {} end,
+                    StopAll = function() calls[#calls + 1] = "stopall" end }
+                DWE.SpokenAPI = function() return api end
+                t0 = t0 + 5
+                press("DWE_PadShare", true); press("DWE_PadShare", false)
+                t0 = t0 + 0.15
+                press("DWE_PadShare", true); press("DWE_PadShare", false)
+                M.RunTimers()
+                check(table.concat(calls, ",") == "prev", "share: double tap goes to the previous line (" .. table.concat(calls, ",") .. ")")
+                calls = {}
+                t0 = t0 + 5
+                press("DWE_PadShare", true); press("DWE_PadShare", false)
+                t0 = t0 + 1
+                M.RunTimers()
+                press("DWE_PadShare", true); press("DWE_PadShare", false)
+                M.RunTimers()
+                check(table.concat(calls, ",") == "pause,pause", "share: two slow taps are two pauses (" .. table.concat(calls, ",") .. ")")
+                calls = {}
+                api.CanPrevious = function() return false end
+                check(DWE.SpokenPadPress("prev") == false and #calls == 0, "share: nothing before the first line")
+                check(DWE.SpokenStopAll() and calls[1] == "stopall", "queue: X stops everything through Spoken's API")
+                DWE.SpokenAPI = oldApi
+                t0 = t0 + 5
+            end
             local function mine(k) return M.bindOwner[k] == DWE.padPlayer end
             check(not mine("PAD1") and not mine("PAD4") and not mine("PADDUP"), "share: no other button taken")
             -- Share maintenu + Y : liste ; la croix, A, Y, B la pilotent, puis sont rendus.
@@ -390,6 +426,8 @@ do -- manette : croix, A et B pris seulement si le mode manette est actif
             ui.PadMove = function(d) log[#log + 1] = "move" .. d end
             ui.PadPlay = function() log[#log + 1] = "play" end
             ui.PadRemove = function() log[#log + 1] = "remove" end
+            local savedStop = ui.PadStopAll
+            ui.PadStopAll = function() log[#log + 1] = "stop" end
             ui.PadClose = function() open = false; log[#log + 1] = "close" end
             sent = {}
             local pl = DWE.padList._scripts.OnGamePadButtonDown
@@ -398,12 +436,14 @@ do -- manette : croix, A et B pris seulement si le mode manette est actif
             check(DWE.padList:IsShown(), "share held: Y listened to")
             pl(DWE.padList, "PAD4"); press("DWE_PadShare", false)
             check(DWE.padList:IsShown(), "list open: d-pad, A, Y, B listened to")
-            pl(DWE.padList, "PADDDOWN"); pl(DWE.padList, "PAD1"); pl(DWE.padList, "PAD4")
+            pl(DWE.padList, "PADDDOWN"); pl(DWE.padList, "PAD1"); pl(DWE.padList, "PAD4"); pl(DWE.padList, "PAD3")
             press("DWE_PadShare", true); press("DWE_PadShare", false)
-            check(table.concat(log, ",") == "open,move1,play,remove,close" and #sent == 0,
+            M.RunTimers()
+            check(table.concat(log, ",") == "open,move1,play,remove,stop,close" and #sent == 0,
                 "queue list with the gamepad: " .. table.concat(log, ",") .. " / sent " .. #sent)
             check(not DWE.padList:IsShown(), "list closed: buttons back to the game")
             ui.PadIsOpen, ui.PadOpen, ui.PadMove, ui.PadPlay, ui.PadRemove, ui.PadClose = unpack(saved)
+            ui.PadStopAll = savedStop
             GetTime = oldT
             DWE.SpokenPlayerShown = function() return false end
             DWE.padPlayerWatch._scripts.OnUpdate(DWE.padPlayerWatch, 1)

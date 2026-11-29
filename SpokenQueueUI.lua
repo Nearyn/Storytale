@@ -197,7 +197,7 @@ local function MakeButton(Actions, controls)
 end
 
 -- Manette (bouton Share maintenu + Y) : la liste s'ouvre sous le lecteur, la croix choisit une
--- ligne, A la fait lire, Y la retire, B ou Share referme.
+-- ligne, A la fait lire, Y la retire, X arrete tout, B ou Share referme.
 function UI.PadIsOpen() return UI.list ~= nil and UI.list:IsShown() end
 function UI.PadOpen()
     UI.list = UI.list or BuildList()
@@ -229,6 +229,10 @@ end
 function UI.PadPlay()
     local r = PadRow()
     if r and r.key and not r.current and Focus() then Focus().PlayGroup(r.key) end
+    UI.Refresh()
+end
+function UI.PadStopAll()
+    if DWE.SpokenStopAll then DWE.SpokenStopAll() end
     UI.Refresh()
 end
 function UI.PadRemove()
