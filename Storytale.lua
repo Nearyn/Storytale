@@ -12,7 +12,7 @@ do
     local EXTRA = { "BookAutoScroll", "BookHighlight", "BookTurnFX", "BookVoiceTurn", "BookStopOnClose",
         "BookVoiceOff", "RibbonSeen", "GamePad", "PadTipSeen", "PadTips", "DUIPos", "SpokenStyleChosen",
         "SpokenSkin", "SpokenButton", "BookSkin", "PlateSkin", "CustomColors", "CustomPresets", "HideUI", "HideKeep", "NameCVars", "ZoneArt", "ZoneArtPaper", "MinimapHide", "MinimapAngle", "DefaultsV", "SpokenTipSeen", "RoundScale", "RoundPos", "RoundRibbonSeen", "Profiles", "PlateRestore", "BubbleHighlight", "BubbleMode",
-        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev" }
+        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound" }
     DWE.EXTRA_VARS = EXTRA
     local me = ...
 
@@ -23,7 +23,7 @@ do
     local NOT_IN_PROFILE = { CustomPresets = true, SpokenStyleChosen = true,
         RibbonSeen = true, PadTipSeen = true, SpokenTipSeen = true, RoundRibbonSeen = true, Profiles = true, PlateRestore = true,
         SpokenHeard = true, ReadBooks = true, Bookmarks = true,
-        MinimapAngle = true } -- (le bouton de la mini-carte reste a sa place, quel que soit le profil)
+        MinimapAngle = true, PadOptionsBound = true } -- (le bouton de la mini-carte reste a sa place, quel que soit le profil)
     local function ProfileVars()
         local list, seen = {}, {}
         local function Add(k) if not seen[k] and not NOT_IN_PROFILE[k] then seen[k] = true; list[#list + 1] = k end end
@@ -2273,6 +2273,26 @@ if DWE.padCatcher.EnableGamePadButton then
     DWE.padCatcher:RegisterEvent("PLAYER_REGEN_DISABLED")
     DWE.padCatcher:SetScript("OnEvent", function(self) self:Hide() end)
     DWE.padHeld = {}
+    -- Bouton de defilement tenu (croix haut / bas, ou LB / RB dans une note) : apres un court
+    -- instant, le texte defile en continu jusqu'au relachement, comme la molette.
+    local rep = CreateFrame("Frame")
+    rep:Hide()
+    DWE.padScrollRep = rep
+    function DWE.PadScrollHold(button, dir)
+        rep.button, rep.dir, rep.t = button, dir, -0.35
+        rep:Show()
+    end
+    rep:SetScript("OnUpdate", function(self, elapsed)
+        if not (DWE.bookMode and DWE.NoteCanScroll and DWE.NoteCanScroll()) or not DWE.padHeld[self.button] then
+            self:Hide()
+            return
+        end
+        self.t = self.t + elapsed
+        while self.t >= 0.05 do
+            self.t = self.t - 0.05
+            DWE.NoteScrollBy(-self.dir * 0.5)
+        end
+    end)
     DWE.padCatcher:SetScript("OnGamePadButtonDown", function(self, button)
         DWE.padHeld[button] = true
         DWE.padUsed, DWE.padUsedAt = true, GetTime and GetTime() or 0
@@ -2300,6 +2320,34 @@ if DWE.padCatcher.EnableGamePadButton then
             elseif button == "PAD1" then DWE.RibbonPadClick()
             elseif button == "PAD2" or button == "PAD4" then DWE.RibbonPadToggle() end
             return
+        end
+        -- Parchemin ou note qui defile : les memes boutons que la bulle (RB descend, LB remonte
+        -- par defaut), comme la croix haut / bas. Ailleurs ils restent au jeu.
+        if DWE.bookMode and DWE.NoteCanScroll and DWE.NoteCanScroll() then
+            local nx, pv = DWE.PadManualKeys()
+            local d = (button == nx and 1) or (button == pv and -1) or nil
+            local other = button == "PADLSHOULDER" and "PADRSHOULDER" or button == "PADRSHOULDER" and "PADLSHOULDER"
+            if d and not (other and DWE.padHeld[other]) then
+                DWE.NoteScrollBy(-d)
+                DWE.PadScrollHold(button, d)
+                DWE.padNoteKey = button
+                if self.SetPropagateGamePadInput and not InCombatLockdown() then self:SetPropagateGamePadInput(false) end
+                return
+            end
+        end
+        -- Livre a pages : ces memes boutons tournent les pages (comme la croix gauche / droite).
+        if DWE.bookMode and DWE.textBox:IsShown() and DWE.BookLook and DWE.BookLook() == "book" then
+            local nx, pv = DWE.PadManualKeys()
+            local d = (button == nx and 1) or (button == pv and -1) or nil
+            local other = button == "PADLSHOULDER" and "PADRSHOULDER" or button == "PADRSHOULDER" and "PADLSHOULDER"
+            if d and not (other and DWE.padHeld[other]) then
+                local b = d > 0 and DWE.padNext or DWE.padPrev
+                local fn = b:GetScript("OnClick")
+                if fn then fn(b) end
+                DWE.padNoteKey = button
+                if self.SetPropagateGamePadInput and not InCombatLockdown() then self:SetPropagateGamePadInput(false) end
+                return
+            end
         end
         -- Avance manuelle : RB (par defaut) montre la suite du texte, LB revient en arriere. Pris
         -- seulement quand il y a une partie ou aller. Le texte tourne au relachement : LB puis RB
@@ -2344,6 +2392,9 @@ if DWE.padCatcher.EnableGamePadButton then
         if btn then
             local fn = btn:GetScript("OnClick")
             if fn then fn(btn) end
+            if (button == "PADDUP" or button == "PADDDOWN") and DWE.bookMode and DWE.NoteCanScroll and DWE.NoteCanScroll() then
+                DWE.PadScrollHold(button, button == "PADDDOWN" and 1 or -1)
+            end
         end
     end)
 end
@@ -2351,6 +2402,20 @@ end
 if DWE.padCatcher.EnableGamePadButton then
     DWE.padCatcher:SetScript("OnGamePadButtonUp", function(self, button)
         if DWE.padHeld then DWE.padHeld[button] = nil end
+        if DWE.padScrollRep and DWE.padScrollRep.button == button then DWE.padScrollRep:Hide() end
+        -- (relachement du bouton de defilement : garde aussi, le jeu cible au relachement)
+        if DWE.padNoteKey == button then
+            DWE.padNoteKey = nil
+            if self.SetPropagateGamePadInput and not InCombatLockdown() then
+                self:SetPropagateGamePadInput(false)
+                if C_Timer and C_Timer.After then
+                    C_Timer.After(0, function()
+                        if not InCombatLockdown() then pcall(self.SetPropagateGamePadInput, self, true) end
+                    end)
+                end
+            end
+            return
+        end
         local pm = DWE.padManual
         if pm and pm.button == button then
             DWE.padManual = nil
@@ -3228,7 +3293,7 @@ end
 -- Astuce manette, montree une seule fois (premiere conversation en mode manette).
 -- Astuces manette, chacune montree une seule fois, la premiere fois que l'element sert a la
 -- manette : conversation, livre (pages, ruban), lecteur miniature de Spoken (Share).
-DWE.PAD_TIPS = { talk = "PAD_TIP", book = "PAD_TIP_BOOK", spoken = "PAD_TIP_SPOKEN", manual = "PAD_TIP_MANUAL" }
+DWE.PAD_TIPS = { talk = "PAD_TIP", book = "PAD_TIP_BOOK", spoken = "PAD_TIP_SPOKEN", manual = "PAD_TIP_MANUAL", library = "PAD_TIP_LIBRARY" }
 function DWE.PadTipSeen(kind)
     if type(DialogueWheelE_PadTips) ~= "table" then
         DialogueWheelE_PadTips = { talk = DialogueWheelE_PadTipSeen == true or nil }
@@ -3278,6 +3343,8 @@ function DWE.ShowPadTip(kind)
         end)
         DWE.padTip = tip
     end
+    -- (au-dessus de la bibliotheque, qui est plus haut que les conversations)
+    tip:SetFrameStrata(kind == "library" and "FULLSCREEN_DIALOG" or "DIALOG")
     tip.text:SetText(DWE.L[DWE.PAD_TIPS[kind]])
     tip:SetWidth((tip.text:GetStringWidth() or 600) + 40)
     tip.t = 0
@@ -3362,6 +3429,9 @@ SlashCmdList.DIALOGUEWHEELE = function(msg)
         DiagnoseNPC()
     elseif msg:match("^errors") then
         DWE.ErrorsReport(msg:match("^errors%s+(%S+)"))
+    elseif msg:match("^%s*libtime") then
+        local Lib = DWE.Library
+        for _, line in ipairs(Lib and Lib.PerfReport and Lib.PerfReport() or {}) do print("|cffd4af37Storytale|r " .. line) end
     elseif msg:match("^%s*libpose") then
         -- Reglage de la vue des modeles 3D : /storytale libpose shelf|lectern distance lacet tangage roulis
         local which, d, fa, pi, ro = msg:match("^%s*libpose%s+(%a+)%s*([%d%.%-]*)%s*([%d%.%-]*)%s*([%d%.%-]*)%s*([%d%.%-]*)")
@@ -4404,3 +4474,28 @@ end
 -- Evenements surveilles (voir DWE.Guard) : une erreur est notee, jamais coupee.
 if DWE.GuardScripts then DWE.GuardScripts(f, "events") end
 
+-- Share (manette) ouvre et ferme les options de Storytale par defaut : une seule fois, et
+-- seulement si le joueur n'a rien mis sur ce bouton (on n'ecrase jamais ses raccourcis). Pendant
+-- une conversation ou un livre, Share reste au lecteur de Spoken comme avant.
+function DWE.BindShareToOptions()
+    if DialogueWheelE_PadOptionsBound or (InCombatLockdown and InCombatLockdown()) then return end
+    if not (SetBinding and GetBindingAction) then return end
+    local done = false
+    for _, key in ipairs({ "PADSOCIAL", "PADBACK" }) do
+        local cur = GetBindingAction(key)
+        if cur == nil or cur == "" then
+            if pcall(SetBinding, key, "STORYTALE_OPTIONS") then done = true end
+        end
+    end
+    if done and SaveBindings and GetCurrentBindingSet then pcall(SaveBindings, GetCurrentBindingSet()) end
+    DialogueWheelE_PadOptionsBound = true
+end
+do
+    local f = CreateFrame("Frame")
+    f:RegisterEvent("PLAYER_ENTERING_WORLD")
+    f:SetScript("OnEvent", function(self)
+        self:UnregisterAllEvents()
+        -- (un peu apres l'arrivee : les raccourcis du joueur sont charges)
+        if C_Timer and C_Timer.After then C_Timer.After(1, DWE.BindShareToOptions) else DWE.BindShareToOptions() end
+    end)
+end

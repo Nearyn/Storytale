@@ -1456,6 +1456,38 @@ local PAD_TIPS2 = {
     zhCN = { PAD_TIP_BOOK = "方向键左/右：翻页  ·  Y：书签菜单  ·  B：关闭", PAD_TIP_SPOKEN = "Spoken 播放器 —— Share：短按暂停，长按跳过  ·  按住 Share + Y：队列" },
     zhTW = { PAD_TIP_BOOK = "方向鍵左/右：翻頁  ·  Y：書籤選單  ·  B：關閉", PAD_TIP_SPOKEN = "Spoken 播放器 —— Share：短按暫停，長按跳過  ·  按住 Share + Y：佇列" },
 }
+-- Astuce manette de la bibliotheque (une fois).
+PAD_TIPS2.enUS.PAD_TIP_LIBRARY = "Library  —  D-pad: choose  ·  A / Cross: lectern, then read  ·  LB / L1, RB / R1: shelves  ·  LT / L2, RT / R2: filter  ·  X / Square: sort  ·  Y / Triangle: rubbings  ·  B / Circle: close"
+PAD_TIPS2.frFR.PAD_TIP_LIBRARY = "Bibliothèque  —  Croix : choisir  ·  A / Croix : pupitre, puis lire  ·  LB / L1, RB / R1 : étagères  ·  LT / L2, RT / R2 : filtre  ·  X / Carré : tri  ·  Y / Triangle : estampages  ·  B / Rond : fermer"
+PAD_TIPS2.deDE.PAD_TIP_LIBRARY = "Bibliothek  —  Steuerkreuz: wählen  ·  A / Kreuz: Lesepult, dann lesen  ·  LB / L1, RB / R1: Regale  ·  LT / L2, RT / R2: Filter  ·  X / Quadrat: Sortierung  ·  Y / Dreieck: Abriebe  ·  B / Kreis: schließen"
+PAD_TIPS2.esES.PAD_TIP_LIBRARY = "Biblioteca  —  Cruceta: elegir  ·  A / Equis: atril, luego leer  ·  LB / L1, RB / R1: estantes  ·  LT / L2, RT / R2: filtro  ·  X / Cuadrado: orden  ·  Y / Triángulo: calcos  ·  B / Círculo: cerrar"
+PAD_TIPS2.itIT.PAD_TIP_LIBRARY = "Biblioteca  —  Croce: scegli  ·  A / Croce: leggio, poi leggi  ·  LB / L1, RB / R1: scaffali  ·  LT / L2, RT / R2: filtro  ·  X / Quadrato: ordine  ·  Y / Triangolo: calchi  ·  B / Cerchio: chiudi"
+PAD_TIPS2.ptBR.PAD_TIP_LIBRARY = "Biblioteca  —  Direcional: escolher  ·  A / Xis: atril, depois ler  ·  LB / L1, RB / R1: estantes  ·  LT / L2, RT / R2: filtro  ·  X / Quadrado: ordem  ·  Y / Triângulo: decalques  ·  B / Círculo: fechar"
+PAD_TIPS2.ruRU.PAD_TIP_LIBRARY = "Библиотека  —  Крестовина: выбор  ·  A / Крест: на пюпитр, затем читать  ·  LB / L1, RB / R1: полки  ·  LT / L2, RT / R2: фильтр  ·  X / Квадрат: сортировка  ·  Y / Треугольник: оттиски  ·  B / Круг: закрыть"
+PAD_TIPS2.koKR.PAD_TIP_LIBRARY = "서재  —  방향키: 선택  ·  A / X 버튼: 독서대, 다시 누르면 읽기  ·  LB / L1, RB / R1: 책장  ·  LT / L2, RT / R2: 분류  ·  X / 네모: 정렬  ·  Y / 세모: 탁본  ·  B / 동그라미: 닫기"
+PAD_TIPS2.zhCN.PAD_TIP_LIBRARY = "藏书馆  —  方向键：选择  ·  A / 叉：放上书架台，再按阅读  ·  LB / L1，RB / R1：书架  ·  LT / L2，RT / R2：分类  ·  X / 方块：排序  ·  Y / 三角：拓本  ·  B / 圆圈：关闭"
+PAD_TIPS2.zhTW.PAD_TIP_LIBRARY = "藏書館  —  方向鍵：選擇  ·  A / 叉：放上書架台，再按閱讀  ·  LB / L1，RB / R1：書架  ·  LT / L2，RT / R2：分類  ·  X / 方塊：排序  ·  Y / 三角：拓本  ·  B / 圓圈：關閉"
+-- Aide de la page Manette : bibliotheque et Share.
+PAD_TIPS2.enUS.PAD_HELP6 = "Library and rubbings: D-pad to choose, A / Cross puts the book on the lectern then reads it, LB / L1 and RB / R1 for the previous / next shelves (when there are more books than fit), LT / L2 and RT / R2 for the filters, X / Square to sort, Y / Triangle for the notebook."
+PAD_TIPS2.enUS.PAD_HELP7 = "Share opens and closes Storytale's options by default. You can put it on something else, like the library, in the game's key bindings (Storytale). During a conversation or a book, it stays with Spoken's player."
+PAD_TIPS2.frFR.PAD_HELP6 = "Bibliothèque et estampages : croix pour choisir, A / Croix pose le livre sur le pupitre puis le lit, LB / L1 et RB / R1 pour les étagères précédentes / suivantes (quand il y a plus de livres que de place), LT / L2 et RT / R2 pour les filtres, X / Carré pour le tri, Y / Triangle pour le carnet."
+PAD_TIPS2.frFR.PAD_HELP7 = "Share ouvre et ferme les options de Storytale par défaut. Vous pouvez le mettre sur autre chose, comme la bibliothèque, dans les raccourcis du jeu (Storytale). Pendant une conversation ou un livre, il reste au lecteur de Spoken."
+PAD_TIPS2.deDE.PAD_HELP6 = "Bibliothek und Abriebe: Steuerkreuz zum Wählen, A / Kreuz legt das Buch aufs Lesepult und liest es dann, LB / L1 und RB / R1 für die vorherigen / nächsten Regale (wenn nicht alle Bücher Platz haben), LT / L2 und RT / R2 für die Filter, X / Quadrat zum Sortieren, Y / Dreieck für das Heft."
+PAD_TIPS2.deDE.PAD_HELP7 = "Share öffnet und schließt standardmäßig die Storytale-Optionen. Du kannst es in den Tastenbelegungen des Spiels (Storytale) auf etwas anderes legen, etwa die Bibliothek. In einem Gespräch oder Buch bleibt es beim Spoken-Player."
+PAD_TIPS2.esES.PAD_HELP6 = "Biblioteca y calcos: cruceta para elegir, A / Equis pone el libro en el atril y luego lo lee, LB / L1 y RB / R1 para los estantes anteriores / siguientes (cuando hay más libros de los que caben), LT / L2 y RT / R2 para los filtros, X / Cuadrado para ordenar, Y / Triángulo para el cuaderno."
+PAD_TIPS2.esES.PAD_HELP7 = "Share abre y cierra las opciones de Storytale por defecto. Puedes asignarlo a otra cosa, como la biblioteca, en los atajos del juego (Storytale). Durante una conversación o un libro, sigue siendo del reproductor de Spoken."
+PAD_TIPS2.itIT.PAD_HELP6 = "Biblioteca e calchi: croce per scegliere, A / Croce mette il libro sul leggio e poi lo legge, LB / L1 e RB / R1 per gli scaffali precedenti / successivi (quando i libri non ci stanno tutti), LT / L2 e RT / R2 per i filtri, X / Quadrato per l'ordine, Y / Triangolo per il quaderno."
+PAD_TIPS2.itIT.PAD_HELP7 = "Share apre e chiude le opzioni di Storytale per impostazione predefinita. Puoi assegnarlo ad altro, come la biblioteca, nei tasti del gioco (Storytale). Durante una conversazione o un libro resta al lettore di Spoken."
+PAD_TIPS2.ptBR.PAD_HELP6 = "Biblioteca e decalques: direcional para escolher, A / Xis põe o livro no atril e depois o lê, LB / L1 e RB / R1 para as estantes anteriores / seguintes (quando há mais livros do que cabem), LT / L2 e RT / R2 para os filtros, X / Quadrado para ordenar, Y / Triângulo para o caderno."
+PAD_TIPS2.ptBR.PAD_HELP7 = "Share abre e fecha as opções do Storytale por padrão. Você pode atribuí-lo a outra coisa, como a biblioteca, nos atalhos do jogo (Storytale). Durante uma conversa ou um livro, continua com o reprodutor do Spoken."
+PAD_TIPS2.ruRU.PAD_HELP6 = "Библиотека и оттиски: крестовина — выбор, A / Крест кладёт книгу на пюпитр, затем открывает её, LB / L1 и RB / R1 — предыдущие / следующие полки (когда книги не помещаются), LT / L2 и RT / R2 — фильтры, X / Квадрат — сортировка, Y / Треугольник — тетрадь."
+PAD_TIPS2.ruRU.PAD_HELP7 = "По умолчанию Share открывает и закрывает настройки Storytale. Его можно назначить на другое, например на библиотеку, в назначениях клавиш игры (Storytale). Во время разговора или чтения книги он остаётся у проигрывателя Spoken."
+PAD_TIPS2.koKR.PAD_HELP6 = "서재와 탁본: 방향키로 선택, A / X 버튼은 책을 독서대에 올리고 다시 누르면 읽기, LB / L1과 RB / R1은 이전 / 다음 책장 (책이 다 들어가지 않을 때), LT / L2와 RT / R2는 분류, X / 네모는 정렬, Y / 세모는 탁본 수첩."
+PAD_TIPS2.koKR.PAD_HELP7 = "Share는 기본적으로 Storytale 설정을 열고 닫습니다. 게임 단축키 설정(Storytale)에서 서재 등 다른 기능에 지정할 수 있습니다. 대화나 책을 읽는 동안에는 Spoken 플레이어가 사용합니다."
+PAD_TIPS2.zhCN.PAD_HELP6 = "藏书馆与拓本：方向键选择，A / 叉 把书放上书架台，再按阅读，LB / L1 和 RB / R1 切换上一个 / 下一个书架（书放不下时），LT / L2 和 RT / R2 切换分类，X / 方块 排序，Y / 三角 打开拓本册。"
+PAD_TIPS2.zhCN.PAD_HELP7 = "Share 默认打开和关闭 Storytale 设置。可以在游戏的按键设置（Storytale）中把它改为其他功能，例如藏书馆。对话或阅读书籍时，它仍归 Spoken 播放器使用。"
+PAD_TIPS2.zhTW.PAD_HELP6 = "藏書館與拓本：方向鍵選擇，A / 叉 把書放上書架台，再按閱讀，LB / L1 和 RB / R1 切換上一個 / 下一個書架（書放不下時），LT / L2 和 RT / R2 切換分類，X / 方塊 排序，Y / 三角 打開拓本冊。"
+PAD_TIPS2.zhTW.PAD_HELP7 = "Share 預設打開和關閉 Storytale 設定。可以在遊戲的按鍵設定（Storytale）中把它改為其他功能，例如藏書館。對話或閱讀書籍時，它仍歸 Spoken 播放器使用。"
 PAD_TIPS2.esMX = PAD_TIPS2.esES
 for loc, list in pairs(PAD_TIPS2) do
     local dest = (loc == "enUS") and enUS or T[loc]

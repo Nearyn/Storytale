@@ -261,6 +261,7 @@ local function MakeWindow()
 
     f.pageIndex = 1
     local function Page() return pages[f.pageIndex] end
+    f.Page = Page
 
     -- Les elements cliquables de la page affichee.
     local KINDS = { Button = true, CheckButton = true, Slider = true }
@@ -338,10 +339,26 @@ local function MakeWindow()
         local fn = w:GetScript("OnEnter")
         if fn then pcall(fn, w) end
     end
+    -- Fait defiler la page affichee d'un cran (dy = 1 vers le haut, -1 vers le bas).
+    function f.ScrollPage(dy)
+        local pg = Page()
+        local sc = pg and pg.scroll
+        if not sc then return false end
+        local cur = sc:GetVerticalScroll() or 0
+        local range = (sc.GetVerticalScrollRange and sc:GetVerticalScrollRange()) or 0
+        local new = math.max(0, math.min(range, cur - dy * 80))
+        if new == cur then return false end
+        sc:SetVerticalScroll(new)
+        return true
+    end
     -- Vers l'element le plus proche dans la direction (dx, dy).
     function f.Move(dx, dy)
         local list = Collect()
-        if #list == 0 then f.Select(nil) return end
+        if #list == 0 then
+            f.Select(nil)
+            if dy ~= 0 then f.ScrollPage(dy) end
+            return
+        end
         local cur = f.sel
         local valid = false
         for _, w in ipairs(list) do if w == cur then valid = true end end
@@ -420,7 +437,11 @@ local function MakeWindow()
                     end
                 end
             end
-            if best then f.Select(best) end
+            if best then f.Select(best) return end
+            -- Plus rien dans ce sens : la page defile quand meme, pour lire ce qui reste en bas
+            -- (ou en haut), comme a la molette. La croix restait bloquee sur le dernier reglage
+            -- et le texte d'aide en dessous ne se voyait jamais (29/11).
+            if mine == "page" then f.ScrollPage(dy) end
             return
         end
         -- D'une categorie vers sa page : le premier reglage de la page (en haut a gauche du contenu),

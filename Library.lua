@@ -2591,7 +2591,7 @@ function Refresh()
             -- (pas encore trouve en jeu, montre grace a Spoken : a demi transparent)
             b.found = not (row.spoken and not row.entry) and true or false
             b:SetAlpha(row.locked and 0.28 or (b.found == false and 0.4) or 1)
-            b.row = row
+            b.row, b.slot = row, pl.slot -- (rangee : la manette passe de l'une a l'autre)
             b:Show()
         end
     end
@@ -2667,26 +2667,126 @@ end
 -- Bibliotheque desactivee dans les options : rien ne l'ouvre (clic droit sur le bouton de la
 -- mini-carte, raccourci, commande). Les ecrits lus restent gardes, pour le jour ou on la remet.
 function Lib.Enabled() return DialogueWheelE_LibraryOff ~= true end
+-- Mesures (/storytale libtime) : ce que coute la preparation, puis la premiere ouverture.
+Lib.perf = {}
+local function Now() return debugprofilestop and debugprofilestop() or 0 end
 function Lib.Warm()
     if not Lib.Enabled() or (InCombatLockdown and InCombatLockdown()) then return end
     if room and room:IsShown() then return end
+    local t0 = Now()
     Build()
+    local t1 = Now()
     Lib.SpokenTitles()
+    local t2 = Now()
     Refresh()
+    local t3 = Now()
+    Lib.perf.warm = { build = t1 - t0, titles = t2 - t1, refresh = t3 - t2, queue = #loadQueue }
+    -- Le jeu ne charge vraiment les modeles 3D que la premiere fois qu'ils sont visibles : a la
+    -- premiere ouverture, tous d'un coup (une image de 300 ms mesuree le 29/11). On les montre
+    -- donc une fois en coulisse, bibliotheque invisible et minuscule, quelques-uns par image.
+    if C_Timer and C_Timer.After then C_Timer.After(1, function() pcall(Lib.WarmShow) end) end
+end
+Lib.WARM_PER_FRAME = 6
+function Lib.WarmShow()
+    if Lib.warmShow or Lib.warmed or not room or room:IsShown() then return end
+    if InCombatLockdown and InCombatLockdown() then return end
+    -- (les modeles en attente de chargement d'abord)
+    if loadQueue[1] then
+        if C_Timer and C_Timer.After then C_Timer.After(0.5, function() pcall(Lib.WarmShow) end) end
+        return
+    end
+    local models = {}
+    for _, b in ipairs(ui and ui.spines or {}) do
+        local m = b.model
+        if b:IsShown() and m and m:IsShown() then models[#models + 1] = m; m:Hide() end
+    end
+    if ui and ui.cover and ui.cover.model and ui.cover.model:IsShown() then
+        models[#models + 1] = ui.cover.model; ui.cover.model:Hide()
+    end
+    if #models == 0 then Lib.warmed = true return end
+    local scale, alpha = room:GetScale(), room:GetAlpha()
+    local t0 = Now()
+    Lib.warmShow = true
+    room:SetAlpha(0)
+    room:SetScale(0.05)
+    room:Show()
+    local i, f = 0, CreateFrame("Frame")
+    local function Done()
+        f:SetScript("OnUpdate", nil)
+        room:Hide()
+        room:SetScale(scale)
+        room:SetAlpha(alpha)
+        for k = i + 1, #models do models[k]:Show() end
+        Lib.warmShow, Lib.warmed = nil, true
+        Lib.perf.warmShow = { models = #models, ms = Now() - t0 }
+    end
+    f:SetScript("OnUpdate", function()
+        -- (le joueur ouvre la bibliotheque, ou entre en combat : on s'arrete la)
+        if not Lib.warmShow or (InCombatLockdown and InCombatLockdown()) then return Done() end
+        if i >= #models then return Done() end
+        for _ = 1, Lib.WARM_PER_FRAME do
+            i = i + 1
+            if models[i] then models[i]:Show() end
+        end
+    end)
+    Lib.warmStop = Done
+end
+-- Premiere ouverture : la duree de l'ouverture elle-meme, puis les images lentes des 5 s
+-- suivantes (et combien de modeles restaient a charger).
+local function WatchOpen(openMs)
+    if Lib.perf.open then return end
+    local w = { open = openMs, queue = #loadQueue, frames = 0, slow = 0, worst = 0, t = 0 }
+    Lib.perf.open = w
+    local f = CreateFrame("Frame")
+    f:SetScript("OnUpdate", function(self, el)
+        w.t = w.t + el
+        w.frames = w.frames + 1
+        local ms = el * 1000
+        if ms > w.worst then w.worst = ms end
+        if ms > 50 then w.slow = w.slow + 1 end
+        if w.t > 5 then
+            w.left = #loadQueue
+            self:SetScript("OnUpdate", nil)
+        end
+    end)
+end
+function Lib.PerfReport()
+    local p = Lib.perf
+    local out = {}
+    if p.warm then
+        out[#out + 1] = string.format("prep: window %.0f ms, list %.0f ms, shelves %.0f ms, models queued %d",
+            p.warm.build, p.warm.titles, p.warm.refresh, p.warm.queue)
+    else
+        out[#out + 1] = "prep: not done yet (4 s after login)"
+    end
+    if p.warmShow then
+        out[#out + 1] = string.format("models shown once in advance: %d in %.0f ms", p.warmShow.models, p.warmShow.ms)
+    end
+    if p.open then
+        local o = p.open
+        out[#out + 1] = string.format("first open: %.0f ms, models waiting %d, then %d slow frames (> 50 ms) out of %d, worst %.0f ms, still waiting %s",
+            o.open, o.queue, o.slow, o.frames, o.worst, tostring(o.left or "..."))
+    else
+        out[#out + 1] = "first open: library not opened yet since the reload"
+    end
+    return out
 end
 function Lib.Open()
     if not Lib.Enabled() then return end
+    if Lib.warmShow and Lib.warmStop then Lib.warmStop() end
+    local t0 = Now()
     Build()
     room:SetAlpha(1) -- (jamais rouverte invisible)
     room:Show()
     room:Raise()
     pcall(Lib.PushAll)
     Refresh()
+    WatchOpen(Now() - t0)
 end
 function Lib.Toggle()
     if not Lib.Enabled() then if room then room:Hide() end return end
     Build()
-    if room:IsShown() then room:Hide() else Lib.Open() end
+    if room:IsShown() and not Lib.warmShow then room:Hide() else Lib.Open() end
 end
 -- Ouvre la bibliotheque sur l'ecrit `title`, ouvert pour la lecture.
 function Lib.Show(title)
@@ -3094,7 +3194,7 @@ local function RubBuild()
     title:SetText(L.RUB_TITLE or "Rubbings")
     rui.title = title
     local search = CreateFrame("EditBox", nil, rub, "SearchBoxTemplate")
-    search:SetSize(220, 20)
+    search:SetSize(Lib.RUB_SEARCH_W or 220, 20)
     search:SetPoint("LEFT", title, "RIGHT", 20, -2)
     search:SetAutoFocus(false)
     search:HookScript("OnTextChanged", function(self)
@@ -3529,6 +3629,26 @@ function Lib.RubMenuRefresh()
     menu:SetWidth(math.max(10, x - 24))
     return #list
 end
+-- Le menu du ruban s'ouvre vers la gauche depuis la croix : la recherche se raccourcit pour ne
+-- pas passer dessous (« Marquer cette page » chevauchait la recherche, 29/11).
+Lib.RUB_SEARCH_W = 220
+function Lib.RubSearchFit()
+    local search, menu = rui and rui.search, rui and rui.menu
+    if not search then return end
+    local w = Lib.RUB_SEARCH_W
+    if menu and menu:IsShown() and not menu.closing then
+        local sl = search.GetLeft and search:GetLeft()
+        local cl = rui.close and rui.close.GetLeft and rui.close:GetLeft()
+        local function Sc(f) return f.GetEffectiveScale and f:GetEffectiveScale() or 1 end
+        local ms, ss = Sc(menu), Sc(search)
+        if sl and cl then
+            -- (bord gauche du menu, en coordonnees de la recherche ; 14 de marge)
+            local menuLeft = (cl * Sc(rui.close) - 16 * ms - (menu:GetWidth() or 0) * ms) / ss
+            w = math.max(90, math.min(w, menuLeft - 14 - sl))
+        end
+    end
+    search:SetWidth(w)
+end
 function Lib.RubMenuToggle(close)
     local menu = rui.menu
     if not menu then
@@ -3559,6 +3679,8 @@ function Lib.RubMenuToggle(close)
             end
         end)
         rub:HookScript("OnHide", function() menu:Hide(); menu.closing = nil end)
+        -- (menu ferme : la recherche reprend toute sa largeur)
+        menu:HookScript("OnHide", function() Lib.RubSearchFit() end)
     end
     if close or (menu:IsShown() and not menu.closing) then
         if not menu:IsShown() then return end
@@ -3571,6 +3693,7 @@ function Lib.RubMenuToggle(close)
     menu.closing, menu.t, menu.idle = nil, 0, nil
     for i = 1, menu.count do menu.items[i]:SetAlpha(0) end
     menu:Show()
+    Lib.RubSearchFit()
 end
 
 -- Matiere d'une plaque d'apres son modele, quand elle n'a pas ete notee a la lecture.
@@ -3644,4 +3767,370 @@ function Lib.ToggleRubbings()
     if not Lib.Enabled() then if rub then rub:Hide() end return end
     RubBuild()
     if rub:IsShown() then rub:Hide() else Lib.OpenRubbings() end
+end
+
+----------------------------------------------------------------------------- Manette
+-- Bibliotheque : la croix passe d'un livre a l'autre (gauche / droite) et d'une rangee a
+-- l'autre (haut / bas) ; le livre vise se souleve et brille comme au survol, avec sa bulle.
+-- A pose le livre sur le pupitre, puis A l'ouvre (comme les deux clics a la souris) ; la croix
+-- gauche depuis le premier livre revient au pupitre. LB / RB : vue d'etageres precedente /
+-- suivante ; LT / RT : filtre ; X : tri ; Y : carnet d'estampages ; B : fermer.
+-- Carnet : la croix (ou LB / RB) tourne les pages, A montre la plaque, Y le menu du ruban, B ferme.
+-- (Seulement en mode manette ; tout le reste de la manette va au jeu.)
+local pad = CreateFrame("Frame", "StorytaleLibraryPad", UIParent)
+pad:SetFrameStrata("FULLSCREEN_DIALOG")
+pad:SetFrameLevel(200)
+pad:SetSize(1, 1)
+pad:SetPoint("TOPLEFT")
+pad:Hide()
+Lib.pad = pad
+local padState = { focus = nil } -- index du dos de livre vise, ou "cover" (le pupitre)
+Lib.padState = padState
+local function Propagate(on)
+    if pad.SetPropagateGamePadInput and not (InCombatLockdown and InCombatLockdown()) then
+        pcall(pad.SetPropagateGamePadInput, pad, on)
+    end
+end
+local function Visible(f) return f and f:IsShown() and (not f.IsVisible or f:IsVisible()) end
+local function PadOn() return DWE.GamePadOn and DWE.GamePadOn() or false end
+
+-- Dos de livres visibles, dans l'ordre des etageres (rangee apres rangee, de gauche a droite).
+local function Spines()
+    local list = {}
+    if not ui then return list end
+    for i, b in ipairs(ui.spines or {}) do
+        if b:IsShown() and b.row and not b.row.locked then list[#list + 1] = i end
+    end
+    return list
+end
+local function FocusTarget(f)
+    if f == "cover" then return ui and ui.cover end
+    return f and ui and ui.spines[f]
+end
+local function Hover(f, on)
+    local t = FocusTarget(f)
+    if not (t and t:IsShown()) then return end
+    local fn = t:GetScript(on and "OnEnter" or "OnLeave")
+    if fn then pcall(fn, t) end
+end
+local function SetFocus(f)
+    if padState.focus ~= nil then Hover(padState.focus, false) end
+    padState.focus = f
+    if f ~= nil then Hover(f, true) end
+end
+Lib.PadSetFocus = SetFocus
+-- Le pupitre ne sert qu'en piece complete, quand un livre y est pose.
+local function CoverOn() return Lib.Style() == "room" and ui and ui.cover and ui.cover:IsShown() and state.key ~= nil end
+-- Apres un rafraichissement : le livre vise existe-t-il encore ? sinon le premier de la vue.
+local function Refocus(prefer)
+    local list = Spines()
+    local f = prefer
+    if f == nil then f = padState.focus end
+    if f == "cover" and not CoverOn() then f = nil end
+    if type(f) == "number" then
+        local ok = false
+        for _, i in ipairs(list) do if i == f then ok = true end end
+        if not ok then f = nil end
+    end
+    if f == nil then f = list[1] or (CoverOn() and "cover" or nil) end
+    padState.focus = nil
+    SetFocus(f)
+end
+Lib.PadRefocus = Refocus
+
+local function Step(d)
+    local list = Spines()
+    local f = padState.focus
+    if f == "cover" then
+        if d > 0 and list[1] then SetFocus(list[1]) end
+        return
+    end
+    local at
+    for k, i in ipairs(list) do if i == f then at = k end end
+    if not at then return Refocus() end
+    if d < 0 and at == 1 then
+        if CoverOn() then SetFocus("cover") end
+        return
+    end
+    local to = list[math.max(1, math.min(#list, at + d))]
+    if to ~= f then SetFocus(to) end
+end
+-- Rangee du dessus / du dessous : le livre le plus proche en largeur.
+local function Row(d)
+    local list = Spines()
+    local f = padState.focus
+    if type(f) ~= "number" then
+        if d > 0 and list[1] then SetFocus(list[1]) end
+        return
+    end
+    local cur = ui.spines[f]
+    local slot = cur.slot or 1
+    local cx = (cur.x or 0) + (cur:GetWidth() or 0) / 2
+    -- (la rangee la plus proche dans ce sens qui a des livres)
+    local best, bestSlot
+    for _, i in ipairs(list) do
+        local b = ui.spines[i]
+        local s = b.slot or 1
+        if (d > 0 and s > slot) or (d < 0 and s < slot) then
+            if not bestSlot or math.abs(s - slot) < math.abs(bestSlot - slot) then bestSlot = s end
+        end
+    end
+    if not bestSlot then return end
+    local bestDx
+    for _, i in ipairs(list) do
+        local b = ui.spines[i]
+        if b.slot == bestSlot then
+            local dx = math.abs((b.x or 0) + (b:GetWidth() or 0) / 2 - cx)
+            if not bestDx or dx < bestDx then best, bestDx = i, dx end
+        end
+    end
+    if best then SetFocus(best) end
+end
+local function Click(b)
+    local fn = b and b:GetScript("OnClick")
+    if fn then fn(b, "LeftButton") end
+end
+
+local function RoomButton(button)
+    if reader and reader:IsShown() then
+        if button == "PADDLEFT" or button == "PADLSHOULDER" then Click(ui.prev) return true end
+        if button == "PADDRIGHT" or button == "PADRSHOULDER" then Click(ui.next) return true end
+        if button == "PAD2" then Click(ui.back) return true end
+        return button == "PAD1"
+    end
+    if button == "PADDLEFT" then Step(-1) return true end
+    if button == "PADDRIGHT" then Step(1) return true end
+    if button == "PADDUP" then Row(-1) return true end
+    if button == "PADDDOWN" then Row(1) return true end
+    if button == "PAD1" then
+        local f = padState.focus
+        if f == "cover" then
+            Hover("cover", false)
+            padState.focus = nil
+            if state.key then Lib.Read(state.key) end
+        elseif type(f) == "number" then
+            local b = ui.spines[f]
+            Hover(f, false)
+            padState.focus = nil
+            local simple = Lib.Style() == "simple"
+            Click(b)
+            -- (pose sur le pupitre : A suivant l'ouvre)
+            if not simple and room:IsShown() then Refocus("cover") end
+        else
+            Refocus()
+        end
+        return true
+    end
+    if button == "PADLSHOULDER" or button == "PADRSHOULDER" then
+        local d = button == "PADLSHOULDER" and -1 or 1
+        local before, prev = state.shelf, padState.focus
+        Hover(prev, false)
+        padState.focus = nil
+        state.shelf = math.max(1, state.shelf + d)
+        Refresh()
+        -- (autre vue : son premier livre ; deja au bout : on garde le livre vise)
+        if state.shelf ~= before then prev = nil end
+        Refocus(prev)
+        return true
+    end
+    if button == "PADLTRIGGER" or button == "PADRTRIGGER" then
+        local fl = ui.filters or {}
+        local at = 1
+        for k, b in ipairs(fl) do if b.id == state.filter then at = k end end
+        local to = fl[(at - 1 + (button == "PADLTRIGGER" and -1 or 1)) % math.max(1, #fl) + 1]
+        if to then
+            Hover(padState.focus, false)
+            padState.focus = nil
+            state.filter, state.shelf = to.id, 1
+            Refresh()
+            Refocus()
+        end
+        return true
+    end
+    if button == "PAD3" then
+        Hover(padState.focus, false)
+        padState.focus = nil
+        Click(ui.sort)
+        Refocus()
+        return true
+    end
+    if button == "PAD4" then
+        Hover(padState.focus, false)
+        if Lib.ToggleRubbings then Lib.ToggleRubbings() end
+        return true
+    end
+    if button == "PAD2" then
+        SetFocus(nil)
+        room:Hide()
+        return true
+    end
+    return false
+end
+
+-- Menu du ruban du carnet : la croix choisit (surligne comme au survol), A active, B ou Y ferme.
+local function RubMenuOpen()
+    local m = rui and rui.menu
+    return m and m:IsShown() and not m.closing and (m.count or 0) > 0
+end
+local function RubMenuPaint()
+    local m = rui.menu
+    for i = 1, m.count or 0 do
+        local b = m.items[i]
+        local on = i == m.padIdx
+        if b.hover ~= on then
+            b.hover = on or nil
+            local fn = b:GetScript(on and "OnEnter" or "OnLeave")
+            if fn then pcall(fn, b) end
+        end
+    end
+end
+local function RubButton(button)
+    if RubMenuOpen() then
+        local m = rui.menu
+        if button == "PADDLEFT" or button == "PADDUP" or button == "PADDRIGHT" or button == "PADDDOWN" then
+            local d = (button == "PADDLEFT" or button == "PADDUP") and -1 or 1
+            m.padIdx = ((m.padIdx or 1) - 1 + d) % m.count + 1
+            RubMenuPaint()
+            return true
+        end
+        if button == "PAD1" then
+            Click(m.items[m.padIdx or 1])
+            RubMenuPaint()
+            return true
+        end
+        if button == "PAD2" or button == "PAD4" then
+            m.padIdx = nil
+            RubMenuPaint()
+            Lib.RubMenuToggle(true)
+            return true
+        end
+        return true
+    end
+    if button == "PADDLEFT" or button == "PADLSHOULDER" then Lib.RubTurn(-1) return true end
+    if button == "PADDRIGHT" or button == "PADRSHOULDER" then Lib.RubTurn(1) return true end
+    if button == "PAD1" then Lib.PreviewRubbing() return true end
+    if button == "PAD4" then
+        Lib.RubMenuToggle()
+        if RubMenuOpen() then rui.menu.padIdx = 1; RubMenuPaint() end
+        return true
+    end
+    if button == "PAD2" then
+        rub:Hide()
+        if Visible(room) then Refocus() end
+        return true
+    end
+    return button == "PADDUP" or button == "PADDDOWN"
+end
+
+function Lib.PadButton(button)
+    if not PadOn() then return false end
+    -- (un livre de Storytale ouvert par-dessus : la manette est a lui ; bookMode seul reste vrai
+    -- apres un livre du jeu, jusqu'a la conversation suivante)
+    if DWE.bookMode and DWE.textBox and DWE.textBox:IsShown() then return false end
+    -- Petite fenetre de choix par-dessus : elle prend la manette elle-meme.
+    if Visible(DWE.askFrame) then return false end
+    -- Options de Storytale par-dessus : on leur passe le bouton directement (leurs raccourcis
+    -- ne recevaient rien tant que la bibliotheque ecoutait la manette, 29/11) ; B les ferme, un
+    -- second B ferme la bibliotheque.
+    local share = DWE.PAD_PLAYER_KEYS and DWE.PAD_PLAYER_KEYS[button]
+    -- (Share pendant que Spoken lit : il reste au lecteur de Spoken, comme ailleurs)
+    if share and DWE.PadPlayerActive and DWE.PadPlayerActive() then return false end
+    local ow = rawget(_G, "StorytaleOptionsWindow")
+    if Visible(ow) then
+        -- Share ferme les options comme il les ouvre (son raccourci ne passait plus).
+        if share then
+            if DWE.ToggleOptionsWindow then DWE.ToggleOptionsWindow() end
+        elseif ow.Pad then
+            ow.Pad(button)
+        end
+        return true
+    end
+    -- Menus du jeu ouverts (menu principal, options du jeu) : B les ferme d'abord, un par un ; les
+    -- autres boutons leur restent. Ensuite seulement, B ferme la bibliotheque.
+    for _, name in ipairs({ "SettingsPanel", "InterfaceOptionsFrame", "VideoOptionsFrame", "GameMenuFrame" }) do
+        local w = rawget(_G, name)
+        if Visible(w) then
+            if button == "PAD2" and not (InCombatLockdown and InCombatLockdown()) then
+                if HideUIPanel then pcall(HideUIPanel, w) end
+                if w:IsShown() then pcall(w.Hide, w) end
+                return true
+            end
+            return false
+        end
+    end
+    -- Share ferme la bibliotheque (et le carnet), comme B / Rond et comme pour les options.
+    if share and (Visible(rub) or Visible(room)) then
+        if Visible(rub) then rub:Hide() end
+        if Visible(room) then
+            SetFocus(nil)
+            room:Hide()
+        end
+        return true
+    end
+    if Visible(rub) then return RubButton(button) end
+    if Visible(room) then return RoomButton(button) end
+    return false
+end
+if pad.EnableGamePadButton then
+    pad:EnableGamePadButton(true)
+    pad:SetScript("OnGamePadButtonDown", function(self, button)
+        DWE.padUsed, DWE.padUsedAt = true, GetTime and GetTime() or 0
+        -- (premiere fois a la manette dans la bibliotheque : ses boutons, une seule fois)
+        if DWE.PadTipSeen and not DWE.PadTipSeen("library") and DWE.ShowPadTip then DWE.ShowPadTip("library") end
+        local mine = Lib.PadButton(button) and true or false
+        Propagate(not mine)
+    end)
+    -- (relache : la manette revient au jeu, pour le stick droit et la camera)
+    pad:SetScript("OnGamePadButtonUp", function() Propagate(true) end)
+end
+
+-- Le cadre n'ecoute que bibliotheque ou carnet ouvert, en mode manette, hors combat.
+local hooked = {}
+function Lib.PadSync()
+    for _, f in ipairs({ room, rub }) do
+        if f and not hooked[f] then
+            hooked[f] = true
+            f:HookScript("OnShow", function() Lib.PadSync() end)
+            f:HookScript("OnHide", function() Lib.PadSync() end)
+        end
+    end
+    local want = PadOn() and not (InCombatLockdown and InCombatLockdown()) and not Lib.warmShow
+        and ((room and room:IsShown()) or (rub and rub:IsShown())) and true or false
+    if want and not pad:IsShown() then
+        pad:Show()
+        Propagate(true)
+        if DWE.PadInUse and DWE.PadInUse() and DWE.PadTipSeen and not DWE.PadTipSeen("library") and DWE.ShowPadTip then
+            DWE.ShowPadTip("library")
+        end
+        if room and room:IsShown() and not (rub and rub:IsShown()) then Refocus() end
+    elseif not want and pad:IsShown() then
+        if padState.focus ~= nil then SetFocus(nil) end
+        Propagate(true)
+        pad:Hide()
+    elseif want and room and room:IsShown() and padState.focus == nil and not (rub and rub:IsShown()) then
+        Refocus()
+    end
+end
+pad:RegisterEvent("PLAYER_REGEN_DISABLED")
+pad:RegisterEvent("PLAYER_REGEN_ENABLED")
+pad:SetScript("OnEvent", function(self, event)
+    if event == "PLAYER_REGEN_DISABLED" then
+        if padState.focus ~= nil then SetFocus(nil) end
+        self:Hide()
+    else
+        Lib.PadSync()
+    end
+end)
+do
+    local open, openRub = Lib.Open, Lib.OpenRubbings
+    function Lib.Open(...)
+        local r = open(...)
+        pcall(Lib.PadSync)
+        return r
+    end
+    function Lib.OpenRubbings(...)
+        local r = openRub(...)
+        pcall(Lib.PadSync)
+        return r
+    end
 end

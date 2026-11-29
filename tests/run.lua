@@ -1887,7 +1887,64 @@ do
     local nb = 0
     for _, o in ipairs(DWE.currentOptions) do if o.rawLabel == DWE.L.NEXT_PAGE or o.rawLabel == DWE.L.PREV_PAGE then nb = nb + 1 end end
     check(nb == 0, "note: no page buttons")
+    do -- LB / RB font defiler la note (comme la croix haut / bas), RB descend
+        local h = DWE.padCatcher._scripts and DWE.padCatcher._scripts.OnGamePadButtonDown
+        local u = DWE.padCatcher._scripts and DWE.padCatcher._scripts.OnGamePadButtonUp
+        -- (une note bien plus longue que la place : elle defile)
+        M.FireEvent("ITEM_TEXT_CLOSED"); M.RunTimers()
+        M.book = { title = "Long Note", pages = { string.rep(long .. "\n\n", 8) } }
+        M.bookPage = 1
+        M.FireEvent("ITEM_TEXT_BEGIN"); M.FireEvent("ITEM_TEXT_READY")
+        local sc = DWE.noteText:GetParent():GetParent()
+        local can = DWE.NoteCanScroll()
+        if h and can then
+            local got, orig = {}, DWE.NoteScrollBy
+            DWE.NoteScrollBy = function(d) got[#got + 1] = d return orig(d) end
+            h(DWE.padCatcher, "PADRSHOULDER"); u(DWE.padCatcher, "PADRSHOULDER")
+            h(DWE.padCatcher, "PADLSHOULDER"); u(DWE.padCatcher, "PADLSHOULDER")
+            DWE.NoteScrollBy = orig
+            check(got[1] == -1 and got[2] == 1 and DWE.padNoteKey == nil, "note: RB scrolls down, LB scrolls back up (" .. tostring(got[1]) .. " " .. tostring(got[2]) .. ")")
+            -- Tenu : apres un court instant, le texte defile en continu ; relache, il s'arrete.
+            local rep = DWE.padScrollRep
+            local function run(sec) for _ = 1, math.floor(sec / 0.05 + 0.5) do if rep:IsShown() then rep._scripts.OnUpdate(rep, 0.05) end end end
+            for _, key in ipairs({ "PADRSHOULDER", "PADDDOWN" }) do
+                got = {}
+                DWE.NoteScrollBy = function(d) got[#got + 1] = d return orig(d) end
+                h(DWE.padCatcher, key)
+                run(0.3)
+                local early = #got
+                run(1)
+                local held = #got
+                u(DWE.padCatcher, key)
+                run(1)
+                DWE.NoteScrollBy = orig
+                check(early == 1 and held > 10 and #got == held and got[held] < 0 and not rep:IsShown(), "note: " .. key .. " held scrolls on after a short moment, stops when released (" .. early .. "/" .. held .. "/" .. #got .. ")")
+            end
+        else
+            check(false, "note: long note can scroll (" .. tostring(can) .. ")")
+        end
+    end
     check(DWE.noteText:GetJustifyH() == "LEFT" and not DWE.NOTE.noteHi:IsShown(), "note: text left-aligned, no bevel layer")
+    do -- Livre a pages : RB / LB tournent les pages, comme la croix gauche / droite
+        M.FireEvent("ITEM_TEXT_CLOSED"); M.RunTimers()
+        local keepBook, keepPage = M.book, M.bookPage
+        M.book = { title = "Paged", pages = { "Page one.", "Page two.", "Page three." } }
+        M.bookPage = 1
+        DialogueWheelE_BookStyle = nil
+        M.FireEvent("ITEM_TEXT_BEGIN"); M.FireEvent("ITEM_TEXT_READY")
+        local h = DWE.padCatcher._scripts.OnGamePadButtonDown
+        local u = DWE.padCatcher._scripts.OnGamePadButtonUp
+        local turns, orig = {}, DWE.BookWheelTurn
+        DWE.BookWheelTurn = function(d) turns[#turns + 1] = d end
+        h(DWE.padCatcher, "PADRSHOULDER"); u(DWE.padCatcher, "PADRSHOULDER")
+        h(DWE.padCatcher, "PADLSHOULDER"); u(DWE.padCatcher, "PADLSHOULDER")
+        DWE.BookWheelTurn = orig
+        check(DWE.BookLook() == "book" and turns[1] == -1 and turns[2] == 1 and DWE.padNoteKey == nil, "book: RB turns to the next page, LB to the previous one (" .. tostring(turns[1]) .. " " .. tostring(turns[2]) .. ")")
+        -- (la note des tests suivants revient)
+        M.FireEvent("ITEM_TEXT_CLOSED"); M.RunTimers()
+        M.book, M.bookPage = keepBook, keepPage
+        M.FireEvent("ITEM_TEXT_BEGIN"); M.FireEvent("ITEM_TEXT_READY")
+    end
     M.FireEvent("ITEM_TEXT_CLOSED"); M.RunTimers()
     -- Plaque ronde de Dalaran : texte centre, police anguleuse du jeu, reflet grave.
     local oldPM = DWE.PlateMaterial
@@ -1922,6 +1979,26 @@ do
     M.FireEvent("ITEM_TEXT_BEGIN"); M.FireEvent("ITEM_TEXT_READY")
     check(not hi:IsShown() and DWE.noteText:GetJustifyH() == "LEFT", "plain note again: no bevel, left-aligned")
     M.FireEvent("ITEM_TEXT_CLOSED"); M.RunTimers()
+    -- Plaque signee : la zone de texte va un peu sous la signature (le bas du « g » de « Ranger »
+    -- etait rogne, 29/11), sur les quatre matieres.
+    do
+        local oldBook, oldPage = M.book, M.bookPage
+        for _, mat in ipairs({ "Stone", "Bronze", "Marble", "Silver" }) do
+            DWE.PlateMaterial = function() return mat end
+            M.book = { title = "Sylvanas", pages = { "Text of the plaque.\n\n- Sylvanas Windrunner - Ranger General of Quel'Thalas" } }
+            M.FireEvent("ITEM_TEXT_BEGIN"); M.FireEvent("ITEM_TEXT_READY")
+            local sig = DWE.NOTE.noteSig
+            local pt = sig._points and sig._points[1]
+            local top = pt and -(pt[5] or 0) or 0
+            local bottom = top + sig:GetStringHeight()
+            local ch = DWE.NOTE.noteChild:GetHeight()
+            local _, size = DWE.noteText:GetFont()
+            check(sig:IsShown() and ch >= bottom + math.ceil((size or 14) * 0.3), mat .. " plate: room under the signature for g, p, q, y (" .. ch .. " / " .. bottom .. ")")
+            M.FireEvent("ITEM_TEXT_CLOSED"); M.RunTimers()
+        end
+        M.book, M.bookPage = oldBook, oldPage
+        DWE.PlateMaterial = oldPM
+    end
     -- Y a la manette, pour chaque sorte de texte : le symbole s'allume menu ouvert, s'eteint ferme,
     -- et ne clignote pas la premiere fois.
     local oldUse = DWE.PadInUse
@@ -2644,6 +2721,134 @@ do
     check(DWE.bookInfo and DWE.bookInfo.total == 2, "library: Storytale's book has every kept page")
     DWE.CloseAllDialogue()
     check(not DWE.libraryBook and not DWE.bookMode and Lib.frame:IsShown(), "library: closing the book goes back to the room")
+    -- Manette : la croix parcourt les livres, A pose sur le pupitre puis ouvre, B ferme.
+    do
+        local oldPad, oldLocked = DWE.GamePadOn, DialogueWheelE_Locked
+        DWE.GamePadOn = function() return true end
+        DialogueWheelE_Locked = true -- (le carnet ouvert ici ne doit pas avoir de poignee : voir plus bas)
+        local ps = Lib.padState
+        local function press(b) Lib.pad._scripts.OnGamePadButtonDown(Lib.pad, b) end
+        Lib.PadSync()
+        check(Lib.pad:IsShown() and type(ps.focus) == "number", "library pad: listens while the library is open, a book is picked (" .. tostring(ps.focus) .. ")")
+        local first = ps.focus
+        local sp = ui.spines[first]
+        -- (le faux jeu ajoute les points au lieu de les remplacer : le dernier compte)
+        local function lastY(b) local p = b._points[#b._points] return p and p[5] end
+        local y0 = lastY(sp)
+        check((sp.flat or y0 == sp.y + 4) and GameTooltip:IsShown(), "library pad: the picked book lifts and shows its name, as on hover (" .. tostring(y0) .. "/" .. tostring(sp.y) .. ")")
+        press("PADDRIGHT")
+        check(ps.focus ~= first and type(ps.focus) == "number", "library pad: D-pad right goes to the next book")
+        local y1 = lastY(sp)
+        check(y1 == sp.y, "library pad: the previous book goes back down")
+        local nextTitle = ui.spines[ps.focus].row.title
+        press("PADDLEFT"); press("PADDLEFT")
+        check(ps.focus == "cover", "library pad: left from the first book goes to the lectern")
+        press("PADDRIGHT"); press("PADDRIGHT")
+        press("PAD1")
+        check(ui.featured:GetText() == nextTitle and ps.focus == "cover", "library pad: A puts the book on the lectern, then the lectern is picked")
+        press("PAD1")
+        check(DWE.libraryBook and DWE.bookMode and not Lib.frame:IsShown() and not Lib.pad:IsShown(), "library pad: A again opens it in Storytale's book (the book has the gamepad)")
+        DWE.CloseAllDialogue()
+        check(Lib.frame:IsShown() and Lib.pad:IsShown() and ps.focus ~= nil, "library pad: back in the library after the book, a book picked again")
+        -- Options ouvertes par-dessus : B les ferme, la bibliotheque reste.
+        DWE.OpenOptionsWindow()
+        local ow = rawget(_G, "StorytaleOptionsWindow")
+        local gm = rawget(_G, "GameMenuFrame") or CreateFrame("Frame", "GameMenuFrame", UIParent)
+        gm:Show()
+        press("PAD2")
+        check(ow and not ow:IsShown() and gm:IsShown() and Lib.frame:IsShown(), "library pad: B closes Storytale's options first (game menu and library stay)")
+        press("PADDDOWN")
+        check(gm:IsShown(), "library pad: the game menu keeps its other buttons")
+        press("PAD2")
+        check(not gm:IsShown() and Lib.frame:IsShown(), "library pad: B again closes the game menu, the library stays")
+        if ow then ow:Hide() end
+        -- Share : ferme les options par-dessus, puis la bibliotheque (comme B / Rond).
+        DWE.OpenOptionsWindow()
+        press("PADSOCIAL")
+        check(not ow:IsShown() and Lib.frame:IsShown(), "library pad: Share closes the options over the library")
+        press("PADSOCIAL")
+        check(not Lib.frame:IsShown(), "library pad: Share again closes the library")
+        Lib.Open()
+        Lib.PadSync()
+        local f0 = Lib.state.filter
+        press("PADRTRIGGER")
+        check(Lib.state.filter ~= f0, "library pad: RT goes to the next filter (" .. tostring(f0) .. " > " .. tostring(Lib.state.filter) .. ")")
+        press("PADLTRIGGER")
+        check(Lib.state.filter == f0, "library pad: LT goes back")
+        local s0 = Lib.state.sort
+        press("PAD3")
+        check(Lib.state.sort ~= s0, "library pad: X changes the sort order")
+        press("PAD3")
+        press("PAD4")
+        check(Lib.rubFrame and Lib.rubFrame:IsShown(), "library pad: Y opens the rubbings notebook")
+        local i0 = Lib.rubState.index
+        press("PADDRIGHT")
+        check(Lib.rubState.index >= i0, "rubbings pad: D-pad right turns the page")
+        -- (positions a l'ecran simulees : la recherche a 100, la croix a 400 : trop pres)
+        Lib.rui.search.GetLeft = function() return 100 end
+        Lib.rui.close.GetLeft = function() return 400 end
+        press("PAD4")
+        check(Lib.rui.menu and Lib.rui.menu:IsShown() and Lib.rui.menu.padIdx == 1 and Lib.rui.menu.items[1].hover, "rubbings pad: Y opens the ribbon's menu, first entry lit")
+        local mw = Lib.rui.menu:GetWidth()
+        local sw = Lib.rui.search:GetWidth()
+        check(100 + sw + 14 <= 400 - 16 - mw + 0.01 and sw < 220, "rubbings: the search box shortens so the ribbon's menu never covers it (" .. sw .. ", menu " .. mw .. ")")
+        press("PAD2")
+        check(Lib.rui.menu.closing, "rubbings pad: B closes the menu")
+        Lib.rui.menu:Hide(); Lib.rui.menu.closing = nil
+        check(Lib.rui.search:GetWidth() == 220, "rubbings: menu closed, the search box gets its full width back")
+        Lib.rui.search.GetLeft, Lib.rui.close.GetLeft = nil, nil
+        press("PAD2")
+        check(not Lib.rubFrame:IsShown() and Lib.frame:IsShown(), "rubbings pad: B closes the notebook, back to the library")
+        press("PAD2")
+        check(not Lib.frame:IsShown() and not Lib.pad:IsShown(), "library pad: B closes the library and gives the gamepad back")
+        DWE.GamePadOn = function() return false end
+        Lib.Open()
+        check(not Lib.pad:IsShown(), "library pad: nothing taken without gamepad mode")
+        Lib.frame:Hide()
+        DWE.GamePadOn, DialogueWheelE_Locked = oldPad, oldLocked
+    end
+    -- Modeles montres une fois en coulisse (bibliotheque invisible) ; l'ouvrir pendant ce temps
+    -- l'arrete et la montre normalement.
+    do
+        Lib.frame:Hide()
+        Lib.warmed = nil
+        local sc0 = Lib.frame:GetScale()
+        for _ = 1, 300 do Lib.RunQueue() end -- (les modeles en attente d'abord)
+        Lib.WarmShow()
+        if Lib.warmShow then
+            check(Lib.frame:IsShown() and Lib.frame:GetAlpha() == 0 and Lib.frame:GetScale() < 0.1, "library warm-up: shown invisible and tiny while the models load")
+            Lib.Open()
+            check(not Lib.warmShow and Lib.warmed and Lib.frame:IsShown() and Lib.frame:GetAlpha() == 1 and Lib.frame:GetScale() == sc0, "library warm-up: opening the library stops it, normal size and alpha")
+            Lib.frame:Hide()
+        else
+            check(Lib.warmed, "library warm-up: nothing to show, marked done")
+        end
+    end
+    -- Menu du ruban d'un livre du jeu : une entree ouvre la bibliotheque (le livre se ferme).
+    do
+        local oldBook, oldPage = M.book, M.bookPage
+        M.book = { title = "Ribbon Test", pages = { "Some page.", "Another page." } }
+        M.FireEvent("ITEM_TEXT_BEGIN"); M.FireEvent("ITEM_TEXT_READY"); M.RunTimers()
+        local opened = DWE.RibbonPadToggle and DWE.RibbonPadToggle()
+        if opened and DWE.RibbonPadOpen() then
+            DWE.RibbonPadMove(-1) -- (la derniere entree)
+            DWE.RibbonPadClick()
+            M.FireEvent("ITEM_TEXT_CLOSED"); M.RunTimers() -- (le jeu confirme la fermeture du livre)
+            check(Lib.frame:IsShown() and not DWE.textBox:IsShown(), "library: the book ribbon's last entry closes the book and opens the library")
+            local oldPad = DWE.GamePadOn
+            DWE.GamePadOn = function() return true end
+            Lib.PadSync()
+            local f0 = Lib.padState.focus
+            Lib.pad._scripts.OnGamePadButtonDown(Lib.pad, "PADDRIGHT")
+            check(Lib.PadButton("PADDRIGHT") == true and Lib.padState.focus ~= nil and Lib.padState.focus ~= f0, "library pad: works right after a game book was closed")
+            Lib.frame:Hide()
+            DWE.GamePadOn = oldPad
+        else
+            check(false, "library: book ribbon menu opens (" .. tostring(opened) .. ")")
+        end
+        M.FireEvent("ITEM_TEXT_CLOSED"); M.RunTimers()
+        M.book, M.bookPage = oldBook, oldPage
+    end
     -- Disposition libre : chaque bloc a sa poignee et sa taille
     check(ui.handles and ui.handles.case1 and ui.handles.case2 and ui.handles.lectern and ui.handles.header and ui.handles.lectern.dweGrip ~= nil, "library: each block can be moved and resized")
     DialogueWheelE_LibraryLayout = { v = 2, room = { lectern = { x = 30, y = 0, s = 1.5 } } }
@@ -4608,6 +4813,28 @@ do
         if w then w:Hide() end
     end
 end
+-- Options a la manette : en bas de la page, la croix fait encore defiler jusqu'au bout (le texte
+-- d'aide sous le dernier reglage restait cache, 29/11).
+do
+    DWE.OpenOptionsWindow()
+    local w = rawget(_G, "StorytaleOptionsWindow")
+    local pg = w and w.Page and w.Page()
+    local sc = pg and pg.scroll
+    if sc then
+        local v = 0
+        sc.GetVerticalScroll = function() return v end
+        sc.SetVerticalScroll = function(_, n) v = n end
+        sc.GetVerticalScrollRange = function() return 500 end
+        -- (le faux jeu ne place pas les reglages : on teste le defilement de secours lui-meme)
+        for _ = 1, 20 do w.ScrollPage(-1) end
+        local bottom = v
+        for _ = 1, 20 do w.ScrollPage(1) end
+        check(bottom == 500 and v == 0, "options pad: the D-pad scrolls the page to its very end and back (" .. bottom .. " / " .. v .. ")")
+    else
+        check(false, "options pad: page has a scroll area")
+    end
+    if w then w:Hide() end
+end
 -- Chinois / japonais : retours a la ligne entre les caracteres (pas d'espaces) --------------------
 do
     local zh = "Mickey，你在闪光平原上到处搜过了吗？找到足够的零件了吗？那些地精把火箭车零件扔得到处都是，我需要三十个零件才能修好我的车。"
@@ -4645,6 +4872,23 @@ do
     if seen then for line in (seen .. "\n"):gmatch("([^\n]*)\n") do if #line * 7 > bw then ok = false end end end
     check(ok, "chinese: every written line stays inside the bubble (" .. tostring(seen and select(2, seen:gsub("\n", "")) + 1) .. " lines, " .. bw .. " px)")
     M.FireEvent("GOSSIP_CLOSED")
+end
+-- Share ouvre les options par defaut : seulement sur un bouton libre, une seule fois.
+do
+    local binds, saved = { PADBACK = "TOGGLEWORLDMAP" }, 0
+    local oG, oS, oSv, oC = GetBindingAction, SetBinding, SaveBindings, GetCurrentBindingSet
+    GetBindingAction = function(k) return binds[k] or "" end
+    SetBinding = function(k, a) binds[k] = a return true end
+    SaveBindings = function() saved = saved + 1 end
+    GetCurrentBindingSet = function() return 2 end
+    DialogueWheelE_PadOptionsBound = nil
+    DWE.BindShareToOptions()
+    check(binds.PADSOCIAL == "STORYTALE_OPTIONS" and binds.PADBACK == "TOGGLEWORLDMAP" and saved == 1 and DialogueWheelE_PadOptionsBound,
+        "Share: opens Storytale's options by default, never over the player's own binding")
+    binds.PADSOCIAL = "SCREENSHOT"
+    DWE.BindShareToOptions()
+    check(binds.PADSOCIAL == "SCREENSHOT" and saved == 1, "Share: done once only (the player can change it)")
+    GetBindingAction, SetBinding, SaveBindings, GetCurrentBindingSet = oG, oS, oSv, oC
 end
 for t in pairs(M.missingTextures) do check(false, "missing texture file: " .. t) end
 print(string.format("[%s DUI=%s Spoken=%s] %d checks, %d failed, %d runtime errors", locale, tostring(withDUI), tostring(withSpoken), checks, failed, #M.errors))

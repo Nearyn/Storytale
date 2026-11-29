@@ -4222,6 +4222,10 @@ function DWE.NoteScrollBy(delta)
     NOTE.manual, NOTE.manualAt = true, GetTime() -- le joueur fait defiler : le suivi fait une pause
     return true
 end
+-- Une note qui defile pour de vrai est affichee (texte plus long que la place).
+function DWE.NoteCanScroll()
+    return noteScroll:IsVisible() and NOTE.Range() > 0
+end
 -- Defilement automatique (lecture par Spoken) : garde le mot lu a l'ecran. `upto` = le texte
 -- de la note jusqu'au mot lu ; on mesure sa hauteur avec un texte cache de meme largeur.
 NOTE.measure = NOTE.noteChild:CreateFontString(nil, "OVERLAY")
@@ -4469,9 +4473,13 @@ local function LayoutNote()
     local ornW = nsz * 5.2
     local ornH = ornW * 36 / 192
     local gap1, gap2 = math.floor(nsz * 0.9 + 0.5), math.floor(nsz * 0.5 + 0.5)
+    -- (+ une marge sous la signature : la zone du texte coupe ce qui depasse, et la hauteur du
+    -- jeu ne compte pas tout le bas des lettres g, p, q, y ni l'ombre ; vu le 29/11, le « g » de
+    -- « Ranger » rogne sur les quatre matieres)
+    local sigPad = math.ceil(nsz * 0.4)
     local function SigHeight()
         if not sigText then return 0 end
-        return gap1 + ornH + gap2 + TextHeight(sigFs, nsz)
+        return gap1 + ornH + gap2 + TextHeight(sigFs, nsz) + sigPad
     end
     local hi = NOTE.noteHi
     if round and plate.bevel then
@@ -5736,6 +5744,17 @@ do
                 icon = "Interface\\Icons\\INV_Misc_Book_09",
                 click = function() DialogueWheelE_BookTurnFX = DialogueWheelE_BookTurnFX == false end }
         end
+        -- Bibliotheque : le livre se ferme et la bibliotheque s'ouvre (pratique a la manette).
+        -- (pas pour un ecrit relu depuis la bibliotheque : le fermer y ramene deja)
+        local lib = DWE.Library
+        if lib and lib.Enabled and lib.Enabled() and not DWE.libraryBook then
+            list[#list + 1] = { label = L.LIBRARY or "Library", on = true, action = true,
+                icon = "Interface\\Icons\\INV_Misc_Book_11",
+                click = function()
+                    if DWE.CloseAllDialogue then DWE.CloseAllDialogue() end
+                    lib.Open()
+                end }
+        end
         return list
     end
 
@@ -5767,7 +5786,7 @@ do
             b.text:SetTextColor(0.6, 0.58, 0.55)
         end
         -- Barre fine sous un reglage actif : on voit d'un coup d'oeil ce qui est allume.
-        b.line:SetShown(item.on and not item.off)
+        b.line:SetShown(item.on and not item.off and not item.action)
     end
 
     function DWE.RibbonBarRefresh()
@@ -10093,11 +10112,17 @@ function DWE.InitOptionsPanel()
         local _, pv = DWE.PadManualKeys()
         return pv or "NONE"
     end, function(id) DialogueWheelE_PadPrev = id end)
-    local ps = AddText(L.PAD_PS_NAMES or "", 20, y - 296, "GameFontDisableSmall")
+    -- Bibliotheque et Share (deux lignes chacune au plus).
+    for _, h in ipairs({ { "PAD_HELP6", 296 }, { "PAD_HELP7", 328 } }) do
+        local fs = AddText(L[h[1]] or "", 20, y - h[2], "GameFontHighlightSmall")
+        fs:SetWidth(560)
+        fs:SetJustifyH("LEFT")
+    end
+    local ps = AddText(L.PAD_PS_NAMES or "", 20, y - 360, "GameFontDisableSmall")
     if ps and ps.SetWidth then ps:SetWidth(560); ps:SetJustifyH("LEFT") end
 
     ---------------------------------------------------------------- Spoken
-    y = y - 324
+    y = y - 388
     NewPage(L.SEC_SPOKEN, y)
     AddSection(L.SEC_SPOKEN, y)
     local spokenOn = DWE.SpokenFocus and DWE.SpokenFocus.Available()
