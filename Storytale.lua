@@ -12,7 +12,7 @@ do
     local EXTRA = { "BookAutoScroll", "BookHighlight", "BookTurnFX", "BookVoiceTurn", "BookStopOnClose",
         "BookVoiceOff", "RibbonSeen", "GamePad", "PadTipSeen", "PadTips", "DUIPos", "SpokenStyleChosen",
         "SpokenSkin", "SpokenButton", "BookSkin", "PlateSkin", "CustomColors", "CustomPresets", "HideUI", "HideKeep", "NameCVars", "ZoneArt", "ZoneArtPaper", "MinimapHide", "MinimapAngle", "DefaultsV", "SpokenTipSeen", "RoundScale", "RoundPos", "RoundRibbonSeen", "Profiles", "PlateRestore", "BubbleHighlight", "BubbleMode",
-        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev" }
+        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadLibrary" }
     DWE.EXTRA_VARS = EXTRA
     local me = ...
 
@@ -28,7 +28,7 @@ do
         local list, seen = {}, {}
         local function Add(k) if not seen[k] and not NOT_IN_PROFILE[k] then seen[k] = true; list[#list + 1] = k end end
         for _, k in ipairs(DWE.OPTION_VARS or {}) do Add(k) end
-        for _, k in ipairs({ "GamePad", "PadTips", "PadFreeLook", "DUIPos", "PadNext", "PadPrev" }) do Add(k) end
+        for _, k in ipairs({ "GamePad", "PadTips", "PadFreeLook", "DUIPos", "PadNext", "PadPrev", "PadLibrary" }) do Add(k) end
         return list
     end
     DWE.ProfileVars = ProfileVars
@@ -3228,7 +3228,7 @@ end
 -- Astuce manette, montree une seule fois (premiere conversation en mode manette).
 -- Astuces manette, chacune montree une seule fois, la premiere fois que l'element sert a la
 -- manette : conversation, livre (pages, ruban), lecteur miniature de Spoken (Share).
-DWE.PAD_TIPS = { talk = "PAD_TIP", book = "PAD_TIP_BOOK", spoken = "PAD_TIP_SPOKEN", manual = "PAD_TIP_MANUAL" }
+DWE.PAD_TIPS = { talk = "PAD_TIP", book = "PAD_TIP_BOOK", spoken = "PAD_TIP_SPOKEN", manual = "PAD_TIP_MANUAL", library = "PAD_TIP_LIBRARY" }
 function DWE.PadTipSeen(kind)
     if type(DialogueWheelE_PadTips) ~= "table" then
         DialogueWheelE_PadTips = { talk = DialogueWheelE_PadTipSeen == true or nil }
@@ -3278,6 +3278,8 @@ function DWE.ShowPadTip(kind)
         end)
         DWE.padTip = tip
     end
+    -- (au-dessus de la bibliotheque, qui est plus haut que les conversations)
+    tip:SetFrameStrata(kind == "library" and "FULLSCREEN_DIALOG" or "DIALOG")
     tip.text:SetText(DWE.L[DWE.PAD_TIPS[kind]])
     tip:SetWidth((tip.text:GetStringWidth() or 600) + 40)
     tip.t = 0

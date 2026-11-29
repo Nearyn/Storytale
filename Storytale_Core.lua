@@ -5740,6 +5740,17 @@ do
                 icon = "Interface\\Icons\\INV_Misc_Book_09",
                 click = function() DialogueWheelE_BookTurnFX = DialogueWheelE_BookTurnFX == false end }
         end
+        -- Bibliotheque : le livre se ferme et la bibliotheque s'ouvre (pratique a la manette).
+        -- (pas pour un ecrit relu depuis la bibliotheque : le fermer y ramene deja)
+        local lib = DWE.Library
+        if lib and lib.Enabled and lib.Enabled() and not DWE.libraryBook then
+            list[#list + 1] = { label = L.LIBRARY or "Library", on = true, action = true,
+                icon = "Interface\\Icons\\INV_Misc_Book_11",
+                click = function()
+                    if DWE.CloseAllDialogue then DWE.CloseAllDialogue() end
+                    lib.Open()
+                end }
+        end
         return list
     end
 
@@ -5771,7 +5782,7 @@ do
             b.text:SetTextColor(0.6, 0.58, 0.55)
         end
         -- Barre fine sous un reglage actif : on voit d'un coup d'oeil ce qui est allume.
-        b.line:SetShown(item.on and not item.off)
+        b.line:SetShown(item.on and not item.off and not item.action)
     end
 
     function DWE.RibbonBarRefresh()
@@ -10097,11 +10108,23 @@ function DWE.InitOptionsPanel()
         local _, pv = DWE.PadManualKeys()
         return pv or "NONE"
     end, function(id) DialogueWheelE_PadPrev = id end)
-    local ps = AddText(L.PAD_PS_NAMES or "", 20, y - 296, "GameFontDisableSmall")
+    -- Bibliotheque : une combinaison pour l'ouvrir de partout (aucune par defaut).
+    do
+        AddText(L.PAD_LIBRARY or "Open the library:", 20, y - 296, "GameFontNormalSmall")
+        local items = {}
+        for i, id in ipairs(DWE.PAD_LIBRARY_CHOICES or { "NONE" }) do
+            items[i] = { id = id, label = id == "NONE" and (L.PAD_NONE or "None") or (DWE.PAD_LIBRARY_NAMES or {})[id] or id }
+        end
+        AddGroup(items, 16, y - 314, 0, function() return DialogueWheelE_PadLibrary or "NONE" end, function(id)
+            DialogueWheelE_PadLibrary = id ~= "NONE" and id or nil
+            if DWE.Library and DWE.Library.ComboSync then DWE.Library.ComboSync() end
+        end, 1, 140)
+    end
+    local ps = AddText(L.PAD_PS_NAMES or "", 20, y - 346, "GameFontDisableSmall")
     if ps and ps.SetWidth then ps:SetWidth(560); ps:SetJustifyH("LEFT") end
 
     ---------------------------------------------------------------- Spoken
-    y = y - 324
+    y = y - 374
     NewPage(L.SEC_SPOKEN, y)
     AddSection(L.SEC_SPOKEN, y)
     local spokenOn = DWE.SpokenFocus and DWE.SpokenFocus.Available()

@@ -2591,7 +2591,7 @@ function Refresh()
             -- (pas encore trouve en jeu, montre grace a Spoken : a demi transparent)
             b.found = not (row.spoken and not row.entry) and true or false
             b:SetAlpha(row.locked and 0.28 or (b.found == false and 0.4) or 1)
-            b.row = row
+            b.row, b.slot = row, pl.slot -- (rangee : la manette passe de l'une a l'autre)
             b:Show()
         end
     end
@@ -3645,3 +3645,408 @@ function Lib.ToggleRubbings()
     RubBuild()
     if rub:IsShown() then rub:Hide() else Lib.OpenRubbings() end
 end
+
+----------------------------------------------------------------------------- Manette
+-- Bibliotheque : la croix passe d'un livre a l'autre (gauche / droite) et d'une rangee a
+-- l'autre (haut / bas) ; le livre vise se souleve et brille comme au survol, avec sa bulle.
+-- A pose le livre sur le pupitre, puis A l'ouvre (comme les deux clics a la souris) ; la croix
+-- gauche depuis le premier livre revient au pupitre. LB / RB : vue d'etageres precedente /
+-- suivante ; LT / RT : filtre ; X : tri ; Y : carnet d'estampages ; B : fermer.
+-- Carnet : la croix (ou LB / RB) tourne les pages, A montre la plaque, Y le menu du ruban, B ferme.
+-- (Seulement en mode manette ; tout le reste de la manette va au jeu.)
+local pad = CreateFrame("Frame", "StorytaleLibraryPad", UIParent)
+pad:SetFrameStrata("FULLSCREEN_DIALOG")
+pad:SetFrameLevel(200)
+pad:SetSize(1, 1)
+pad:SetPoint("TOPLEFT")
+pad:Hide()
+Lib.pad = pad
+local padState = { focus = nil } -- index du dos de livre vise, ou "cover" (le pupitre)
+Lib.padState = padState
+local function Propagate(on)
+    if pad.SetPropagateGamePadInput and not (InCombatLockdown and InCombatLockdown()) then
+        pcall(pad.SetPropagateGamePadInput, pad, on)
+    end
+end
+local function Visible(f) return f and f:IsShown() and (not f.IsVisible or f:IsVisible()) end
+local function PadOn() return DWE.GamePadOn and DWE.GamePadOn() or false end
+
+-- Dos de livres visibles, dans l'ordre des etageres (rangee apres rangee, de gauche a droite).
+local function Spines()
+    local list = {}
+    if not ui then return list end
+    for i, b in ipairs(ui.spines or {}) do
+        if b:IsShown() and b.row and not b.row.locked then list[#list + 1] = i end
+    end
+    return list
+end
+local function FocusTarget(f)
+    if f == "cover" then return ui and ui.cover end
+    return f and ui and ui.spines[f]
+end
+local function Hover(f, on)
+    local t = FocusTarget(f)
+    if not (t and t:IsShown()) then return end
+    local fn = t:GetScript(on and "OnEnter" or "OnLeave")
+    if fn then pcall(fn, t) end
+end
+local function SetFocus(f)
+    if padState.focus ~= nil then Hover(padState.focus, false) end
+    padState.focus = f
+    if f ~= nil then Hover(f, true) end
+end
+Lib.PadSetFocus = SetFocus
+-- Le pupitre ne sert qu'en piece complete, quand un livre y est pose.
+local function CoverOn() return Lib.Style() == "room" and ui and ui.cover and ui.cover:IsShown() and state.key ~= nil end
+-- Apres un rafraichissement : le livre vise existe-t-il encore ? sinon le premier de la vue.
+local function Refocus(prefer)
+    local list = Spines()
+    local f = prefer
+    if f == nil then f = padState.focus end
+    if f == "cover" and not CoverOn() then f = nil end
+    if type(f) == "number" then
+        local ok = false
+        for _, i in ipairs(list) do if i == f then ok = true end end
+        if not ok then f = nil end
+    end
+    if f == nil then f = list[1] or (CoverOn() and "cover" or nil) end
+    padState.focus = nil
+    SetFocus(f)
+end
+Lib.PadRefocus = Refocus
+
+local function Step(d)
+    local list = Spines()
+    local f = padState.focus
+    if f == "cover" then
+        if d > 0 and list[1] then SetFocus(list[1]) end
+        return
+    end
+    local at
+    for k, i in ipairs(list) do if i == f then at = k end end
+    if not at then return Refocus() end
+    if d < 0 and at == 1 then
+        if CoverOn() then SetFocus("cover") end
+        return
+    end
+    local to = list[math.max(1, math.min(#list, at + d))]
+    if to ~= f then SetFocus(to) end
+end
+-- Rangee du dessus / du dessous : le livre le plus proche en largeur.
+local function Row(d)
+    local list = Spines()
+    local f = padState.focus
+    if type(f) ~= "number" then
+        if d > 0 and list[1] then SetFocus(list[1]) end
+        return
+    end
+    local cur = ui.spines[f]
+    local slot = cur.slot or 1
+    local cx = (cur.x or 0) + (cur:GetWidth() or 0) / 2
+    -- (la rangee la plus proche dans ce sens qui a des livres)
+    local best, bestSlot
+    for _, i in ipairs(list) do
+        local b = ui.spines[i]
+        local s = b.slot or 1
+        if (d > 0 and s > slot) or (d < 0 and s < slot) then
+            if not bestSlot or math.abs(s - slot) < math.abs(bestSlot - slot) then bestSlot = s end
+        end
+    end
+    if not bestSlot then return end
+    local bestDx
+    for _, i in ipairs(list) do
+        local b = ui.spines[i]
+        if b.slot == bestSlot then
+            local dx = math.abs((b.x or 0) + (b:GetWidth() or 0) / 2 - cx)
+            if not bestDx or dx < bestDx then best, bestDx = i, dx end
+        end
+    end
+    if best then SetFocus(best) end
+end
+local function Click(b)
+    local fn = b and b:GetScript("OnClick")
+    if fn then fn(b, "LeftButton") end
+end
+
+local function RoomButton(button)
+    if reader and reader:IsShown() then
+        if button == "PADDLEFT" or button == "PADLSHOULDER" then Click(ui.prev) return true end
+        if button == "PADDRIGHT" or button == "PADRSHOULDER" then Click(ui.next) return true end
+        if button == "PAD2" then Click(ui.back) return true end
+        return button == "PAD1"
+    end
+    if button == "PADDLEFT" then Step(-1) return true end
+    if button == "PADDRIGHT" then Step(1) return true end
+    if button == "PADDUP" then Row(-1) return true end
+    if button == "PADDDOWN" then Row(1) return true end
+    if button == "PAD1" then
+        local f = padState.focus
+        if f == "cover" then
+            Hover("cover", false)
+            padState.focus = nil
+            if state.key then Lib.Read(state.key) end
+        elseif type(f) == "number" then
+            local b = ui.spines[f]
+            Hover(f, false)
+            padState.focus = nil
+            local simple = Lib.Style() == "simple"
+            Click(b)
+            -- (pose sur le pupitre : A suivant l'ouvre)
+            if not simple and room:IsShown() then Refocus("cover") end
+        else
+            Refocus()
+        end
+        return true
+    end
+    if button == "PADLSHOULDER" or button == "PADRSHOULDER" then
+        local d = button == "PADLSHOULDER" and -1 or 1
+        local before, prev = state.shelf, padState.focus
+        Hover(prev, false)
+        padState.focus = nil
+        state.shelf = math.max(1, state.shelf + d)
+        Refresh()
+        -- (autre vue : son premier livre ; deja au bout : on garde le livre vise)
+        if state.shelf ~= before then prev = nil end
+        Refocus(prev)
+        return true
+    end
+    if button == "PADLTRIGGER" or button == "PADRTRIGGER" then
+        local fl = ui.filters or {}
+        local at = 1
+        for k, b in ipairs(fl) do if b.id == state.filter then at = k end end
+        local to = fl[(at - 1 + (button == "PADLTRIGGER" and -1 or 1)) % math.max(1, #fl) + 1]
+        if to then
+            Hover(padState.focus, false)
+            padState.focus = nil
+            state.filter, state.shelf = to.id, 1
+            Refresh()
+            Refocus()
+        end
+        return true
+    end
+    if button == "PAD3" then
+        Hover(padState.focus, false)
+        padState.focus = nil
+        Click(ui.sort)
+        Refocus()
+        return true
+    end
+    if button == "PAD4" then
+        Hover(padState.focus, false)
+        if Lib.ToggleRubbings then Lib.ToggleRubbings() end
+        return true
+    end
+    if button == "PAD2" then
+        SetFocus(nil)
+        room:Hide()
+        return true
+    end
+    return false
+end
+
+-- Menu du ruban du carnet : la croix choisit (surligne comme au survol), A active, B ou Y ferme.
+local function RubMenuOpen()
+    local m = rui and rui.menu
+    return m and m:IsShown() and not m.closing and (m.count or 0) > 0
+end
+local function RubMenuPaint()
+    local m = rui.menu
+    for i = 1, m.count or 0 do
+        local b = m.items[i]
+        local on = i == m.padIdx
+        if b.hover ~= on then
+            b.hover = on or nil
+            local fn = b:GetScript(on and "OnEnter" or "OnLeave")
+            if fn then pcall(fn, b) end
+        end
+    end
+end
+local function RubButton(button)
+    if RubMenuOpen() then
+        local m = rui.menu
+        if button == "PADDLEFT" or button == "PADDUP" or button == "PADDRIGHT" or button == "PADDDOWN" then
+            local d = (button == "PADDLEFT" or button == "PADDUP") and -1 or 1
+            m.padIdx = ((m.padIdx or 1) - 1 + d) % m.count + 1
+            RubMenuPaint()
+            return true
+        end
+        if button == "PAD1" then
+            Click(m.items[m.padIdx or 1])
+            RubMenuPaint()
+            return true
+        end
+        if button == "PAD2" or button == "PAD4" then
+            m.padIdx = nil
+            RubMenuPaint()
+            Lib.RubMenuToggle(true)
+            return true
+        end
+        return true
+    end
+    if button == "PADDLEFT" or button == "PADLSHOULDER" then Lib.RubTurn(-1) return true end
+    if button == "PADDRIGHT" or button == "PADRSHOULDER" then Lib.RubTurn(1) return true end
+    if button == "PAD1" then Lib.PreviewRubbing() return true end
+    if button == "PAD4" then
+        Lib.RubMenuToggle()
+        if RubMenuOpen() then rui.menu.padIdx = 1; RubMenuPaint() end
+        return true
+    end
+    if button == "PAD2" then
+        rub:Hide()
+        if Visible(room) then Refocus() end
+        return true
+    end
+    return button == "PADDUP" or button == "PADDDOWN"
+end
+
+function Lib.PadButton(button)
+    if not PadOn() then return false end
+    -- (un livre de Storytale ouvert par-dessus : la manette est a lui ; bookMode seul reste vrai
+    -- apres un livre du jeu, jusqu'a la conversation suivante)
+    if DWE.bookMode and DWE.textBox and DWE.textBox:IsShown() then return false end
+    if Visible(rub) then return RubButton(button) end
+    if Visible(room) then return RoomButton(button) end
+    return false
+end
+if pad.EnableGamePadButton then
+    pad:EnableGamePadButton(true)
+    pad:SetScript("OnGamePadButtonDown", function(self, button)
+        DWE.padUsed, DWE.padUsedAt = true, GetTime and GetTime() or 0
+        -- (premiere fois a la manette dans la bibliotheque : ses boutons, une seule fois)
+        if DWE.PadTipSeen and not DWE.PadTipSeen("library") and DWE.ShowPadTip then DWE.ShowPadTip("library") end
+        local mine = Lib.PadButton(button) and true or false
+        Propagate(not mine)
+    end)
+    -- (relache : la manette revient au jeu, pour le stick droit et la camera)
+    pad:SetScript("OnGamePadButtonUp", function() Propagate(true) end)
+end
+
+-- Le cadre n'ecoute que bibliotheque ou carnet ouvert, en mode manette, hors combat.
+local hooked = {}
+function Lib.PadSync()
+    for _, f in ipairs({ room, rub }) do
+        if f and not hooked[f] then
+            hooked[f] = true
+            f:HookScript("OnShow", function() Lib.PadSync() end)
+            f:HookScript("OnHide", function() Lib.PadSync() end)
+        end
+    end
+    local want = PadOn() and not (InCombatLockdown and InCombatLockdown())
+        and ((room and room:IsShown()) or (rub and rub:IsShown())) and true or false
+    if want and not pad:IsShown() then
+        pad:Show()
+        Propagate(true)
+        if DWE.PadInUse and DWE.PadInUse() and DWE.PadTipSeen and not DWE.PadTipSeen("library") and DWE.ShowPadTip then
+            DWE.ShowPadTip("library")
+        end
+        if room and room:IsShown() and not (rub and rub:IsShown()) then Refocus() end
+    elseif not want and pad:IsShown() then
+        if padState.focus ~= nil then SetFocus(nil) end
+        Propagate(true)
+        pad:Hide()
+    elseif want and room and room:IsShown() and padState.focus == nil and not (rub and rub:IsShown()) then
+        Refocus()
+    end
+end
+pad:RegisterEvent("PLAYER_REGEN_DISABLED")
+pad:RegisterEvent("PLAYER_REGEN_ENABLED")
+pad:SetScript("OnEvent", function(self, event)
+    if event == "PLAYER_REGEN_DISABLED" then
+        if padState.focus ~= nil then SetFocus(nil) end
+        self:Hide()
+    else
+        Lib.PadSync()
+    end
+end)
+do
+    local open, openRub = Lib.Open, Lib.OpenRubbings
+    function Lib.Open(...)
+        local r = open(...)
+        pcall(Lib.PadSync)
+        return r
+    end
+    function Lib.OpenRubbings(...)
+        local r = openRub(...)
+        pcall(Lib.PadSync)
+        return r
+    end
+end
+
+-- Ouvrir la bibliotheque de partout a la manette : une combinaison au choix (options > Manette),
+-- aucune par defaut. Le second bouton, presse pendant que le premier est tenu, ouvre ou ferme
+-- la bibliotheque ; il ne va pas au jeu (le premier, lui, a deja servi au jeu).
+DWE.PAD_LIBRARY_CHOICES = { "NONE", "PADLSTICK+PADRSTICK", "PADLSHOULDER+PAD4", "PADRSHOULDER+PAD4" }
+DWE.PAD_LIBRARY_NAMES = { ["PADLSTICK+PADRSTICK"] = "LS + RS / L3 + R3",
+    ["PADLSHOULDER+PAD4"] = "LB + Y / L1 + Triangle", ["PADRSHOULDER+PAD4"] = "RB + Y / R1 + Triangle" }
+function DWE.PadLibraryCombo()
+    local v = DialogueWheelE_PadLibrary
+    if type(v) ~= "string" or v == "NONE" then return nil end
+    local a, b = v:match("^(%w+)%+(%w+)$")
+    if a then return a, b end
+end
+local combo = CreateFrame("Frame", "StorytaleLibraryCombo", UIParent)
+combo:SetSize(1, 1)
+combo:SetPoint("TOPLEFT")
+combo:Hide()
+Lib.combo = combo
+combo.held = {}
+local function ComboPropagate(on)
+    if combo.SetPropagateGamePadInput and not (InCombatLockdown and InCombatLockdown()) then
+        pcall(combo.SetPropagateGamePadInput, combo, on)
+    end
+end
+if combo.EnableGamePadButton then
+    combo:EnableGamePadButton(true)
+    combo:SetScript("OnGamePadButtonDown", function(self, button)
+        self.held[button] = true
+        DWE.padUsed, DWE.padUsedAt = true, GetTime and GetTime() or 0
+        local a, b = DWE.PadLibraryCombo()
+        -- (pas pendant une conversation ou un livre : la manette y sert a Storytale)
+        local busy = DWE.padCatcher and DWE.padCatcher:IsShown()
+        if a and button == b and self.held[a] and not busy and not (InCombatLockdown and InCombatLockdown()) then
+            self.swallow = self.swallow or {}
+            self.swallow[a], self.swallow[b] = true, true
+            ComboPropagate(false)
+            if Lib.Enabled() then Lib.Toggle() end
+            return
+        end
+        ComboPropagate(true)
+    end)
+    combo:SetScript("OnGamePadButtonUp", function(self, button)
+        self.held[button] = nil
+        -- (le relachement des deux boutons reste a Storytale : LB / RB ciblent au relachement)
+        if self.swallow and self.swallow[button] then
+            self.swallow[button] = nil
+            ComboPropagate(false)
+            if C_Timer and C_Timer.After then
+                C_Timer.After(0, function() ComboPropagate(true) end)
+            end
+            return
+        end
+        ComboPropagate(true)
+    end)
+end
+function Lib.ComboSync()
+    local on = DWE.PadLibraryCombo() ~= nil and PadOn() and Lib.Enabled()
+    if on and not combo:IsShown() then
+        combo.held = {}
+        combo:Show()
+        ComboPropagate(true)
+    elseif not on and combo:IsShown() then
+        ComboPropagate(true)
+        combo:Hide()
+    end
+end
+combo:RegisterEvent("PLAYER_LOGIN")
+combo:RegisterEvent("PLAYER_ENTERING_WORLD")
+combo:RegisterEvent("PLAYER_REGEN_DISABLED")
+-- (manette branchee ou debranchee en jeu)
+for _, ev in ipairs({ "GAME_PAD_CONNECTED", "GAME_PAD_DISCONNECTED", "GAME_PAD_ACTIVE_CHANGED" }) do
+    pcall(combo.RegisterEvent, combo, ev)
+end
+combo:SetScript("OnEvent", function(self, event)
+    -- (en combat, la manette reste au jeu : le cadre ne peut plus choisir quoi garder)
+    if event == "PLAYER_REGEN_DISABLED" then self.held = {} return end
+    Lib.ComboSync()
+end)
+

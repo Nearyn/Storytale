@@ -1,8 +1,13 @@
 # Changelog / Journal des versions
 
-## 1.17.3
+## 1.18.0
 
 **English**
+
+### Added
+- Library on gamepad: D-pad to go from book to book and shelf to shelf (the book lifts and shows its name), A / Cross to put it on the lectern then A / Cross again to read it, LB / L1 and RB / R1 for the other shelves, LT / L2 and RT / R2 for the filters, X / Square to sort, Y / Triangle for the rubbings notebook, B / Circle to close.
+- Rubbings notebook on gamepad: D-pad or LB / L1 and RB / R1 to turn the pages, A / Cross to see the plaque, Y / Triangle for the ribbon's menu, B / Circle to close.
+- Open the library from anywhere with a gamepad combination of your choice (options > Gamepad), none by default. The book ribbon's menu also has a Library entry.
 
 ### Fixed
 - Plaques: the bottom of the signature is no longer slightly cut off (letters like g, p, q and y), on all four materials.
@@ -10,6 +15,11 @@
 ---
 
 **Français**
+
+### Ajouts
+- Bibliothèque à la manette : la croix pour aller d'un livre à l'autre et d'une étagère à l'autre (le livre se soulève et montre son nom), A / Croix pour le poser sur le pupitre puis A / Croix à nouveau pour le lire, LB / L1 et RB / R1 pour les autres étagères, LT / L2 et RT / R2 pour les filtres, X / Carré pour le tri, Y / Triangle pour le carnet d'estampages, B / Rond pour fermer.
+- Carnet d'estampages à la manette : la croix ou LB / L1 et RB / R1 pour tourner les pages, A / Croix pour voir la plaque, Y / Triangle pour le menu du ruban, B / Rond pour fermer.
+- Ouvrir la bibliothèque de partout avec une combinaison de boutons au choix (options > Manette), aucune par défaut. Le menu du ruban des livres a aussi une entrée Bibliothèque.
 
 ### Corrections
 - Plaques : le bas de la signature n'est plus légèrement rogné (les lettres comme g, p, q et y), sur les quatre matières.

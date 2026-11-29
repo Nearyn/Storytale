@@ -2664,6 +2664,108 @@ do
     check(DWE.bookInfo and DWE.bookInfo.total == 2, "library: Storytale's book has every kept page")
     DWE.CloseAllDialogue()
     check(not DWE.libraryBook and not DWE.bookMode and Lib.frame:IsShown(), "library: closing the book goes back to the room")
+    -- Manette : la croix parcourt les livres, A pose sur le pupitre puis ouvre, B ferme.
+    do
+        local oldPad, oldLocked = DWE.GamePadOn, DialogueWheelE_Locked
+        DWE.GamePadOn = function() return true end
+        DialogueWheelE_Locked = true -- (le carnet ouvert ici ne doit pas avoir de poignee : voir plus bas)
+        local ps = Lib.padState
+        local function press(b) Lib.pad._scripts.OnGamePadButtonDown(Lib.pad, b) end
+        Lib.PadSync()
+        check(Lib.pad:IsShown() and type(ps.focus) == "number", "library pad: listens while the library is open, a book is picked (" .. tostring(ps.focus) .. ")")
+        local first = ps.focus
+        local sp = ui.spines[first]
+        -- (le faux jeu ajoute les points au lieu de les remplacer : le dernier compte)
+        local function lastY(b) local p = b._points[#b._points] return p and p[5] end
+        local y0 = lastY(sp)
+        check((sp.flat or y0 == sp.y + 4) and GameTooltip:IsShown(), "library pad: the picked book lifts and shows its name, as on hover (" .. tostring(y0) .. "/" .. tostring(sp.y) .. ")")
+        press("PADDRIGHT")
+        check(ps.focus ~= first and type(ps.focus) == "number", "library pad: D-pad right goes to the next book")
+        local y1 = lastY(sp)
+        check(y1 == sp.y, "library pad: the previous book goes back down")
+        local nextTitle = ui.spines[ps.focus].row.title
+        press("PADDLEFT"); press("PADDLEFT")
+        check(ps.focus == "cover", "library pad: left from the first book goes to the lectern")
+        press("PADDRIGHT"); press("PADDRIGHT")
+        press("PAD1")
+        check(ui.featured:GetText() == nextTitle and ps.focus == "cover", "library pad: A puts the book on the lectern, then the lectern is picked")
+        press("PAD1")
+        check(DWE.libraryBook and DWE.bookMode and not Lib.frame:IsShown() and not Lib.pad:IsShown(), "library pad: A again opens it in Storytale's book (the book has the gamepad)")
+        DWE.CloseAllDialogue()
+        check(Lib.frame:IsShown() and Lib.pad:IsShown() and ps.focus ~= nil, "library pad: back in the library after the book, a book picked again")
+        local f0 = Lib.state.filter
+        press("PADRTRIGGER")
+        check(Lib.state.filter ~= f0, "library pad: RT goes to the next filter (" .. tostring(f0) .. " > " .. tostring(Lib.state.filter) .. ")")
+        press("PADLTRIGGER")
+        check(Lib.state.filter == f0, "library pad: LT goes back")
+        local s0 = Lib.state.sort
+        press("PAD3")
+        check(Lib.state.sort ~= s0, "library pad: X changes the sort order")
+        press("PAD3")
+        press("PAD4")
+        check(Lib.rubFrame and Lib.rubFrame:IsShown(), "library pad: Y opens the rubbings notebook")
+        local i0 = Lib.rubState.index
+        press("PADDRIGHT")
+        check(Lib.rubState.index >= i0, "rubbings pad: D-pad right turns the page")
+        press("PAD4")
+        check(Lib.rui.menu and Lib.rui.menu:IsShown() and Lib.rui.menu.padIdx == 1 and Lib.rui.menu.items[1].hover, "rubbings pad: Y opens the ribbon's menu, first entry lit")
+        press("PAD2")
+        check(Lib.rui.menu.closing, "rubbings pad: B closes the menu")
+        Lib.rui.menu:Hide(); Lib.rui.menu.closing = nil
+        press("PAD2")
+        check(not Lib.rubFrame:IsShown() and Lib.frame:IsShown(), "rubbings pad: B closes the notebook, back to the library")
+        press("PAD2")
+        check(not Lib.frame:IsShown() and not Lib.pad:IsShown(), "library pad: B closes the library and gives the gamepad back")
+        DWE.GamePadOn = function() return false end
+        Lib.Open()
+        check(not Lib.pad:IsShown(), "library pad: nothing taken without gamepad mode")
+        Lib.frame:Hide()
+        -- Combinaison pour l'ouvrir de partout : aucune par defaut ; choisie, elle ouvre la bibliotheque.
+        DWE.GamePadOn = function() return true end
+        DialogueWheelE_PadLibrary = nil
+        Lib.ComboSync()
+        check(not Lib.combo:IsShown(), "library pad: no combination by default")
+        DialogueWheelE_PadLibrary = "PADLSHOULDER+PAD4"
+        Lib.ComboSync()
+        local c = Lib.combo
+        c._scripts.OnGamePadButtonDown(c, "PAD4")
+        check(not Lib.frame:IsShown(), "library pad: the second button alone does nothing")
+        c._scripts.OnGamePadButtonUp(c, "PAD4")
+        c._scripts.OnGamePadButtonDown(c, "PADLSHOULDER")
+        c._scripts.OnGamePadButtonDown(c, "PAD4")
+        check(c:IsShown() and Lib.frame:IsShown(), "library pad: LB held then Y opens the library")
+        c._scripts.OnGamePadButtonUp(c, "PAD4"); c._scripts.OnGamePadButtonUp(c, "PADLSHOULDER")
+        Lib.frame:Hide()
+        DialogueWheelE_PadLibrary = nil
+        Lib.ComboSync()
+        check(not Lib.combo:IsShown(), "library pad: combination turned off again")
+        DWE.GamePadOn, DialogueWheelE_Locked = oldPad, oldLocked
+    end
+    -- Menu du ruban d'un livre du jeu : une entree ouvre la bibliotheque (le livre se ferme).
+    do
+        local oldBook, oldPage = M.book, M.bookPage
+        M.book = { title = "Ribbon Test", pages = { "Some page.", "Another page." } }
+        M.FireEvent("ITEM_TEXT_BEGIN"); M.FireEvent("ITEM_TEXT_READY"); M.RunTimers()
+        local opened = DWE.RibbonPadToggle and DWE.RibbonPadToggle()
+        if opened and DWE.RibbonPadOpen() then
+            DWE.RibbonPadMove(-1) -- (la derniere entree)
+            DWE.RibbonPadClick()
+            M.FireEvent("ITEM_TEXT_CLOSED"); M.RunTimers() -- (le jeu confirme la fermeture du livre)
+            check(Lib.frame:IsShown() and not DWE.textBox:IsShown(), "library: the book ribbon's last entry closes the book and opens the library")
+            local oldPad = DWE.GamePadOn
+            DWE.GamePadOn = function() return true end
+            Lib.PadSync()
+            local f0 = Lib.padState.focus
+            Lib.pad._scripts.OnGamePadButtonDown(Lib.pad, "PADDRIGHT")
+            check(Lib.PadButton("PADDRIGHT") == true and Lib.padState.focus ~= nil and Lib.padState.focus ~= f0, "library pad: works right after a game book was closed")
+            Lib.frame:Hide()
+            DWE.GamePadOn = oldPad
+        else
+            check(false, "library: book ribbon menu opens (" .. tostring(opened) .. ")")
+        end
+        M.FireEvent("ITEM_TEXT_CLOSED"); M.RunTimers()
+        M.book, M.bookPage = oldBook, oldPage
+    end
     -- Disposition libre : chaque bloc a sa poignee et sa taille
     check(ui.handles and ui.handles.case1 and ui.handles.case2 and ui.handles.lectern and ui.handles.header and ui.handles.lectern.dweGrip ~= nil, "library: each block can be moved and resized")
     DialogueWheelE_LibraryLayout = { v = 2, room = { lectern = { x = 30, y = 0, s = 1.5 } } }

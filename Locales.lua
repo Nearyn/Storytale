@@ -1358,6 +1358,18 @@ local PAD_MANUAL = {
         PAD_MANUAL_NEXT = "泡泡文字，前進：", PAD_MANUAL_PREV = "泡泡文字，後退：",
         PAD_NONE = "無", PAD_PS_NAMES = "PlayStation：A = 叉，X = 方塊，LB/RB = L1/R1，LT/RT = L2/R2。" },
 }
+-- Bibliotheque a la manette : la combinaison qui l'ouvre de partout.
+local PAD_LIB = { enUS = "Open the library (hold the first button, then press the second):",
+    frFR = "Ouvrir la bibliothèque (tenir le premier bouton, puis appuyer sur le second) :",
+    deDE = "Bibliothek öffnen (erste Taste halten, dann die zweite drücken):",
+    esES = "Abrir la biblioteca (mantén el primer botón y pulsa el segundo):",
+    itIT = "Apri la biblioteca (tieni premuto il primo tasto, poi premi il secondo):",
+    ptBR = "Abrir a biblioteca (segure o primeiro botão e aperte o segundo):",
+    ruRU = "Открыть библиотеку (удерживайте первую кнопку и нажмите вторую):",
+    koKR = "서재 열기 (첫 번째 버튼을 누른 채 두 번째 버튼을 누르세요):",
+    zhCN = "打开藏书馆（按住第一个按钮，再按第二个）：",
+    zhTW = "打開藏書館（按住第一個按鈕，再按第二個）：" }
+for loc, v in pairs(PAD_LIB) do if PAD_MANUAL[loc] then PAD_MANUAL[loc].PAD_LIBRARY = v end end
 for loc, list in pairs(PAD_MANUAL) do
     local h = PAD_HELP[loc]
     if h then for k, v in pairs(list) do h[k] = v end end
@@ -1456,6 +1468,17 @@ local PAD_TIPS2 = {
     zhCN = { PAD_TIP_BOOK = "方向键左/右：翻页  ·  Y：书签菜单  ·  B：关闭", PAD_TIP_SPOKEN = "Spoken 播放器 —— Share：短按暂停，长按跳过  ·  按住 Share + Y：队列" },
     zhTW = { PAD_TIP_BOOK = "方向鍵左/右：翻頁  ·  Y：書籤選單  ·  B：關閉", PAD_TIP_SPOKEN = "Spoken 播放器 —— Share：短按暫停，長按跳過  ·  按住 Share + Y：佇列" },
 }
+-- Astuce manette de la bibliotheque (une fois).
+PAD_TIPS2.enUS.PAD_TIP_LIBRARY = "Library  —  D-pad: choose  ·  A / Cross: lectern, then read  ·  LB / L1, RB / R1: shelves  ·  LT / L2, RT / R2: filter  ·  X / Square: sort  ·  Y / Triangle: rubbings  ·  B / Circle: close"
+PAD_TIPS2.frFR.PAD_TIP_LIBRARY = "Bibliothèque  —  Croix : choisir  ·  A / Croix : pupitre, puis lire  ·  LB / L1, RB / R1 : étagères  ·  LT / L2, RT / R2 : filtre  ·  X / Carré : tri  ·  Y / Triangle : estampages  ·  B / Rond : fermer"
+PAD_TIPS2.deDE.PAD_TIP_LIBRARY = "Bibliothek  —  Steuerkreuz: wählen  ·  A / Kreuz: Lesepult, dann lesen  ·  LB / L1, RB / R1: Regale  ·  LT / L2, RT / R2: Filter  ·  X / Quadrat: Sortierung  ·  Y / Dreieck: Abriebe  ·  B / Kreis: schließen"
+PAD_TIPS2.esES.PAD_TIP_LIBRARY = "Biblioteca  —  Cruceta: elegir  ·  A / Equis: atril, luego leer  ·  LB / L1, RB / R1: estantes  ·  LT / L2, RT / R2: filtro  ·  X / Cuadrado: orden  ·  Y / Triángulo: calcos  ·  B / Círculo: cerrar"
+PAD_TIPS2.itIT.PAD_TIP_LIBRARY = "Biblioteca  —  Croce: scegli  ·  A / Croce: leggio, poi leggi  ·  LB / L1, RB / R1: scaffali  ·  LT / L2, RT / R2: filtro  ·  X / Quadrato: ordine  ·  Y / Triangolo: calchi  ·  B / Cerchio: chiudi"
+PAD_TIPS2.ptBR.PAD_TIP_LIBRARY = "Biblioteca  —  Direcional: escolher  ·  A / Xis: atril, depois ler  ·  LB / L1, RB / R1: estantes  ·  LT / L2, RT / R2: filtro  ·  X / Quadrado: ordem  ·  Y / Triângulo: decalques  ·  B / Círculo: fechar"
+PAD_TIPS2.ruRU.PAD_TIP_LIBRARY = "Библиотека  —  Крестовина: выбор  ·  A / Крест: на пюпитр, затем читать  ·  LB / L1, RB / R1: полки  ·  LT / L2, RT / R2: фильтр  ·  X / Квадрат: сортировка  ·  Y / Треугольник: оттиски  ·  B / Круг: закрыть"
+PAD_TIPS2.koKR.PAD_TIP_LIBRARY = "서재  —  방향키: 선택  ·  A / X 버튼: 독서대, 다시 누르면 읽기  ·  LB / L1, RB / R1: 책장  ·  LT / L2, RT / R2: 분류  ·  X / 네모: 정렬  ·  Y / 세모: 탁본  ·  B / 동그라미: 닫기"
+PAD_TIPS2.zhCN.PAD_TIP_LIBRARY = "藏书馆  —  方向键：选择  ·  A / 叉：放上书架台，再按阅读  ·  LB / L1，RB / R1：书架  ·  LT / L2，RT / R2：分类  ·  X / 方块：排序  ·  Y / 三角：拓本  ·  B / 圆圈：关闭"
+PAD_TIPS2.zhTW.PAD_TIP_LIBRARY = "藏書館  —  方向鍵：選擇  ·  A / 叉：放上書架台，再按閱讀  ·  LB / L1，RB / R1：書架  ·  LT / L2，RT / R2：分類  ·  X / 方塊：排序  ·  Y / 三角：拓本  ·  B / 圓圈：關閉"
 PAD_TIPS2.esMX = PAD_TIPS2.esES
 for loc, list in pairs(PAD_TIPS2) do
     local dest = (loc == "enUS") and enUS or T[loc]
