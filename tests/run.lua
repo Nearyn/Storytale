@@ -302,18 +302,18 @@ do -- manette : croix, A et B pris seulement si le mode manette est actif
     M.cvars.GamePadEnable = "1"
     DWE.PadTipCheck()
     check(DialogueWheelE_PadTipSeen == true and DWE.padTip and DWE.padTip:IsShown(), "gamepad tip shown the first time")
-    check(DWE.padTip.text:GetText() == DWE.L.PAD_TIP, "gamepad tip text")
+    check(DWE.padTip.text:GetText() == DWE.PadText(DWE.L.PAD_TIP), "gamepad tip text")
     DWE.padTip._scripts.OnUpdate(DWE.padTip, 13)
     check(not DWE.padTip:IsShown(), "gamepad tip fades away")
     DWE.PadTipCheck()
     check(not DWE.padTip:IsShown(), "gamepad tip shown only once")
     do -- astuces du livre et du lecteur Spoken
         DWE.bookMode = true; DWE.PadTipCheck()
-        check(DWE.padTip:IsShown() and DWE.padTip.text:GetText() == DWE.L.PAD_TIP_BOOK, "gamepad tip for books")
+        check(DWE.padTip:IsShown() and DWE.padTip.text:GetText() == DWE.PadText(DWE.L.PAD_TIP_BOOK), "gamepad tip for books")
         DWE.padTip._scripts.OnUpdate(DWE.padTip, 13); DWE.bookMode = nil
         DWE.SpokenPlayerShown = function() return true end
         DWE.PadTipCheck()
-        check(DWE.padTip:IsShown() and DWE.padTip.text:GetText() == DWE.L.PAD_TIP_SPOKEN, "gamepad tip for Spoken's player")
+        check(DWE.padTip:IsShown() and DWE.padTip.text:GetText() == DWE.PadText(DWE.L.PAD_TIP_SPOKEN), "gamepad tip for Spoken's player")
         DWE.padTip._scripts.OnUpdate(DWE.padTip, 13)
         DWE.PadTipCheck()
         check(not DWE.padTip:IsShown(), "each gamepad tip only once")
@@ -365,6 +365,34 @@ do -- manette : croix, A et B pris seulement si le mode manette est actif
         h(DWE.padCatcher, "PAD4")
         check(DWE.choiceBox:IsShown(), "Y in a conversation does not close it")
         DWE.SpokenPlayerShown = realShown
+        -- Icones des boutons : celles du jeu pour la manette branchee, sinon "A/Croix".
+        do
+            local oldBT, oldGP = rawget(_G, "GetBindingText"), rawget(_G, "C_GamePad")
+            _G.GetBindingText = nil
+            local fb = DWE.PadText("{A}")
+            check(fb:find("A/", 1, true) == 1 and #fb > 2, "pad text without a gamepad: both names (" .. fb .. ")")
+            local fbY = DWE.PadText("{Y}")
+            check(fbY:find("Y/", 1, true) == 1 and not fbY:find(":", 1, true) and #fbY > 3, "pad text without a gamepad: Y and its PlayStation name (" .. fbY .. ")")
+            _G.GetBindingText = function(k) return "|A:Gamepad_Shp_" .. k .. "_32:14:14|a" end
+            _G.C_GamePad = { GetActiveDeviceID = function() return 1 end,
+                GetDeviceMappedState = function() return { labelStyle = "Shapes" } end }
+            check(DWE.PadText("{A} {SHARE}") == "|A:Gamepad_Shp_PAD1_32:14:14|a |A:Gamepad_Shp_PADSOCIAL_32:14:14|a",
+                "pad text: the game's icons for the buttons")
+            local savedN = DialogueWheelE_PadNext
+            DialogueWheelE_PadNext = "PADLTRIGGER"
+            check(DWE.PadText("{NEXT}"):find("PADLTRIGGER", 1, true), "pad text: {NEXT} follows the chosen button")
+            DialogueWheelE_PadNext = savedN
+            _G.C_GamePad.GetDeviceMappedState = function() return { labelStyle = "Letters" } end
+            check(DWE.PadText("{SHARE}"):find("PADBACK", 1, true), "pad text: Xbox shows View next to Share")
+            local left = {}
+            for _, k in ipairs({ "PAD_HELP1", "PAD_HELP2", "PAD_HELP3", "PAD_HELP4", "PAD_HELP5", "PAD_HELP6", "PAD_HELP7",
+                "PAD_TIP", "PAD_TIP_BOOK", "PAD_TIP_SPOKEN", "PAD_TIP_MANUAL", "PAD_TIP_LIBRARY", "OPT_WINDOW_HINT", "SPOKEN_QUEUE_PAD" }) do
+                local t = DWE.PadText(DWE.L[k] or "")
+                if t:find("{", 1, true) or t:find(" / L1", 1, true) or t:find("R1 (", 1, true) then left[#left + 1] = k end
+            end
+            check(#left == 0, "pad help texts: only buttons the game draws (" .. table.concat(left, ",") .. ")")
+            _G.GetBindingText, _G.C_GamePad = oldBT, oldGP
+        end
         -- Share / Vue hors dialogue : court = pause, long = passer (seulement lecteur affiche)
         do
             local sent = {}
@@ -447,8 +475,8 @@ do -- manette : croix, A et B pris seulement si le mode manette est actif
             -- La file ouverte a la manette montre ses touches ; a la souris, non.
             ui.PadOpen()
             local hp = ui.padHelp
-            check(hp and hp:IsShown() and select(2, (DWE.L.SPOKEN_QUEUE_PAD or ""):gsub("\n", "")) == 1,
-                "queue opened with the gamepad: two lines of buttons above the player")
+            check(hp and hp:IsShown() and not hp.text:GetText():find("{", 1, true),
+                "queue opened with the gamepad: its buttons above the player")
             M.RunTimers()
             check(not hp:IsShown(), "the gamepad help goes away after a moment")
             ui.PadOpen()

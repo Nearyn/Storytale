@@ -200,7 +200,7 @@ end
 -- Manette (bouton Share maintenu + Y) : la liste s'ouvre sous le lecteur, la croix choisit une
 -- ligne, A la fait lire, Y la retire, X arrete tout, B ou Share referme.
 function UI.PadIsOpen() return UI.list ~= nil and UI.list:IsShown() end
--- Les touches de la manette : deux petites lignes (Xbox, PlayStation) au-dessus du lecteur,
+-- Les touches de la manette (icones du jeu) : une petite ligne au-dessus du lecteur,
 -- quelques secondes a l'ouverture de la liste, puis elles s'effacent.
 UI.PAD_HELP_TIME, UI.PAD_HELP_FADE = 4, 1
 local function TopWindow(b)
@@ -209,7 +209,7 @@ local function TopWindow(b)
     return f
 end
 function UI.ShowPadHelp(anchor)
-    local text = DWE.L.SPOKEN_QUEUE_PAD
+    local text = DWE.PadText(DWE.L.SPOKEN_QUEUE_PAD)
     if not text or text == "" then return end
     local h = UI.padHelp
     if not h then

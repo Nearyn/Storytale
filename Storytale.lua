@@ -3368,7 +3368,7 @@ function DWE.ShowPadTip(kind)
     end
     -- (au-dessus de la bibliotheque, qui est plus haut que les conversations)
     tip:SetFrameStrata(kind == "library" and "FULLSCREEN_DIALOG" or "DIALOG")
-    tip.text:SetText(DWE.L[DWE.PAD_TIPS[kind]])
+    tip.text:SetText(DWE.PadText(DWE.L[DWE.PAD_TIPS[kind]]))
     tip:SetWidth((tip.text:GetStringWidth() or 600) + 40)
     tip.t = 0
     tip:SetAlpha(1)

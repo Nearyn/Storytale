@@ -516,7 +516,7 @@ end
 
 -- Titres des sections et libelles revus des options.
 local OPTS = {
-    enUS = { OPT_WINDOW_OPEN = "Open Storytale options", OPT_LAUNCH_TEXT = "Options in their own window, with theme previews.", OPT_LAUNCH_HOW = "You can also type /storytale, use the minimap button, or set a key in Options > Keybindings > AddOns > Storytale.", OPT_TAB_MAIN = "General", OPT_WINDOW_HINT = "Gamepad: D-pad to move, A to select, B to close, L1 / R1 (LB / RB) to change tab", SEC_THEME = "Theme", SEC_TEXT = "Text", SEC_PLACE = "Placement", SEC_KEYS = "Controls",
+    enUS = { OPT_WINDOW_OPEN = "Open Storytale options", OPT_LAUNCH_TEXT = "Options in their own window, with theme previews.", OPT_LAUNCH_HOW = "You can also type /storytale, use the minimap button, or set a key in Options > Keybindings > AddOns > Storytale.", OPT_TAB_MAIN = "General", OPT_WINDOW_HINT = "Gamepad: D-pad to move, {A} to select, {B} to close, {LB} / {RB} to change tab", SEC_THEME = "Theme", SEC_TEXT = "Text", SEC_PLACE = "Placement", SEC_KEYS = "Controls",
         THEME_HINT = "Click a theme to apply it.", FONT_FAMILY = "Font", FONT_SIZE = "Text size",
         OPACITY_LBL = "Frame opacity", WHEEL_THEME = "Also dress the choice wheel",
         SPOKEN_THEME = "Also dress the Spoken player", ATTACH_NPC = "Follow the NPC on screen",
@@ -526,7 +526,7 @@ local OPTS = {
         WHEEL_SCROLL = "Mouse wheel browses choices (hold click to zoom)",
         BOOK_STYLE = "Books and letters:", BOOK_ADDON = "This addon, with a parchment theme (Gilded Vellum if a bubble theme is chosen)",
         BOOK_DUI = "DialogueUI", BOOK_BLIZZ = "Blizzard" },
-    frFR = { OPT_WINDOW_OPEN = "Ouvrir les options Storytale", OPT_LAUNCH_TEXT = "Options dans leur propre fenêtre, avec l'aperçu des thèmes.", OPT_LAUNCH_HOW = "Vous pouvez aussi taper /storytale, utiliser le bouton de la mini-carte, ou choisir une touche dans Options > Raccourcis > AddOns > Storytale.", OPT_TAB_MAIN = "Général", OPT_WINDOW_HINT = "Manette : croix pour se déplacer, A pour valider, B pour fermer, L1 / R1 (LB / RB) pour changer d'onglet", SEC_THEME = "Thème", SEC_TEXT = "Texte", SEC_PLACE = "Placement", SEC_KEYS = "Commandes",
+    frFR = { OPT_WINDOW_OPEN = "Ouvrir les options Storytale", OPT_LAUNCH_TEXT = "Options dans leur propre fenêtre, avec l'aperçu des thèmes.", OPT_LAUNCH_HOW = "Vous pouvez aussi taper /storytale, utiliser le bouton de la mini-carte, ou choisir une touche dans Options > Raccourcis > AddOns > Storytale.", OPT_TAB_MAIN = "Général", OPT_WINDOW_HINT = "Manette : flèches pour se déplacer, {A} pour valider, {B} pour fermer, {LB} / {RB} pour changer d'onglet", SEC_THEME = "Thème", SEC_TEXT = "Texte", SEC_PLACE = "Placement", SEC_KEYS = "Commandes",
         THEME_HINT = "Cliquez sur un thème pour l'appliquer.", FONT_FAMILY = "Police", FONT_SIZE = "Taille du texte",
         OPACITY_LBL = "Opacité du cadre", WHEEL_THEME = "Habiller aussi la roue des choix",
         SPOKEN_THEME = "Habiller aussi le lecteur Spoken", ATTACH_NPC = "Suivre le PNJ à l'écran",
@@ -1245,131 +1245,131 @@ end
 -- Aide manette (options et astuce unique).
 local PAD_HELP = {
     enUS = { SEC_PAD = "Gamepad", PAD_USE = "Use the gamepad in conversations and books",
-        PAD_HELP1 = "Conversations and books: D-pad to pick, A to confirm, B to close.",
-        PAD_HELP2 = "Books: D-pad left/right turns the pages, Y opens the ribbon's menu.",
-        PAD_HELP4 = "Quests: D-pad left/right goes through the items and rewards (shows their details), A picks the reward to choose.",
-        PAD_HELP3 = "Spoken's player: Share (View on Xbox One), tap to pause, double-tap for the previous line, hold for the next one. Share + Y opens the reading queue (X / Square stops everything).",
-        PAD_TIP = "D-pad: choose  ·  A: confirm  ·  B: close  (all buttons in Storytale's options)" },
+        PAD_HELP1 = "Conversations and books: D-pad to pick, {A} to confirm, {B} to close.",
+        PAD_HELP2 = "Books: D-pad left/right turns the pages, {Y} opens the ribbon's menu.",
+        PAD_HELP4 = "Quests: D-pad left/right goes through the items and rewards (shows their details), {A} picks the reward to choose.",
+        PAD_HELP3 = "Spoken's player: {SHARE}, tap to pause, double-tap for the previous line, hold for the next one. {SHARE} + {Y} opens the reading queue ({X} stops everything).",
+        PAD_TIP = "D-pad: choose  ·  {A}: confirm  ·  {B}: close  (all buttons in Storytale's options)" },
     frFR = { SEC_PAD = "Manette", PAD_USE = "Utiliser la manette dans les conversations et les livres",
-        PAD_HELP1 = "Conversations et livres : flèches pour choisir, A pour valider, B pour fermer.",
-        PAD_HELP2 = "Livres : flèches gauche/droite pour tourner les pages, Y pour le menu du ruban.",
-        PAD_HELP4 = "Quêtes : flèches gauche/droite pour parcourir les objets et récompenses (affiche leur fiche), A pour choisir la récompense.",
-        PAD_HELP3 = "Lecteur de Spoken : Share (Vue sur Xbox One), appui court pour la pause, double appui pour la ligne précédente, appui long pour la suivante. Share maintenu + Y ouvre la file de lecture (X / Carré arrête tout).",
-        PAD_TIP = "Flèches : choisir  ·  A : valider  ·  B : fermer  (tous les boutons dans les options de Storytale)" },
+        PAD_HELP1 = "Conversations et livres : flèches pour choisir, {A} pour valider, {B} pour fermer.",
+        PAD_HELP2 = "Livres : flèches gauche/droite pour tourner les pages, {Y} pour le menu du ruban.",
+        PAD_HELP4 = "Quêtes : flèches gauche/droite pour parcourir les objets et récompenses (affiche leur fiche), {A} pour choisir la récompense.",
+        PAD_HELP3 = "Lecteur de Spoken : {SHARE}, appui court pour la pause, double appui pour la ligne précédente, appui long pour la suivante. {SHARE} maintenu + {Y} ouvre la file de lecture ({X} arrête tout).",
+        PAD_TIP = "Flèches : choisir  ·  {A} : valider  ·  {B} : fermer  (tous les boutons dans les options de Storytale)" },
     deDE = { SEC_PAD = "Controller", PAD_USE = "Controller in Gesprächen und Büchern verwenden",
-        PAD_HELP1 = "Gespräche und Bücher: Steuerkreuz zum Wählen, A zum Bestätigen, B zum Schließen.",
-        PAD_HELP2 = "Bücher: Steuerkreuz links/rechts blättert, Y öffnet das Menü des Lesebands.",
-        PAD_HELP4 = "Quests: Steuerkreuz links/rechts durchläuft Gegenstände und Belohnungen (zeigt Details), A wählt die Belohnung.",
-        PAD_HELP3 = "Spoken-Player: Share (Ansicht auf Xbox One), kurz für Pause, doppelt für die vorherige Zeile, lang für die nächste. Share halten + Y öffnet die Warteschlange (X / Quadrat stoppt alles).",
-        PAD_TIP = "Steuerkreuz: wählen  ·  A: bestätigen  ·  B: schließen  (alle Tasten in den Storytale-Optionen)" },
+        PAD_HELP1 = "Gespräche und Bücher: Steuerkreuz zum Wählen, {A} zum Bestätigen, {B} zum Schließen.",
+        PAD_HELP2 = "Bücher: Steuerkreuz links/rechts blättert, {Y} öffnet das Menü des Lesebands.",
+        PAD_HELP4 = "Quests: Steuerkreuz links/rechts durchläuft Gegenstände und Belohnungen (zeigt Details), {A} wählt die Belohnung.",
+        PAD_HELP3 = "Spoken-Player: {SHARE}, kurz für Pause, doppelt für die vorherige Zeile, lang für die nächste. {SHARE} halten + {Y} öffnet die Warteschlange ({X} stoppt alles).",
+        PAD_TIP = "Steuerkreuz: wählen  ·  {A}: bestätigen  ·  {B}: schließen  (alle Tasten in den Storytale-Optionen)" },
     esES = { SEC_PAD = "Mando", PAD_USE = "Usar el mando en conversaciones y libros",
-        PAD_HELP1 = "Conversaciones y libros: cruceta para elegir, A para confirmar, B para cerrar.",
-        PAD_HELP2 = "Libros: cruceta izquierda/derecha pasa las páginas, Y abre el menú de la cinta.",
-        PAD_HELP4 = "Misiones: cruceta izquierda/derecha recorre objetos y recompensas (muestra sus detalles), A elige la recompensa.",
-        PAD_HELP3 = "Reproductor de Spoken: Share (Vista en Xbox One), pulsar para pausar, doble pulsación para la línea anterior, mantener para la siguiente. Share + Y abre la cola (X / Cuadrado detiene todo).",
-        PAD_TIP = "Cruceta: elegir  ·  A: confirmar  ·  B: cerrar  (todos los botones en las opciones de Storytale)" },
+        PAD_HELP1 = "Conversaciones y libros: cruceta para elegir, {A} para confirmar, {B} para cerrar.",
+        PAD_HELP2 = "Libros: cruceta izquierda/derecha pasa las páginas, {Y} abre el menú de la cinta.",
+        PAD_HELP4 = "Misiones: cruceta izquierda/derecha recorre objetos y recompensas (muestra sus detalles), {A} elige la recompensa.",
+        PAD_HELP3 = "Reproductor de Spoken: {SHARE}, pulsar para pausar, doble pulsación para la línea anterior, mantener para la siguiente. {SHARE} + {Y} abre la cola ({X} detiene todo).",
+        PAD_TIP = "Cruceta: elegir  ·  {A}: confirmar  ·  {B}: cerrar  (todos los botones en las opciones de Storytale)" },
     itIT = { SEC_PAD = "Controller", PAD_USE = "Usa il controller nelle conversazioni e nei libri",
-        PAD_HELP1 = "Conversazioni e libri: croce direzionale per scegliere, A per confermare, B per chiudere.",
-        PAD_HELP2 = "Libri: croce sinistra/destra gira le pagine, Y apre il menu del nastro.",
-        PAD_HELP4 = "Missioni: croce sinistra/destra scorre oggetti e ricompense (ne mostra i dettagli), A sceglie la ricompensa.",
-        PAD_HELP3 = "Lettore di Spoken: Share (Visualizza su Xbox One), premi per la pausa, doppio tocco per la riga precedente, tieni premuto per la successiva. Share + Y apre la coda (X / Quadrato ferma tutto).",
-        PAD_TIP = "Croce: scegli  ·  A: conferma  ·  B: chiudi  (tutti i tasti nelle opzioni di Storytale)" },
+        PAD_HELP1 = "Conversazioni e libri: croce direzionale per scegliere, {A} per confermare, {B} per chiudere.",
+        PAD_HELP2 = "Libri: croce sinistra/destra gira le pagine, {Y} apre il menu del nastro.",
+        PAD_HELP4 = "Missioni: croce sinistra/destra scorre oggetti e ricompense (ne mostra i dettagli), {A} sceglie la ricompensa.",
+        PAD_HELP3 = "Lettore di Spoken: {SHARE}, premi per la pausa, doppio tocco per la riga precedente, tieni premuto per la successiva. {SHARE} + {Y} apre la coda ({X} ferma tutto).",
+        PAD_TIP = "Croce: scegli  ·  {A}: conferma  ·  {B}: chiudi  (tutti i tasti nelle opzioni di Storytale)" },
     ptBR = { SEC_PAD = "Controle", PAD_USE = "Usar o controle em conversas e livros",
-        PAD_HELP1 = "Conversas e livros: direcional para escolher, A para confirmar, B para fechar.",
-        PAD_HELP2 = "Livros: direcional esquerda/direita vira as páginas, Y abre o menu da fita.",
-        PAD_HELP4 = "Missões: direcional esquerda/direita percorre itens e recompensas (mostra os detalhes), A escolhe a recompensa.",
-        PAD_HELP3 = "Player do Spoken: Share (Exibir no Xbox One), toque para pausar, toque duplo para a linha anterior, segure para a próxima. Share + Y abre a fila (X / Quadrado para tudo).",
-        PAD_TIP = "Direcional: escolher  ·  A: confirmar  ·  B: fechar  (todos os botões nas opções do Storytale)" },
+        PAD_HELP1 = "Conversas e livros: direcional para escolher, {A} para confirmar, {B} para fechar.",
+        PAD_HELP2 = "Livros: direcional esquerda/direita vira as páginas, {Y} abre o menu da fita.",
+        PAD_HELP4 = "Missões: direcional esquerda/direita percorre itens e recompensas (mostra os detalhes), {A} escolhe a recompensa.",
+        PAD_HELP3 = "Player do Spoken: {SHARE}, toque para pausar, toque duplo para a linha anterior, segure para a próxima. {SHARE} + {Y} abre a fila ({X} para tudo).",
+        PAD_TIP = "Direcional: escolher  ·  {A}: confirmar  ·  {B}: fechar  (todos os botões nas opções do Storytale)" },
     ruRU = { SEC_PAD = "Геймпад", PAD_USE = "Использовать геймпад в диалогах и книгах",
-        PAD_HELP1 = "Диалоги и книги: крестовина — выбор, A — подтвердить, B — закрыть.",
-        PAD_HELP2 = "Книги: крестовина влево/вправо листает страницы, Y открывает меню закладки.",
-        PAD_HELP4 = "Задания: крестовина влево/вправо перебирает предметы и награды (показывает описание), A выбирает награду.",
-        PAD_HELP3 = "Плеер Spoken: Share (Просмотр на Xbox One) — нажать для паузы, дважды — предыдущая строка, удерживать — следующая. Share + Y — очередь (X / Квадрат — остановить всё).",
-        PAD_TIP = "Крестовина: выбор  ·  A: подтвердить  ·  B: закрыть  (все кнопки в настройках Storytale)" },
+        PAD_HELP1 = "Диалоги и книги: крестовина — выбор, {A} — подтвердить, {B} — закрыть.",
+        PAD_HELP2 = "Книги: крестовина влево/вправо листает страницы, {Y} открывает меню закладки.",
+        PAD_HELP4 = "Задания: крестовина влево/вправо перебирает предметы и награды (показывает описание), {A} выбирает награду.",
+        PAD_HELP3 = "Плеер Spoken: {SHARE} — нажать для паузы, дважды — предыдущая строка, удерживать — следующая. {SHARE} + {Y} — очередь ({X} — остановить всё).",
+        PAD_TIP = "Крестовина: выбор  ·  {A}: подтвердить  ·  {B}: закрыть  (все кнопки в настройках Storytale)" },
     koKR = { SEC_PAD = "게임패드", PAD_USE = "대화와 책에서 게임패드 사용",
-        PAD_HELP1 = "대화와 책: 방향키로 선택, A로 확인, B로 닫기.",
-        PAD_HELP2 = "책: 방향키 좌/우로 페이지 넘기기, Y로 책갈피 메뉴 열기.",
-        PAD_HELP4 = "퀘스트: 방향키 좌/우로 아이템과 보상을 둘러봅니다 (정보 표시), A로 보상 선택.",
-        PAD_HELP3 = "Spoken 플레이어: Share(Xbox One은 보기) 짧게 눌러 일시정지, 두 번 눌러 이전 줄, 길게 눌러 다음 줄. Share + Y로 대기열 (X / 네모로 모두 정지).",
-        PAD_TIP = "방향키: 선택  ·  A: 확인  ·  B: 닫기  (모든 버튼은 Storytale 설정에)" },
+        PAD_HELP1 = "대화와 책: 방향키로 선택, {A}로 확인, {B}로 닫기.",
+        PAD_HELP2 = "책: 방향키 좌/우로 페이지 넘기기, {Y}로 책갈피 메뉴 열기.",
+        PAD_HELP4 = "퀘스트: 방향키 좌/우로 아이템과 보상을 둘러봅니다 (정보 표시), {A}로 보상 선택.",
+        PAD_HELP3 = "Spoken 플레이어: {SHARE} 짧게 눌러 일시정지, 두 번 눌러 이전 줄, 길게 눌러 다음 줄. {SHARE} + {Y}로 대기열 ({X} 모두 정지).",
+        PAD_TIP = "방향키: 선택  ·  {A}: 확인  ·  {B}: 닫기  (모든 버튼은 Storytale 설정에)" },
     zhCN = { SEC_PAD = "手柄", PAD_USE = "在对话和书籍中使用手柄",
-        PAD_HELP1 = "对话和书籍：方向键选择，A 确认，B 关闭。",
-        PAD_HELP2 = "书籍：方向键左/右翻页，Y 打开书签菜单。",
-        PAD_HELP4 = "任务：方向键左/右浏览物品和奖励（显示详情），A 选择奖励。",
-        PAD_HELP3 = "Spoken 播放器：Share（Xbox One 为视图键）短按暂停，双击回到上一句，长按跳到下一句。按住 Share + Y 打开队列（X / 方块全部停止）。",
-        PAD_TIP = "方向键：选择  ·  A：确认  ·  B：关闭（全部按键见 Storytale 设置）" },
+        PAD_HELP1 = "对话和书籍：方向键选择，{A} 确认，{B} 关闭。",
+        PAD_HELP2 = "书籍：方向键左/右翻页，{Y} 打开书签菜单。",
+        PAD_HELP4 = "任务：方向键左/右浏览物品和奖励（显示详情），{A} 选择奖励。",
+        PAD_HELP3 = "Spoken 播放器：{SHARE}短按暂停，双击回到上一句，长按跳到下一句。按住 {SHARE} + {Y} 打开队列（{X} 全部停止）。",
+        PAD_TIP = "方向键：选择  ·  {A}：确认  ·  {B}：关闭（全部按键见 Storytale 设置）" },
     zhTW = { SEC_PAD = "手把", PAD_USE = "在對話與書籍中使用手把",
-        PAD_HELP1 = "對話與書籍：方向鍵選擇，A 確認，B 關閉。",
-        PAD_HELP2 = "書籍：方向鍵左/右翻頁，Y 開啟書籤選單。",
-        PAD_HELP4 = "任務：方向鍵左/右瀏覽物品和獎勵（顯示詳情），A 選擇獎勵。",
-        PAD_HELP3 = "Spoken 播放器：Share（Xbox One 為檢視鍵）短按暫停，雙擊回到上一句，長按跳到下一句。按住 Share + Y 開啟佇列（X / 方塊全部停止）。",
-        PAD_TIP = "方向鍵：選擇  ·  A：確認  ·  B：關閉（全部按鍵見 Storytale 設定）" },
+        PAD_HELP1 = "對話與書籍：方向鍵選擇，{A} 確認，{B} 關閉。",
+        PAD_HELP2 = "書籍：方向鍵左/右翻頁，{Y} 開啟書籤選單。",
+        PAD_HELP4 = "任務：方向鍵左/右瀏覽物品和獎勵（顯示詳情），{A} 選擇獎勵。",
+        PAD_HELP3 = "Spoken 播放器：{SHARE}短按暫停，雙擊回到上一句，長按跳到下一句。按住 {SHARE} + {Y} 開啟佇列（{X} 全部停止）。",
+        PAD_TIP = "方向鍵：選擇  ·  {A}：確認  ·  {B}：關閉（全部按鍵見 Storytale 設定）" },
 }
 -- Avance manuelle a la manette : bouton "suite" et bouton "precedent".
 local PAD_MANUAL = {
-    enUS = { OPT_WINDOW_HINT = "Gamepad: D-pad to move, A to select, B to close, L1 / R1 (LB / RB) for the previous / next category",
-        PAD_HELP5 = "Bubble text: R1 (RB) goes on, L1 (LB) goes back (the bubble then waits while you reread). With \"All at once\", they scroll the text. A picks an answer at any time.",
-        PAD_TIP_MANUAL = "Bubble text:  R1: go on  ·  L1: go back  ·  A: answer",
+    enUS = { OPT_WINDOW_HINT = "Gamepad: D-pad to move, {A} to select, {B} to close, {LB} / {RB} for the previous / next category",
+        PAD_HELP5 = "Bubble text: {NEXT} goes on, {PREV} goes back (the bubble then waits while you reread). With \"All at once\", they scroll the text. {A} picks an answer at any time.",
+        PAD_TIP_MANUAL = "Bubble text:  {NEXT}: go on  ·  {PREV}: go back  ·  {A}: answer",
         PAD_MANUAL_NEXT = "Bubble text, go on:", PAD_MANUAL_PREV = "Bubble text, go back:",
         PAD_NONE = "None", PAD_PS_NAMES = "Xbox: A, B, X, Y, LB, RB, LT, RT\nPlayStation: Cross, Circle, Square, Triangle, L1, R1, L2, R2" },
-    frFR = { OPT_WINDOW_HINT = "Manette : croix pour se déplacer, A pour valider, B pour fermer, L1 / R1 (LB / RB) pour la catégorie précédente / suivante",
-        PAD_HELP5 = "Texte de la bulle : R1 (RB) avance, L1 (LB) revient en arrière (la bulle attend alors que vous relisiez). En « Tout d'un coup », ils font défiler le texte. A choisit une réponse à tout moment.",
-        PAD_TIP_MANUAL = "Texte de la bulle :  R1 : avancer  ·  L1 : revenir  ·  A : répondre",
+    frFR = { OPT_WINDOW_HINT = "Manette : flèches pour se déplacer, {A} pour valider, {B} pour fermer, {LB} / {RB} pour la catégorie précédente / suivante",
+        PAD_HELP5 = "Texte de la bulle : {NEXT} avance, {PREV} revient en arrière (la bulle attend alors que vous relisiez). En « Tout d'un coup », ils font défiler le texte. {A} choisit une réponse à tout moment.",
+        PAD_TIP_MANUAL = "Texte de la bulle :  {NEXT} : avancer  ·  {PREV} : revenir  ·  {A} : répondre",
         PAD_MANUAL_NEXT = "Texte de la bulle, avancer :", PAD_MANUAL_PREV = "Texte de la bulle, revenir :",
         PAD_NONE = "Aucun", PAD_PS_NAMES = "Xbox : A, B, X, Y, LB, RB, LT, RT\nPlayStation : Croix, Rond, Carré, Triangle, L1, R1, L2, R2" },
-    deDE = { OPT_WINDOW_HINT = "Controller: Steuerkreuz zum Bewegen, A zum Auswählen, B zum Schließen, L1 / R1 (LB / RB) für die vorherige / nächste Kategorie",
-        PAD_HELP5 = "Blasentext: R1 (RB) geht weiter, L1 (LB) zurück (die Blase wartet dann, während du nachliest). Bei „Alles auf einmal“ scrollen sie den Text. A wählt jederzeit eine Antwort.",
-        PAD_TIP_MANUAL = "Blasentext:  R1: weiter  ·  L1: zurück  ·  A: antworten",
+    deDE = { OPT_WINDOW_HINT = "Controller: Steuerkreuz zum Bewegen, {A} zum Auswählen, {B} zum Schließen, {LB} / {RB} für die vorherige / nächste Kategorie",
+        PAD_HELP5 = "Blasentext: {NEXT} geht weiter, {PREV} zurück (die Blase wartet dann, während du nachliest). Bei „Alles auf einmal“ scrollen sie den Text. {A} wählt jederzeit eine Antwort.",
+        PAD_TIP_MANUAL = "Blasentext:  {NEXT}: weiter  ·  {PREV}: zurück  ·  {A}: antworten",
         PAD_MANUAL_NEXT = "Blasentext, weiter:", PAD_MANUAL_PREV = "Blasentext, zurück:",
         PAD_NONE = "Keine", PAD_PS_NAMES = "Xbox: A, B, X, Y, LB, RB, LT, RT\nPlayStation: Kreuz, Kreis, Quadrat, Dreieck, L1, R1, L2, R2" },
-    esES = { OPT_WINDOW_HINT = "Mando: cruceta para moverse, A para elegir, B para cerrar, L1 / R1 (LB / RB) para la categoría anterior / siguiente",
-        PAD_HELP5 = "Texto del bocadillo: R1 (RB) avanza, L1 (LB) retrocede (el bocadillo espera mientras relees). Con «Todo de una vez», desplazan el texto. A elige una respuesta en cualquier momento.",
-        PAD_TIP_MANUAL = "Texto del bocadillo:  R1: avanzar  ·  L1: retroceder  ·  A: responder",
+    esES = { OPT_WINDOW_HINT = "Mando: cruceta para moverse, {A} para elegir, {B} para cerrar, {LB} / {RB} para la categoría anterior / siguiente",
+        PAD_HELP5 = "Texto del bocadillo: {NEXT} avanza, {PREV} retrocede (el bocadillo espera mientras relees). Con «Todo de una vez», desplazan el texto. {A} elige una respuesta en cualquier momento.",
+        PAD_TIP_MANUAL = "Texto del bocadillo:  {NEXT}: avanzar  ·  {PREV}: retroceder  ·  {A}: responder",
         PAD_MANUAL_NEXT = "Texto del bocadillo, avanzar:", PAD_MANUAL_PREV = "Texto del bocadillo, retroceder:",
         PAD_NONE = "Ninguno", PAD_PS_NAMES = "Xbox: A, B, X, Y, LB, RB, LT, RT\nPlayStation: Equis, Círculo, Cuadrado, Triángulo, L1, R1, L2, R2" },
-    itIT = { OPT_WINDOW_HINT = "Controller: croce per spostarsi, A per scegliere, B per chiudere, L1 / R1 (LB / RB) per la categoria precedente / successiva",
-        PAD_HELP5 = "Testo del fumetto: R1 (RB) va avanti, L1 (LB) torna indietro (il fumetto aspetta mentre rileggi). Con «Tutto subito», scorrono il testo. A sceglie una risposta in qualsiasi momento.",
-        PAD_TIP_MANUAL = "Testo del fumetto:  R1: avanti  ·  L1: indietro  ·  A: rispondi",
+    itIT = { OPT_WINDOW_HINT = "Controller: croce per spostarsi, {A} per scegliere, {B} per chiudere, {LB} / {RB} per la categoria precedente / successiva",
+        PAD_HELP5 = "Testo del fumetto: {NEXT} va avanti, {PREV} torna indietro (il fumetto aspetta mentre rileggi). Con «Tutto subito», scorrono il testo. {A} sceglie una risposta in qualsiasi momento.",
+        PAD_TIP_MANUAL = "Testo del fumetto:  {NEXT}: avanti  ·  {PREV}: indietro  ·  {A}: rispondi",
         PAD_MANUAL_NEXT = "Testo del fumetto, avanti:", PAD_MANUAL_PREV = "Testo del fumetto, indietro:",
         PAD_NONE = "Nessuno", PAD_PS_NAMES = "Xbox: A, B, X, Y, LB, RB, LT, RT\nPlayStation: Croce, Cerchio, Quadrato, Triangolo, L1, R1, L2, R2" },
-    ptBR = { OPT_WINDOW_HINT = "Controle: direcional para mover, A para escolher, B para fechar, L1 / R1 (LB / RB) para a categoria anterior / seguinte",
-        PAD_HELP5 = "Texto do balão: R1 (RB) avança, L1 (LB) volta (o balão espera enquanto você relê). Em \"Tudo de uma vez\", eles rolam o texto. A escolhe uma resposta a qualquer momento.",
-        PAD_TIP_MANUAL = "Texto do balão:  R1: avançar  ·  L1: voltar  ·  A: responder",
+    ptBR = { OPT_WINDOW_HINT = "Controle: direcional para mover, {A} para escolher, {B} para fechar, {LB} / {RB} para a categoria anterior / seguinte",
+        PAD_HELP5 = "Texto do balão: {NEXT} avança, {PREV} volta (o balão espera enquanto você relê). Em \"Tudo de uma vez\", eles rolam o texto. {A} escolhe uma resposta a qualquer momento.",
+        PAD_TIP_MANUAL = "Texto do balão:  {NEXT}: avançar  ·  {PREV}: voltar  ·  {A}: responder",
         PAD_MANUAL_NEXT = "Texto do balão, avançar:", PAD_MANUAL_PREV = "Texto do balão, voltar:",
         PAD_NONE = "Nenhum", PAD_PS_NAMES = "Xbox: A, B, X, Y, LB, RB, LT, RT\nPlayStation: Xis, Círculo, Quadrado, Triângulo, L1, R1, L2, R2" },
-    ruRU = { OPT_WINDOW_HINT = "Геймпад: крестовина — перемещение, A — выбрать, B — закрыть, L1 / R1 (LB / RB) — предыдущая / следующая категория",
-        PAD_HELP5 = "Текст облачка: R1 (RB) — дальше, L1 (LB) — назад (облачко ждёт, пока вы перечитываете). В режиме «Сразу целиком» они прокручивают текст. A выбирает ответ в любой момент.",
-        PAD_TIP_MANUAL = "Текст облачка:  R1: дальше  ·  L1: назад  ·  A: ответить",
+    ruRU = { OPT_WINDOW_HINT = "Геймпад: крестовина — перемещение, {A} — выбрать, {B} — закрыть, {LB} / {RB} — предыдущая / следующая категория",
+        PAD_HELP5 = "Текст облачка: {NEXT} — дальше, {PREV} — назад (облачко ждёт, пока вы перечитываете). В режиме «Сразу целиком» они прокручивают текст. {A} выбирает ответ в любой момент.",
+        PAD_TIP_MANUAL = "Текст облачка:  {NEXT}: дальше  ·  {PREV}: назад  ·  {A}: ответить",
         PAD_MANUAL_NEXT = "Текст облачка, дальше:", PAD_MANUAL_PREV = "Текст облачка, назад:",
         PAD_NONE = "Нет", PAD_PS_NAMES = "Xbox: A, B, X, Y, LB, RB, LT, RT\nPlayStation: Крест, Круг, Квадрат, Треугольник, L1, R1, L2, R2" },
-    koKR = { OPT_WINDOW_HINT = "게임패드: 방향키로 이동, A로 선택, B로 닫기, L1 / R1 (LB / RB)로 이전 / 다음 분류",
-        PAD_HELP5 = "말풍선 텍스트: R1(RB)은 다음으로, L1(LB)은 이전으로 (다시 읽는 동안 말풍선이 기다립니다). \"한 번에\"에서는 텍스트를 스크롤합니다. A로 언제든지 답을 고를 수 있습니다.",
-        PAD_TIP_MANUAL = "말풍선 텍스트:  R1: 다음  ·  L1: 이전  ·  A: 대답",
+    koKR = { OPT_WINDOW_HINT = "게임패드: 방향키로 이동, {A}로 선택, {B}로 닫기, {LB} / {RB}로 이전 / 다음 분류",
+        PAD_HELP5 = "말풍선 텍스트: {NEXT}은 다음으로, {PREV}은 이전으로 (다시 읽는 동안 말풍선이 기다립니다). \"한 번에\"에서는 텍스트를 스크롤합니다. {A}로 언제든지 답을 고를 수 있습니다.",
+        PAD_TIP_MANUAL = "말풍선 텍스트:  {NEXT}: 다음  ·  {PREV}: 이전  ·  {A}: 대답",
         PAD_MANUAL_NEXT = "말풍선 텍스트, 다음:", PAD_MANUAL_PREV = "말풍선 텍스트, 이전:",
         PAD_NONE = "없음", PAD_PS_NAMES = "Xbox: A, B, X, Y, LB, RB, LT, RT\nPlayStation: X 버튼, 동그라미, 네모, 세모, L1, R1, L2, R2" },
-    zhCN = { OPT_WINDOW_HINT = "手柄：方向键移动，A 选择，B 关闭，L1 / R1（LB / RB）切换上一个 / 下一个分类",
-        PAD_HELP5 = "气泡文字：R1（RB）前进，L1（LB）后退（重读时气泡会等待）。“一次显示”模式下用于滚动文字。随时可按 A 选择回答。",
-        PAD_TIP_MANUAL = "气泡文字：R1：前进  ·  L1：后退  ·  A：回答",
+    zhCN = { OPT_WINDOW_HINT = "手柄：方向键移动，{A} 选择，{B} 关闭，{LB} / {RB}切换上一个 / 下一个分类",
+        PAD_HELP5 = "气泡文字：{NEXT}前进，{PREV}后退（重读时气泡会等待）。“一次显示”模式下用于滚动文字。随时可按 {A} 选择回答。",
+        PAD_TIP_MANUAL = "气泡文字：{NEXT}：前进  ·  {PREV}：后退  ·  {A}：回答",
         PAD_MANUAL_NEXT = "气泡文字，前进：", PAD_MANUAL_PREV = "气泡文字，后退：",
         PAD_NONE = "无", PAD_PS_NAMES = "Xbox：A，B，X，Y，LB，RB，LT，RT\nPlayStation：叉，圆圈，方块，三角，L1，R1，L2，R2" },
-    zhTW = { OPT_WINDOW_HINT = "手把：方向鍵移動，A 選擇，B 關閉，L1 / R1（LB / RB）切換上一個 / 下一個分類",
-        PAD_HELP5 = "泡泡文字：R1（RB）前進，L1（LB）後退（重讀時泡泡會等待）。「一次顯示」模式下用於捲動文字。隨時可按 A 選擇回答。",
-        PAD_TIP_MANUAL = "泡泡文字：R1：前進  ·  L1：後退  ·  A：回答",
+    zhTW = { OPT_WINDOW_HINT = "手把：方向鍵移動，{A} 選擇，{B} 關閉，{LB} / {RB}切換上一個 / 下一個分類",
+        PAD_HELP5 = "泡泡文字：{NEXT}前進，{PREV}後退（重讀時泡泡會等待）。「一次顯示」模式下用於捲動文字。隨時可按 {A} 選擇回答。",
+        PAD_TIP_MANUAL = "泡泡文字：{NEXT}：前進  ·  {PREV}：後退  ·  {A}：回答",
         PAD_MANUAL_NEXT = "泡泡文字，前進：", PAD_MANUAL_PREV = "泡泡文字，後退：",
         PAD_NONE = "無", PAD_PS_NAMES = "Xbox：A，B，X，Y，LB，RB，LT，RT\nPlayStation：叉，圓圈，方塊，三角，L1，R1，L2，R2" },
 }
 -- Aide de la file de lecture ouverte a la manette (deux lignes au-dessus du lecteur, un instant).
 local PAD_QUEUE = {
-    enUS = "Xbox: A play · Y remove · X stop everything · B close\nPlayStation: Cross play · Triangle remove · Square stop everything · Circle close",
-    frFR = "Xbox : A lire · Y retirer · X tout arrêter · B fermer\nPlayStation : Croix lire · Triangle retirer · Carré tout arrêter · Rond fermer",
-    deDE = "Xbox: A abspielen · Y entfernen · X alles stoppen · B schließen\nPlayStation: Kreuz abspielen · Dreieck entfernen · Quadrat alles stoppen · Kreis schließen",
-    esES = "Xbox: A reproducir · Y quitar · X detener todo · B cerrar\nPlayStation: Equis reproducir · Triángulo quitar · Cuadrado detener todo · Círculo cerrar",
-    itIT = "Xbox: A ascolta · Y rimuovi · X ferma tutto · B chiudi\nPlayStation: Croce ascolta · Triangolo rimuovi · Quadrato ferma tutto · Cerchio chiudi",
-    ptBR = "Xbox: A tocar · Y remover · X parar tudo · B fechar\nPlayStation: Xis tocar · Triângulo remover · Quadrado parar tudo · Círculo fechar",
-    ruRU = "Xbox: A слушать · Y убрать · X остановить всё · B закрыть\nPlayStation: Крест слушать · Треугольник убрать · Квадрат остановить всё · Круг закрыть",
-    koKR = "Xbox: A 재생 · Y 제거 · X 모두 정지 · B 닫기\nPlayStation: X 버튼 재생 · 세모 제거 · 네모 모두 정지 · 동그라미 닫기",
-    zhCN = "Xbox：A 播放 · Y 移除 · X 全部停止 · B 关闭\nPlayStation：叉 播放 · 三角 移除 · 方块 全部停止 · 圆圈 关闭",
-    zhTW = "Xbox：A 播放 · Y 移除 · X 全部停止 · B 關閉\nPlayStation：叉 播放 · 三角 移除 · 方塊 全部停止 · 圓圈 關閉",
+    enUS = "{A} play · {Y} remove · {X} stop everything · {B} close",
+    frFR = "{A} lire · {Y} retirer · {X} tout arrêter · {B} fermer",
+    deDE = "{A} abspielen · {Y} entfernen · {X} alles stoppen · {B} schließen",
+    esES = "{A} reproducir · {Y} quitar · {X} detener todo · {B} cerrar",
+    itIT = "{A} ascolta · {Y} rimuovi · {X} ferma tutto · {B} chiudi",
+    ptBR = "{A} tocar · {Y} remover · {X} parar tudo · {B} fechar",
+    ruRU = "{A} слушать · {Y} убрать · {X} остановить всё · {B} закрыть",
+    koKR = "{A} 재생 · {Y} 제거 · {X} 모두 정지 · {B} 닫기",
+    zhCN = "{A} 播放 · {Y} 移除 · {X} 全部停止 · {B} 关闭",
+    zhTW = "{A} 播放 · {Y} 移除 · {X} 全部停止 · {B} 關閉",
 }
 for loc, text in pairs(PAD_QUEUE) do
     if PAD_HELP[loc] then PAD_HELP[loc].SPOKEN_QUEUE_PAD = text end
@@ -1461,49 +1461,49 @@ end
 
 -- Astuces manette : livre et lecteur Spoken.
 local PAD_TIPS2 = {
-    enUS = { PAD_TIP_BOOK = "D-pad left/right: turn pages  ·  Y: bookmark ribbon menu  ·  B: close", PAD_TIP_SPOKEN = "Spoken's player  —  Share: tap to pause, hold to skip  ·  hold Share + Y: reading queue" },
-    frFR = { PAD_TIP_BOOK = "Flèches gauche/droite : tourner les pages  ·  Y : menu du ruban  ·  B : fermer", PAD_TIP_SPOKEN = "Lecteur Spoken  —  Share : appui court pour la pause, appui long pour passer  ·  Share maintenu + Y : file de lecture" },
-    deDE = { PAD_TIP_BOOK = "Steuerkreuz links/rechts: blättern  ·  Y: Menü des Lesebands  ·  B: schließen", PAD_TIP_SPOKEN = "Spoken-Player  —  Share: kurz für Pause, lang zum Überspringen  ·  Share halten + Y: Warteschlange" },
-    esES = { PAD_TIP_BOOK = "Cruceta izquierda/derecha: pasar páginas  ·  Y: menú de la cinta  ·  B: cerrar", PAD_TIP_SPOKEN = "Reproductor de Spoken  —  Share: pulsar para pausar, mantener para saltar  ·  mantener Share + Y: cola" },
-    itIT = { PAD_TIP_BOOK = "Croce sinistra/destra: gira le pagine  ·  Y: menu del nastro  ·  B: chiudi", PAD_TIP_SPOKEN = "Lettore di Spoken  —  Share: premi per la pausa, tieni premuto per saltare  ·  Share + Y: coda" },
-    ptBR = { PAD_TIP_BOOK = "Direcional esquerda/direita: virar páginas  ·  Y: menu da fita  ·  B: fechar", PAD_TIP_SPOKEN = "Player do Spoken  —  Share: toque para pausar, segure para pular  ·  segure Share + Y: fila" },
-    ruRU = { PAD_TIP_BOOK = "Крестовина влево/вправо: листать  ·  Y: меню закладки  ·  B: закрыть", PAD_TIP_SPOKEN = "Плеер Spoken  —  Share: нажать — пауза, удерживать — пропуск  ·  Share + Y: очередь" },
-    koKR = { PAD_TIP_BOOK = "방향키 좌/우: 페이지 넘기기  ·  Y: 책갈피 메뉴  ·  B: 닫기", PAD_TIP_SPOKEN = "Spoken 플레이어  —  Share: 짧게 일시정지, 길게 건너뛰기  ·  Share + Y: 대기열" },
-    zhCN = { PAD_TIP_BOOK = "方向键左/右：翻页  ·  Y：书签菜单  ·  B：关闭", PAD_TIP_SPOKEN = "Spoken 播放器 —— Share：短按暂停，长按跳过  ·  按住 Share + Y：队列" },
-    zhTW = { PAD_TIP_BOOK = "方向鍵左/右：翻頁  ·  Y：書籤選單  ·  B：關閉", PAD_TIP_SPOKEN = "Spoken 播放器 —— Share：短按暫停，長按跳過  ·  按住 Share + Y：佇列" },
+    enUS = { PAD_TIP_BOOK = "D-pad left/right: turn pages  ·  {Y}: bookmark ribbon menu  ·  {B}: close", PAD_TIP_SPOKEN = "Spoken's player  —  {SHARE}: tap to pause, double-tap for the previous line, hold for the next  ·  hold {SHARE} + {Y}: reading queue" },
+    frFR = { PAD_TIP_BOOK = "Flèches gauche/droite : tourner les pages  ·  {Y} : menu du ruban  ·  {B} : fermer", PAD_TIP_SPOKEN = "Lecteur Spoken  —  {SHARE} : appui court pour la pause, double appui pour la ligne précédente, appui long pour la suivante  ·  {SHARE} maintenu + {Y} : file de lecture" },
+    deDE = { PAD_TIP_BOOK = "Steuerkreuz links/rechts: blättern  ·  {Y}: Menü des Lesebands  ·  {B}: schließen", PAD_TIP_SPOKEN = "Spoken-Player  —  {SHARE}: kurz für Pause, doppelt für die vorherige Zeile, lang für die nächste  ·  {SHARE} halten + {Y}: Warteschlange" },
+    esES = { PAD_TIP_BOOK = "Cruceta izquierda/derecha: pasar páginas  ·  {Y}: menú de la cinta  ·  {B}: cerrar", PAD_TIP_SPOKEN = "Reproductor de Spoken  —  {SHARE}: pulsar para pausar, doble pulsación para la línea anterior, mantener para la siguiente  ·  mantener {SHARE} + {Y}: cola" },
+    itIT = { PAD_TIP_BOOK = "Croce sinistra/destra: gira le pagine  ·  {Y}: menu del nastro  ·  {B}: chiudi", PAD_TIP_SPOKEN = "Lettore di Spoken  —  {SHARE}: premi per la pausa, doppio tocco per la riga precedente, tieni premuto per la successiva  ·  {SHARE} + {Y}: coda" },
+    ptBR = { PAD_TIP_BOOK = "Direcional esquerda/direita: virar páginas  ·  {Y}: menu da fita  ·  {B}: fechar", PAD_TIP_SPOKEN = "Player do Spoken  —  {SHARE}: toque para pausar, toque duplo para a linha anterior, segure para a próxima  ·  segure {SHARE} + {Y}: fila" },
+    ruRU = { PAD_TIP_BOOK = "Крестовина влево/вправо: листать  ·  {Y}: меню закладки  ·  {B}: закрыть", PAD_TIP_SPOKEN = "Плеер Spoken  —  {SHARE}: нажать — пауза, дважды — предыдущая строка, удерживать — следующая  ·  {SHARE} + {Y}: очередь" },
+    koKR = { PAD_TIP_BOOK = "방향키 좌/우: 페이지 넘기기  ·  {Y}: 책갈피 메뉴  ·  {B}: 닫기", PAD_TIP_SPOKEN = "Spoken 플레이어  —  {SHARE}: 짧게 일시정지, 두 번 이전 줄, 길게 다음 줄  ·  {SHARE} + {Y}: 대기열" },
+    zhCN = { PAD_TIP_BOOK = "方向键左/右：翻页  ·  {Y}：书签菜单  ·  {B}：关闭", PAD_TIP_SPOKEN = "Spoken 播放器 —— {SHARE}：短按暂停，双击上一句，长按下一句  ·  按住 {SHARE} + {Y}：队列" },
+    zhTW = { PAD_TIP_BOOK = "方向鍵左/右：翻頁  ·  {Y}：書籤選單  ·  {B}：關閉", PAD_TIP_SPOKEN = "Spoken 播放器 —— {SHARE}：短按暫停，雙擊上一句，長按下一句  ·  按住 {SHARE} + {Y}：佇列" },
 }
 -- Astuce manette de la bibliotheque (une fois).
-PAD_TIPS2.enUS.PAD_TIP_LIBRARY = "Library  —  D-pad: choose  ·  A / Cross: lectern, then read  ·  LB / L1, RB / R1: shelves  ·  LT / L2, RT / R2: filter  ·  X / Square: sort  ·  Y / Triangle: rubbings  ·  B / Circle: close"
-PAD_TIPS2.frFR.PAD_TIP_LIBRARY = "Bibliothèque  —  Croix : choisir  ·  A / Croix : pupitre, puis lire  ·  LB / L1, RB / R1 : étagères  ·  LT / L2, RT / R2 : filtre  ·  X / Carré : tri  ·  Y / Triangle : estampages  ·  B / Rond : fermer"
-PAD_TIPS2.deDE.PAD_TIP_LIBRARY = "Bibliothek  —  Steuerkreuz: wählen  ·  A / Kreuz: Lesepult, dann lesen  ·  LB / L1, RB / R1: Regale  ·  LT / L2, RT / R2: Filter  ·  X / Quadrat: Sortierung  ·  Y / Dreieck: Abriebe  ·  B / Kreis: schließen"
-PAD_TIPS2.esES.PAD_TIP_LIBRARY = "Biblioteca  —  Cruceta: elegir  ·  A / Equis: atril, luego leer  ·  LB / L1, RB / R1: estantes  ·  LT / L2, RT / R2: filtro  ·  X / Cuadrado: orden  ·  Y / Triángulo: calcos  ·  B / Círculo: cerrar"
-PAD_TIPS2.itIT.PAD_TIP_LIBRARY = "Biblioteca  —  Croce: scegli  ·  A / Croce: leggio, poi leggi  ·  LB / L1, RB / R1: scaffali  ·  LT / L2, RT / R2: filtro  ·  X / Quadrato: ordine  ·  Y / Triangolo: calchi  ·  B / Cerchio: chiudi"
-PAD_TIPS2.ptBR.PAD_TIP_LIBRARY = "Biblioteca  —  Direcional: escolher  ·  A / Xis: atril, depois ler  ·  LB / L1, RB / R1: estantes  ·  LT / L2, RT / R2: filtro  ·  X / Quadrado: ordem  ·  Y / Triângulo: decalques  ·  B / Círculo: fechar"
-PAD_TIPS2.ruRU.PAD_TIP_LIBRARY = "Библиотека  —  Крестовина: выбор  ·  A / Крест: на пюпитр, затем читать  ·  LB / L1, RB / R1: полки  ·  LT / L2, RT / R2: фильтр  ·  X / Квадрат: сортировка  ·  Y / Треугольник: оттиски  ·  B / Круг: закрыть"
-PAD_TIPS2.koKR.PAD_TIP_LIBRARY = "서재  —  방향키: 선택  ·  A / X 버튼: 독서대, 다시 누르면 읽기  ·  LB / L1, RB / R1: 책장  ·  LT / L2, RT / R2: 분류  ·  X / 네모: 정렬  ·  Y / 세모: 탁본  ·  B / 동그라미: 닫기"
-PAD_TIPS2.zhCN.PAD_TIP_LIBRARY = "藏书馆  —  方向键：选择  ·  A / 叉：放上书架台，再按阅读  ·  LB / L1，RB / R1：书架  ·  LT / L2，RT / R2：分类  ·  X / 方块：排序  ·  Y / 三角：拓本  ·  B / 圆圈：关闭"
-PAD_TIPS2.zhTW.PAD_TIP_LIBRARY = "藏書館  —  方向鍵：選擇  ·  A / 叉：放上書架台，再按閱讀  ·  LB / L1，RB / R1：書架  ·  LT / L2，RT / R2：分類  ·  X / 方塊：排序  ·  Y / 三角：拓本  ·  B / 圓圈：關閉"
+PAD_TIPS2.enUS.PAD_TIP_LIBRARY = "Library  —  D-pad: choose  ·  {A}: lectern, then read  ·  {LB}, {RB}: shelves  ·  {LT}, {RT}: filter  ·  {X}: sort  ·  {Y}: rubbings  ·  {B}: close"
+PAD_TIPS2.frFR.PAD_TIP_LIBRARY = "Bibliothèque  —  Flèches : choisir  ·  {A} : pupitre, puis lire  ·  {LB}, {RB} : étagères  ·  {LT}, {RT} : filtre  ·  {X} : tri  ·  {Y} : estampages  ·  {B} : fermer"
+PAD_TIPS2.deDE.PAD_TIP_LIBRARY = "Bibliothek  —  Steuerkreuz: wählen  ·  {A}: Lesepult, dann lesen  ·  {LB}, {RB}: Regale  ·  {LT}, {RT}: Filter  ·  {X}: Sortierung  ·  {Y}: Abriebe  ·  {B}: schließen"
+PAD_TIPS2.esES.PAD_TIP_LIBRARY = "Biblioteca  —  Cruceta: elegir  ·  {A}: atril, luego leer  ·  {LB}, {RB}: estantes  ·  {LT}, {RT}: filtro  ·  {X}: orden  ·  {Y}: calcos  ·  {B}: cerrar"
+PAD_TIPS2.itIT.PAD_TIP_LIBRARY = "Biblioteca  —  Croce: scegli  ·  {A}: leggio, poi leggi  ·  {LB}, {RB}: scaffali  ·  {LT}, {RT}: filtro  ·  {X}: ordine  ·  {Y}: calchi  ·  {B}: chiudi"
+PAD_TIPS2.ptBR.PAD_TIP_LIBRARY = "Biblioteca  —  Direcional: escolher  ·  {A}: atril, depois ler  ·  {LB}, {RB}: estantes  ·  {LT}, {RT}: filtro  ·  {X}: ordem  ·  {Y}: decalques  ·  {B}: fechar"
+PAD_TIPS2.ruRU.PAD_TIP_LIBRARY = "Библиотека  —  Крестовина: выбор  ·  {A}: на пюпитр, затем читать  ·  {LB}, {RB}: полки  ·  {LT}, {RT}: фильтр  ·  {X}: сортировка  ·  {Y}: оттиски  ·  {B}: закрыть"
+PAD_TIPS2.koKR.PAD_TIP_LIBRARY = "서재  —  방향키: 선택  ·  {A}: 독서대, 다시 누르면 읽기  ·  {LB}, {RB}: 책장  ·  {LT}, {RT}: 분류  ·  {X}: 정렬  ·  {Y}: 탁본  ·  {B}: 닫기"
+PAD_TIPS2.zhCN.PAD_TIP_LIBRARY = "藏书馆  —  方向键：选择  ·  {A}：放上书架台，再按阅读  ·  {LB}，{RB}：书架  ·  {LT}，{RT}：分类  ·  {X}：排序  ·  {Y}：拓本  ·  {B}：关闭"
+PAD_TIPS2.zhTW.PAD_TIP_LIBRARY = "藏書館  —  方向鍵：選擇  ·  {A}：放上書架台，再按閱讀  ·  {LB}，{RB}：書架  ·  {LT}，{RT}：分類  ·  {X}：排序  ·  {Y}：拓本  ·  {B}：關閉"
 -- Aide de la page Manette : bibliotheque et Share.
-PAD_TIPS2.enUS.PAD_HELP6 = "Library and rubbings: D-pad to choose, A / Cross puts the book on the lectern then reads it, LB / L1 and RB / R1 for the previous / next shelves (when there are more books than fit), LT / L2 and RT / R2 for the filters, X / Square to sort, Y / Triangle for the notebook."
-PAD_TIPS2.enUS.PAD_HELP7 = "Share opens and closes Storytale's options by default. You can put it on something else, like the library, in the game's key bindings (Storytale). During a conversation or a book, it stays with Spoken's player."
-PAD_TIPS2.frFR.PAD_HELP6 = "Bibliothèque et estampages : croix pour choisir, A / Croix pose le livre sur le pupitre puis le lit, LB / L1 et RB / R1 pour les étagères précédentes / suivantes (quand il y a plus de livres que de place), LT / L2 et RT / R2 pour les filtres, X / Carré pour le tri, Y / Triangle pour le carnet."
-PAD_TIPS2.frFR.PAD_HELP7 = "Share ouvre et ferme les options de Storytale par défaut. Vous pouvez le mettre sur autre chose, comme la bibliothèque, dans les raccourcis du jeu (Storytale). Pendant une conversation ou un livre, il reste au lecteur de Spoken."
-PAD_TIPS2.deDE.PAD_HELP6 = "Bibliothek und Abriebe: Steuerkreuz zum Wählen, A / Kreuz legt das Buch aufs Lesepult und liest es dann, LB / L1 und RB / R1 für die vorherigen / nächsten Regale (wenn nicht alle Bücher Platz haben), LT / L2 und RT / R2 für die Filter, X / Quadrat zum Sortieren, Y / Dreieck für das Heft."
-PAD_TIPS2.deDE.PAD_HELP7 = "Share öffnet und schließt standardmäßig die Storytale-Optionen. Du kannst es in den Tastenbelegungen des Spiels (Storytale) auf etwas anderes legen, etwa die Bibliothek. In einem Gespräch oder Buch bleibt es beim Spoken-Player."
-PAD_TIPS2.esES.PAD_HELP6 = "Biblioteca y calcos: cruceta para elegir, A / Equis pone el libro en el atril y luego lo lee, LB / L1 y RB / R1 para los estantes anteriores / siguientes (cuando hay más libros de los que caben), LT / L2 y RT / R2 para los filtros, X / Cuadrado para ordenar, Y / Triángulo para el cuaderno."
-PAD_TIPS2.esES.PAD_HELP7 = "Share abre y cierra las opciones de Storytale por defecto. Puedes asignarlo a otra cosa, como la biblioteca, en los atajos del juego (Storytale). Durante una conversación o un libro, sigue siendo del reproductor de Spoken."
-PAD_TIPS2.itIT.PAD_HELP6 = "Biblioteca e calchi: croce per scegliere, A / Croce mette il libro sul leggio e poi lo legge, LB / L1 e RB / R1 per gli scaffali precedenti / successivi (quando i libri non ci stanno tutti), LT / L2 e RT / R2 per i filtri, X / Quadrato per l'ordine, Y / Triangolo per il quaderno."
-PAD_TIPS2.itIT.PAD_HELP7 = "Share apre e chiude le opzioni di Storytale per impostazione predefinita. Puoi assegnarlo ad altro, come la biblioteca, nei tasti del gioco (Storytale). Durante una conversazione o un libro resta al lettore di Spoken."
-PAD_TIPS2.ptBR.PAD_HELP6 = "Biblioteca e decalques: direcional para escolher, A / Xis põe o livro no atril e depois o lê, LB / L1 e RB / R1 para as estantes anteriores / seguintes (quando há mais livros do que cabem), LT / L2 e RT / R2 para os filtros, X / Quadrado para ordenar, Y / Triângulo para o caderno."
-PAD_TIPS2.ptBR.PAD_HELP7 = "Share abre e fecha as opções do Storytale por padrão. Você pode atribuí-lo a outra coisa, como a biblioteca, nos atalhos do jogo (Storytale). Durante uma conversa ou um livro, continua com o reprodutor do Spoken."
-PAD_TIPS2.ruRU.PAD_HELP6 = "Библиотека и оттиски: крестовина — выбор, A / Крест кладёт книгу на пюпитр, затем открывает её, LB / L1 и RB / R1 — предыдущие / следующие полки (когда книги не помещаются), LT / L2 и RT / R2 — фильтры, X / Квадрат — сортировка, Y / Треугольник — тетрадь."
-PAD_TIPS2.ruRU.PAD_HELP7 = "По умолчанию Share открывает и закрывает настройки Storytale. Его можно назначить на другое, например на библиотеку, в назначениях клавиш игры (Storytale). Во время разговора или чтения книги он остаётся у проигрывателя Spoken."
-PAD_TIPS2.koKR.PAD_HELP6 = "서재와 탁본: 방향키로 선택, A / X 버튼은 책을 독서대에 올리고 다시 누르면 읽기, LB / L1과 RB / R1은 이전 / 다음 책장 (책이 다 들어가지 않을 때), LT / L2와 RT / R2는 분류, X / 네모는 정렬, Y / 세모는 탁본 수첩."
-PAD_TIPS2.koKR.PAD_HELP7 = "Share는 기본적으로 Storytale 설정을 열고 닫습니다. 게임 단축키 설정(Storytale)에서 서재 등 다른 기능에 지정할 수 있습니다. 대화나 책을 읽는 동안에는 Spoken 플레이어가 사용합니다."
-PAD_TIPS2.zhCN.PAD_HELP6 = "藏书馆与拓本：方向键选择，A / 叉 把书放上书架台，再按阅读，LB / L1 和 RB / R1 切换上一个 / 下一个书架（书放不下时），LT / L2 和 RT / R2 切换分类，X / 方块 排序，Y / 三角 打开拓本册。"
-PAD_TIPS2.zhCN.PAD_HELP7 = "Share 默认打开和关闭 Storytale 设置。可以在游戏的按键设置（Storytale）中把它改为其他功能，例如藏书馆。对话或阅读书籍时，它仍归 Spoken 播放器使用。"
-PAD_TIPS2.zhTW.PAD_HELP6 = "藏書館與拓本：方向鍵選擇，A / 叉 把書放上書架台，再按閱讀，LB / L1 和 RB / R1 切換上一個 / 下一個書架（書放不下時），LT / L2 和 RT / R2 切換分類，X / 方塊 排序，Y / 三角 打開拓本冊。"
-PAD_TIPS2.zhTW.PAD_HELP7 = "Share 預設打開和關閉 Storytale 設定。可以在遊戲的按鍵設定（Storytale）中把它改為其他功能，例如藏書館。對話或閱讀書籍時，它仍歸 Spoken 播放器使用。"
+PAD_TIPS2.enUS.PAD_HELP6 = "Library and rubbings: D-pad to choose, {A} puts the book on the lectern then reads it, {LB} and {RB} for the previous / next shelves (when there are more books than fit), {LT} and {RT} for the filters, {X} to sort, {Y} for the notebook."
+PAD_TIPS2.enUS.PAD_HELP7 = "{SHARE} opens and closes Storytale's options by default. You can put it on something else, like the library, in the game's key bindings (Storytale). During a conversation or a book, it stays with Spoken's player."
+PAD_TIPS2.frFR.PAD_HELP6 = "Bibliothèque et estampages : flèches pour choisir, {A} pose le livre sur le pupitre puis le lit, {LB} et {RB} pour les étagères précédentes / suivantes (quand il y a plus de livres que de place), {LT} et {RT} pour les filtres, {X} pour le tri, {Y} pour le carnet."
+PAD_TIPS2.frFR.PAD_HELP7 = "{SHARE} ouvre et ferme les options de Storytale par défaut. Vous pouvez le mettre sur autre chose, comme la bibliothèque, dans les raccourcis du jeu (Storytale). Pendant une conversation ou un livre, il reste au lecteur de Spoken."
+PAD_TIPS2.deDE.PAD_HELP6 = "Bibliothek und Abriebe: Steuerkreuz zum Wählen, {A} legt das Buch aufs Lesepult und liest es dann, {LB} und {RB} für die vorherigen / nächsten Regale (wenn nicht alle Bücher Platz haben), {LT} und {RT} für die Filter, {X} zum Sortieren, {Y} für das Heft."
+PAD_TIPS2.deDE.PAD_HELP7 = "{SHARE} öffnet und schließt standardmäßig die Storytale-Optionen. Du kannst es in den Tastenbelegungen des Spiels (Storytale) auf etwas anderes legen, etwa die Bibliothek. In einem Gespräch oder Buch bleibt es beim Spoken-Player."
+PAD_TIPS2.esES.PAD_HELP6 = "Biblioteca y calcos: cruceta para elegir, {A} pone el libro en el atril y luego lo lee, {LB} y {RB} para los estantes anteriores / siguientes (cuando hay más libros de los que caben), {LT} y {RT} para los filtros, {X} para ordenar, {Y} para el cuaderno."
+PAD_TIPS2.esES.PAD_HELP7 = "{SHARE} abre y cierra las opciones de Storytale por defecto. Puedes asignarlo a otra cosa, como la biblioteca, en los atajos del juego (Storytale). Durante una conversación o un libro, sigue siendo del reproductor de Spoken."
+PAD_TIPS2.itIT.PAD_HELP6 = "Biblioteca e calchi: croce per scegliere, {A} mette il libro sul leggio e poi lo legge, {LB} e {RB} per gli scaffali precedenti / successivi (quando i libri non ci stanno tutti), {LT} e {RT} per i filtri, {X} per l'ordine, {Y} per il quaderno."
+PAD_TIPS2.itIT.PAD_HELP7 = "{SHARE} apre e chiude le opzioni di Storytale per impostazione predefinita. Puoi assegnarlo ad altro, come la biblioteca, nei tasti del gioco (Storytale). Durante una conversazione o un libro resta al lettore di Spoken."
+PAD_TIPS2.ptBR.PAD_HELP6 = "Biblioteca e decalques: direcional para escolher, {A} põe o livro no atril e depois o lê, {LB} e {RB} para as estantes anteriores / seguintes (quando há mais livros do que cabem), {LT} e {RT} para os filtros, {X} para ordenar, {Y} para o caderno."
+PAD_TIPS2.ptBR.PAD_HELP7 = "{SHARE} abre e fecha as opções do Storytale por padrão. Você pode atribuí-lo a outra coisa, como a biblioteca, nos atalhos do jogo (Storytale). Durante uma conversa ou um livro, continua com o reprodutor do Spoken."
+PAD_TIPS2.ruRU.PAD_HELP6 = "Библиотека и оттиски: крестовина — выбор, {A} кладёт книгу на пюпитр, затем открывает её, {LB} и {RB} — предыдущие / следующие полки (когда книги не помещаются), {LT} и {RT} — фильтры, {X} — сортировка, {Y} — тетрадь."
+PAD_TIPS2.ruRU.PAD_HELP7 = "По умолчанию {SHARE} открывает и закрывает настройки Storytale. Его можно назначить на другое, например на библиотеку, в назначениях клавиш игры (Storytale). Во время разговора или чтения книги он остаётся у проигрывателя Spoken."
+PAD_TIPS2.koKR.PAD_HELP6 = "서재와 탁본: 방향키로 선택, {A}은 책을 독서대에 올리고 다시 누르면 읽기, {LB} {RB} 이전 / 다음 책장 (책이 다 들어가지 않을 때), {LT} {RT} 분류, {X} 정렬, {Y} 탁본 수첩."
+PAD_TIPS2.koKR.PAD_HELP7 = "{SHARE}는 기본적으로 Storytale 설정을 열고 닫습니다. 게임 단축키 설정(Storytale)에서 서재 등 다른 기능에 지정할 수 있습니다. 대화나 책을 읽는 동안에는 Spoken 플레이어가 사용합니다."
+PAD_TIPS2.zhCN.PAD_HELP6 = "藏书馆与拓本：方向键选择，{A} 把书放上书架台，再按阅读，{LB} 和 {RB} 切换上一个 / 下一个书架（书放不下时），{LT} 和 {RT} 切换分类，{X} 排序，{Y} 打开拓本册。"
+PAD_TIPS2.zhCN.PAD_HELP7 = "{SHARE} 默认打开和关闭 Storytale 设置。可以在游戏的按键设置（Storytale）中把它改为其他功能，例如藏书馆。对话或阅读书籍时，它仍归 Spoken 播放器使用。"
+PAD_TIPS2.zhTW.PAD_HELP6 = "藏書館與拓本：方向鍵選擇，{A} 把書放上書架台，再按閱讀，{LB} 和 {RB} 切換上一個 / 下一個書架（書放不下時），{LT} 和 {RT} 切換分類，{X} 排序，{Y} 打開拓本冊。"
+PAD_TIPS2.zhTW.PAD_HELP7 = "{SHARE} 預設打開和關閉 Storytale 設定。可以在遊戲的按鍵設定（Storytale）中把它改為其他功能，例如藏書館。對話或閱讀書籍時，它仍歸 Spoken 播放器使用。"
 PAD_TIPS2.esMX = PAD_TIPS2.esES
 for loc, list in pairs(PAD_TIPS2) do
     local dest = (loc == "enUS") and enUS or T[loc]
