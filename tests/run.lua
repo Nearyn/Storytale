@@ -318,6 +318,24 @@ do -- manette : croix, A et B pris seulement si le mode manette est actif
         DWE.padTip._scripts.OnUpdate(DWE.padTip, 13)
         DWE.PadTipCheck()
         check(not DWE.padTip:IsShown(), "each gamepad tip only once")
+        -- Option : aides gardees a l'ecran tant que la situation dure.
+        DialogueWheelE_PadHintsKeep = true
+        DWE.bookMode = true
+        local gp0 = DWE.GamePadOn
+        DWE.GamePadOn = function() return true end
+        DWE.PadTipCheck()
+        local ctx = DWE.PadTipContext()
+        check(DWE.padTip:IsShown() and DWE.padTip.kind == ctx, "kept hints: the tip of what is open (" .. tostring(ctx) .. ")")
+        DWE.padTip._scripts.OnUpdate(DWE.padTip, 30)
+        check(DWE.padTip:IsShown(), "kept hints: the tip stays on screen")
+        local ctx0 = DWE.PadTipContext
+        DWE.PadTipContext = function() return nil end
+        DWE.PadTipCheck()
+        check(not DWE.padTip:IsShown(), "kept hints: gone when nothing is open")
+        DWE.PadTipContext = ctx0
+        DialogueWheelE_PadHintsKeep = nil
+        DWE.GamePadOn = gp0
+        DWE.bookMode = nil
         DWE.SpokenPlayerShown = tipShown0
     end
     DialogueWheelE_GamePad = false

@@ -10260,12 +10260,27 @@ function DWE.InitOptionsPanel()
     ---------------------------------------------------------------- Manette
     y = keysY - 214
     AddSection(L.SEC_PAD, y)
+    local keepCheck
+    local function KeepGrey()
+        if not keepCheck then return end
+        local on = DWE.PadHintsOn()
+        if keepCheck.Enable then if on then keepCheck:Enable() else keepCheck:Disable() end end
+        keepCheck:SetAlpha(on and 1 or 0.5)
+    end
     AddCheck(L.PAD_HINTS or "Show the button hints", 300, y - 32, function() return DWE.PadHintsOn() end, function(self)
         DialogueWheelE_PadHints = self:GetChecked() and true or false
         DWE.PadTextRefresh()
         if not DialogueWheelE_PadHints and DWE.padTip then DWE.padTip:Hide() end
         if DWE.SpokenQueueUI and DWE.SpokenQueueUI.Refresh then DWE.SpokenQueueUI.Refresh() end
+        KeepGrey()
     end)
+    -- Aides toujours affichees (le temps de s'habituer) : decoche par defaut.
+    keepCheck = AddCheck(L.PAD_HINTS_KEEP or "Keep the hints on screen", 300, y - 58, function() return DialogueWheelE_PadHintsKeep == true end, function(self)
+        DialogueWheelE_PadHintsKeep = self:GetChecked() and true or false
+        if not DialogueWheelE_PadHintsKeep and DWE.padTip and DWE.padTip.keep then DWE.padTip:Hide() end
+        if DWE.PadTipCheck then DWE.PadTipCheck() end
+    end)
+    KeepGrey()
     AddCheck(L.PAD_USE, 16, y - 32, function() return DialogueWheelE_GamePad ~= false end, function(self)
         DialogueWheelE_GamePad = self:GetChecked() and true or false
         DWE.RefreshBindings()
@@ -10274,7 +10289,7 @@ function DWE.InitOptionsPanel()
     -- chaque paragraphe.
     -- Chaque bloc s'accroche sous le precedent : la hauteur suit le texte (icones, retours a la
     -- ligne), quelle que soit la langue. "cursor" n'est qu'une estimation pour la page.
-    local cursor, prev, prevX = 58, nil, 0
+    local cursor, prev, prevX = 88, nil, 0
     local function Help(key)
         local fs = AddText("", 20, y - cursor, "GameFontHighlightSmall")
         fs:SetWidth(560)

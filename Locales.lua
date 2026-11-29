@@ -1397,6 +1397,21 @@ local PAD_HINTS_LABEL = {
     zhCN = "显示按键提示",
     zhTW = "顯示按鍵提示",
 }
+local PAD_HINTS_KEEP_LABEL = {
+    enUS = "Keep the hints on screen",
+    frFR = "Garder les aides affichées",
+    deDE = "Hinweise eingeblendet lassen",
+    esES = "Mantener las ayudas en pantalla",
+    itIT = "Tieni gli aiuti sullo schermo",
+    ptBR = "Manter as dicas na tela",
+    ruRU = "Не скрывать подсказки",
+    koKR = "도움말 계속 표시",
+    zhCN = "保持显示提示",
+    zhTW = "保持顯示提示",
+}
+for loc, t in pairs(PAD_HINTS_KEEP_LABEL) do
+    if PAD_HELP[loc] then PAD_HELP[loc].PAD_HINTS_KEEP = t end
+end
 for loc, t in pairs(PAD_HINTS_LABEL) do
     if PAD_HELP[loc] then PAD_HELP[loc].PAD_HINTS = t end
 end

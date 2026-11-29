@@ -12,7 +12,7 @@ do
     local EXTRA = { "BookAutoScroll", "BookHighlight", "BookTurnFX", "BookVoiceTurn", "BookStopOnClose",
         "BookVoiceOff", "RibbonSeen", "GamePad", "PadTipSeen", "PadTips", "DUIPos", "SpokenStyleChosen",
         "SpokenSkin", "SpokenButton", "BookSkin", "PlateSkin", "CustomColors", "CustomPresets", "HideUI", "HideKeep", "NameCVars", "ZoneArt", "ZoneArtPaper", "MinimapHide", "MinimapAngle", "DefaultsV", "SpokenTipSeen", "RoundScale", "RoundPos", "RoundRibbonSeen", "Profiles", "PlateRestore", "BubbleHighlight", "BubbleMode",
-        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound", "PadHints", "PaperOpaque" }
+        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound", "PadHints", "PaperOpaque", "PadHintsKeep" }
     DWE.EXTRA_VARS = EXTRA
     local me = ...
 
@@ -3326,7 +3326,33 @@ function DWE.PadTipSeen(kind)
     end
     return DWE.padTipsShown[kind] == true
 end
+-- Aide affichee en permanence (option) : celle de ce qui est ouvert, tant que c'est ouvert.
+function DWE.PadTipContext()
+    local Lib = DWE.Library
+    if Lib and Lib.rubFrame and Lib.rubFrame:IsShown() then return "rubbings" end
+    if Lib and Lib.frame and Lib.frame:IsShown() and Lib.frame:GetAlpha() > 0 then return "library" end
+    if DWE.padCatcher:IsShown() then
+        if DWE.bookMode then return "book" end
+        if DWE.BubblePadActive and DWE.BubblePadActive() then return "manual" end
+        return "talk"
+    end
+    local ui = DWE.SpokenQueueUI
+    if DWE.SpokenControlsShown() or (ui and ui.NoticeShown and ui.NoticeShown()) then return "spoken" end
+    return nil
+end
+function DWE.PadHintsKeepOn() return DialogueWheelE_PadHintsKeep == true and DWE.PadHintsOn() end
 function DWE.PadTipCheck()
+    if DWE.PadHintsKeepOn() then
+        local tip = DWE.padTip
+        local kind = DWE.GamePadOn and DWE.GamePadOn() and DWE.PadTipContext() or nil
+        if not kind then
+            if tip and tip:IsShown() and tip.keep then tip:Hide() end
+            return
+        end
+        if not (tip and tip:IsShown() and tip.kind == kind) then DWE.ShowPadTip(kind) end
+        DWE.padTip.keep = true
+        return
+    end
     if not (DWE.PadInUse and DWE.PadInUse()) then return end
     if DWE.padTip and DWE.padTip:IsShown() then return end
     if DWE.padCatcher:IsShown() then
@@ -3365,6 +3391,7 @@ function DWE.ShowPadTip(kind)
         tip.text:SetPoint("CENTER")
         tip.text:SetShadowOffset(1, -1)
         tip:SetScript("OnUpdate", function(self, el)
+            if self.keep and DWE.PadHintsKeepOn() then self.t = 0; self:SetAlpha(1) return end
             self.t = (self.t or 0) + el
             if self.t > 12 then self:Hide()
             elseif self.t > 10 then self:SetAlpha((12 - self.t) / 2) end
@@ -3373,6 +3400,7 @@ function DWE.ShowPadTip(kind)
     end
     -- (au-dessus de la bibliotheque, qui est plus haut que les conversations)
     tip:SetFrameStrata((kind == "library" or kind == "rubbings") and "FULLSCREEN_DIALOG" or "DIALOG")
+    tip.kind, tip.keep = kind, nil
     tip.text:SetText(DWE.PadText(DWE.L[DWE.PAD_TIPS[kind]]))
     tip:SetWidth((tip.text:GetStringWidth() or 600) + 40)
     tip.t = 0
