@@ -2667,21 +2667,68 @@ end
 -- Bibliotheque desactivee dans les options : rien ne l'ouvre (clic droit sur le bouton de la
 -- mini-carte, raccourci, commande). Les ecrits lus restent gardes, pour le jour ou on la remet.
 function Lib.Enabled() return DialogueWheelE_LibraryOff ~= true end
+-- Mesures (/storytale libtime) : ce que coute la preparation, puis la premiere ouverture.
+Lib.perf = {}
+local function Now() return debugprofilestop and debugprofilestop() or 0 end
 function Lib.Warm()
     if not Lib.Enabled() or (InCombatLockdown and InCombatLockdown()) then return end
     if room and room:IsShown() then return end
+    local t0 = Now()
     Build()
+    local t1 = Now()
     Lib.SpokenTitles()
+    local t2 = Now()
     Refresh()
+    local t3 = Now()
+    Lib.perf.warm = { build = t1 - t0, titles = t2 - t1, refresh = t3 - t2, queue = #loadQueue }
+end
+-- Premiere ouverture : la duree de l'ouverture elle-meme, puis les images lentes des 5 s
+-- suivantes (et combien de modeles restaient a charger).
+local function WatchOpen(openMs)
+    if Lib.perf.open then return end
+    local w = { open = openMs, queue = #loadQueue, frames = 0, slow = 0, worst = 0, t = 0 }
+    Lib.perf.open = w
+    local f = CreateFrame("Frame")
+    f:SetScript("OnUpdate", function(self, el)
+        w.t = w.t + el
+        w.frames = w.frames + 1
+        local ms = el * 1000
+        if ms > w.worst then w.worst = ms end
+        if ms > 50 then w.slow = w.slow + 1 end
+        if w.t > 5 then
+            w.left = #loadQueue
+            self:SetScript("OnUpdate", nil)
+        end
+    end)
+end
+function Lib.PerfReport()
+    local p = Lib.perf
+    local out = {}
+    if p.warm then
+        out[#out + 1] = string.format("prep: window %.0f ms, list %.0f ms, shelves %.0f ms, models queued %d",
+            p.warm.build, p.warm.titles, p.warm.refresh, p.warm.queue)
+    else
+        out[#out + 1] = "prep: not done yet (4 s after login)"
+    end
+    if p.open then
+        local o = p.open
+        out[#out + 1] = string.format("first open: %.0f ms, models waiting %d, then %d slow frames (> 50 ms) out of %d, worst %.0f ms, still waiting %s",
+            o.open, o.queue, o.slow, o.frames, o.worst, tostring(o.left or "..."))
+    else
+        out[#out + 1] = "first open: library not opened yet since the reload"
+    end
+    return out
 end
 function Lib.Open()
     if not Lib.Enabled() then return end
+    local t0 = Now()
     Build()
     room:SetAlpha(1) -- (jamais rouverte invisible)
     room:Show()
     room:Raise()
     pcall(Lib.PushAll)
     Refresh()
+    WatchOpen(Now() - t0)
 end
 function Lib.Toggle()
     if not Lib.Enabled() then if room then room:Hide() end return end

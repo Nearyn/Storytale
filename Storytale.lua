@@ -3429,6 +3429,9 @@ SlashCmdList.DIALOGUEWHEELE = function(msg)
         DiagnoseNPC()
     elseif msg:match("^errors") then
         DWE.ErrorsReport(msg:match("^errors%s+(%S+)"))
+    elseif msg:match("^%s*libtime") then
+        local Lib = DWE.Library
+        for _, line in ipairs(Lib and Lib.PerfReport and Lib.PerfReport() or {}) do print("|cffd4af37Storytale|r " .. line) end
     elseif msg:match("^%s*libpose") then
         -- Reglage de la vue des modeles 3D : /storytale libpose shelf|lectern distance lacet tangage roulis
         local which, d, fa, pi, ro = msg:match("^%s*libpose%s+(%a+)%s*([%d%.%-]*)%s*([%d%.%-]*)%s*([%d%.%-]*)%s*([%d%.%-]*)")
