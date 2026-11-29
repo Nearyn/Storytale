@@ -172,13 +172,37 @@ local function MakeWindow()
             if ResetCursor then pcall(ResetCursor) end
         end)
         -- Il parle : une phrase au hasard (jamais deux fois la meme de suite).
-        function cat.Say()
-            local lines = DWE.L and DWE.L.CAT_LINES
+        function cat.Say(key)
+            key = key or "CAT_LINES"
+            local lines = DWE.L and DWE.L[key]
             if type(lines) ~= "table" or #lines == 0 or not DWE.BubbleCatSay then return false end
+            cat.last = cat.last or {}
             local i = math.random(#lines)
-            if #lines > 1 and i == cat.lastLine then i = i % #lines + 1 end
-            cat.lastLine = i
+            if #lines > 1 and i == cat.last[key] then i = i % #lines + 1 end
+            cat.last[key] = i
             return DWE.BubbleCatSay(cat, lines[i])
+        end
+        -- Un theme vient d'etre choisi : le chat reagit dans le nouveau theme (sa bulle sert
+        -- d'apercu). Plusieurs clics de suite : il ne repond qu'au dernier.
+        -- Premiere couleur du theme personnalise touchee (une fois par ouverture des options).
+        f:HookScript("OnShow", function() cat.customSaid = nil end)
+        function DWE.CatReactCustom()
+            if cat.customSaid or not (f:IsShown() and cat:IsVisible()) then return end
+            cat.customSaid = true
+            if cat.Say("CAT_CUSTOM_LINES") then Glow(1) end
+        end
+        function DWE.CatReactTheme()
+            if not (f:IsShown() and cat:IsVisible()) then return end
+            cat.reactToken = (cat.reactToken or 0) + 1
+            local token = cat.reactToken
+            local function Go()
+                if token ~= cat.reactToken or not (f:IsShown() and cat:IsVisible()) then return end
+                if cat.Say("CAT_THEME_LINES") then
+                    Glow(1)
+                    if C_Timer and C_Timer.After then C_Timer.After(0.8, function() if not cat:IsMouseOver() then Glow(0) end end) end
+                end
+            end
+            if C_Timer and C_Timer.After then C_Timer.After(0.35, Go) else Go() end
         end
         cat.Glow = Glow
         cat:SetScript("OnClick", function()

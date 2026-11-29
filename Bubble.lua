@@ -2676,6 +2676,39 @@ function DWE.BubbleCatEnd()
     bubble:Hide()
     state.raw = nil
 end
+-- Couleurs du theme personnalise changees pendant que le chat parle : sa bulle les prend tout
+-- de suite (fond, bord, texte), sans recommencer sa phrase.
+function DWE.BubbleCatRestyle()
+    if not (DWE.catSaying and bubble:IsShown()) then return end
+    -- (comme a son debut : style, police et taille du theme ; sa place et sa taille restent)
+    local scale, strata = bubble:GetScale(), bubble:GetFrameStrata()
+    local p1, rel, p2, x, y = bubble:GetPoint(1)
+    DWE.catSaying = nil
+    styleName = nil
+    bubble.fontKey = nil
+    DWE.catStarting = true
+    pcall(DWE.Bubble.SetShown, true)
+    DWE.catStarting = nil
+    DWE.catSaying = true
+    bubble:SetFrameStrata(strata)
+    bubble:SetScale(scale)
+    if p1 then bubble:ClearAllPoints(); bubble:SetPoint(p1, rel, p2, x, y) end
+    if DWE.BubbleRecolor then pcall(DWE.BubbleRecolor) end
+    if DWE.Bubble.RefreshHighlight then pcall(DWE.Bubble.RefreshHighlight) end
+    if DWE.Bubble.Refit then pcall(DWE.Bubble.Refit) end
+    bubble:Show()
+end
+-- Pendant que le selecteur de couleur est ouvert, la bulle du chat reste affichee ; a sa
+-- fermeture, elle repart pour sa duree habituelle.
+function DWE.BubbleCatHold(on)
+    DWE.catHold = on and true or nil
+    if on or not DWE.catSaying then return end
+    catToken = catToken + 1
+    local mine = catToken
+    if C_Timer and C_Timer.After then
+        C_Timer.After(DWE.catStay or 5, function() if catToken == mine and not DWE.catHold then DWE.BubbleCatEnd() end end)
+    end
+end
 function DWE.BubbleCatSay(anchor, phrase)
     if type(anchor) ~= "table" or type(phrase) ~= "string" then return false end
     -- Bulle deja prise par un PNJ : le chat se tait.
@@ -2695,7 +2728,8 @@ function DWE.BubbleCatSay(anchor, phrase)
     bubble:ClearAllPoints()
     -- Pointe sur la tete du chat, comme sur un PNJ (meme decalage que DWE.Bubble.Pin) ; pas de
     -- poignee de taille ni de deplacement : cette bulle n'est pas celle des PNJ (vu le 28/11).
-    bubble:SetPoint("BOTTOM", anchor, "TOP", DWE.bubbleTipDX or 0, 4)
+    -- (un peu d'air au-dessus des oreilles : la pointe ne touche pas sa tete, vu le 28/11)
+    bubble:SetPoint("BOTTOM", anchor, "TOP", DWE.bubbleTipDX or 0, 12)
     bubble.dweNoGrip = true
     if DWE.SetGripCorner then DWE.SetGripCorner(bubble, "BOTTOM") end
     state.raw = nil
@@ -2707,8 +2741,9 @@ function DWE.BubbleCatSay(anchor, phrase)
     catToken = catToken + 1
     local mine = catToken
     local stay = math.max(5, Utf8Len(phrase) * 0.09 + 3)
+    DWE.catStay = stay
     if C_Timer and C_Timer.After then
-        C_Timer.After(stay, function() if catToken == mine then DWE.BubbleCatEnd() end end)
+        C_Timer.After(stay, function() if catToken == mine and not DWE.catHold then DWE.BubbleCatEnd() end end)
     end
     return true
 end

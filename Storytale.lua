@@ -216,6 +216,10 @@ for _, event in ipairs({
 }) do
     f:RegisterEvent(event)
 end
+-- Maitre de guilde (fenetre a part du jeu, "Services disponibles") : dans la roue aussi. Le jeu
+-- l'ouvre par son gestionnaire d'interactions ; on le traduit en GUILD_REGISTRAR_SHOW / _CLOSED.
+pcall(f.RegisterEvent, f, "PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
+pcall(f.RegisterEvent, f, "PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
 
 local function NotSecret(v)
     if issecretvalue and issecretvalue(v) then return nil end
@@ -267,7 +271,7 @@ function DWE.ApplyDUIConv()
 end
 -- Theme DialogueUI : le parchemin de DialogueUI garde le texte du PNJ, les objectifs et les
 -- recompenses ; les choix (sujets, quetes, accepter, terminer...) passent dans la roue.
-DWE.DUI_WHEEL_EVENTS = { GOSSIP_SHOW = true, QUEST_GREETING = true,
+DWE.DUI_WHEEL_EVENTS = { GOSSIP_SHOW = true, QUEST_GREETING = true, GUILD_REGISTRAR_SHOW = true,
     QUEST_DETAIL = true, QUEST_PROGRESS = true, QUEST_COMPLETE = true }
 local DUI_WHEEL_TYPES = { gossip = true, availableQuest = true, activeQuest = true,
     accept = true, decline = true, continue = true, complete = true, cancel = true }
@@ -1175,6 +1179,13 @@ local function UpdateDialogueText(event)
 
     if event == "GOSSIP_SHOW" then
         body = C_GossipInfo and C_GossipInfo.GetText and C_GossipInfo.GetText()
+        -- (gardee pour la fenetre du maitre de guilde, qui n'a pas de texte a elle)
+        DWE.lastGossip = { npc = UnitGUID and UnitGUID("npc") or nil, body = body }
+    elseif event == "GUILD_REGISTRAR_SHOW" then
+        body = GuildRegistrarText and GuildRegistrarText.GetText and GuildRegistrarText:GetText()
+        local last = DWE.lastGossip
+        if (body == nil or body == "") and last and last.npc == (UnitGUID and UnitGUID("npc") or nil) then body = last.body end
+        body = body or ""
     elseif event == "QUEST_GREETING" then
         body = GetGreetingText and GetGreetingText()
     elseif event == "QUEST_DETAIL" then
@@ -1574,6 +1585,8 @@ function BuildOptions(event, keepSelection)
 
     if event == "GOSSIP_SHOW" then
         BuildGossipOptions()
+    elseif event == "GUILD_REGISTRAR_SHOW" then
+        DWE.BuildRegistrarOptions(AddOption)
     elseif event == "QUEST_GREETING" then
         BuildGreetingOptions()
     elseif event == "QUEST_DETAIL" then
@@ -1647,8 +1660,11 @@ function BuildOptions(event, keepSelection)
                 DWE.plateTranslated = DWE.PlateRunesShown() or nil
                 local o = DWE.currentOptions[DWE.selectedIndex]
                 if o then o.rawLabel = DWE.plateTranslated and (L.RUNE_ORIGINAL or "Original") or (L.RUNE_TRANSLATE or "Translate") end
+                if DWE.runeFX then if DWE.runeFX.active then DWE.runeFX.Stop(false) end; DWE.runeFX.ClearKept() end
                 if DWE.UpdateTextPanelVisuals then DWE.UpdateTextPanelVisuals() end
                 if DWE.UpdateVisuals then DWE.UpdateVisuals() end
+                -- (les runes s'illuminent puis laissent place au texte)
+                if DWE.plateTranslated and DWE.RuneTranslateFX then DWE.RuneTranslateFX() end
             end,
         })
     end
@@ -2382,7 +2398,7 @@ end
 
 -- Stick droit des fenetres du jeu cachees sous Storytale (texte qui defile au stick).
 local stickTaken = {}
-local STICK_FRAMES = { "GossipFrame", "QuestFrame", "ItemTextFrame" }
+local STICK_FRAMES = { "GossipFrame", "QuestFrame", "ItemTextFrame", "GuildRegistrarFrame" }
 function DWE.PadStickTake()
     local function Walk(f, depth)
         if depth > 8 or (f.IsForbidden and f:IsForbidden()) then return end
@@ -3605,15 +3621,35 @@ SlashCmdList.DIALOGUEWHEELE = function(msg)
     elseif msg:match("^%s*plate") then
         -- Test : force une matiere de plaque sur le texte ouvert (et les suivants) jusqu'a "off".
         local arg = (msg:match("plate%s+(%a+)") or ""):lower()
-        local names = { stone = "Stone", marble = "Marble", bronze = "Bronze", silver = "Silver", troll = "Troll", tablet = "Tablet" }
+        local names = { stone = "Stone", marble = "Marble", bronze = "Bronze", silver = "Silver", troll = "Troll", tablet = "Tablet", dalaran = "Dalaran", elven = "Elven" }
         DWE.testPlate = names[arg]
         if DWE.testPlate then
             Out("plaque de test : " .. DWE.testPlate .. " (/storytale plate off pour arreter)")
         else
-            Out("plaque de test arretee. Usage : /storytale plate stone | marble | bronze | silver | troll | tablet | off")
+            Out("plaque de test arretee. Usage : /storytale plate stone | marble | bronze | silver | troll | tablet | dalaran | elven | off")
         end
         if DWE.bookMode and DWE.UpdateTextPanelVisuals then DWE.UpdateTextPanelVisuals() end
         if DWE.RefreshSpoken then DWE.RefreshSpoken() end
+    elseif msg:match("^%s*runesound") then
+        -- Test : ecouter un son pour "Traduire" (/storytale runesound 123), ou la liste des sons
+        -- du jeu dont le nom evoque la magie (/storytale runesound list).
+        local arg = msg:match("runesound%s+(%S+)")
+        if arg == "list" then
+            local found = {}
+            for k, v in pairs(SOUNDKIT or {}) do
+                if type(k) == "string" and (k:find("ENCHANT") or k:find("ARCANE") or k:find("MAGIC") or k:find("SPELL") or k:find("GLYPH") or k:find("RUNE") or k:find("SPARKLE") or k:find("SHIMMER")) then
+                    found[#found + 1] = k .. "=" .. tostring(v)
+                end
+            end
+            table.sort(found)
+            Out(#found > 0 and table.concat(found, "  ") or "aucun")
+        elseif tonumber(arg) then
+            DWE.RUNE_SOUND = tonumber(arg)
+            local ok, will = pcall(PlaySound, DWE.RUNE_SOUND)
+            Out("son " .. arg .. (ok and will and " joue (garde pour Traduire jusqu'au /reload)" or " : rien (inconnu ou son coupe)"))
+        else
+            Out("Usage : /storytale runesound list | <numero>")
+        end
     elseif msg:match("material") then
         local m = ItemTextGetMaterial and ItemTextGetMaterial()
         Out("matiere du texte ouvert : " .. tostring(m) .. (m and DWE.PLATES[m] and " (plaque)" or ""))
@@ -3640,7 +3676,7 @@ end
 -- Evenements
 --------------------------------------------------------------------------------
 
-local CLOSE_EVENTS = { GOSSIP_CLOSED = true, QUEST_FINISHED = true, ITEM_TEXT_CLOSED = true }
+local CLOSE_EVENTS = { GOSSIP_CLOSED = true, QUEST_FINISHED = true, ITEM_TEXT_CLOSED = true, GUILD_REGISTRAR_CLOSED = true }
 
 local function OnBookReady()
     local p = StoreCurrentBookPage()
@@ -3708,7 +3744,12 @@ function DWE.ApplyInstallDefaults()
     end
 end
 
-f:SetScript("OnEvent", function(_, event)
+f:SetScript("OnEvent", function(_, event, arg1)
+    if event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" or event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
+        local reg = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.Registrar
+        if reg == nil or arg1 ~= reg then return end
+        event = event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" and "GUILD_REGISTRAR_SHOW" or "GUILD_REGISTRAR_CLOSED"
+    end
     if event == "PLAYER_LOGIN" then
         if DWE.RestoreLeftoverPlates then pcall(DWE.RestoreLeftoverPlates) end
         -- L'ancien dossier DialogueWheelE (avant le nom Storytale) ne doit plus etre installe.
@@ -3792,6 +3833,7 @@ f:SetScript("OnEvent", function(_, event)
         -- Conversation fermee : on ne passe plus a la salutation (QUEST_FINISHED peut arriver
         -- juste apres la salutation rouverte par le jeu : on ne s'y fie pas).
         if event ~= "ITEM_TEXT_CLOSED" and event ~= "QUEST_FINISHED" then DWE.heldWatch = nil end
+        if event == "GUILD_REGISTRAR_CLOSED" and DWE.CloseRegistrarAsk then DWE.CloseRegistrarAsk() end
         if event == "ITEM_TEXT_CLOSED" then
             DWE.bookLookHold = nil
             -- Le jeu ferme et rouvre parfois le meme livre aussitot : on se souvient de son allure.

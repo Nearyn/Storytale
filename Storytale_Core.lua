@@ -923,12 +923,47 @@ do
     -- Themes Personnalises enregistres (DialogueWheelE_CustomPresets) : a part des options, un
     -- "Reinitialiser les options" ne les efface pas. Liste de { name, bg, border, text, sel }.
     local PRESET_KEYS = { "bg", "border", "text", "sel", "word" }
+    -- Themes Personnalises d'exemple (faits par Nearyn), proposes a tous les joueurs.
+    DWE.CUSTOM_EXAMPLES = {
+        { name = "Bloodwine", bg = { 0.0902, 0.0000, 0.0588 }, border = { 0.5020, 0.0000, 0.2941 }, text = { 0.9490, 0.0000, 0.3804 },
+            sel = { 1.0000, 0.0000, 0.5333 }, word = { 1.0000, 0.0000, 0.5333 }, font = "lora", fontSize = 14, choiceSize = 15, opacity = 0.8 },
+        { name = "Cthulhu", bg = { 0.0431, 0.0549, 0.0902 }, border = { 0.2941, 0.5020, 0.4314 }, text = { 0.9176, 0.9961, 1.0000 },
+            sel = { 0.2941, 0.9843, 1.0000 }, word = { 0.2941, 0.9843, 1.0000 }, font = "lora", fontSize = 14, choiceSize = 15, opacity = 0.8 },
+    }
     function DWE.CustomPresets()
         if type(DialogueWheelE_CustomPresets) ~= "table" then DialogueWheelE_CustomPresets = {} end
         local list = DialogueWheelE_CustomPresets
         for i = #list, 1, -1 do
             local pr = list[i]
             if type(pr) ~= "table" or type(pr.name) ~= "string" then table.remove(list, i) end
+        end
+        -- Exemples offerts une seule fois (list.examples) : supprimes, ils ne reviennent pas.
+        if list.examples ~= 1 then
+            list.examples = 1
+            -- Les themes du joueur ne sont jamais touches : un theme a lui du meme nom (et d'autres
+            -- couleurs) fait arriver l'exemple sous "Nom (Storytale)" ; le meme theme : rien.
+            local function Taken(name)
+                for _, pr in ipairs(list) do if pr.name:lower() == name:lower() then return pr end end
+            end
+            local function Same(a, b)
+                for _, k in ipairs({ "bg", "border", "text", "sel" }) do
+                    local x, y = a[k], b[k]
+                    if type(x) ~= "table" or type(y) ~= "table" then return false end
+                    for c = 1, 3 do if math.abs((tonumber(x[c]) or -1) - y[c]) > 0.01 then return false end end
+                end
+                return true
+            end
+            for _, ex in ipairs(DWE.CUSTOM_EXAMPLES) do
+                local mine = Taken(ex.name)
+                local name = ex.name
+                if mine and not Same(mine, ex) then name = ex.name .. " (Storytale)" end
+                if not (mine and Same(mine, ex)) and not Taken(name) then
+                    local pr = {}
+                    for k, v in pairs(ex) do pr[k] = type(v) == "table" and { v[1], v[2], v[3] } or v end
+                    pr.name = name
+                    list[#list + 1] = pr
+                end
+            end
         end
         return list
     end
@@ -942,6 +977,11 @@ do
         for _, k in ipairs(PRESET_KEYS) do
             if k == "word" then pr[k] = DWE.CustomWordColor() else pr[k] = DWE.CustomColor(k) end
         end
+        -- (police, tailles et opacite font partie du theme)
+        if type(DialogueWheelE_Font) == "string" then pr.font = DialogueWheelE_Font end
+        pr.fontSize = tonumber(DialogueWheelE_FontSize)
+        pr.choiceSize = tonumber(DialogueWheelE_ChoiceSize)
+        pr.opacity = tonumber(DialogueWheelE_Opacity)
         for i, old in ipairs(list) do
             if old.name:lower() == name:lower() then list[i] = pr return i end
         end
@@ -958,6 +998,17 @@ do
             if Valid(v) then c[k] = { v[1], v[2], v[3] } end
         end
         DialogueWheelE_CustomColors = c
+        if type(pr.font) == "string" then DialogueWheelE_Font = pr.font end
+        if tonumber(pr.fontSize) then DialogueWheelE_FontSize = tonumber(pr.fontSize) end
+        if tonumber(pr.choiceSize) then DialogueWheelE_ChoiceSize = tonumber(pr.choiceSize) end
+        if tonumber(pr.opacity) then DialogueWheelE_Opacity = tonumber(pr.opacity) end
+        if pr.font or pr.fontSize then
+            if DWE.ApplyFont then DWE.ApplyFont() end
+        end
+        if pr.opacity and DWE.ApplyBubbleOpacity then DWE.ApplyBubbleOpacity() end
+        -- (police, tailles et opacite : leurs controles dans les options suivent, sinon on voyait
+        -- encore les anciennes valeurs, vu en jeu le 29/11)
+        for _, f in ipairs(DWE.presetRefreshers or {}) do pcall(f) end
         DWE.CustomRefresh()
         return true
     end
@@ -1027,6 +1078,8 @@ function DWE.WheelPalette()
     local pill = DWE.WheelPillStyle()
     if pill then return DWE.BubbleSkin().palette end
     local id = DWE.WheelThemeId()
+    -- Personnalise en cadre : ses couleurs aussi (avant, surbrillance et barre restaient en or).
+    if id == "custom" then return DWE.CUSTOM_PALETTE end
     if id and DWE.HDR_PALETTE[id] then return DWE.HDR_PALETTE[id] end
     return (id and LIGHT_BACKGROUND[id]) and WHEEL_INK or WHEEL_DEFAULT
 end
@@ -1420,6 +1473,8 @@ function DWE.ApplyFont()
     elseif textBox:IsShown() then
         DWE.UpdateTextPanelVisuals()
     end
+    -- La fenetre de Spoken habillee par le theme prend aussi la police.
+    if DWE.PaintSpokenMinimal then pcall(DWE.PaintSpokenMinimal) end
 end
 
 -- Les cadres ne sont plus zoomes : leur taille se regle avec les poignees, la police avec
@@ -1672,7 +1727,7 @@ end
 
 -- Surveille une fenetre : si son addon remet son alpha au-dessus de 0 alors qu'elle doit
 -- etre cachee, on la recache aussitot.
-local BLIZZ_FRAMES = { "GossipFrame", "QuestFrame", "ItemTextFrame" }
+local BLIZZ_FRAMES = { "GossipFrame", "QuestFrame", "ItemTextFrame", "GuildRegistrarFrame" }
 local addonFrames = {}
 local scanned = {}
 
@@ -2550,10 +2605,14 @@ local CARD = {
 }
 DWE.SPOKEN_CARD = CARD
 local cardOn
-local function CardFont(fs, size)
+-- `want` : police de Storytale (carte) ; sans elle, celle d'origine de Spoken revient.
+local function CardFont(fs, size, want)
     if type(fs) ~= "table" or not fs.GetFont then return end
     local face, _, flags = fs:GetFont()
-    if face then fs:SetFont(face, size, flags or "") end
+    if want and not fs.dweOrigFace then fs.dweOrigFace = face end
+    if not want and fs.dweOrigFace then want, fs.dweOrigFace = fs.dweOrigFace, nil end
+    face = want or face
+    if face then SafeSetFont(fs, face, size, flags) end
 end
 local function CardScale(mp, env)
     local okC, fs = pcall(function() return env.Addon:Profile("Frame").FrameScale end)
@@ -2630,8 +2689,10 @@ local function CardOn(mp, env, palette, shadow)
         mp.title:SetPoint("RIGHT", ctl, "LEFT", -8, 0)
         if mp.title.SetHeight then mp.title:SetHeight(CARD.titleSize + 6) end
     end
-    CardFont(mp.name, CARD.nameSize)
-    CardFont(mp.title and mp.title.text, CARD.titleSize)
+    -- (police de Storytale, comme la bulle : avant, la carte gardait celle de Spoken)
+    local face = FontPath(DWE.ThemeFontId())
+    CardFont(mp.name, CARD.nameSize, face)
+    CardFont(mp.title and mp.title.text, CARD.titleSize, face)
     local cfg = palette
     local ink = { title = cfg.hdr, name = cfg.body, words = cfg.body, highlight = DWE.ThemeMark(cfg) or SPOKEN_GOLD }
     if DWE.IsMemorialClip(mp.clip or SpokenCurClip()) then
@@ -2645,7 +2706,7 @@ local function CardOn(mp, env, palette, shadow)
     if type(tr) == "table" and type(tr.SetStyle) == "function" then
         local lines = 2
         pcall(function() if env.Addon:Profile("Transcript").Lines == 1 then lines = 1 end end)
-        pcall(tr.SetStyle, tr, { color = ink.words, shadow = shadow, highlight = ink.highlight, lines = lines, size = CARD.wordsSize, lineGap = CARD.wordsGap })
+        pcall(tr.SetStyle, tr, { color = ink.words, shadow = shadow, highlight = ink.highlight, lines = lines, size = CARD.wordsSize, lineGap = CARD.wordsGap, font = face })
     end
     CardDock(mp, env)
 end
@@ -3095,7 +3156,7 @@ local KEEP_UI = {
     GameTooltip = true, ItemRefTooltip = true, ShoppingTooltip1 = true, ShoppingTooltip2 = true,
     GameMenuFrame = true, SettingsPanel = true, InterfaceOptionsFrame = true, StaticPopup1 = true,
     StaticPopup2 = true, StaticPopup3 = true, StaticPopup4 = true,
-    GossipFrame = true, QuestFrame = true, ItemTextFrame = true, -- deja geres par l'addon
+    GossipFrame = true, QuestFrame = true, ItemTextFrame = true, GuildRegistrarFrame = true, -- deja geres par l'addon
 }
 local function KeepFrame(fr)
     if fr == choiceBox or fr == textBox or fr == DWE.bubble or fr == DWE.cineBars then return true end
@@ -3609,12 +3670,109 @@ DWE.PLATES = {
     -- Tablette elfique carree, un cercle grave au centre : le texte s'ecrit dans le cercle
     -- (cadre carre qui grandit avec le texte, comme le disque de Dalaran).
     -- `runes` : la meme stele avec ses runes, montree d'abord ("Traduire" passe au texte).
-    Elven = { tex = "PlateElven", runes = "PlateElvenRunes", round = true, disc = { w = 0.36, h = 0.32, cx = 0.525, cy = 0.52 }, plainFont = true, fontAdd = 5, slice = { 0, 0, 0, 0 },
+    Elven = { tex = "PlateElven", runes = "PlateElvenRunes", glow = "PlateElvenGlow", glowColor = { 0.43, 0.69, 1 }, sound = 254764, ringTitle = true, bare = "PlateElvenBare", center = "PlateElvenCenter", ringGlow = "PlateElvenRingGlow", ring = { cx = 0.515, cy = 0.51, a = 0.322, b = 0.279 }, noTitle = true, round = true, disc = { w = 0.36, h = 0.32, cx = 0.525, cy = 0.52 }, plainFont = true, fontAdd = 9, slice = { 0, 0, 0, 0 },
         body = { 0.13, 0.16, 0.21 }, hdr = { 0.08, 0.10, 0.15 }, rule = { 0.20, 0.24, 0.30, 0.45 }, engrave = { 1, 1, 1, 0.45 } },
     -- Steles trolles (pas une matiere du jeu : reconnues par les donnees de Spoken Readables).
     Troll = { tex = "PlateTroll", rep = true, slice = { 124, 124, 124, 124 }, inner = { 92, 96, 92, 96 }, body = { 0.20, 0.11, 0.03 }, hdr = { 0.13, 0.07, 0.02 }, rule = { 0.36, 0.20, 0.06, 0.45 }, engrave = { 1, 0.92, 0.72, 0.5 } },
     Tablet = { tex = "PlateTablet", rep = true, slice = { 124, 124, 124, 124 }, inner = { 92, 96, 92, 96 }, body = { 0.20, 0.11, 0.03 }, hdr = { 0.13, 0.07, 0.02 }, rule = { 0.36, 0.20, 0.06, 0.45 }, engrave = { 1, 0.92, 0.72, 0.5 } },
 }
+-- Texte d'une plaque mis en forme comme un monument : ses paragraphes, et la signature
+-- ("- Thoras Trollbane, Lord of Stromgarde") a part, gravee seule en bas.
+-- Le jeu (ou Spoken Readables) donne souvent le texte sans ses retours a la ligne : on reprend
+-- alors la version de la base de Storytale, qui les a, quand c'est le meme texte.
+function DWE.PlateKey(s)
+    return (s:lower():gsub("[^%w]", ""))
+end
+DWE.PLATE_DASH = "[%-\226\128\147\226\128\148]"
+-- Signature d'un texte d'un seul bloc : (texte, nom, suite) pour "... heroes. - Nom - Suite"
+-- ou "... heroes. - Nom".
+function DWE.PlateFlatSig(t)
+    local DASH = DWE.PLATE_DASH
+    local b, n, after = t:match("^(.-[%.!%?\"])%s+" .. DASH .. "+%s+([^%.!%?]-)%s+" .. DASH .. "+%s*([^%.!%?]*)$")
+    if b and n ~= "" and #n <= 60 then return b, n, (after ~= "" and after or nil) end
+    b, n = t:match("^(.-[%.!%?\"])%s+" .. DASH .. "+%s+([^%.!%?]+)$")
+    if b and #n <= 80 then return b, (n:gsub("%s+$", "")), nil end
+    return t, nil, nil
+end
+function DWE.PlateParagraphs(text)
+    local DASH = DWE.PLATE_DASH
+    if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) or text:find("\n") then return text end
+    local Key = DWE.PlateKey
+    local idx = DWE.plateParaIndex
+    if not idx then
+        idx = { whole = {}, body = {} }
+        DWE.plateParaIndex = idx
+        local R = rawget(_G, "StorytaleReadables")
+        local pages = type(R) == "table" and R.pages
+        if type(pages) == "table" then
+            for _, t in pairs(pages) do
+                if type(t) == "string" and #t < 4000 and t:find("\n") then
+                    local k = Key(t)
+                    if k ~= "" and not idx.whole[k] then idx.whole[k] = t end
+                    -- (sans sa signature : le jeu ne signe pas toujours pareil que la base)
+                    local body, last = t:match("^(.-)\n%s*\n%s*([^\n]+)%s*$")
+                    if body and last:find("^" .. DASH) then
+                        local kb = Key(body)
+                        if kb ~= "" and not idx.body[kb] then idx.body[kb] = body end
+                    end
+                end
+            end
+        end
+    end
+    local found = idx.whole[Key(text)]
+    if found then return found end
+    -- Meme texte, autre signature : les paragraphes de la base, la signature du jeu.
+    local b, name, after = DWE.PlateFlatSig(text)
+    if name then
+        local body = idx.body[Key(b)]
+        if body then return body .. "\n\n- " .. name .. (after and ("\n" .. after) or "") end
+    end
+    return text
+end
+-- Separe le texte d'une plaque : (corps, signature ou nil). Le premier paragraphe est retire
+-- s'il ne fait que repeter le titre (deja grave en haut). La signature : le dernier paragraphe
+-- s'il commence par un tiret ("- Thoras Trollbane", "- Falstad Wildhammer -" puis son titre
+-- sur la ligne suivante).
+function DWE.PlateSplit(title, text)
+    local DASH = DWE.PLATE_DASH
+    local Key = DWE.PlateKey
+    if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then return text, nil end
+    local t = DWE.PlateParagraphs(text):gsub("\r", ""):gsub("^%s+", ""):gsub("%s+$", "")
+    -- (espace oublie apres un point dans le texte du jeu : "Stromgarde.Tactical")
+    t = t:gsub("(%l%l)%.(%u%l)", "%1. %2")
+    if type(title) == "string" and title ~= "" and not (issecretvalue and issecretvalue(title)) then
+        local first, rest = t:match("^([^\n]+)\n%s*\n(.+)$")
+        if first and Key(first) == Key(title) then
+            t = rest
+        elseif not t:find("\n") and #t > #title + 1 and t:sub(1, #title):lower() == title:lower() and t:sub(#title + 1, #title + 1):find("%s") then
+            -- (texte d'un seul bloc qui commence par le titre)
+            t = t:sub(#title + 1):gsub("^%s+", "")
+        end
+    end
+    local function Name(s)
+        local n = s and s:match("^" .. DASH .. "+%s*(.-)%s*" .. DASH .. "*$")
+        if n and n ~= "" and #n <= 80 and not n:find("[%.!%?]%s") then return n end
+    end
+    -- Dernier paragraphe (ou derniere ligne) : 1 ou 2 lignes, la premiere avec un tiret.
+    local body, para = t:match("^(.-)\n%s*\n([^\n]+\n?[^\n]*)$")
+    if not body then body, para = t:match("^(.-)\n([^\n]+)$") end
+    if para then
+        local l1, l2 = para:match("^([^\n]+)\n?([^\n]*)$")
+        local n = Name(l1)
+        if n and body:find("%S") and (l2 == "" or (#l2 <= 60 and not l2:find("[%.!%?]%s"))) then
+            -- "Antonidas - Archmage of Dalaran" : le nom, puis son titre sur la ligne suivante.
+            local who, rank = n:match("^(.-)%s+" .. DASH .. "+%s+(.+)$")
+            if who and l2 == "" then n, l2 = who, rank end
+            return (body:gsub("%s+$", "")), "\226\128\148 " .. n .. (l2 ~= "" and ("\n" .. l2) or "")
+        end
+    end
+    -- Texte d'un seul bloc : " ... heroes. - Thoras Trollbane, Lord of Stromgarde" a la fin.
+    if not t:find("\n") then
+        local b, n, after = DWE.PlateFlatSig(t)
+        if n then return b, "\226\128\148 " .. n .. (after and ("\n" .. after) or "") end
+    end
+    return t, nil
+end
 -- Zones et donjons des tablettes trolles (Strangleronce, Zul'Farrak).
 DWE.TROLL_ZONES, DWE.TROLL_DUNGEONS = { [1434] = true }, { [209] = true }
 -- Carte de Strangleronce (1434) ou instance de Zul'Gurub (309, puis 859 depuis Cataclysm).
@@ -3737,6 +3895,8 @@ function DWE.RawPlate()
     -- Ecrit relu depuis la bibliotheque : sa matiere gardee a la lecture (le jeu n'en dit rien).
     local lb = DWE.libraryBook
     if lb then
+        -- (/storytale plate : aussi pour un ecrit relu depuis la bibliotheque ou le carnet)
+        if DWE.testPlate and lb.material and DWE.PLATES[lb.material] then return DWE.testPlate end
         local m = lb.material
         local pick = DialogueWheelE_PlateLook
         if m and DWE.PLATES[m] and pick and DWE.PLATES[pick] then m = pick end
@@ -4020,6 +4180,15 @@ NOTE.noteHi:SetSpacing(5)
 NOTE.noteHi:SetPoint("TOPLEFT", NOTE.noteChild, "TOPLEFT", -1, 1)
 NOTE.noteHi:SetShadowOffset(0, 0)
 NOTE.noteHi:Hide()
+-- Plaque : la signature gravee seule en bas, sous un petit losange (voir DWE.PlateSplit).
+NOTE.noteSig = NOTE.noteChild:CreateFontString(nil, "OVERLAY")
+NOTE.noteSig:SetFontObject(questFontObj)
+NOTE.noteSig:SetJustifyH("CENTER")
+NOTE.noteSig:Hide()
+NOTE.noteOrn = NOTE.noteChild:CreateTexture(nil, "OVERLAY")
+NOTE.noteOrn:SetTexture(ADDON_PATH .. "PlateOrnament.png")
+NOTE.noteOrn:SetTexCoord(32 / 256, 224 / 256, 14 / 64, 50 / 64)
+NOTE.noteOrn:Hide()
 NOTE.noteThumb = noteScroll:CreateTexture(nil, "OVERLAY")
 NOTE.noteThumb:SetColorTexture(0.42, 0.26, 0.10, 0.45)
 NOTE.noteThumb:SetWidth(3)
@@ -4198,7 +4367,13 @@ local function LayoutNote()
     NOTE.noteThumb:SetColorTexture(ruleC[1], ruleC[2], ruleC[3], 0.5)
     -- Stele gravee de runes : ses runes d'abord, le texte apres "Traduire" (ou si Spoken la lit).
     local runesShown = DWE.PlateRunesShown and DWE.PlateRunesShown()
-    local texName = (runesShown and plate.runes) or (plate and plate.tex) or "BookPaper"
+    -- (stele elfique : son en-tete, "The Shrine of Mel'Thandris", grave sur l'anneau, a la place
+    -- de ses runes ; la pierre est alors sans aucune rune)
+    local ringTitle, ringRest
+    if plate and plate.ringTitle and DWE.RingTitle and not (DWE.MemorialOpen and DWE.MemorialOpen()) then
+        ringTitle, ringRest = DWE.RingTitle(DWE.bookRawBody)
+    end
+    local texName = (runesShown and plate.runes) or (ringTitle and plate.bare) or (plate and plate.tex) or "BookPaper"
     if noteBg.dweTex ~= texName then
         noteBg.dweTex = texName
         noteBg:SetTexture(ADDON_PATH .. texName .. ".png")
@@ -4220,6 +4395,12 @@ local function LayoutNote()
     local title = DWE.rawHeader or textHeader:GetText() or ""
     local plain, page = DWE.SplitPageTitle(title)
     if plain then textHeader:SetText(plain) end
+    -- Stele sans titre grave (tablette elfique : son titre, generique, reste dans la bibliotheque) :
+    -- le texte occupe tout le cercle.
+    local noTitle = plate and plate.noTitle
+    if noTitle then textHeader:SetText("") end
+    -- (mesure au moment voulu : un titre long passe sur deux lignes une fois sa largeur fixee)
+    local function HdrH() return noTitle and 0 or (TextHeight(textHeader, 22) + 24) end
     noteRule:ClearAllPoints()
     noteRule:SetHeight(1)
     noteRule:SetPoint("TOPLEFT", textHeader, "BOTTOMLEFT", 0, -10)
@@ -4251,12 +4432,46 @@ local function LayoutNote()
         SafeSetFont(textHeader, hFont, math.floor(hSize / (nsc ^ 0.6) + 0.5))
     end
     local body = DWE.bookRawBody or ""
+    if ringRest then body = ringRest end
+    -- Plaque : paragraphes, et signature gravee a part sous un losange (pas pour un hommage).
+    local sigText
+    if plate and DWE.PlateSplit and not (DWE.MemorialOpen and DWE.MemorialOpen()) then
+        body, sigText = DWE.PlateSplit(plain or title, body)
+    end
     -- Texte centre par le jeu (epitaphe en HTML align="center"), ou plaque ronde : centre ici.
-    NOTE.noteText:SetJustifyH((DWE.bookCentered or round) and "CENTER" or "LEFT")
+    -- (plaque signee : centree comme une epitaphe, aussi en jeu)
+    NOTE.noteText:SetJustifyH((DWE.bookCentered or round or sigText) and "CENTER" or "LEFT")
     if NOTE.noteText.dweLast ~= body then
         NOTE.noteText.dweLast = body
         NOTE.noteText:SetText(body)
         noteScroll:SetVerticalScroll(0)
+    end
+    local sigFs, orn = NOTE.noteSig, NOTE.noteOrn
+    if sigText then
+        if font then pcall(sigFs.SetFont, sigFs, font, math.max(9, math.floor(nsz * 0.88 + 0.5)), "") end
+        -- (un peu plus claire que le texte, comme une gravure moins profonde)
+        local sc = {}
+        for i = 1, 3 do sc[i] = bodyC[i] + (0.6 - bodyC[i]) * 0.25 end
+        sigFs:SetTextColor(sc[1], sc[2], sc[3])
+        orn:SetVertexColor(sc[1], sc[2], sc[3], 1)
+        local okS, r, g, b, a = pcall(NOTE.noteText.GetShadowColor, NOTE.noteText)
+        if okS and r then sigFs:SetShadowColor(r, g, b, a) end
+        local okO, ox, oy = pcall(NOTE.noteText.GetShadowOffset, NOTE.noteText)
+        if okO and ox then sigFs:SetShadowOffset(ox, oy) end
+        sigFs:SetText(sigText)
+        sigFs:Show()
+        orn:Show()
+    else
+        sigFs:Hide()
+        orn:Hide()
+    end
+    -- Place prise par le losange et la signature sous le texte.
+    local ornW = nsz * 5.2
+    local ornH = ornW * 36 / 192
+    local gap1, gap2 = math.floor(nsz * 0.9 + 0.5), math.floor(nsz * 0.5 + 0.5)
+    local function SigHeight()
+        if not sigText then return 0 end
+        return gap1 + ornH + gap2 + TextHeight(sigFs, nsz)
     end
     local hi = NOTE.noteHi
     if round and plate.bevel then
@@ -4277,8 +4492,9 @@ local function LayoutNote()
             noteW = w
             NOTE.noteText:SetWidth(w)
             NOTE.noteHi:SetWidth(w)
+            sigFs:SetWidth(w)
             textBox:SetWidth(w)
-            local hh = TextHeight(textHeader, 22) + 24 + TextHeight(NOTE.noteText, 20)
+            local hh = HdrH() + TextHeight(NOTE.noteText, 20) + SigHeight()
             if hh <= w * 0.9 then break end
         end
     else
@@ -4300,17 +4516,30 @@ local function LayoutNote()
             textBox:SetWidth(noteW)
         end
         NOTE.noteText:SetWidth(noteW)
+        sigFs:SetWidth(noteW)
     end
     NOTE.noteChild:SetWidth(noteW)
     local th = TextHeight(NOTE.noteText, 20)
+    if sigText then
+        orn:SetSize(ornW, ornH)
+        orn:ClearAllPoints()
+        orn:SetPoint("TOP", NOTE.noteChild, "TOP", 0, -(th + gap1))
+        sigFs:ClearAllPoints()
+        sigFs:SetPoint("TOP", NOTE.noteChild, "TOP", 0, -(th + gap1 + ornH + gap2))
+        th = th + SigHeight()
+    end
     NOTE.noteChild:SetHeight(th)
     local view = round and th or math.min(th, NOTE_MAX_H)
     noteScroll:ClearAllPoints()
-    noteScroll:SetPoint("TOPLEFT", noteRule, "BOTTOMLEFT", 0, -14)
+    if noTitle then
+        noteScroll:SetPoint("TOPLEFT", textBox, "TOPLEFT", 0, -2)
+    else
+        noteScroll:SetPoint("TOPLEFT", noteRule, "BOTTOMLEFT", 0, -14)
+    end
     noteScroll:SetSize(noteW, math.max(20, view))
     noteScroll:Show()
     NOTE.PlaceThumb()
-    local h = TextHeight(textHeader, 22) + 24 + view + glyphSpace
+    local h = HdrH() + view + glyphSpace
     -- (une plaque garde la hauteur de son texte ; la page de papier, une hauteur minimale)
     textBox:SetHeight(round and h or math.max(plate and 60 or 160, h))
     if round then
@@ -4332,13 +4561,28 @@ local function LayoutNote()
         textBox.dwePadL, textBox.dwePadT = padL, padT
     end
     -- (runes montrees : le texte est la, mais invisible, pour garder la meme taille de stele)
-    for _, fs in ipairs({ textHeader, NOTE.noteText, NOTE.noteHi }) do fs:SetAlpha(runesShown and 0 or 1) end
+    if not (DWE.runeFX and DWE.runeFX.active) then
+        for _, fs in ipairs({ textHeader, NOTE.noteText, NOTE.noteHi, NOTE.noteSig, NOTE.noteOrn }) do fs:SetAlpha(runesShown and 0 or 1) end
+        local fx = DWE.runeFX
+        if fx and fx.kept then
+            if runesShown or NOTE.noteText:GetText() ~= fx.kept.text or math.abs((NOTE.noteText:GetWidth() or 0) - (fx.kept.w or 0)) > 0.5 then
+                fx.ClearKept()
+            else
+                NOTE.noteText:SetAlpha(0)
+            end
+        end
+    end
     textBox.dweGripAnchor, textBox.dweGripX, textBox.dweGripY = noteBg, 0, 0
     textBox.dweNoGrip = nil
     noteBg:ClearAllPoints()
     noteBg:SetPoint("TOPLEFT", textBox, "TOPLEFT", -padL, padT)
     noteBg:SetPoint("BOTTOMRIGHT", textBox, "BOTTOMRIGHT", padR, -padB)
     noteBg:Show()
+    if ringTitle and textBox.dweOuter and DWE.PlaceRingTitle then
+        DWE.PlaceRingTitle(ringTitle, plate, textBox.dweOuter, padL, padT, runesShown)
+    elseif DWE.HideRingTitle then
+        DWE.HideRingTitle()
+    end
     DWE.NoteRepFrame(plate, noteW + padL + padR, (textBox:GetHeight() or 160) + padT + padB)
     local pe = DWE.memorialPetals
     if DWE.MemorialOpen and DWE.MemorialOpen() then
@@ -4353,6 +4597,513 @@ local function LayoutNote()
     if textBox.SetHitRectInsets then textBox:SetHitRectInsets(-padL, -padR, -padT, -padB) end
     DWE.SetGripCorner(textBox, "BOTTOMRIGHT")
     BookPosition()
+end
+
+-- En-tete grave sur l'anneau d'une stele (une lettre par texte, posee le long de l'arc).
+-- "The Shrine of Mel'Thandris \"May the light...\"" -> en-tete, reste (ou nil).
+function DWE.RingTitle(text)
+    if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then return nil end
+    local t = text:gsub("^%s+", "")
+    local head, rest = t:match('^([^"\n]-)%s*(".+)$')
+    if not head then head, rest = t:match("^([^\n]+)\n%s*\n?(.+)$") end
+    if head and #head >= 4 and #head <= 40 and rest and rest:find("%S") then return head, rest end
+    return nil
+end
+-- Titre de l'anneau de la stele elfique dessine en image (lettres nettes une fois courbees ; le
+-- jeu pixelise le texte tourne). Une case par lettre : { u0, v0, u1, v1 de l'atlas, x, y, w, h sur
+-- la stele (fractions de la texture) }. Genere a part (police Quattrocento gras, licence OFL).
+DWE.RING_TITLE_IMG = {
+    Elven = { tex = "PlateElvenTitle", blue = "PlateElvenTitleBlue", text = "THE SHRINE OF MEL'THANDRIS", letters = {
+        { 0.00000, 0.00000, 0.12500, 0.25000, 0.23258, 0.62938, 0.12500, 0.12500 },
+        { 0.12500, 0.00000, 0.25000, 0.25000, 0.19855, 0.58736, 0.12500, 0.12500 },
+        { 0.25000, 0.00000, 0.37500, 0.25000, 0.17374, 0.53989, 0.12500, 0.12500 },
+        { 0.37500, 0.00000, 0.50000, 0.25000, 0.15596, 0.43022, 0.12500, 0.12500 },
+        { 0.50000, 0.00000, 0.62500, 0.25000, 0.16475, 0.37777, 0.12500, 0.12500 },
+        { 0.62500, 0.00000, 0.75000, 0.25000, 0.18566, 0.32538, 0.12500, 0.12500 },
+        { 0.75000, 0.00000, 0.87500, 0.25000, 0.20895, 0.28892, 0.12500, 0.12500 },
+        { 0.87500, 0.00000, 1.00000, 0.25000, 0.24035, 0.25401, 0.12500, 0.12500 },
+        { 0.00000, 0.25000, 0.12500, 0.50000, 0.28291, 0.22084, 0.12500, 0.12500 },
+        { 0.12500, 0.25000, 0.25000, 0.50000, 0.39167, 0.17746, 0.12500, 0.12500 },
+        { 0.25000, 0.25000, 0.37500, 0.50000, 0.44233, 0.17169, 0.12500, 0.12500 },
+        { 0.37500, 0.25000, 0.50000, 0.50000, 0.56348, 0.19084, 0.12500, 0.12500 },
+        { 0.50000, 0.25000, 0.62500, 0.50000, 0.61694, 0.21638, 0.12500, 0.12500 },
+        { 0.62500, 0.25000, 0.75000, 0.50000, 0.65411, 0.24288, 0.12500, 0.12500 },
+        { 0.75000, 0.25000, 0.87500, 0.50000, 0.67846, 0.26580, 0.12500, 0.12500 },
+        { 0.87500, 0.25000, 1.00000, 0.50000, 0.70107, 0.29299, 0.12500, 0.12500 },
+        { 0.00000, 0.50000, 0.12500, 0.75000, 0.72835, 0.33961, 0.12500, 0.12500 },
+        { 0.12500, 0.50000, 0.25000, 0.75000, 0.74629, 0.39448, 0.12500, 0.12500 },
+        { 0.25000, 0.50000, 0.37500, 0.75000, 0.75141, 0.45213, 0.12500, 0.12500 },
+        { 0.37500, 0.50000, 0.50000, 0.75000, 0.74280, 0.51122, 0.12500, 0.12500 },
+        { 0.50000, 0.50000, 0.62500, 0.75000, 0.72258, 0.56325, 0.12500, 0.12500 },
+        { 0.62500, 0.50000, 0.75000, 0.75000, 0.69975, 0.59981, 0.12500, 0.12500 },
+        { 0.75000, 0.50000, 0.87500, 0.75000, 0.67382, 0.62999, 0.12500, 0.12500 }
+    } },
+}
+DWE.ringFX = { letters = {}, count = 0 }
+function DWE.HideRingTitle()
+    local R = DWE.ringFX
+    for _, L in ipairs(R.letters) do L.ink:Hide(); L.ink2:Hide(); L.blue:Hide(); L.lit:Hide() end
+    for _, L in ipairs(R.imgLetters or {}) do L.ink:Hide(); L.blue:Hide() end
+    R.count = 0
+end
+function DWE.PlaceRingTitle(title, plate, outer, padL, padT, hidden)
+    local R = DWE.ringFX
+    local g = plate.ring
+    if not g then return end
+    -- Titre en image quand il y en a un pour ce texte (sinon : lettres du jeu, tournees).
+    local img
+    for k, v in pairs(DWE.RING_TITLE_IMG) do
+        if DWE.PLATES[k] == plate and v.text == ((string.utf8upper and string.utf8upper(title)) or title:upper()) then img = v end
+    end
+    if img then
+        local W, H = noteBg:GetWidth() or outer, noteBg:GetHeight() or outer
+        for _, L in ipairs(R.letters) do L.ink:Hide(); L.ink2:Hide(); L.blue:Hide(); L.lit:Hide() end
+        R.imgLetters = R.imgLetters or {}
+        for i, c in ipairs(img.letters) do
+            local L = R.imgLetters[i]
+            if not L then
+                L = { ink = textBox:CreateTexture(nil, "OVERLAY", nil, 2), blue = textBox:CreateTexture(nil, "OVERLAY", nil, 3) }
+                L.ink2, L.lit = L.ink, L.ink   -- (memes champs que les lettres en texte)
+                R.imgLetters[i] = L
+            end
+            for _, t in ipairs({ L.ink, L.blue }) do
+                t:SetTexture(ADDON_PATH .. (t == L.ink and img.tex or img.blue) .. ".png")
+                t:SetTexCoord(c[1], c[3], c[2], c[4])
+                t:ClearAllPoints()
+                t:SetPoint("TOPLEFT", noteBg, "TOPLEFT", c[5] * W, -c[6] * H)
+                t:SetSize(c[7] * W, c[8] * H)
+            end
+            if not (DWE.runeFX and DWE.runeFX.active) then
+                L.ink:SetAlpha(hidden and 0 or 1)
+                L.blue:SetAlpha(0)
+            end
+            L.ink:Show(); L.blue:Show()
+        end
+        for i = #img.letters + 1, #R.imgLetters do R.imgLetters[i].ink:Hide(); R.imgLetters[i].blue:Hide() end
+        R.active = R.imgLetters
+        R.count = #img.letters
+        return
+    end
+    if R.imgLetters then for _, L in ipairs(R.imgLetters) do L.ink:Hide(); L.blue:Hide() end end
+    R.active = R.letters
+    for _, L in ipairs(R.letters) do L.ink2:SetAlpha(0); L.lit:SetAlpha(0) end
+    -- (tout en capitales : la police gravee met les minuscules en petites capitales, ce qui
+    -- donnait un "is" plus petit a la fin)
+    title = (string.utf8upper and string.utf8upper(title)) or title:upper()
+    local chars = {}
+    for ch in title:gmatch("[%z\1-\127\194-\244][\128-\191]*") do chars[#chars + 1] = ch end
+    -- (police du texte de la stele, en capitales espacees : la police gravee des titres,
+    -- tres ornee, devenait illisible une fois courbee, vu le 28/11)
+    local font = (NOTE.noteText:GetFont()) or "Fonts\\FRIZQT__.TTF"
+    local size = math.max(11, math.floor(outer * 0.066 + 0.5))
+    local m = NOTE.measure
+    pcall(m.SetFont, m, font, size, "")
+    -- Centre de chaque lettre mesure sur le debut du titre (espaces et approches compris) : un
+    -- espacement regulier, comme si le titre etait ecrit d'un trait puis courbe.
+    local function W(t)
+        m:SetWidth(0); m:SetText(t)
+        local ok, w = pcall(m.GetUnboundedStringWidth or m.GetStringWidth, m)
+        return ok and w or 0
+    end
+    -- Lettres espacees, comme gravees une a une (chacune mesuree seule, puis un ecart fixe).
+    -- (lettres d'un mot proches, mots bien separes)
+    local TRACK = size * 0.14
+    local cw = {}
+    for i, ch in ipairs(chars) do cw[i] = (ch == " ") and size * 0.85 or W(ch) end
+    local function Lay(track)
+        local c, x = {}, 0
+        for i = 1, #chars do
+            c[i] = x + cw[i] / 2
+            x = x + cw[i] + (i < #chars and track or 0)
+        end
+        return c, x
+    end
+    local centers, total = Lay(TRACK)
+    -- (pas plus de 200 degres de l'anneau : le titre reste en haut, lisible d'un coup d'oeil)
+    local rMid = outer * (g.a + g.b) / 2
+    local maxLen = rMid * math.rad(200)
+    if total > maxLen then
+        local k = maxLen / total
+        size = math.max(8, math.floor(size * k + 0.5))
+        pcall(m.SetFont, m, font, size, "")
+        for i, ch in ipairs(chars) do cw[i] = (ch == " ") and size * 0.85 or W(ch) end
+        TRACK = size * 0.14
+        centers, total = Lay(TRACK)
+    end
+    m:SetText("")
+    local a, b = outer * g.a, outer * g.b
+    local cx, cy = -padL + outer * g.cx, padT - outer * g.cy
+    -- La bande est une ellipse (la pierre est vue un peu ecrasee) : chaque lettre est placee a
+    -- sa vraie distance le long de l'ellipse, depuis le haut, et tournee selon sa tangente.
+    local STEP = 0.002
+    local function Arc(t0, dist, dir)
+        local t, d = t0, 0
+        while d < dist and math.abs(t - t0) < math.pi do
+            local t2 = t + dir * STEP
+            d = d + math.sqrt((a * (math.cos(t2) - math.cos(t))) ^ 2 + (b * (math.sin(t2) - math.sin(t))) ^ 2)
+            t = t2
+        end
+        return t
+    end
+    local hc = plate.hdr or { 0.1, 0.1, 0.1 }
+    local blue = plate.glowColor or { 0.6, 0.8, 1 }
+    for i, ch in ipairs(chars) do
+        local L = R.letters[i]
+        if not L then
+            L = { ink = textBox:CreateFontString(nil, "OVERLAY", nil, 2), blue = textBox:CreateFontString(nil, "ARTWORK"),
+                lit = textBox:CreateFontString(nil, "OVERLAY", nil, 1), ink2 = textBox:CreateFontString(nil, "OVERLAY", nil, 3) }
+            R.letters[i] = L
+        end
+        local off = centers[i] - total / 2
+        local th = Arc(math.pi / 2, math.abs(off), off >= 0 and -1 or 1)
+        local x, y = cx + a * math.cos(th), cy + b * math.sin(th)
+        -- (sens de lecture : de gauche a droite le long du haut de l'ellipse)
+        local rot = math.atan2(-b * math.cos(th), a * math.sin(th))
+        -- (encre posee deux fois : une lettre tournee sort plus fine et plus grise que le texte
+        -- droit du centre ; deux couches lui rendent son noir plein)
+        for _, f in ipairs({ L.ink, L.ink2, L.blue, L.lit }) do
+            pcall(f.SetFont, f, font, size, "")
+            f:SetText(ch)
+            f:ClearAllPoints()
+            f:SetPoint("CENTER", textBox, "TOPLEFT", math.floor(x + 0.5), math.floor(y + 0.5))
+            if f.SetRotation then pcall(f.SetRotation, f, rot) end
+            f:SetShadowOffset(0, 0)
+            f:SetShadowColor(0, 0, 0, 0)
+        end
+        -- (exactement la gravure du texte du centre : sa couleur, son ombre, son decalage)
+        local okS, sr, sg, sb, sa = pcall(NOTE.noteText.GetShadowColor, NOTE.noteText)
+        local okO, ox, oy = pcall(NOTE.noteText.GetShadowOffset, NOTE.noteText)
+        if okS and sr then L.ink:SetShadowColor(sr, sg, sb, sa) end
+        if okO and ox then L.ink:SetShadowOffset(ox, oy) end
+        L.litA = 0
+        -- (meme encre que le texte du centre)
+        local tr, tg, tb = NOTE.noteText:GetTextColor()
+        if type(tr) == "number" then L.ink:SetTextColor(tr, tg, tb) else L.ink:SetTextColor(hc[1], hc[2], hc[3]) end
+        L.ink2:SetTextColor(L.ink:GetTextColor())
+        L.ink2:SetAlpha(0); L.lit:SetAlpha(0)
+        L.blue:SetTextColor(blue[1], blue[2], blue[3])
+        if not (DWE.runeFX and DWE.runeFX.active) then
+            L.ink:SetAlpha(hidden and 0 or 1)
+            L.ink2:SetAlpha(0)
+            L.lit:SetAlpha(0)
+            L.blue:SetAlpha(0)
+        end
+        L.ink:Show(); L.ink2:Show(); L.blue:Show(); L.lit:Show()
+    end
+    for i = #chars + 1, #R.letters do R.letters[i].ink:Hide(); R.letters[i].ink2:Hide(); R.letters[i].blue:Hide(); R.letters[i].lit:Hide() end
+    R.count = #chars
+end
+
+-- "Traduire" sur une stele a runes : les runes s'illuminent (couleur de la stele) et s'effacent,
+-- puis le texte s'ecrit petit a petit, d'abord lumineux, et refroidit dans sa couleur gravee
+-- (environ 1,5 s, un son du jeu). Un clic termine tout de suite ; rien si l'animation des pages
+-- est coupee dans les options.
+DWE.runeFX = { RISE = 0.5, FADE = 0.45, HEAD = 0.95, WRITE = 1.0, SPAN = 1.6, COOLT = 1.1, SIG = 2.6, END = 3.95, SB = 2.0 }
+-- Son de "Traduire" (choisi par Nearyn le 28/11 ; /storytale runesound pour en essayer d'autres).
+DWE.RUNE_SOUND = 254764
+do
+    local fx = DWE.runeFX
+    -- (stele en deux temps : sous les runes, la pierre avec seulement les runes du centre)
+    fx.center = textBox:CreateTexture(nil, "BACKGROUND", nil, -6)
+    fx.center:SetAllPoints(noteBg)
+    fx.center:Hide()
+    fx.runes = textBox:CreateTexture(nil, "BACKGROUND", nil, -5)
+    fx.runes:SetAllPoints(noteBg)
+    fx.runes:Hide()
+    fx.tint = textBox:CreateTexture(nil, "BACKGROUND", nil, -4)
+    fx.tint:SetAllPoints(noteBg)
+    fx.tint:Hide()
+    fx.shine = textBox:CreateTexture(nil, "BACKGROUND", nil, -3)
+    fx.shine:SetAllPoints(noteBg)
+    fx.shine:SetBlendMode("ADD")
+    fx.shine:Hide()
+    -- Ecriture comme dans les bulles de Storytale : chaque ligne est devoilee par un cadre qui
+    -- s'elargit (bord adouci par quelques bandes de plus en plus transparentes), d'abord en bleu ;
+    -- la meme ligne dans sa couleur gravee apparait ensuite par-dessus en fondu.
+    fx.lines = {}
+    fx.BANDS, fx.BAND_W = 5, 6
+    fx.driver = CreateFrame("Frame", nil, textBox)
+    fx.driver:Hide()
+    local function Ease(x) x = math.max(0, math.min(1, x)) return x * x * (3 - 2 * x) end
+    local function Len(t) return (strlenutf8 and strlenutf8(t)) or #t end
+    local function NewFS(parent, layer)
+        local f = parent:CreateFontString(nil, layer or "OVERLAY")
+        f:SetFontObject(questFontObj)
+        f:SetJustifyH("CENTER")
+        f:SetWordWrap(false)
+        return f
+    end
+    -- Une ligne : son cadre principal + ses bandes (copies bleues), et sa copie gravee.
+    local function Line(i)
+        local L = fx.lines[i]
+        if L then return L end
+        L = { clips = {} }
+        for b = 0, fx.BANDS do
+            local c = CreateFrame("Frame", nil, NOTE.noteChild)
+            c:SetClipsChildren(true)
+            c.fs = NewFS(c, "ARTWORK")
+            c:Hide()
+            L.clips[b] = c
+        end
+        L.ink = NewFS(NOTE.noteChild, "OVERLAY")
+        L.ink:Hide()
+        fx.lines[i] = L
+        return L
+    end
+    local function HideLines()
+        for _, L in ipairs(fx.lines) do
+            for b = 0, fx.BANDS do L.clips[b]:Hide() end
+            L.ink:Hide()
+        end
+    end
+    -- Le texte coupe en lignes comme le jeu le fait (meme police, meme largeur).
+    local function Wrap(body, width)
+        local m = NOTE.measure
+        local font, size, flags = NOTE.noteText:GetFont()
+        if font then pcall(m.SetFont, m, font, size, flags or "") end
+        local function W(t) m:SetWidth(0); m:SetText(t); local ok, w = pcall(m.GetStringWidth, m); return ok and w or 0 end
+        local out = {}
+        for para in (body .. "\n"):gmatch("(.-)\n") do
+            local line = ""
+            for word in para:gmatch("%S+") do
+                local cand = line == "" and word or (line .. " " .. word)
+                if line ~= "" and W(cand) > width + 1 then
+                    out[#out + 1] = line
+                    line = word
+                else
+                    line = cand
+                end
+            end
+            out[#out + 1] = line
+        end
+        local lw = {}
+        for i, l in ipairs(out) do lw[i] = W(l) end
+        m:SetText("")
+        return out, lw
+    end
+    local function Mix(a, b, k) return a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k end
+    -- Fin : les lignes ecrites RESTENT le texte affiche (le vrai texte, juste en dessous, reste
+    -- invisible pour Spoken) : rien n'est remplace, rien ne bouge. Effacees des que la stele
+    -- change (Original, autre texte, autre largeur, fermeture).
+    function fx.ClearKept()
+        if fx.kept then
+            fx.kept = nil
+            HideLines()
+            NOTE.noteText:SetAlpha(1)
+        end
+    end
+    function fx.Stop(keep)
+        fx.driver:SetScript("OnUpdate", nil)
+        fx.driver:Hide()
+        fx.runes:Hide(); fx.tint:Hide(); fx.shine:Hide(); fx.center:Hide()
+        local wasActive = fx.active
+        if keep and wasActive and (fx.nlines or 0) > 0 then
+            for i = 1, fx.nlines do
+                local L = fx.lines[i]
+                for b = 0, fx.BANDS do L.clips[b]:Hide() end
+                L.ink:SetAlpha(1); L.ink:Show()
+            end
+            fx.kept = { text = NOTE.noteText:GetText(), w = NOTE.noteText:GetWidth() }
+        else
+            fx.kept = nil
+            HideLines()
+        end
+        if wasActive then
+            fx.active = nil
+            local R = DWE.ringFX
+            local LS = R.active or R.letters
+            for i = 1, R.count do local L = LS[i]; L.ink:SetAlpha(1); L.blue:SetAlpha(0) end
+            if fx.hdrC then textHeader:SetTextColor(fx.hdrC[1], fx.hdrC[2], fx.hdrC[3]) end
+            if fx.sigC then NOTE.noteSig:SetTextColor(fx.sigC[1], fx.sigC[2], fx.sigC[3]); NOTE.noteOrn:SetVertexColor(fx.sigC[1], fx.sigC[2], fx.sigC[3], 1) end
+            for _, f in ipairs({ textHeader, NOTE.noteText, NOTE.noteHi, NOTE.noteSig, NOTE.noteOrn }) do f:SetAlpha(1) end
+            if fx.kept then NOTE.noteText:SetAlpha(0) end
+        end
+    end
+    function DWE.RuneTranslateFX()
+        local m = DWE.PlateMaterial and DWE.PlateMaterial()
+        local pl = m and DWE.PLATES[m]
+        if not (pl and pl.runes and pl.glow) or DialogueWheelE_BookTurnFX == false then return end
+        local c = pl.glowColor or { 0.6, 0.8, 1 }
+        -- En deux temps si l'en-tete est grave sur l'anneau : d'abord les runes de l'anneau
+        -- deviennent l'en-tete, puis celles du centre deviennent le texte.
+        local R = DWE.ringFX
+        fx.two = R.count > 0 and pl.center and pl.ringGlow and true or nil
+        fx.T0 = fx.two and fx.SB or 0
+        fx.glowTex, fx.ringTex = ADDON_PATH .. pl.glow .. ".png", pl.ringGlow and (ADDON_PATH .. pl.ringGlow .. ".png")
+        fx.runes:SetTexture(ADDON_PATH .. pl.runes .. ".png")
+        local first = fx.two and fx.ringTex or fx.glowTex
+        fx.tint:SetTexture(first)
+        fx.tint:SetVertexColor(c[1], c[2], c[3], 1)
+        fx.shine:SetTexture(first)
+        fx.shine:SetVertexColor(c[1], c[2], c[3], 1)
+        fx.stage = 1
+        if fx.two then
+            fx.center:SetTexture(ADDON_PATH .. pl.center .. ".png")
+            fx.center:SetAlpha(1); fx.center:Show()
+            local LS = R.active or R.letters
+            for i = 1, R.count do LS[i].ink:SetAlpha(0); LS[i].blue:SetAlpha(0) end
+            fx.ringN = R.count
+        end
+        -- (couleurs d'arrivee : celles que la mise en page vient de donner)
+        local function Col(f)
+            local r, g, b = f:GetTextColor()
+            return (type(r) == "number" and g and b) and { r, g, b } or nil
+        end
+        fx.hdrC = Col(textHeader)
+        fx.sigC = NOTE.noteSig:IsShown() and Col(NOTE.noteSig) or nil
+        local ink = pl.inkColor or c
+        fx.t, fx.active, fx.color = 0, true, ink
+        fx.runes:SetAlpha(1); fx.tint:SetAlpha(0); fx.shine:SetAlpha(0)
+        fx.runes:Show(); fx.tint:Show(); fx.shine:Show()
+        -- Lignes a ecrire, et ou commence chacune dans le temps (vitesse constante en pixels).
+        fx.kept = nil
+        HideLines()
+        local body = NOTE.noteText:GetText() or ""
+        local width = NOTE.noteText:GetWidth() or 300
+        local font, size, flags = NOTE.noteText:GetFont()
+        local lines, lw = Wrap(body, width)
+        local m = NOTE.measure
+        if font then pcall(m.SetFont, m, font, size, flags or "") end
+        m:SetWidth(0); m:SetText("A"); local h1 = TextHeight(m, 14)
+        m:SetText("A\nA"); local h2 = TextHeight(m, 30); m:SetText("")
+        local lh = (h2 - h1 > 4) and (h2 - h1) or (h1 + 5)
+        -- (pas des lignes mesure sur le vrai texte : les copies tombent pile sur ses lignes, rien
+        -- ne bouge quand il les remplace a la fin)
+        local nl = 0
+        for _ in (body .. "\n"):gmatch("(.-)\n") do nl = nl + 1 end
+        local realH = TextHeight(NOTE.noteText, 0)
+        if #lines > 1 and realH > h1 then lh = (realH - h1) / (#lines - 1) end
+        local total = 0
+        for i = 1, #lines do total = total + lw[i] + 40 end
+        fx.speed = math.max(1, total / fx.SPAN)
+        fx.plan = {}
+        local tc = { NOTE.noteText:GetTextColor() }
+        local okS, sr, sg, sb, sa = pcall(NOTE.noteText.GetShadowColor, NOTE.noteText)
+        local okO, ox, oy = pcall(NOTE.noteText.GetShadowOffset, NOTE.noteText)
+        local start = 0
+        for i, text in ipairs(lines) do
+            local L = Line(i)
+            local x0 = (width - lw[i]) / 2
+            local y = -(i - 1) * lh
+            for b = 0, fx.BANDS do
+                local cl = L.clips[b]
+                if font then pcall(cl.fs.SetFont, cl.fs, font, size, flags or "") end
+                cl.fs:SetWidth(width + 40)
+                cl.fs:SetText(text)
+                cl.fs:SetTextColor(ink[1], ink[2], ink[3], 1)
+                cl.fs:SetShadowOffset(0, 0)
+                cl:SetHeight(lh + 4)
+                cl:SetAlpha(b == 0 and 1 or (1 - b / (fx.BANDS + 1)))
+            end
+            if font then pcall(L.ink.SetFont, L.ink, font, size, flags or "") end
+            L.ink:SetWidth(width + 40)
+            L.ink:SetText(text)
+            if tc[1] then L.ink:SetTextColor(tc[1], tc[2], tc[3]) end
+            if okS and sr then L.ink:SetShadowColor(sr, sg, sb, sa) end
+            if okO and ox then L.ink:SetShadowOffset(ox, oy) end
+            L.ink:ClearAllPoints()
+            L.ink:SetPoint("TOPLEFT", NOTE.noteChild, "TOPLEFT", -20, y)
+            L.ink:SetAlpha(0)
+            L.ink:Show()
+            fx.plan[i] = { x0 = x0, y = y, w = lw[i], t0 = start / fx.speed, t1 = (start + lw[i]) / fx.speed }
+            start = start + lw[i] + 40
+        end
+        fx.nlines = #lines
+        NOTE.noteText:SetAlpha(0)
+        for _, f in ipairs({ textHeader, NOTE.noteHi, NOTE.noteSig, NOTE.noteOrn }) do f:SetAlpha(0) end
+        -- (son de la stele ; /storytale runesound en essaie un autre jusqu'au /reload)
+        local snd = DWE.RUNE_SOUND or pl.sound
+        if snd and PlaySound then pcall(PlaySound, snd) end
+        fx.driver:Show()
+        fx.driver:SetScript("OnUpdate", function(_, elapsed)
+            fx.t = fx.t + (elapsed or 0)
+            local t = fx.t
+            if fx.two then
+                -- 0. l'anneau : ses runes s'allument, s'effacent, l'en-tete s'ecrit lettre a lettre
+                local ra = Ease(t / fx.RISE)
+                local fa = Ease((t - fx.RISE) / fx.FADE)
+                local R = DWE.ringFX
+                local per = 0.9 / math.max(1, fx.ringN)
+                for i = 1, fx.ringN do
+                    local L = (R.active or R.letters)[i]
+                    local ti = fx.RISE + fx.FADE * 0.7 + (i - 1) * per
+                    local cool = Ease((t - ti - 0.25) / 0.6)
+                    L.blue:SetAlpha(Ease((t - ti) / 0.15) * (1 - cool))
+                    L.ink:SetAlpha(cool)
+
+                end
+                if t < fx.T0 then
+                    local glow = ra * (1 - fa)
+                    fx.tint:SetAlpha(0.9 * glow)
+                    fx.shine:SetAlpha(0.55 * glow)
+                    fx.runes:SetAlpha(1 - fa)
+                elseif fx.stage == 1 then
+                    -- (puis le centre : sa lueur, et ses runes qui laissent la pierre nue)
+                    fx.stage = 2
+                    fx.runes:SetAlpha(0)
+                    fx.tint:SetTexture(fx.glowTex); fx.shine:SetTexture(fx.glowTex)
+                end
+                t = t - fx.T0
+            end
+            local over = fx.two and fx.center or fx.runes
+            -- 1. les runes s'allument, puis s'effacent
+            local rise = Ease(t / fx.RISE)
+            local fade = Ease((t - fx.RISE) / fx.FADE)
+            local glow = rise * (1 - fade)
+            if t >= 0 then
+                fx.tint:SetAlpha(0.9 * glow)
+                fx.shine:SetAlpha(0.55 * glow)
+                over:SetAlpha(1 - fade)
+            end
+            -- 2. le titre apparait, lumineux, puis prend sa couleur
+            local h = Ease((t - fx.HEAD) / 0.35)
+            textHeader:SetAlpha(h)
+            if fx.hdrC then textHeader:SetTextColor(Mix(fx.color, fx.hdrC, Ease((t - fx.HEAD - 0.2) / 0.45))) end
+            -- 3. le texte s'ecrit ligne apres ligne, en bleu, puis chaque ligne prend sa couleur
+            -- gravee en fondu
+            local tw = t - fx.WRITE
+            for i = 1, fx.nlines or 0 do
+                local P, L = fx.plan[i], fx.lines[i]
+                local k = (tw - P.t0) / math.max(0.01, P.t1 - P.t0)
+                local rev = math.max(0, math.min(1, k)) * (P.w + fx.BANDS * fx.BAND_W)
+                for b = 0, fx.BANDS do
+                    local cl = L.clips[b]
+                    local wv = rev - b * fx.BAND_W
+                    if tw > P.t0 and wv > 0 then
+                        cl:ClearAllPoints()
+                        cl:SetPoint("TOPLEFT", NOTE.noteChild, "TOPLEFT", P.x0, P.y + 2)
+                        cl:SetWidth(wv)
+                        cl.fs:ClearAllPoints()
+                        cl.fs:SetPoint("TOPLEFT", cl, "TOPLEFT", -P.x0 - 20, -2)
+                        cl:Show()
+                    else
+                        cl:Hide()
+                    end
+                end
+                -- (la lueur de la ligne s'eteint doucement pendant que sa couleur gravee apparait :
+                -- le bleu est au-dessus, il doit donc s'estomper lui-meme)
+                local cool = Ease((tw - P.t1 - 0.15) / fx.COOLT)
+                L.ink:SetAlpha(cool)
+                for b = 0, fx.BANDS do
+                    local base = (b == 0) and 1 or (1 - b / (fx.BANDS + 1))
+                    L.clips[b]:SetAlpha(base * (1 - cool))
+                end
+            end
+            NOTE.noteHi:SetAlpha(Ease((t - fx.WRITE - fx.SPAN - 0.15) / fx.COOLT))
+            -- 4. la signature et son losange, en dernier
+            local s = Ease((t - fx.SIG) / 0.3)
+            NOTE.noteSig:SetAlpha(s)
+            NOTE.noteOrn:SetAlpha(s)
+            if fx.sigC then
+                local r, g, b = Mix(fx.color, fx.sigC, Ease((t - fx.SIG - 0.1) / 0.3))
+                NOTE.noteSig:SetTextColor(r, g, b)
+                NOTE.noteOrn:SetVertexColor(r, g, b, 1)
+            end
+            if t >= fx.END or not textBox:IsShown() then fx.Stop(textBox:IsShown()) end
+        end)
+    end
+    textBox:HookScript("OnHide", function() fx.Stop(false) end)
+    textBox:HookScript("OnMouseDown", function() if fx.active then fx.Stop(true) end end)
 end
 
 -- Sous-pages du livre. Decoupe `raw` en doubles pages (colonne gauche, colonne droite) qui
@@ -6800,6 +7551,57 @@ function DWE.CloseAllDialogue()
     end
     if CloseQuest then CloseQuest() end
     if CloseItemText then CloseItemText() end
+    DWE.CloseRegistrar()
+end
+
+-- La fenetre d'achat de la charte part avec le maitre de guilde (on s'eloigne, Au revoir).
+function DWE.CloseRegistrarAsk()
+    local f = DWE.askFrame
+    if f and f.dweRegistrar then
+        f.dweRegistrar = nil
+        if f:IsShown() then f.Done(false) end
+    end
+end
+-- Ferme vraiment le maitre de guilde : sa fenetre du jeu (cachee sous la roue) restait ouverte
+-- et reapparaissait des que la roue se fermait (vu en jeu le 29/11).
+function DWE.CloseRegistrar()
+    DWE.CloseRegistrarAsk()
+    local fr = rawget(_G, "GuildRegistrarFrame")
+    if fr and fr.IsShown and fr:IsShown() and not (InCombatLockdown and InCombatLockdown()) then
+        if HideUIPanel then pcall(HideUIPanel, fr) else pcall(fr.Hide, fr) end
+        if fr:IsShown() then pcall(fr.Hide, fr) end
+    end
+    if ClosePetitionRegistrar then pcall(ClosePetitionRegistrar) end
+    local pim, reg = rawget(_G, "C_PlayerInteractionManager"), Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.Registrar
+    if pim and pim.ClearInteraction and reg then pcall(pim.ClearInteraction, reg) end
+end
+
+-- Maitre de guilde : acheter une charte (nom de la guilde et prix dans une petite fenetre de
+-- Storytale) ou rendre la charte signee. Libelles et textes : ceux du jeu, dans sa langue.
+function DWE.BuildRegistrarOptions(AddOption)
+    local icon = "Interface\\GossipFrame\\GossipGossipIcon"
+    AddOption({ icon = icon, rawLabel = rawget(_G, "GUILD_CHARTER_PURCHASE") or "Purchase a Guild Charter", action = function()
+        local cost = GetGuildCharterCost and GetGuildCharterCost() or 0
+        -- (or, argent et cuivre avec leurs icones : 1000 = 10 pieces d'argent, pas 1000 cuivre)
+        local parts = {}
+        for _, c in ipairs({ { 10000, "Gold" }, { 100, "Silver" }, { 1, "Copper" } }) do
+            local n = math.floor(cost / c[1])
+            if c[1] < 10000 then n = n % 100 end -- (x % math.huge donne "nan" en jeu)
+            if n > 0 then parts[#parts + 1] = n .. "|TInterface\\MoneyFrame\\UI-" .. c[2] .. "Icon:0:0:2:0|t" end
+        end
+        local price = #parts > 0 and table.concat(parts, " ") or ("0|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:0|t")
+        local text = (rawget(_G, "GUILD_REGISTRAR_PURCHASE_TEXT") or "") .. "\n\n" .. (rawget(_G, "COSTS_LABEL") or "Cost:") .. " " .. price
+        DWE.Ask({ text = text, edit = true, maxLetters = 24, yes = rawget(_G, "PURCHASE") or "Purchase", no = CANCEL or "Cancel",
+            onAccept = function(name)
+                name = type(name) == "string" and name:gsub("^%s+", ""):gsub("%s+$", "") or ""
+                if name == "" or not BuyGuildCharter then return end
+                BuyGuildCharter(name)
+                DWE.CloseRegistrar()
+            end }).dweRegistrar = true
+    end })
+    AddOption({ icon = icon, rawLabel = rawget(_G, "GUILD_CHARTER_REGISTER") or "Register a Guild Charter", action = function()
+        if TurnInGuildCharter then TurnInGuildCharter() end
+    end })
 end
 
 function DWE.StepSelection(delta)
@@ -8182,7 +8984,11 @@ function DWE.Ask(opts)
         f.edit:SetScript("OnEscapePressed", function() Done(false) end)
         local function Pick(i)
             f.sel = i
-            if f.yes.LockHighlight then
+            -- (bouton choisi en surbrillance seulement a la manette : a la souris, "Oui" restait
+            -- allume en permanence, vu en jeu le 29/11)
+            local pad = DWE.GamePadOn and DWE.GamePadOn()
+            if f.yes.UnlockHighlight and not pad then f.yes:UnlockHighlight(); f.no:UnlockHighlight() end
+            if f.yes.LockHighlight and pad then
                 if i == 1 then f.yes:LockHighlight(); f.no:UnlockHighlight() else f.no:LockHighlight(); f.yes:UnlockHighlight() end
             end
         end
@@ -8225,6 +9031,7 @@ function DWE.Ask(opts)
         end
         f:Hide()
     end
+    f.dweRegistrar = nil
     local text = opts.text or ""
     if opts.arg ~= nil then text = text:format(opts.arg) end
     f.text:SetText(text)
@@ -8637,6 +9444,7 @@ function DWE.InitOptionsPanel()
             DialogueWheelE_Theme = info.id
             RefreshTiles()
             DWE.OnThemeChanged()
+            if DWE.CatReactTheme then DWE.CatReactTheme() end
         end)
         tiles[i] = t
     end
@@ -8661,6 +9469,8 @@ function DWE.InitOptionsPanel()
         if DWE.ApplyBubbleOpacity then DWE.ApplyBubbleOpacity() end
         if choiceBox:IsShown() and DWE.UpdateVisuals then DWE.UpdateVisuals() end
     end)
+    -- Reglages repris par un theme Personnalise enregistre : leurs controles se remettent a jour.
+    DWE.presetRefreshers = { refreshers[#refreshers] }
 
     -- Couleurs du theme Personnalise : 4 pastilles (palette de couleurs du jeu) et un bouton
     -- pour partir des couleurs du theme affiche. Choisir une couleur passe au theme Personnalise.
@@ -8690,6 +9500,8 @@ function DWE.InitOptionsPanel()
             RefreshTiles()
             DWE.OnThemeChanged()
             if choiceBox:IsShown() and DWE.UpdateVisuals then DWE.UpdateVisuals() end
+            -- (le chat qui parle montre les nouvelles couleurs en direct)
+            if DWE.BubbleCatRestyle then DWE.BubbleCatRestyle() end
             Repaint()
         end
         local function SetColor(key, r, g, b)
@@ -8716,6 +9528,21 @@ function DWE.InitOptionsPanel()
                 cp:SetColorRGB(c[1], c[2], c[3])
                 cp:Hide(); cp:Show()
             end
+            -- (au-dessus de la fenetre d'options, qui est en plein ecran : sinon il s'ouvrait
+            -- derriere elle ; son niveau d'origine est remis a sa fermeture)
+            if not cp.dweStrata then
+                cp.dweStrata = cp:GetFrameStrata()
+                cp:HookScript("OnHide", function(self)
+                    if self.dweRaised then self.dweRaised = nil; self:SetFrameStrata(self.dweStrata or "DIALOG") end
+                    if DWE.catHold and DWE.BubbleCatHold then DWE.BubbleCatHold(false) end
+                end)
+            end
+            cp.dweRaised = true
+            cp:SetFrameStrata("TOOLTIP")
+            cp:Raise()
+            -- (le chat commente la premiere fois, et garde sa bulle tant que le selecteur est ouvert)
+            if DWE.CatReactCustom then DWE.CatReactCustom() end
+            if DWE.BubbleCatHold then DWE.BubbleCatHold(true) end
         end
         local KEYS = { { "bg", L.CUSTOM_BG }, { "border", L.CUSTOM_BORDER }, { "text", L.CUSTOM_TEXT }, { "sel", L.CUSTOM_SEL } }
         -- Couleur du mot lu par la voix : seulement si Spoken est la (5 pastilles plus serrees).
@@ -8890,17 +9717,22 @@ function DWE.InitOptionsPanel()
         AddGroup(fontItems, 16, y - 48, 26, function() return DialogueWheelE_Font or "friz" end, function(id)
             DialogueWheelE_Font = id
             DWE.ApplyFont()
+            if DWE.BubbleCatRestyle then DWE.BubbleCatRestyle() end
         end, 5, 284)
+        table.insert(DWE.presetRefreshers, refreshers[#refreshers])
         y = y - 48 - 5 * 26
     end
     AddSlider("DWESliderFont", L.FONT_SIZE, 22, y - 22, 10, 22, 1, function() return tonumber(DialogueWheelE_FontSize) or 14 end, "%d pt", function(v)
         DialogueWheelE_FontSize = v
         DWE.ApplyFont()
+        if DWE.BubbleCatRestyle then DWE.BubbleCatRestyle() end
     end)
+    table.insert(DWE.presetRefreshers, refreshers[#refreshers])
     AddSlider("DWESliderChoice", L.CHOICE_SIZE, 306, y - 22, 10, 24, 1, function() return DWE.ChoiceSize() end, "%d pt", function(v)
         DialogueWheelE_ChoiceSize = v
         if DWE.choiceBox:IsShown() then DWE.UpdateVisuals() end
     end)
+    table.insert(DWE.presetRefreshers, refreshers[#refreshers])
     -- Affichage du texte : ecriture progressive (par defaut), tout d'un coup (chaque partie entiere ;
     -- dans les bulles, quand une voix lit, le mot lu en couleur) ou avance manuelle (comme un livre).
     AddText(L.BUBBLE_MODE, 16, y - 80, "GameFontHighlightSmall")

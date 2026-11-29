@@ -205,6 +205,52 @@ M.RunTimers()
 check(DWE.choiceBox:IsShown(), "wheel shown on gossip")
 check(#DWE.currentOptions == 5 + OFF, "gossip options count (got " .. #DWE.currentOptions .. ")")
 check(DWE.textBody:GetText() == "Even within cold, stone walls...", "gossip text trimmed")
+do -- maitre de guilde : sa fenetre "Services disponibles" passe dans la roue
+    local bought, turned, closed
+    _G.GetGuildCharterCost = function() return 1000 end
+    _G.BuyGuildCharter = function(n) bought = n end
+    _G.TurnInGuildCharter = function() turned = true end
+    _G.ClosePetitionRegistrar = function() closed = true end
+    _G.Enum = rawget(_G, "Enum") or {}
+    Enum.PlayerInteractionType = Enum.PlayerInteractionType or { Registrar = 13, Merchant = 5 }
+    M.FireEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", Enum.PlayerInteractionType.Merchant)
+    check(#DWE.currentOptions > 3, "guild registrar: other interaction windows (merchant...) ignored")
+    _G.GUILD_CHARTER_PURCHASE, _G.GUILD_CHARTER_REGISTER = "Purchase a Guild Charter", "Register a Guild Charter"
+    M.FireEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", Enum.PlayerInteractionType.Registrar)
+    M.RunTimers()
+    local labels = {}
+    for i, o in ipairs(DWE.currentOptions) do labels[o.rawLabel or ("#" .. i)] = o end
+    check(DWE.choiceBox:IsShown() and labels["Purchase a Guild Charter"] and labels["Register a Guild Charter"] and #DWE.currentOptions == 3 and DWE.currentOptions[3].isGoodbye,
+        "guild registrar: its services and Goodbye in the wheel")
+    check(DWE.textBody:GetText() == "Even within cold, stone walls...", "guild registrar: the NPC keeps saying his greeting")
+    labels["Register a Guild Charter"].action()
+    check(turned, "guild registrar: register turns the charter in")
+    labels["Purchase a Guild Charter"].action()
+    local ask = DWE.askFrame
+    check(ask and ask:IsShown() and ask.edit:IsShown(), "guild registrar: purchase asks for the guild name")
+    check((ask.text:GetText() or ""):find("10|TInterface\\MoneyFrame\\UI-SilverIcon", 1, true) and not (ask.text:GetText() or ""):find("1000", 1, true),
+        "guild registrar: 1000 copper shown as 10 silver coins")
+    M.FireEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", Enum.PlayerInteractionType.Registrar)
+    check(not ask:IsShown() and not bought, "guild registrar: walking away closes the purchase window, nothing bought")
+    M.FireEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", Enum.PlayerInteractionType.Registrar)
+    M.RunTimers()
+    for _, o in ipairs(DWE.currentOptions) do if o.rawLabel == "Purchase a Guild Charter" then o.action() end end
+    check(ask:IsShown(), "guild registrar: purchase window opens again")
+    ask.edit:SetText("  Les Herissons ")
+    ask.Done(true)
+    check(bought == "Les Herissons" and closed, "guild registrar: the charter is bought under that name")
+    do -- Au revoir : la fenetre du jeu se ferme aussi (elle reapparaissait sous la roue fermee)
+        local gr = CreateFrame("Frame", "GuildRegistrarFrame", UIParent)
+        gr:Show()
+        DWE.CloseAllDialogue()
+        check(not gr:IsShown(), "guild registrar: goodbye closes the game's window too")
+    end
+    M.FireEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", Enum.PlayerInteractionType.Registrar)
+    M.RunTimers()
+    check(not DWE.choiceBox:IsShown(), "guild registrar: wheel closes with it")
+    M.FireEvent("GOSSIP_SHOW")
+    M.RunTimers()
+end
 check(M.bindings.E == "DWE_SelectBtn", "interact key bound")
 check(M.bindings.T == nil, "no toggle key by default")
 check(M.bindings.MOUSEWHEELUP == "DWE_WheelUpBtn", "wheel bound")
@@ -1974,7 +2020,20 @@ do
     check(c.bg[1] > c.bg[2] and c.sel[1] > c.sel[3], "custom: starting from Ruby gives red colors")
     -- Themes enregistres : a part des options, survivent a un reset.
     local saveP = DialogueWheelE_CustomPresets
+    -- Exemples offerts : une fois, en plus des themes deja la, et pas de retour une fois supprimes.
+    local same = {}
+    for k, v in pairs(DWE.CUSTOM_EXAMPLES[1]) do same[k] = v end
+    DialogueWheelE_CustomPresets = { { name = "cthulhu", bg = { 1, 1, 1 } }, same, { name = "Mine", bg = { 0, 1, 0 } } }
+    local ex = DWE.CustomPresets()
+    check(#ex == 4 and ex[1].name == "cthulhu" and ex[1].bg[1] == 1 and not ex[1].font and ex[2] == same and ex[3].name == "Mine"
+        and ex[4].name == "Cthulhu (Storytale)" and ex[4].font == "lora" and ex[4].opacity == 0.8,
+        "presets: examples added once; the player's own themes untouched, same name gets (Storytale), identical one not doubled")
+    DWE.CustomPresetDelete(4)
+    check(#DWE.CustomPresets() == 3, "presets: a deleted example does not come back")
     DialogueWheelE_CustomPresets = nil
+    ex = DWE.CustomPresets()
+    check(#ex == 2 and ex[1].name == "Bloodwine" and ex[2].name == "Cthulhu", "presets: new players get both examples")
+    DialogueWheelE_CustomPresets = { examples = 1 }
     check(DWE.CustomPresetSave("  Rubis  ") == 1 and DWE.CustomPresets()[1].name == "Rubis", "presets: saved under a trimmed name")
     check(DWE.CustomPresetSave("") == nil, "presets: empty name refused")
     DialogueWheelE_CustomColors = { bg = { 0, 0, 1 } }
@@ -1986,6 +2045,16 @@ do
     check(DWE.CustomPresetApply(1) and DialogueWheelE_CustomColors.bg[3] == 1 and DWE.THEME_STYLES.custom.bg[3] == 1, "presets: applying restores the colors")
     check(DWE.CustomPresetDelete(1) and #DWE.CustomPresets() == 1 and DWE.CustomPresets()[1].name == "Autre", "presets: delete")
     check(not DWE.CustomPresetApply(5), "presets: missing preset ignored")
+    do
+        local f0, s0, c0, o0 = DialogueWheelE_Font, DialogueWheelE_FontSize, DialogueWheelE_ChoiceSize, DialogueWheelE_Opacity
+        DialogueWheelE_Font, DialogueWheelE_FontSize, DialogueWheelE_ChoiceSize, DialogueWheelE_Opacity = "lora", 17, 15, 0.6
+        local n = DWE.CustomPresetSave("With settings")
+        DialogueWheelE_Font, DialogueWheelE_FontSize, DialogueWheelE_ChoiceSize, DialogueWheelE_Opacity = f0, s0, c0, o0
+        DWE.CustomPresetApply(n)
+        check(DialogueWheelE_Font == "lora" and DialogueWheelE_FontSize == 17 and DialogueWheelE_ChoiceSize == 15 and DialogueWheelE_Opacity == 0.6, "presets: font, sizes and opacity saved with the theme")
+        DWE.CustomPresetDelete(n)
+        DialogueWheelE_Font, DialogueWheelE_FontSize, DialogueWheelE_ChoiceSize, DialogueWheelE_Opacity = f0, s0, c0, o0
+    end
     DialogueWheelE_CustomPresets = saveP
     -- Opacite : les choix de la roue la suivent aussi (theme Personnalise et autres).
     local saveFrames = DialogueWheelE_ThemeFrames
@@ -2608,6 +2677,17 @@ do
         check(Lib.rui.title:GetText() ~= nil and Lib.rui.text:GetFont() ~= nil, "rubbings: titled, text has a font")
         check(Lib.Inscription("Archmage Khadgar", "Archmage Khadgar Former apprentice. Presumed deceased. We wish you well. - Antonidas - Archmage of Dalaran")
             == "Archmage Khadgar\n\nFormer apprentice.\nPresumed deceased.\nWe wish you well.\n\n\226\128\148 Antonidas \226\128\148\nArchmage of Dalaran", "rubbings: inscription laid out like an engraving")
+        -- Plaque : paragraphes repris de la base, titre repete retire, signature a part
+        local pb, ps = DWE.PlateSplit("Title", "Title\n\nFirst part.\n\nSecond part.\n\n- Lord Someone, of Somewhere")
+        check(pb == "First part.\n\nSecond part." and ps == "\226\128\148 Lord Someone, of Somewhere", "plaque: signature engraved apart, repeated title dropped")
+        local fb, fs = DWE.PlateSplit("X", "One block of text. It ends here. - A Name")
+        check(fb == "One block of text. It ends here." and fs == "\226\128\148 A Name", "plaque: signature found at the end of a single block")
+        check(select(2, DWE.PlateSplit("X", "A - B is fine. And more text.")) == nil, "plaque: a dash inside a sentence is not a signature")
+        check(DWE.PlateSplit("X", "Commander of Stromgarde.Tactical Advisor. U.S. stays.") == "Commander of Stromgarde. Tactical Advisor. U.S. stays.", "plaque: a missing space after a full stop is restored")
+        local kb, ks = DWE.PlateSplit("Archmage Khadgar", "Archmage Khadgar\n\nFormer apprentice.\nPresumed deceased.\n\n\226\128\148 Antonidas \226\128\148\nArchmage of Dalaran")
+        check(kb == "Former apprentice.\nPresumed deceased." and ks == "\226\128\148 Antonidas\nArchmage of Dalaran", "plaque: two-line signature (name, then title)")
+        local _, ss = DWE.PlateSplit("X", "Text.\n\n- Sylvanas Windrunner - Ranger General of Quel'Thalas")
+        check(ss == "\226\128\148 Sylvanas Windrunner\nRanger General of Quel'Thalas", "plaque: 'name - title' signature on two lines")
         -- (deux fondus l'un apres l'autre : le premier n'est pas oublie, la fenetre reapparait)
         DWE.FadeInFrames({ Lib.frame }, 0.3)
         DWE.FadeInFrames({ Lib.rubFrame }, 0.3)
@@ -2630,7 +2710,10 @@ do
             for i, r in ipairs(Lib.RubRows()) do if r.title == "Alliance Military Ranks" then Lib.rubState.index = i end end
             Lib.PreviewRubbing()
             DWE.OpenLibraryBook = real
-            check(got and got.centered and not got.pages[1]:find("^Alliance Military Ranks"), "rubbings: preview laid out like the rubbing, centered")
+            -- (texte de musee, non signe : en paragraphes, pas centre ; le nom repete n'est pas grave
+            -- une deuxieme fois sous le titre)
+            local shown = got and DWE.PlateSplit("Alliance Military Ranks", got.pages[1])
+            check(got and not got.centered and shown and not shown:lower():find("^alliance military ranks"), "rubbings: preview in paragraphs like the plaque, its name not repeated")
         end
         local okR, errR = pcall(Lib.RubRefresh)
         check(okR, "rubbings: a page with its 3D model draws without error (" .. tostring(errR) .. ")")
@@ -3844,7 +3927,14 @@ do
             DWE.selectedIndex = i
             tr.action()
             check(not DWE.PlateRunesShown() and opt(DWE.L.RUNE_ORIGINAL or "Original") ~= nil, "Translate shows the text, the button turns to Original")
+            local fx = DWE.runeFX
+            check(fx.active and fx.runes:IsShown() and DWE.textHeader:GetAlpha() == 0, "translate: the runes light up first, the text not yet shown")
+            local up = fx.driver:GetScript("OnUpdate")
+            for _ = 1, 140 do if fx.driver:GetScript("OnUpdate") then fx.driver:GetScript("OnUpdate")(fx.driver, 0.05) end end
+            check(up ~= nil and not fx.active and not fx.runes:IsShown(), "translate: the runes turn into the text in a few seconds")
+            check(fx.kept and fx.lines[1].ink:IsShown() and fx.lines[1].ink:GetAlpha() == 1, "translate: the written lines stay as the text, nothing swapped at the end")
             check(DWE.textHeader:GetAlpha() == 1, "translated: the text is visible")
+            check(DWE.RingTitle('The Shrine of Mel\'Thandris "May the light shine."') == "The Shrine of Mel'Thandris", "elven stele: its heading goes on the ring")
         end
         DWE.CloseAllDialogue()
         M.FlushPending()
@@ -4116,6 +4206,28 @@ do
     DWE.SettingsChanged()
     check(esc and esc:GetChecked() == false, "live settings: checkbox follows the new value")
     check(_G.DWESliderFont and math.abs((_G.DWESliderFont:GetValue() or 0) - 19) < 0.01, "live settings: slider follows the new value")
+    do -- theme Personnalise enregistre : les controles des options suivent ses reglages
+        local saveP, sO, sC = DialogueWheelE_CustomPresets, DialogueWheelE_Opacity, DialogueWheelE_ChoiceSize
+        DialogueWheelE_CustomPresets = { examples = 1 }
+        DialogueWheelE_FontSize, DialogueWheelE_Opacity, DialogueWheelE_ChoiceSize = 16, 0.5, 13
+        local n = DWE.CustomPresetSave("Live")
+        DialogueWheelE_FontSize, DialogueWheelE_Opacity, DialogueWheelE_ChoiceSize = 19, 1, 18
+        DWE.SettingsChanged()
+        DWE.CustomPresetApply(n)
+        local function near(sl, v) return sl and math.abs((sl:GetValue() or 0) - v) < 0.01 end
+        do
+        local sT, sF, sW, sB = DialogueWheelE_Theme, DialogueWheelE_ThemeFrames, DialogueWheelE_WheelTheme, DWE.bookMode
+        DWE.bookMode = nil
+        DialogueWheelE_Theme, DialogueWheelE_ThemeFrames, DialogueWheelE_WheelTheme = "custom", true, true
+        DWE.OnThemeChanged()
+        check(not DWE.BubbleSkin() and DWE.WheelPalette() == DWE.CUSTOM_PALETTE, "custom theme in a frame: the wheel takes its colours")
+        DialogueWheelE_Theme, DialogueWheelE_ThemeFrames, DialogueWheelE_WheelTheme, DWE.bookMode = sT, sF, sW, sB
+        DWE.OnThemeChanged()
+    end
+    check(near(_G.DWESliderFont, 16) and near(_G.DWESliderOpacity, 0.5) and near(_G.DWESliderChoice, 13), "presets: option sliders follow the saved theme")
+        DialogueWheelE_CustomPresets, DialogueWheelE_Opacity, DialogueWheelE_ChoiceSize = saveP, sO, sC
+        DialogueWheelE_FontSize = 19
+    end
     DWE.ResetPage(DWE.optionPages[4].vars)
     check(esc and esc:GetChecked() == true and DialogueWheelE_EscClose ~= false, "page defaults applied at once")
     check(not reloaded, "no interface reload")
@@ -4471,6 +4583,10 @@ do
     DWE.choiceBox:Show()
     check(DWE.BubbleCatSay(cat, lines[1]) == false, "options cat: quiet during a conversation")
     if not wasConv then DWE.choiceBox:Hide() end
+    local tl = DWE.L.CAT_THEME_LINES
+    check(type(tl) == "table" and #tl == 8, "options cat: reacts to a theme with its own phrases in this language")
+    check(type(DWE.CatReactTheme) == "function", "options cat: theme reaction wired")
+    check(type(DWE.L.CAT_CUSTOM_LINES) == "table" and #DWE.L.CAT_CUSTOM_LINES == 3 and type(DWE.CatReactCustom) == "function", "options cat: a line when a custom theme is started")
 end
 for t in pairs(M.missingTextures) do check(false, "missing texture file: " .. t) end
 print(string.format("[%s DUI=%s Spoken=%s] %d checks, %d failed, %d runtime errors", locale, tostring(withDUI), tostring(withSpoken), checks, failed, #M.errors))
