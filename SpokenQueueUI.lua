@@ -54,6 +54,12 @@ local function BuildList()
     f.empty = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     f.empty:SetPoint("TOPLEFT", 14, -32)
     f.empty:SetText(DWE.L.SPOKEN_QUEUE_EMPTY)
+    -- Touches de la manette (icones du jeu), en bas de la liste tant qu'elle est ouverte a la manette.
+    f.padHint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    f.padHint:SetPoint("BOTTOMLEFT", 12, 9)
+    f.padHint:SetPoint("BOTTOMRIGHT", -12, 9)
+    f.padHint:SetJustifyH("LEFT")
+    f.padHint:Hide()
     f.rows = {}
     -- Un clic ailleurs ferme la liste.
     f:RegisterEvent("GLOBAL_MOUSE_DOWN")
@@ -148,7 +154,16 @@ function UI.Refresh()
         end
         if C_Timer and C_Timer.After then C_Timer.After(1.5, closeIfEmpty) else closeIfEmpty() end
     end
-    f:SetSize(LIST_W, 34 + math.max(1, #groups) * ROW_H)
+    local hintH, w = 0, LIST_W
+    local pad = UI.padIdx ~= nil and (DWE.L.SPOKEN_QUEUE_PAD or "") ~= "" and (not DWE.PadHintsOn or DWE.PadHintsOn())
+    f.padHint:SetShown(pad)
+    if pad then
+        f.padHint:SetText(DWE.PadText(DWE.L.SPOKEN_QUEUE_PAD))
+        -- La liste s'elargit pour garder les touches sur une ligne.
+        w = math.max(LIST_W, math.ceil((f.padHint.GetUnboundedStringWidth and f.padHint:GetUnboundedStringWidth() or 0) + 26))
+        hintH = math.max(18, DWE.PAD_ICON_SIZE or 18) + 6
+    end
+    f:SetSize(w, 34 + math.max(1, #groups) * ROW_H + hintH)
 end
 
 function UI.Toggle(button)
@@ -197,7 +212,7 @@ local function MakeButton(Actions, controls)
 end
 
 -- Manette (bouton Share maintenu + Y) : la liste s'ouvre sous le lecteur, la croix choisit une
--- ligne, A la fait lire, Y la retire, B ou Share referme.
+-- ligne, A la fait lire, Y la retire, X arrete tout, B ou Share referme.
 function UI.PadIsOpen() return UI.list ~= nil and UI.list:IsShown() end
 function UI.PadOpen()
     UI.list = UI.list or BuildList()
@@ -229,6 +244,10 @@ end
 function UI.PadPlay()
     local r = PadRow()
     if r and r.key and not r.current and Focus() then Focus().PlayGroup(r.key) end
+    UI.Refresh()
+end
+function UI.PadStopAll()
+    if DWE.SpokenStopAll then DWE.SpokenStopAll() end
     UI.Refresh()
 end
 function UI.PadRemove()
@@ -384,7 +403,7 @@ function UI.Install()
     if not (Actions and type(Actions.LayOutRow) == "function") then return end
     UI.installed = true
     hooksecurefunc(Actions, "LayOutRow", function(controls, row, gap) pcall(OnLayOutRow, controls, row, gap) end)
-    local api = env.Spoken
+    local api = (DWE.SpokenAPI and DWE.SpokenAPI()) or env.Spoken
     if api and type(api.RegisterCallback) == "function" then
         for _, ev in ipairs({ "AUDIO_CHANGED", "CLIP_QUEUED", "CLIP_STOPPED" }) do
             pcall(api.RegisterCallback, api, ev, function() pcall(UI.Refresh) end)

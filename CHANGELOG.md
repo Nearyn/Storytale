@@ -1,5 +1,39 @@
 # Changelog / Journal des versions
 
+## 1.19.0
+
+**English**
+
+### Added
+- Gamepad: Storytale's help now shows the game's own button icons for your controller (PlayStation shapes, Xbox letters, the D-pad...), in the options, the hints and the reading queue. The Gamepad page of the options is also clearer.
+- Spoken's player on gamepad: double-tap Share to go back to the previous line (tap still pauses, hold still goes to the next line). In the reading queue (hold Share + Y / Triangle), X / Square stops everything, and the queue shows its buttons.
+- New gamepad options: "Show the button hints" (on by default; each hint now comes back once per session) and "Keep the hints on screen" (off by default; the hint stays while a conversation, a book, Spoken's player, the library or the rubbings notebook is open). The rubbings notebook has its own hint.
+- New option next to the background opacity slider: "Paper stays opaque", for the paper themes in frame mode (bubbles still follow the slider).
+
+### Changed
+- Storytale now works with Spoken through Spoken's new public API (pause, next line, current line, reading queue).
+- Spoken's waiting text is shorter: "in the queue".
+
+### Fixed
+- Opening the library from a book's ribbon menu no longer leaves the book on screen with the gamepad stuck.
+
+---
+
+**Français**
+
+### Ajouts
+- Manette : l'aide de Storytale montre maintenant les icônes des boutons du jeu pour votre manette (formes PlayStation, lettres Xbox, la croix...), dans les options, les aides et la file de lecture. La page Manette des options est aussi plus claire.
+- Lecteur de Spoken à la manette : double appui sur Share pour revenir à la ligne précédente (l'appui court met toujours en pause, l'appui long passe toujours à la ligne suivante). Dans la file de lecture (Share maintenu + Y / Triangle), X / Carré arrête tout, et la file montre ses boutons.
+- Nouvelles options de manette : « Afficher les aides des boutons » (activée par défaut ; chaque aide revient maintenant une fois par session) et « Garder les aides affichées » (désactivée par défaut ; l'aide reste tant qu'une conversation, un livre, le lecteur de Spoken, la bibliothèque ou le carnet d'estampages est ouvert). Le carnet d'estampages a sa propre aide.
+- Nouvelle option à côté du curseur d'opacité du fond : « Le papier reste opaque », pour les thèmes papier en mode cadre (les bulles suivent toujours le curseur).
+
+### Changements
+- Storytale fonctionne maintenant avec Spoken grâce à la nouvelle API publique de Spoken (pause, ligne suivante, ligne en cours, file de lecture).
+- Le texte d'attente de Spoken est plus court : « dans la file ».
+
+### Corrections
+- Ouvrir la bibliothèque depuis le menu du ruban d'un livre ne laisse plus le livre à l'écran avec la manette bloquée.
+
 ## 1.18.0
 
 **English**

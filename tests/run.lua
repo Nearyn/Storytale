@@ -292,6 +292,7 @@ do -- manette : croix, A et B pris seulement si le mode manette est actif
         DWE.padCatcher._scripts.OnUpdate(DWE.padCatcher, 0.2) -- API absente : sans erreur
     end
     DialogueWheelE_PadTips = nil
+    DWE.padTipsShown = {}
     local tipShown0 = DWE.SpokenPlayerShown
     DWE.SpokenPlayerShown = function() return false end
     DWE.PadTipCheck()
@@ -302,21 +303,39 @@ do -- manette : croix, A et B pris seulement si le mode manette est actif
     M.cvars.GamePadEnable = "1"
     DWE.PadTipCheck()
     check(DialogueWheelE_PadTipSeen == true and DWE.padTip and DWE.padTip:IsShown(), "gamepad tip shown the first time")
-    check(DWE.padTip.text:GetText() == DWE.L.PAD_TIP, "gamepad tip text")
+    check(DWE.padTip.text:GetText() == DWE.PadText(DWE.L.PAD_TIP), "gamepad tip text")
     DWE.padTip._scripts.OnUpdate(DWE.padTip, 13)
     check(not DWE.padTip:IsShown(), "gamepad tip fades away")
     DWE.PadTipCheck()
     check(not DWE.padTip:IsShown(), "gamepad tip shown only once")
     do -- astuces du livre et du lecteur Spoken
         DWE.bookMode = true; DWE.PadTipCheck()
-        check(DWE.padTip:IsShown() and DWE.padTip.text:GetText() == DWE.L.PAD_TIP_BOOK, "gamepad tip for books")
+        check(DWE.padTip:IsShown() and DWE.padTip.text:GetText() == DWE.PadText(DWE.L.PAD_TIP_BOOK), "gamepad tip for books")
         DWE.padTip._scripts.OnUpdate(DWE.padTip, 13); DWE.bookMode = nil
         DWE.SpokenPlayerShown = function() return true end
         DWE.PadTipCheck()
-        check(DWE.padTip:IsShown() and DWE.padTip.text:GetText() == DWE.L.PAD_TIP_SPOKEN, "gamepad tip for Spoken's player")
+        check(DWE.padTip:IsShown() and DWE.padTip.text:GetText() == DWE.PadText(DWE.L.PAD_TIP_SPOKEN), "gamepad tip for Spoken's player")
         DWE.padTip._scripts.OnUpdate(DWE.padTip, 13)
         DWE.PadTipCheck()
         check(not DWE.padTip:IsShown(), "each gamepad tip only once")
+        -- Option : aides gardees a l'ecran tant que la situation dure.
+        DialogueWheelE_PadHintsKeep = true
+        DWE.bookMode = true
+        local gp0 = DWE.GamePadOn
+        DWE.GamePadOn = function() return true end
+        DWE.PadTipCheck()
+        local ctx = DWE.PadTipContext()
+        check(DWE.padTip:IsShown() and DWE.padTip.kind == ctx, "kept hints: the tip of what is open (" .. tostring(ctx) .. ")")
+        DWE.padTip._scripts.OnUpdate(DWE.padTip, 30)
+        check(DWE.padTip:IsShown(), "kept hints: the tip stays on screen")
+        local ctx0 = DWE.PadTipContext
+        DWE.PadTipContext = function() return nil end
+        DWE.PadTipCheck()
+        check(not DWE.padTip:IsShown(), "kept hints: gone when nothing is open")
+        DWE.PadTipContext = ctx0
+        DialogueWheelE_PadHintsKeep = nil
+        DWE.GamePadOn = gp0
+        DWE.bookMode = nil
         DWE.SpokenPlayerShown = tipShown0
     end
     DialogueWheelE_GamePad = false
@@ -341,6 +360,7 @@ do -- manette : croix, A et B pris seulement si le mode manette est actif
             DWE.SpokenPlayerShown = function() return true end
             h(DWE.padCatcher, "PADSOCIAL")
             DWE.padCatcher._scripts.OnGamePadButtonUp(DWE.padCatcher, "PADSOCIAL")
+            M.RunTimers()
             check(sent[1] == "play" and DWE.choiceBox:IsShown(), "Share pauses Spoken during a conversation")
             DWE.SpokenPlayerShown = realShown
             SlashCmdList.SPOKEN = oldS
@@ -364,6 +384,42 @@ do -- manette : croix, A et B pris seulement si le mode manette est actif
         h(DWE.padCatcher, "PAD4")
         check(DWE.choiceBox:IsShown(), "Y in a conversation does not close it")
         DWE.SpokenPlayerShown = realShown
+        -- Icones des boutons : celles du jeu pour la manette branchee, sinon "A/Croix".
+        do
+            local oldBT, oldGP = rawget(_G, "GetBindingText"), rawget(_G, "C_GamePad")
+            _G.GetBindingText = nil
+            local fb = DWE.PadText("{A}")
+            check(fb:find("A/", 1, true) == 1 and #fb > 2, "pad text without a gamepad: both names (" .. fb .. ")")
+            check(DWE.PadText("{DPAD} {LEFT}{RIGHT}") == (DWE.L.PAD_DPAD .. " " .. DWE.L.PAD_DPAD_LR), "pad text without a gamepad: the D-pad in words")
+            local fbY = DWE.PadText("{Y}")
+            check(fbY:find("Y/", 1, true) == 1 and not fbY:find(":", 1, true) and #fbY > 3, "pad text without a gamepad: Y and its PlayStation name (" .. fbY .. ")")
+            _G.GetBindingText = function(k) return "|A:Gamepad_Shp_" .. k .. "_32:14:14|a" end
+            _G.C_GamePad = { GetActiveDeviceID = function() return 1 end,
+                GetDeviceMappedState = function() return { labelStyle = "Shapes" } end }
+            local n = DWE.PAD_ICON_SIZE
+            check(DWE.PadText("{A} {SHARE}") == "|A:Gamepad_Shp_PAD1_32:" .. n .. ":" .. n .. "|a |A:Gamepad_Shp_PADSOCIAL_32:" .. n .. ":" .. n .. "|a",
+                "pad text: the game's icons for the buttons")
+            check(DWE.PadText("{DPAD}"):find("PADDUP", 1, true) and DWE.PadText("{LEFT}"):find("PADDLEFT", 1, true),
+                "pad text: D-pad icons")
+            local savedN = DialogueWheelE_PadNext
+            DialogueWheelE_PadNext = "PADLTRIGGER"
+            check(DWE.PadText("{NEXT}"):find("PADLTRIGGER", 1, true), "pad text: {NEXT} follows the chosen button")
+            DialogueWheelE_PadNext = savedN
+            local savedP = DialogueWheelE_PadPrev
+            DialogueWheelE_PadPrev = nil
+            check(DWE.PadText("{PREV}"):find("PADLSHOULDER", 1, true), "pad text: {PREV} shows the default go-back button")
+            DialogueWheelE_PadPrev = savedP
+            _G.C_GamePad.GetDeviceMappedState = function() return { labelStyle = "Letters" } end
+            check(DWE.PadText("{SHARE}"):find("PADBACK", 1, true), "pad text: Xbox shows View next to Share")
+            local left = {}
+            for _, k in ipairs({ "PAD_HELP1", "PAD_HELP2", "PAD_HELP3", "PAD_HELP4", "PAD_HELP5", "PAD_HELP6", "PAD_HELP7",
+                "PAD_TIP", "PAD_TIP_BOOK", "PAD_TIP_SPOKEN", "PAD_TIP_MANUAL", "PAD_TIP_LIBRARY", "PAD_TIP_RUBBINGS", "OPT_WINDOW_HINT", "SPOKEN_QUEUE_PAD" }) do
+                local t = DWE.PadText(DWE.L[k] or "")
+                if t:find("{", 1, true) or t:find(" / L1", 1, true) or t:find("R1 (", 1, true) then left[#left + 1] = k end
+            end
+            check(#left == 0, "pad help texts: only buttons the game draws (" .. table.concat(left, ",") .. ")")
+            _G.GetBindingText, _G.C_GamePad = oldBT, oldGP
+        end
         -- Share / Vue hors dialogue : court = pause, long = passer (seulement lecteur affiche)
         do
             local sent = {}
@@ -378,8 +434,43 @@ do -- manette : croix, A et B pris seulement si le mode manette est actif
             local oldT, t0 = GetTime, 50
             GetTime = function() return t0 end
             press("DWE_PadShare", true); press("DWE_PadShare", false)
+            check(#sent == 0, "share: a tap waits a moment (maybe a double tap)")
+            M.RunTimers()
+            t0 = t0 + 1
             press("DWE_PadShare", true); t0 = t0 + 1; press("DWE_PadShare", false)
             check(table.concat(sent, ",") == "play,skip", "share: tap pauses, hold skips (" .. table.concat(sent, ",") .. ")")
+            -- Double appui : ligne precedente (API publique), sans pause.
+            do
+                local calls, oldApi = {}, DWE.SpokenAPI
+                local api = { CanPrevious = function() return true end,
+                    Previous = function() calls[#calls + 1] = "prev" end,
+                    Skip = function() calls[#calls + 1] = "skip" end,
+                    Pause = function() calls[#calls + 1] = "pause" end,
+                    Resume = function() calls[#calls + 1] = "resume" end,
+                    IsPaused = function() return false end, GetNowPlaying = function() return {} end,
+                    StopAll = function() calls[#calls + 1] = "stopall" end }
+                DWE.SpokenAPI = function() return api end
+                t0 = t0 + 5
+                press("DWE_PadShare", true); press("DWE_PadShare", false)
+                t0 = t0 + 0.15
+                press("DWE_PadShare", true); press("DWE_PadShare", false)
+                M.RunTimers()
+                check(table.concat(calls, ",") == "prev", "share: double tap goes to the previous line (" .. table.concat(calls, ",") .. ")")
+                calls = {}
+                t0 = t0 + 5
+                press("DWE_PadShare", true); press("DWE_PadShare", false)
+                t0 = t0 + 1
+                M.RunTimers()
+                press("DWE_PadShare", true); press("DWE_PadShare", false)
+                M.RunTimers()
+                check(table.concat(calls, ",") == "pause,pause", "share: two slow taps are two pauses (" .. table.concat(calls, ",") .. ")")
+                calls = {}
+                api.CanPrevious = function() return false end
+                check(DWE.SpokenPadPress("prev") == false and #calls == 0, "share: nothing before the first line")
+                check(DWE.SpokenStopAll() and calls[1] == "stopall", "queue: X stops everything through Spoken's API")
+                DWE.SpokenAPI = oldApi
+                t0 = t0 + 5
+            end
             local function mine(k) return M.bindOwner[k] == DWE.padPlayer end
             check(not mine("PAD1") and not mine("PAD4") and not mine("PADDUP"), "share: no other button taken")
             -- Share maintenu + Y : liste ; la croix, A, Y, B la pilotent, puis sont rendus.
@@ -390,6 +481,8 @@ do -- manette : croix, A et B pris seulement si le mode manette est actif
             ui.PadMove = function(d) log[#log + 1] = "move" .. d end
             ui.PadPlay = function() log[#log + 1] = "play" end
             ui.PadRemove = function() log[#log + 1] = "remove" end
+            local savedStop = ui.PadStopAll
+            ui.PadStopAll = function() log[#log + 1] = "stop" end
             ui.PadClose = function() open = false; log[#log + 1] = "close" end
             sent = {}
             local pl = DWE.padList._scripts.OnGamePadButtonDown
@@ -398,12 +491,33 @@ do -- manette : croix, A et B pris seulement si le mode manette est actif
             check(DWE.padList:IsShown(), "share held: Y listened to")
             pl(DWE.padList, "PAD4"); press("DWE_PadShare", false)
             check(DWE.padList:IsShown(), "list open: d-pad, A, Y, B listened to")
-            pl(DWE.padList, "PADDDOWN"); pl(DWE.padList, "PAD1"); pl(DWE.padList, "PAD4")
+            pl(DWE.padList, "PADDDOWN"); pl(DWE.padList, "PAD1"); pl(DWE.padList, "PAD4"); pl(DWE.padList, "PAD3")
             press("DWE_PadShare", true); press("DWE_PadShare", false)
-            check(table.concat(log, ",") == "open,move1,play,remove,close" and #sent == 0,
+            M.RunTimers()
+            check(table.concat(log, ",") == "open,move1,play,remove,stop,close" and #sent == 0,
                 "queue list with the gamepad: " .. table.concat(log, ",") .. " / sent " .. #sent)
             check(not DWE.padList:IsShown(), "list closed: buttons back to the game")
             ui.PadIsOpen, ui.PadOpen, ui.PadMove, ui.PadPlay, ui.PadRemove, ui.PadClose = unpack(saved)
+            ui.PadStopAll = savedStop
+            -- La file ouverte a la manette montre ses touches en bas, tant qu'elle est ouverte ; a la souris, non.
+            ui.PadOpen()
+            local hint = ui.list.padHint
+            check(hint:IsShown() and not hint:GetText():find("{", 1, true), "queue opened with the gamepad: its buttons inside the list")
+            DialogueWheelE_PadHints = false
+            ui.Refresh()
+            check(not hint:IsShown(), "button hints turned off: none in the queue")
+            local tipBefore = DWE.padTip and DWE.padTip:IsShown()
+            if DWE.padTip then DWE.padTip:Hide() end
+            DWE.ShowPadTip("book")
+            check(not (DWE.padTip and DWE.padTip:IsShown()), "button hints turned off: no gamepad tip")
+            DialogueWheelE_PadHints = nil
+            ui.Refresh()
+            check(hint:IsShown(), "button hints are on by default")
+            M.RunTimers()
+            ui.PadClose()
+            ui.Toggle()
+            check(not hint:IsShown(), "queue opened with the mouse: no gamepad help")
+            ui.Toggle()
             GetTime = oldT
             DWE.SpokenPlayerShown = function() return false end
             DWE.padPlayerWatch._scripts.OnUpdate(DWE.padPlayerWatch, 1)
@@ -2123,6 +2237,22 @@ do
     check(DWE.CustomPresetDelete(1) and #DWE.CustomPresets() == 1 and DWE.CustomPresets()[1].name == "Autre", "presets: delete")
     check(not DWE.CustomPresetApply(5), "presets: missing preset ignored")
     do
+        do -- Opacite : les themes papier peuvent rester opaques (case a cote du curseur).
+            local t0, op0 = DialogueWheelE_Theme, DialogueWheelE_Opacity
+            DialogueWheelE_Opacity = 0.5
+            DialogueWheelE_Theme = "parchment"
+            check(DWE.ThemeIsPaper() and DWE.ThemeOpacity() == 0.5, "paper theme follows the opacity slider by default")
+            DialogueWheelE_PaperOpaque = true
+            check(DWE.ThemeOpacity() == 1, "paper stays opaque when asked")
+            check(DWE.ThemeOpacity("bookpaper") == 1 and DWE.ThemeOpacity("folio_dark") == 1, "paper stays opaque: the books' paper skin too")
+            local dark
+            for _, id in ipairs({ "dark", "obsidian", "custom", "transparent" }) do
+                if not DWE.ThemeIsPaper(id) then dark = id break end
+            end
+            check(dark and DWE.ThemeOpacity(dark) == 0.5, "other themes still follow the slider (" .. tostring(dark) .. ")")
+            DialogueWheelE_PaperOpaque = nil
+            DialogueWheelE_Theme, DialogueWheelE_Opacity = t0, op0
+        end
         local f0, s0, c0, o0 = DialogueWheelE_Font, DialogueWheelE_FontSize, DialogueWheelE_ChoiceSize, DialogueWheelE_Opacity
         DialogueWheelE_Font, DialogueWheelE_FontSize, DialogueWheelE_ChoiceSize, DialogueWheelE_Opacity = "lora", 17, 15, 0.6
         local n = DWE.CustomPresetSave("With settings")
@@ -2824,6 +2954,18 @@ do
             check(Lib.warmed, "library warm-up: nothing to show, marked done")
         end
     end
+    -- Aides des boutons : celle du carnet quand il est ouvert, celle de la bibliotheque sinon.
+    if Lib.OpenRubbings and Lib.PadTipCheck then
+        DWE.padTipsShown = {}
+        Lib.OpenRubbings()
+        Lib.PadTipCheck(true)
+        check(DWE.padTip and DWE.padTip:IsShown() and DWE.padTip.text:GetText() == DWE.PadText(DWE.L.PAD_TIP_RUBBINGS),
+            "rubbings notebook: its own gamepad tip")
+        if DWE.padTip then DWE.padTip:Hide() end
+        if Lib.rubFrame then Lib.rubFrame:Hide() end
+        if Lib.frame then Lib.frame:Hide() end
+        Lib.PadSync()
+    end
     -- Menu du ruban d'un livre du jeu : une entree ouvre la bibliotheque (le livre se ferme).
     do
         local oldBook, oldPage = M.book, M.bookPage
@@ -2833,6 +2975,8 @@ do
         if opened and DWE.RibbonPadOpen() then
             DWE.RibbonPadMove(-1) -- (la derniere entree)
             DWE.RibbonPadClick()
+            check(Lib.frame:IsShown() and not DWE.textBox:IsShown() and not DWE.padCatcher:IsShown(),
+                "library: the book ribbon's last entry closes the book at once (even before the game confirms)")
             M.FireEvent("ITEM_TEXT_CLOSED"); M.RunTimers() -- (le jeu confirme la fermeture du livre)
             check(Lib.frame:IsShown() and not DWE.textBox:IsShown(), "library: the book ribbon's last entry closes the book and opens the library")
             local oldPad = DWE.GamePadOn

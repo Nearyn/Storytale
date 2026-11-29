@@ -1050,6 +1050,18 @@ end
 
 -- Habillage bulle en cours (nil = pas de bulle : theme en cadre, Sans cadre ou livre ouvert).
 -- Habillage bulle du theme choisi, meme en mode cadre (la bulle du chat des options).
+-- Opacite du fond : celle du curseur, sauf pour les themes papier en cadre si la case "Le papier
+-- reste opaque" est cochee (les bulles suivent toujours le curseur).
+DWE.PAPER_THEMES = { parchment = true, parchment_dark = true, folio = true, folio_dark = true, velin = true,
+    bookpaper = true, bookpaper_dark = true, dui_brown = true, dui_dark = true, arcane = true, sylvan = true }
+function DWE.ThemeIsPaper(id)
+    id = id or CurrentTheme()
+    return DWE.PAPER_THEMES[id] == true
+end
+function DWE.ThemeOpacity(id)
+    if DialogueWheelE_PaperOpaque == true and DWE.ThemeIsPaper(id) then return 1 end
+    return tonumber(DialogueWheelE_Opacity) or 1
+end
 function DWE.ThemeBubbleSkin()
     return BUBBLE_SKINS[CurrentTheme()]
 end
@@ -1135,7 +1147,7 @@ function PaintThemeParts(parts, content, divAnchor, id)
     local cfg = THEME_STYLES[id]
     if not cfg then return nil end
     if cfg.none then return cfg end
-    local op = tonumber(DialogueWheelE_Opacity) or 1
+    local op = DWE.ThemeOpacity(id)
     local bg, top, bot, div = parts.bg, parts.top, parts.bot, parts.div
 
     if cfg.bg then
@@ -1871,6 +1883,12 @@ local spokenSkinRef
 local function SpokenCurClip()
     -- Style de narrateur "Storytale" : la ligne que Spoken nous a donnee a montrer.
     if DWE.narratorClip then return DWE.narratorClip end
+    -- (API publique : la ligne qui parle ou en pause, celle que montrent les fenetres de Spoken)
+    local api = DWE.SpokenAPI and DWE.SpokenAPI()
+    if api and type(api.GetNowPlaying) == "function" then
+        local ok, clip = pcall(api.GetNowPlaying, api)
+        if ok and clip ~= nil then return clip end
+    end
     local env = rawget(_G, "SpokenEnv")
     local addon = type(env) == "table" and rawget(env, "Addon")
     if type(addon) == "table" and type(addon.DisplayStyle) == "function" and addon.db then
@@ -2254,7 +2272,24 @@ function DWE.SpokenPadPress(which)
         local fn = b:GetScript("OnClick")
         if fn then return pcall(fn, b, "LeftButton") and true or false end
     end
-    -- La voie publique de Spoken (celle de ses raccourcis clavier) : /spoken play, /spoken skip.
+    -- API publique de Spoken : pause / reprise, passer, ligne precedente.
+    local api = DWE.SpokenAPI and DWE.SpokenAPI()
+    if which == "prev" then
+        if not (api and type(api.Previous) == "function") then return false end
+        if type(api.CanPrevious) == "function" then
+            local okC, can = pcall(api.CanPrevious, api)
+            if okC and not can then return false end
+        end
+        return pcall(api.Previous, api) and true or false
+    end
+    if api and type(api.Skip) == "function" and type(api.Pause) == "function" and type(api.Resume) == "function" then
+        if which == "skip" then return pcall(api.Skip, api) and true or false end
+        local okP, paused = pcall(api.IsPaused, api)
+        if okP and paused then return pcall(api.Resume, api) and true or false end
+        local okN, now = pcall(api.GetNowPlaying, api)
+        if okN and now ~= nil then return pcall(api.Pause, api) and true or false end
+    end
+    -- Sinon sa commande (celle de ses raccourcis clavier) : /spoken play, /spoken skip.
     local cmd = type(SlashCmdList) == "table" and SlashCmdList.SPOKEN
     if type(cmd) == "function" then
         return pcall(cmd, which) and true or false
@@ -2265,6 +2300,131 @@ function DWE.SpokenPadPress(which)
     if b.IsVisible and not b:IsVisible() then return false end
     if b.IsEnabled and not b:IsEnabled() then return false end
     return pcall(b.Click, b) and true or false
+end
+
+-- Boutons de la manette dans les textes d'aide : {A}, {B}, {X}, {Y}, {LB}, {RB}, {LT}, {RT}, {SHARE},
+-- {NEXT} / {PREV} (avance manuelle de la bulle). Le jeu donne l'icone du bouton pour la manette
+-- branchee (formes PlayStation, lettres Xbox, generique) ; sans manette : "A/Croix".
+DWE.PAD_TOKEN_KEYS = { A = "PAD1", B = "PAD2", X = "PAD3", Y = "PAD4", LB = "PADLSHOULDER",
+    RB = "PADRSHOULDER", LT = "PADLTRIGGER", RT = "PADRTRIGGER", SHARE = "PADSOCIAL",
+    UP = "PADDUP", DOWN = "PADDDOWN", LEFT = "PADDLEFT", RIGHT = "PADDRIGHT" }
+-- Icone de la croix entiere, si le jeu en a une (sinon haut + bas).
+DWE.PAD_DPAD_ATLASES = { "Gamepad_Gen_DPad_32", "Gamepad_Gen_Dpad_32", "Gamepad_Gen_DPad_64", "Gamepad_Shp_DPad_32",
+    "Gamepad_Ltr_DPad_32", "Gamepad_Gen_DPadAll_32", "Gamepad_Gen_DPad_All_32" }
+function DWE.PadDPadIcon()
+    if not DWE.PadIcon("PADDUP") then return nil end
+    local atlas = C_Texture and C_Texture.GetAtlasInfo
+    local n = DWE.PAD_ICON_SIZE
+    if atlas then
+        for _, a in ipairs(DWE.PAD_DPAD_ATLASES) do
+            if atlas(a) then return "|A:" .. a .. ":" .. n .. ":" .. n .. "|a" end
+        end
+    end
+    return DWE.PadIcon("PADDUP") .. DWE.PadIcon("PADDDOWN")
+end
+do
+local PAD_FALLBACK_ORDER = { "A", "B", "X", "Y", "LB", "RB", "LT", "RT" }
+function DWE.PadLabelStyle()
+    local gp = rawget(_G, "C_GamePad")
+    if type(gp) ~= "table" or not gp.GetActiveDeviceID or not gp.GetDeviceMappedState then return nil end
+    local ok, st = pcall(function() return gp.GetDeviceMappedState(gp.GetActiveDeviceID()) end)
+    return ok and type(st) == "table" and st.labelStyle or nil
+end
+DWE.PAD_ICON_SIZE = 18
+function DWE.PadIcon(key)
+    if not key or not GetBindingText then return nil end
+    local ok, t = pcall(GetBindingText, key, "KEY_ABBR_")
+    if ok and type(t) == "string" and t:find("|A:", 1, true) then
+        -- Le jeu les donne en 14 px : trop petites dans nos textes.
+        local n = DWE.PAD_ICON_SIZE
+        return (t:gsub(":%d+:%d+|a", ":" .. n .. ":" .. n .. "|a"))
+    end
+    return nil
+end
+local function PadFallback(token)
+    if token == "SHARE" then return "Share" end
+    local ps = DWE.L.PAD_PS_NAMES or ""
+    -- (caracteres pleine chasse : remplaces avant de couper, ils font plusieurs octets)
+    local line = (ps:match("\n(.*)$") or ""):gsub("：", ":"):gsub("，", ",")
+    line = line:gsub("^[^:]*:%s*", "")
+    local names = {}
+    for n in line:gmatch("[^,]+") do names[#names + 1] = (n:gsub("^%s+", ""):gsub("%s+$", "")) end
+    for i, t in ipairs(PAD_FALLBACK_ORDER) do
+        if t == token then return names[i] and (t .. "/" .. names[i]) or t end
+    end
+    return token
+end
+local PAD_TOKEN_FOR_KEY = {}
+for t, k in pairs(DWE.PAD_TOKEN_KEYS) do PAD_TOKEN_FOR_KEY[k] = t end
+function DWE.PadKeyText(key)
+    if not key or key == "NONE" then return DWE.L.PAD_NONE or "None" end
+    local icon = DWE.PadIcon(key)
+    if icon then
+        if key == "PADSOCIAL" and DWE.PadLabelStyle() == "Letters" then
+            -- Xbox One : pas de Share, c'est Vue (PADBACK) qui sert.
+            local back = DWE.PadIcon("PADBACK")
+            if back and back ~= icon then return icon .. "/" .. back end
+        end
+        return icon
+    end
+    return PadFallback(PAD_TOKEN_FOR_KEY[key] or key)
+end
+function DWE.PadButtonText(token)
+    if token == "NEXT" or token == "PREV" then
+        if not DWE.PadManualKeys then return DWE.PadKeyText("NONE") end
+        local nx, pv = DWE.PadManualKeys()
+        return DWE.PadKeyText((token == "NEXT" and nx or pv) or "NONE")
+    end
+    local key = DWE.PAD_TOKEN_KEYS[token]
+    if not key then return nil end
+    return DWE.PadKeyText(key)
+end
+function DWE.PadText(s)
+    if type(s) ~= "string" then return s end
+    if not DWE.PadIcon("PADDLEFT") then
+        -- Sans icones : la croix en mots.
+        s = s:gsub("{LEFT}{RIGHT}", DWE.L.PAD_DPAD_LR or "D-pad left/right"):gsub("{DPAD}", DWE.L.PAD_DPAD or "D-pad")
+    end
+    return (s:gsub("{(%u+)}", function(t)
+        if t == "DPAD" then return DWE.PadDPadIcon() end
+        return DWE.PadButtonText(t)
+    end))
+end
+end
+-- Textes a remettre a jour quand la manette change (icones) ou que les boutons changent.
+DWE.padTexts = setmetatable({}, { __mode = "k" })
+function DWE.PadTextSet(fs, template)
+    if not fs or not fs.SetText then return end
+    DWE.padTexts[fs] = template or ""
+    fs:SetText(DWE.PadText(template or ""))
+end
+function DWE.PadTextRefresh()
+    for fs, template in pairs(DWE.padTexts) do fs:SetText(DWE.PadText(template)) end
+    for fs in pairs(DWE.padHintTexts) do fs:SetShown(DWE.PadHintsOn()) end
+end
+-- Aides des boutons de la manette (bulles d'aide, touches de la file, bas de la fenetre
+-- d'options) : affichees par defaut, une case dans options > Manette les coupe.
+function DWE.PadHintsOn() return DialogueWheelE_PadHints ~= false end
+DWE.padHintTexts = setmetatable({}, { __mode = "k" })
+function DWE.PadHintSet(fs, template)
+    DWE.PadTextSet(fs, template)
+    if fs then DWE.padHintTexts[fs] = true; fs:SetShown(DWE.PadHintsOn()) end
+end
+do
+    local f = CreateFrame("Frame")
+    for _, e in ipairs({ "GAME_PAD_ACTIVE_CHANGED", "GAME_PAD_CONNECTED", "GAME_PAD_DISCONNECTED", "UPDATE_BINDINGS" }) do
+        pcall(f.RegisterEvent, f, e)
+    end
+    f:SetScript("OnEvent", function() DWE.PadTextRefresh() end)
+end
+
+-- Tout arreter (X / Carre dans la file de lecture a la manette).
+function DWE.SpokenStopAll()
+    local api = DWE.SpokenAPI and DWE.SpokenAPI()
+    if api and type(api.StopAll) == "function" then return pcall(api.StopAll, api) and true or false end
+    local cmd = type(SlashCmdList) == "table" and SlashCmdList.SPOKEN
+    if type(cmd) == "function" then return pcall(cmd, "stop") and true or false end
+    return false
 end
 
 local spokenHooked = false
@@ -5752,6 +5912,10 @@ do
                 icon = "Interface\\Icons\\INV_Misc_Book_11",
                 click = function()
                     if DWE.CloseAllDialogue then DWE.CloseAllDialogue() end
+                    -- Sans attendre la confirmation du jeu (ITEM_TEXT_CLOSED, parfois absente ou
+                    -- tardive) : le livre et ses boutons de manette s'en vont tout de suite, sinon
+                    -- ils gardaient la manette et plus rien ne repondait (vu en jeu le 29/11).
+                    if DWE.textBox and DWE.textBox:IsShown() and DWE.DisableKeys then pcall(DWE.DisableKeys) end
                     lib.Open()
                 end }
         end
@@ -5817,6 +5981,9 @@ do
                 b:SetScript("OnClick", function(self)
                     if self.item and not self.item.off then
                         self.item.click()
+                        -- Entree qui ferme le livre (Bibliotheque) : surtout ne pas le redessiner,
+                        -- il se rouvrait par-dessus et gardait la manette (vu en jeu le 29/11).
+                        if self.item.action then return end
                         if DWE.RefreshBookOptions then DWE.RefreshBookOptions() end
                         DWE.RibbonBarRefresh()
                     end
@@ -9488,8 +9655,16 @@ function DWE.InitOptionsPanel()
         if DWE.ApplyBubbleOpacity then DWE.ApplyBubbleOpacity() end
         if choiceBox:IsShown() and DWE.UpdateVisuals then DWE.UpdateVisuals() end
     end)
+    local opacityRefresher = refreshers[#refreshers]
+    -- Themes papier : le curseur peut ne pas les toucher (encre foncee sur fond clair).
+    AddCheck(L.PAPER_OPAQUE or "Paper stays opaque", 290, y - 44, function() return DialogueWheelE_PaperOpaque == true end, function(self)
+        DialogueWheelE_PaperOpaque = self:GetChecked() and true or false
+        DWE.OnThemeChanged()
+        if DWE.ApplyBubbleOpacity then DWE.ApplyBubbleOpacity() end
+        if choiceBox:IsShown() and DWE.UpdateVisuals then DWE.UpdateVisuals() end
+    end)
     -- Reglages repris par un theme Personnalise enregistre : leurs controles se remettent a jour.
-    DWE.presetRefreshers = { refreshers[#refreshers] }
+    DWE.presetRefreshers = { opacityRefresher }
 
     -- Couleurs du theme Personnalise : 4 pastilles (palette de couleurs du jeu) et un bouton
     -- pour partir des couleurs du theme affiche. Choisir une couleur passe au theme Personnalise.
@@ -10085,44 +10260,83 @@ function DWE.InitOptionsPanel()
     ---------------------------------------------------------------- Manette
     y = keysY - 214
     AddSection(L.SEC_PAD, y)
+    local keepCheck
+    local function KeepGrey()
+        if not keepCheck then return end
+        local on = DWE.PadHintsOn()
+        if keepCheck.Enable then if on then keepCheck:Enable() else keepCheck:Disable() end end
+        keepCheck:SetAlpha(on and 1 or 0.5)
+    end
+    AddCheck(L.PAD_HINTS or "Show the button hints", 300, y - 32, function() return DWE.PadHintsOn() end, function(self)
+        DialogueWheelE_PadHints = self:GetChecked() and true or false
+        DWE.PadTextRefresh()
+        if not DialogueWheelE_PadHints and DWE.padTip then DWE.padTip:Hide() end
+        if DWE.SpokenQueueUI and DWE.SpokenQueueUI.Refresh then DWE.SpokenQueueUI.Refresh() end
+        KeepGrey()
+    end)
+    -- Aides toujours affichees (le temps de s'habituer) : decoche par defaut.
+    keepCheck = AddCheck(L.PAD_HINTS_KEEP or "Keep the hints on screen", 300, y - 58, function() return DialogueWheelE_PadHintsKeep == true end, function(self)
+        DialogueWheelE_PadHintsKeep = self:GetChecked() and true or false
+        if not DialogueWheelE_PadHintsKeep and DWE.padTip and DWE.padTip.keep then DWE.padTip:Hide() end
+        if DWE.PadTipCheck then DWE.PadTipCheck() end
+    end)
+    KeepGrey()
     AddCheck(L.PAD_USE, 16, y - 32, function() return DialogueWheelE_GamePad ~= false end, function(self)
         DialogueWheelE_GamePad = self:GetChecked() and true or false
         DWE.RefreshBindings()
     end)
-    -- Lignes d'aide a positions fixes (les deux dernieres peuvent passer sur deux lignes).
-    for _, h in ipairs({ { "PAD_HELP1", 62 }, { "PAD_HELP2", 80 }, { "PAD_HELP4", 98 }, { "PAD_HELP3", 130 }, { "PAD_HELP5", 162 } }) do
-        local fs = AddText(L[h[1]], 20, y - h[2], "GameFontHighlightSmall")
+    -- Lignes d'aide empilees (icones des boutons de la manette branchee), un petit blanc entre
+    -- chaque paragraphe.
+    -- Chaque bloc s'accroche sous le precedent : la hauteur suit le texte (icones, retours a la
+    -- ligne), quelle que soit la langue. "cursor" n'est qu'une estimation pour la page.
+    local cursor, prev, prevX = 88, nil, 0
+    local function Help(key)
+        local fs = AddText("", 20, y - cursor, "GameFontHighlightSmall")
         fs:SetWidth(560)
         fs:SetJustifyH("LEFT")
+        DWE.PadTextSet(fs, L[key] or "")
+        if prev then
+            fs:ClearAllPoints()
+            fs:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 20 - prevX, -10)
+        end
+        prev, prevX = fs, 20
+        cursor = cursor + math.max(18, math.ceil(fs:GetStringHeight() or 18)) + 10
+        return fs
     end
+    for _, key in ipairs({ "PAD_HELP1", "PAD_HELP2", "PAD_HELP4", "PAD_HELP3", "PAD_HELP5" }) do Help(key) end
     -- Avance manuelle : bouton "suite" (RB par defaut) et "precedent" (LB par defaut).
-    local PAD_NAMES = { NONE = L.PAD_NONE or "None", PAD1 = "A", PAD3 = "X", PADLSHOULDER = "LB",
-        PADRSHOULDER = "RB", PADLTRIGGER = "LT", PADRTRIGGER = "RT" }
+    local PAD_NAMES = {}
+    for _, id in ipairs(DWE.PAD_MANUAL_CHOICES) do PAD_NAMES[id] = DWE.PadKeyText(id) end
     local function PadRow(label, rowY, get, set)
-        AddText(label, 20, y - rowY, "GameFontNormalSmall")
+        local lbl = AddText(label, 20, y - rowY, "GameFontNormalSmall")
+        if prev then
+            lbl:ClearAllPoints()
+            lbl:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 20 - prevX, -12)
+        end
         local items = {}
         for i, id in ipairs(DWE.PAD_MANUAL_CHOICES) do items[i] = { id = id, label = PAD_NAMES[id] } end
-        AddGroup(items, 16, y - rowY - 18, 0, get, set, 1, 80)
+        local list = AddGroup(items, 16, y - rowY - 18, 0, get, set, 1, 80)
+        for i, cb in ipairs(list or {}) do
+            cb:ClearAllPoints()
+            cb:SetPoint("TOPLEFT", lbl, "BOTTOMLEFT", -4 + (i - 1) * 80, -4)
+        end
+        if list and list[1] then prev, prevX = list[1], 16 else prev, prevX = lbl, 20 end
     end
-    PadRow(L.PAD_MANUAL_NEXT or "Manual advance, next part:", 196, function()
+    PadRow(L.PAD_MANUAL_NEXT or "Manual advance, next part:", cursor + 2, function()
         local nx = DWE.PadManualKeys()
         return nx or "NONE"
-    end, function(id) DialogueWheelE_PadNext = id end)
-    PadRow(L.PAD_MANUAL_PREV or "Manual advance, previous part:", 246, function()
+    end, function(id) DialogueWheelE_PadNext = id; DWE.PadTextRefresh() end)
+    PadRow(L.PAD_MANUAL_PREV or "Manual advance, previous part:", cursor + 52, function()
         local _, pv = DWE.PadManualKeys()
         return pv or "NONE"
-    end, function(id) DialogueWheelE_PadPrev = id end)
-    -- Bibliotheque et Share (deux lignes chacune au plus).
-    for _, h in ipairs({ { "PAD_HELP6", 296 }, { "PAD_HELP7", 328 } }) do
-        local fs = AddText(L[h[1]] or "", 20, y - h[2], "GameFontHighlightSmall")
-        fs:SetWidth(560)
-        fs:SetJustifyH("LEFT")
-    end
-    local ps = AddText(L.PAD_PS_NAMES or "", 20, y - 360, "GameFontDisableSmall")
-    if ps and ps.SetWidth then ps:SetWidth(560); ps:SetJustifyH("LEFT") end
+    end, function(id) DialogueWheelE_PadPrev = id; DWE.PadTextRefresh() end)
+    cursor = cursor + 104
+    -- Bibliotheque et Share.
+    Help("PAD_HELP6")
+    Help("PAD_HELP7")
 
     ---------------------------------------------------------------- Spoken
-    y = y - 388
+    y = y - math.max(420, cursor + 60)
     NewPage(L.SEC_SPOKEN, y)
     AddSection(L.SEC_SPOKEN, y)
     local spokenOn = DWE.SpokenFocus and DWE.SpokenFocus.Available()
