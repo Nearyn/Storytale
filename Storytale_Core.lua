@@ -10112,11 +10112,17 @@ function DWE.InitOptionsPanel()
         local _, pv = DWE.PadManualKeys()
         return pv or "NONE"
     end, function(id) DialogueWheelE_PadPrev = id end)
-    local ps = AddText(L.PAD_PS_NAMES or "", 20, y - 296, "GameFontDisableSmall")
+    -- Bibliotheque et Share (deux lignes chacune au plus).
+    for _, h in ipairs({ { "PAD_HELP6", 296 }, { "PAD_HELP7", 328 } }) do
+        local fs = AddText(L[h[1]] or "", 20, y - h[2], "GameFontHighlightSmall")
+        fs:SetWidth(560)
+        fs:SetJustifyH("LEFT")
+    end
+    local ps = AddText(L.PAD_PS_NAMES or "", 20, y - 360, "GameFontDisableSmall")
     if ps and ps.SetWidth then ps:SetWidth(560); ps:SetJustifyH("LEFT") end
 
     ---------------------------------------------------------------- Spoken
-    y = y - 324
+    y = y - 388
     NewPage(L.SEC_SPOKEN, y)
     AddSection(L.SEC_SPOKEN, y)
     local spokenOn = DWE.SpokenFocus and DWE.SpokenFocus.Available()
