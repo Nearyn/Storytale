@@ -228,6 +228,8 @@ do -- maitre de guilde : sa fenetre "Services disponibles" passe dans la roue
     labels["Purchase a Guild Charter"].action()
     local ask = DWE.askFrame
     check(ask and ask:IsShown() and ask.edit:IsShown(), "guild registrar: purchase asks for the guild name")
+    check((ask.text:GetText() or ""):find("10|TInterface\\MoneyFrame\\UI-SilverIcon", 1, true) and not (ask.text:GetText() or ""):find("1000", 1, true),
+        "guild registrar: 1000 copper shown as 10 silver coins")
     ask.edit:SetText("  Les Herissons ")
     ask.Done(true)
     check(bought == "Les Herissons" and closed, "guild registrar: the charter is bought under that name")

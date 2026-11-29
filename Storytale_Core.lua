@@ -7560,7 +7560,13 @@ function DWE.BuildRegistrarOptions(AddOption)
     local icon = "Interface\\GossipFrame\\GossipGossipIcon"
     AddOption({ icon = icon, rawLabel = rawget(_G, "GUILD_CHARTER_PURCHASE") or "Purchase a Guild Charter", action = function()
         local cost = GetGuildCharterCost and GetGuildCharterCost() or 0
-        local price = GetCoinTextureString and GetCoinTextureString(cost) or tostring(cost)
+        -- (or, argent et cuivre avec leurs icones : 1000 = 10 pieces d'argent, pas 1000 cuivre)
+        local parts = {}
+        for _, c in ipairs({ { 10000, "Gold" }, { 100, "Silver" }, { 1, "Copper" } }) do
+            local n = math.floor(cost / c[1]) % (c[1] == 10000 and math.huge or 100)
+            if n > 0 then parts[#parts + 1] = n .. "|TInterface\\MoneyFrame\\UI-" .. c[2] .. "Icon:0:0:2:0|t" end
+        end
+        local price = #parts > 0 and table.concat(parts, " ") or ("0|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:0|t")
         local text = (rawget(_G, "GUILD_REGISTRAR_PURCHASE_TEXT") or "") .. "\n\n" .. (rawget(_G, "COSTS_LABEL") or "Cost:") .. " " .. price
         DWE.Ask({ text = text, edit = true, maxLetters = 24, yes = rawget(_G, "PURCHASE") or "Purchase", no = CANCEL or "Cancel",
             onAccept = function(name)
