@@ -216,6 +216,9 @@ for _, event in ipairs({
 }) do
     f:RegisterEvent(event)
 end
+-- Maitre de guilde (fenetre a part du jeu, "Services disponibles") : dans la roue aussi.
+pcall(f.RegisterEvent, f, "GUILD_REGISTRAR_SHOW")
+pcall(f.RegisterEvent, f, "GUILD_REGISTRAR_CLOSED")
 
 local function NotSecret(v)
     if issecretvalue and issecretvalue(v) then return nil end
@@ -267,7 +270,7 @@ function DWE.ApplyDUIConv()
 end
 -- Theme DialogueUI : le parchemin de DialogueUI garde le texte du PNJ, les objectifs et les
 -- recompenses ; les choix (sujets, quetes, accepter, terminer...) passent dans la roue.
-DWE.DUI_WHEEL_EVENTS = { GOSSIP_SHOW = true, QUEST_GREETING = true,
+DWE.DUI_WHEEL_EVENTS = { GOSSIP_SHOW = true, QUEST_GREETING = true, GUILD_REGISTRAR_SHOW = true,
     QUEST_DETAIL = true, QUEST_PROGRESS = true, QUEST_COMPLETE = true }
 local DUI_WHEEL_TYPES = { gossip = true, availableQuest = true, activeQuest = true,
     accept = true, decline = true, continue = true, complete = true, cancel = true }
@@ -1175,6 +1178,13 @@ local function UpdateDialogueText(event)
 
     if event == "GOSSIP_SHOW" then
         body = C_GossipInfo and C_GossipInfo.GetText and C_GossipInfo.GetText()
+        -- (gardee pour la fenetre du maitre de guilde, qui n'a pas de texte a elle)
+        DWE.lastGossip = { npc = UnitGUID and UnitGUID("npc") or nil, body = body }
+    elseif event == "GUILD_REGISTRAR_SHOW" then
+        body = GuildRegistrarText and GuildRegistrarText.GetText and GuildRegistrarText:GetText()
+        local last = DWE.lastGossip
+        if (body == nil or body == "") and last and last.npc == (UnitGUID and UnitGUID("npc") or nil) then body = last.body end
+        body = body or ""
     elseif event == "QUEST_GREETING" then
         body = GetGreetingText and GetGreetingText()
     elseif event == "QUEST_DETAIL" then
@@ -1574,6 +1584,8 @@ function BuildOptions(event, keepSelection)
 
     if event == "GOSSIP_SHOW" then
         BuildGossipOptions()
+    elseif event == "GUILD_REGISTRAR_SHOW" then
+        DWE.BuildRegistrarOptions(AddOption)
     elseif event == "QUEST_GREETING" then
         BuildGreetingOptions()
     elseif event == "QUEST_DETAIL" then
@@ -2385,7 +2397,7 @@ end
 
 -- Stick droit des fenetres du jeu cachees sous Storytale (texte qui defile au stick).
 local stickTaken = {}
-local STICK_FRAMES = { "GossipFrame", "QuestFrame", "ItemTextFrame" }
+local STICK_FRAMES = { "GossipFrame", "QuestFrame", "ItemTextFrame", "GuildRegistrarFrame" }
 function DWE.PadStickTake()
     local function Walk(f, depth)
         if depth > 8 or (f.IsForbidden and f:IsForbidden()) then return end
@@ -3663,7 +3675,7 @@ end
 -- Evenements
 --------------------------------------------------------------------------------
 
-local CLOSE_EVENTS = { GOSSIP_CLOSED = true, QUEST_FINISHED = true, ITEM_TEXT_CLOSED = true }
+local CLOSE_EVENTS = { GOSSIP_CLOSED = true, QUEST_FINISHED = true, ITEM_TEXT_CLOSED = true, GUILD_REGISTRAR_CLOSED = true }
 
 local function OnBookReady()
     local p = StoreCurrentBookPage()

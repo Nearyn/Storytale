@@ -205,6 +205,34 @@ M.RunTimers()
 check(DWE.choiceBox:IsShown(), "wheel shown on gossip")
 check(#DWE.currentOptions == 5 + OFF, "gossip options count (got " .. #DWE.currentOptions .. ")")
 check(DWE.textBody:GetText() == "Even within cold, stone walls...", "gossip text trimmed")
+do -- maitre de guilde : sa fenetre "Services disponibles" passe dans la roue
+    local bought, turned, closed
+    _G.GetGuildCharterCost = function() return 1000 end
+    _G.BuyGuildCharter = function(n) bought = n end
+    _G.TurnInGuildCharter = function() turned = true end
+    _G.CloseGuildRegistrar = function() closed = true end
+    _G.GUILD_CHARTER_PURCHASE, _G.GUILD_CHARTER_REGISTER = "Purchase a Guild Charter", "Register a Guild Charter"
+    M.FireEvent("GUILD_REGISTRAR_SHOW")
+    M.RunTimers()
+    local labels = {}
+    for i, o in ipairs(DWE.currentOptions) do labels[o.rawLabel or ("#" .. i)] = o end
+    check(DWE.choiceBox:IsShown() and labels["Purchase a Guild Charter"] and labels["Register a Guild Charter"] and #DWE.currentOptions == 3 and DWE.currentOptions[3].isGoodbye,
+        "guild registrar: its services and Goodbye in the wheel")
+    check(DWE.textBody:GetText() == "Even within cold, stone walls...", "guild registrar: the NPC keeps saying his greeting")
+    labels["Register a Guild Charter"].action()
+    check(turned, "guild registrar: register turns the charter in")
+    labels["Purchase a Guild Charter"].action()
+    local ask = DWE.askFrame
+    check(ask and ask:IsShown() and ask.edit:IsShown(), "guild registrar: purchase asks for the guild name")
+    ask.edit:SetText("  Les Herissons ")
+    ask.Done(true)
+    check(bought == "Les Herissons" and closed, "guild registrar: the charter is bought under that name")
+    M.FireEvent("GUILD_REGISTRAR_CLOSED")
+    M.RunTimers()
+    check(not DWE.choiceBox:IsShown(), "guild registrar: wheel closes with it")
+    M.FireEvent("GOSSIP_SHOW")
+    M.RunTimers()
+end
 check(M.bindings.E == "DWE_SelectBtn", "interact key bound")
 check(M.bindings.T == nil, "no toggle key by default")
 check(M.bindings.MOUSEWHEELUP == "DWE_WheelUpBtn", "wheel bound")

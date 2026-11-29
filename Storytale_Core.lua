@@ -1727,7 +1727,7 @@ end
 
 -- Surveille une fenetre : si son addon remet son alpha au-dessus de 0 alors qu'elle doit
 -- etre cachee, on la recache aussitot.
-local BLIZZ_FRAMES = { "GossipFrame", "QuestFrame", "ItemTextFrame" }
+local BLIZZ_FRAMES = { "GossipFrame", "QuestFrame", "ItemTextFrame", "GuildRegistrarFrame" }
 local addonFrames = {}
 local scanned = {}
 
@@ -3156,7 +3156,7 @@ local KEEP_UI = {
     GameTooltip = true, ItemRefTooltip = true, ShoppingTooltip1 = true, ShoppingTooltip2 = true,
     GameMenuFrame = true, SettingsPanel = true, InterfaceOptionsFrame = true, StaticPopup1 = true,
     StaticPopup2 = true, StaticPopup3 = true, StaticPopup4 = true,
-    GossipFrame = true, QuestFrame = true, ItemTextFrame = true, -- deja geres par l'addon
+    GossipFrame = true, QuestFrame = true, ItemTextFrame = true, GuildRegistrarFrame = true, -- deja geres par l'addon
 }
 local function KeepFrame(fr)
     if fr == choiceBox or fr == textBox or fr == DWE.bubble or fr == DWE.cineBars then return true end
@@ -7521,7 +7521,7 @@ end)
 -- (ecran enchaine sans OnShow), on le relance. On retient aussi le PNJ tant qu'il existe.
 do
     local watch = CreateFrame("Frame")
-    for _, e in ipairs({ "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE" }) do
+    for _, e in ipairs({ "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "GUILD_REGISTRAR_SHOW" }) do
         pcall(watch.RegisterEvent, watch, e)
     end
     local function Ensure()
@@ -7551,6 +7551,28 @@ function DWE.CloseAllDialogue()
     end
     if CloseQuest then CloseQuest() end
     if CloseItemText then CloseItemText() end
+    if CloseGuildRegistrar then pcall(CloseGuildRegistrar) end
+end
+
+-- Maitre de guilde : acheter une charte (nom de la guilde et prix dans une petite fenetre de
+-- Storytale) ou rendre la charte signee. Libelles et textes : ceux du jeu, dans sa langue.
+function DWE.BuildRegistrarOptions(AddOption)
+    local icon = "Interface\\GossipFrame\\GossipGossipIcon"
+    AddOption({ icon = icon, rawLabel = rawget(_G, "GUILD_CHARTER_PURCHASE") or "Purchase a Guild Charter", action = function()
+        local cost = GetGuildCharterCost and GetGuildCharterCost() or 0
+        local price = GetCoinTextureString and GetCoinTextureString(cost) or tostring(cost)
+        local text = (rawget(_G, "GUILD_REGISTRAR_PURCHASE_TEXT") or "") .. "\n\n" .. (rawget(_G, "COSTS_LABEL") or "Cost:") .. " " .. price
+        DWE.Ask({ text = text, edit = true, maxLetters = 24, yes = rawget(_G, "PURCHASE") or "Purchase", no = CANCEL or "Cancel",
+            onAccept = function(name)
+                name = type(name) == "string" and name:gsub("^%s+", ""):gsub("%s+$", "") or ""
+                if name == "" or not BuyGuildCharter then return end
+                BuyGuildCharter(name)
+                if CloseGuildRegistrar then pcall(CloseGuildRegistrar) end
+            end })
+    end })
+    AddOption({ icon = icon, rawLabel = rawget(_G, "GUILD_CHARTER_REGISTER") or "Register a Guild Charter", action = function()
+        if TurnInGuildCharter then TurnInGuildCharter() end
+    end })
 end
 
 function DWE.StepSelection(delta)
