@@ -3452,6 +3452,33 @@ SlashCmdList.DIALOGUEWHEELE = function(msg)
         DiagnoseNPC()
     elseif msg:match("^errors") then
         DWE.ErrorsReport(msg:match("^errors%s+(%S+)"))
+    elseif msg:match("^%s*padicons") then
+        -- Diagnostic : comment le jeu nomme et dessine les boutons de la manette (icones).
+        local function P(t) print("|cffd4af37Storytale|r " .. tostring(t):gsub("|", "||")) end
+        local cv = GetCVar and GetCVar("GamePadIconStyle")
+        P("GamePadIconStyle=" .. tostring(cv))
+        for _, k in ipairs({ "PAD1", "PAD2", "PAD3", "PAD4", "PADLSHOULDER", "PADLTRIGGER", "PADSOCIAL", "PADBACK", "PADDUP" }) do
+            local a = GetBindingText and GetBindingText(k) or "?"
+            local b = GetBindingText and GetBindingText(k, "KEY_ABBR_") or "?"
+            local ok, c = pcall(function() return GetBindingText(k, "", true) end)
+            P(k .. " = " .. tostring(a) .. " / " .. tostring(b) .. " / " .. tostring(ok and c))
+        end
+        local atlas = C_Texture and C_Texture.GetAtlasInfo
+        local found = {}
+        for _, n in ipairs({ "Gamepad_Ltr_A_64", "Gamepad_Ltr_A_32", "Gamepad_Shp_Cross_64", "Gamepad_Shp_Cross_32",
+            "Gamepad_Gen_1_64", "Gamepad_Glyphs_Xbox_A", "gamepad_glyphs_xbox_a", "gamepad-glyphs-xbox-a",
+            "gamepad-xbox1-buttona-normal", "Gamepad_Xbox1_ButtonA_Normal", "gamepad_xbox1_buttona_normal",
+            "gamepad-ps-buttoncross-flat-normal", "gamepad_ps_buttoncross_flat_normal", "Gamepad_PS_ButtonCross_Flat_Normal" }) do
+            if atlas and atlas(n) then found[#found + 1] = n end
+        end
+        P("atlas: " .. (#found > 0 and table.concat(found, ", ") or "none"))
+        local fid = rawget(_G, "GetFileIDFromPath")
+        if fid then
+            for _, f in ipairs({ "Interface\\Gamepad\\Gamepad_Glyphs_Xbox", "Interface\\Gamepad\\GamepadGlyphs",
+                "Interface\\Gamepad\\Xbox1", "Interface\\Gamepad\\PS" }) do
+                P(f .. " = " .. tostring(fid(f)))
+            end
+        end
     elseif msg:match("^%s*libtime") then
         local Lib = DWE.Library
         for _, line in ipairs(Lib and Lib.PerfReport and Lib.PerfReport() or {}) do print("|cffd4af37Storytale|r " .. line) end
