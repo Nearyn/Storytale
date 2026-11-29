@@ -1871,6 +1871,12 @@ local spokenSkinRef
 local function SpokenCurClip()
     -- Style de narrateur "Storytale" : la ligne que Spoken nous a donnee a montrer.
     if DWE.narratorClip then return DWE.narratorClip end
+    -- (API publique : la ligne qui parle ou en pause, celle que montrent les fenetres de Spoken)
+    local api = DWE.SpokenAPI and DWE.SpokenAPI()
+    if api and type(api.GetNowPlaying) == "function" then
+        local ok, clip = pcall(api.GetNowPlaying, api)
+        if ok and clip ~= nil then return clip end
+    end
     local env = rawget(_G, "SpokenEnv")
     local addon = type(env) == "table" and rawget(env, "Addon")
     if type(addon) == "table" and type(addon.DisplayStyle) == "function" and addon.db then
@@ -2254,7 +2260,16 @@ function DWE.SpokenPadPress(which)
         local fn = b:GetScript("OnClick")
         if fn then return pcall(fn, b, "LeftButton") and true or false end
     end
-    -- La voie publique de Spoken (celle de ses raccourcis clavier) : /spoken play, /spoken skip.
+    -- API publique de Spoken : pause / reprise, passer.
+    local api = DWE.SpokenAPI and DWE.SpokenAPI()
+    if api and type(api.Skip) == "function" and type(api.Pause) == "function" and type(api.Resume) == "function" then
+        if which == "skip" then return pcall(api.Skip, api) and true or false end
+        local okP, paused = pcall(api.IsPaused, api)
+        if okP and paused then return pcall(api.Resume, api) and true or false end
+        local okN, now = pcall(api.GetNowPlaying, api)
+        if okN and now ~= nil then return pcall(api.Pause, api) and true or false end
+    end
+    -- Sinon sa commande (celle de ses raccourcis clavier) : /spoken play, /spoken skip.
     local cmd = type(SlashCmdList) == "table" and SlashCmdList.SPOKEN
     if type(cmd) == "function" then
         return pcall(cmd, which) and true or false

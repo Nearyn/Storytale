@@ -3614,12 +3614,13 @@ SlashCmdList.DIALOGUEWHEELE = function(msg)
         local F = DWE.SpokenFocus
         local env = rawget(_G, "SpokenEnv")
         local q = type(env) == "table" and env.SoundQueue
-        local now = q and q.GetNowPlaying and q:GetNowPlaying()
+        local api = DWE.SpokenAPI and DWE.SpokenAPI()
+        local now = (api and api:GetNowPlaying()) or (q and q.GetNowPlaying and q:GetNowPlaying())
         local mini = rawget(_G, "SpokenMinimalPlayerFrame")
         local function fa(f) return f and (tostring(f:IsShown()) .. "/" .. string.format("%.2f", f:GetAlpha() or 0)) or "nil" end
         Out("joue=" .. tostring(now and F and F.GroupKey and F.GroupKey(now)) .. " livreOuvert=" .. tostring(ItemTextGetItem and ItemTextGetItem())
             .. " livreMode=" .. tostring(DWE.bookMode) .. " etranger=" .. tostring(F and F.ForeignSpeaking and F.ForeignSpeaking())
-            .. " pause=" .. tostring(env and env.Spoken and env.Spoken.IsPaused and env.Spoken:IsPaused()))
+            .. " pause=" .. tostring(DWE.SpokenAPI and DWE.SpokenAPI() and DWE.SpokenAPI():IsPaused()))
         Out("mini=" .. fa(mini) .. " dui=" .. fa(rawget(_G, "SpokenDialogueUIPlayerFrame")) .. " roue=" .. tostring(DWE.choiceBox and DWE.choiceBox:IsShown())
             .. " cacheEnAttente=" .. tostring(DWE.spokenHeldHide) .. " attente=" .. tostring(F and F.HeldOnly and F.HeldOnly()))
         local kc, dq = DWE.duiKC, rawget(_G, "DUIQuestFrame")
@@ -3841,7 +3842,7 @@ f:SetScript("OnEvent", function(_, event, arg1)
         -- (1.6.8) Une seule fois par compte : sans Spoken, une ligne dans le chat le fait connaitre.
         if not DialogueWheelE_SpokenTipSeen then
             local isLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
-            local hasSpoken = (isLoaded and isLoaded("Spoken")) or rawget(_G, "SpokenEnv") ~= nil
+            local hasSpoken = (isLoaded and isLoaded("Spoken")) or (DWE.SpokenAPI and DWE.SpokenAPI() ~= nil) or rawget(_G, "SpokenEnv") ~= nil
             if not hasSpoken then
                 DialogueWheelE_SpokenTipSeen = true
                 local function say()

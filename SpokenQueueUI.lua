@@ -384,7 +384,7 @@ function UI.Install()
     if not (Actions and type(Actions.LayOutRow) == "function") then return end
     UI.installed = true
     hooksecurefunc(Actions, "LayOutRow", function(controls, row, gap) pcall(OnLayOutRow, controls, row, gap) end)
-    local api = env.Spoken
+    local api = (DWE.SpokenAPI and DWE.SpokenAPI()) or env.Spoken
     if api and type(api.RegisterCallback) == "function" then
         for _, ev in ipairs({ "AUDIO_CHANGED", "CLIP_QUEUED", "CLIP_STOPPED" }) do
             pcall(api.RegisterCallback, api, ev, function() pcall(UI.Refresh) end)
