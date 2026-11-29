@@ -1,5 +1,53 @@
 # Changelog / Journal des versions
 
+## 1.17.0
+
+**English**
+
+### Added
+- Guild master: his "Available Services" window now goes through Storytale. Buy a guild charter (name and price in a small window) or register it, right from the wheel.
+- Rune-carved steles: Translate lights the runes up in pale blue, then the translation writes itself line by line and cools into the engraved ink, with its own sound. The heading is engraved around the ring. Click to skip.
+- Custom themes: two example themes, Bloodwine and Cthulhu. Your own themes are never touched, and a deleted example does not come back.
+- Custom themes now keep their font, text size, choice size and background opacity, and the options follow when you pick one.
+- The options cat reacts when you pick a theme or start a custom one, in every language.
+
+### Changed
+- Engraved texts keep their paragraphs. The signature is engraved apart, under a small hollow diamond, and "Name - Title" signatures go on two lines. Signed texts are centred.
+- Rubbing notebook: previews use the right material and keep their paragraphs.
+- Custom theme in frame mode now uses your colours for the selected choice and the scroll bar too.
+- Spoken's window, when it follows your theme, uses Storytale's font.
+- The options cat: its bubble follows font and colour changes live, and stays open while the colour picker is open.
+- Small Storytale windows highlight their button only when you use a gamepad.
+
+### Fixed
+- The colour picker opens above the options window.
+- A missing space after a full stop in some of the game's texts is restored.
+- A long signature or two-line heading no longer touches the frame.
+
+---
+
+**Français**
+
+### Ajouts
+- Maître de guilde : sa fenêtre « Services disponibles » passe maintenant par Storytale. Acheter une charte de guilde (nom et prix dans une petite fenêtre) ou l'enregistrer, directement depuis la roue.
+- Stèles gravées de runes : Traduire illumine les runes en bleu pâle, puis la traduction s'écrit ligne par ligne et refroidit en encre gravée, avec son propre son. Le titre est gravé sur l'anneau. Un clic passe l'animation.
+- Thèmes personnalisés : deux thèmes d'exemple, Bloodwine et Cthulhu. Vos propres thèmes ne sont jamais touchés, et un exemple supprimé ne revient pas.
+- Les thèmes personnalisés gardent maintenant leur police, la taille du texte, la taille des choix et l'opacité du fond, et les options suivent quand vous en choisissez un.
+- Le chat des options réagit quand vous choisissez un thème ou commencez un thème personnalisé, dans toutes les langues.
+
+### Changements
+- Les textes gravés gardent leurs paragraphes. La signature est gravée à part, sous un petit losange vide, et les signatures « Nom - Titre » passent sur deux lignes. Les textes signés sont centrés.
+- Carnet d'estampage : les aperçus prennent la bonne matière et gardent leurs paragraphes.
+- Thème personnalisé en mode cadre : le choix sélectionné et la barre de défilement prennent aussi vos couleurs.
+- La fenêtre de Spoken, quand elle suit votre thème, prend la police de Storytale.
+- Le chat des options : sa bulle suit en direct les changements de police et de couleurs, et reste ouverte tant que le sélecteur de couleurs est ouvert.
+- Les petites fenêtres de Storytale ne mettent leur bouton en surbrillance qu'à la manette.
+
+### Corrections
+- Le sélecteur de couleurs s'ouvre au-dessus de la fenêtre d'options.
+- Une espace manquante après un point, dans certains textes du jeu, est rétablie.
+- Une longue signature ou un titre sur deux lignes ne touche plus le cadre.
+
 ## 1.16.0
 
 **English**
