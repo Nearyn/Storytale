@@ -1400,6 +1400,24 @@ local CAT_THEME = {
     zhCN = { "有趣的选择……", "哦……真漂亮！", "哇，好精致。我喜欢。", "嗯。和我的毛色很配。", "呼噜……这个很适合你。", "大胆。我喜欢大胆的。", "不错。不过我还是更想打个盹。", "换新造型了？让我看看……嗯，好看。" },
     zhTW = { "有趣的選擇……", "哦……真漂亮！", "哇，好精緻。我喜歡。", "嗯。和我的毛色很配。", "呼嚕……這個很適合你。", "大膽。我喜歡大膽的。", "不錯。不過我還是比較想打個盹。", "換新造型了？讓我看看……嗯，好看。" },
 }
+-- Le chat, la premiere fois qu'on touche une couleur du theme personnalise.
+local CAT_CUSTOM = {
+    enUS = { "Ooh, you're making your own? Show me!", "A custom theme... I'll be your model.", "Careful, I have very refined taste." },
+    frFR = { "Ooh, tu crées le tien ? Montre-moi !", "Un thème sur mesure... Je serai ton modèle.", "Attention, j'ai des goûts très raffinés." },
+    deDE = { "Ooh, du machst dein eigenes? Zeig her!", "Ein eigenes Thema... Ich stehe Modell.", "Vorsicht, ich habe einen sehr feinen Geschmack." },
+    esES = { "Oh, ¿creas el tuyo? ¡Enséñamelo!", "Un tema a medida... Yo seré tu modelo.", "Cuidado, tengo un gusto muy refinado." },
+    itIT = { "Ooh, ne crei uno tuo? Fammi vedere!", "Un tema su misura... Farò io da modello.", "Attento, ho gusti molto raffinati." },
+    ptBR = { "Ooh, está criando o seu? Me mostra!", "Um tema sob medida... Eu serei seu modelo.", "Cuidado, eu tenho um gosto muito refinado." },
+    ruRU = { "О, создаёшь свою? Покажи!", "Своя тема... Я буду твоей моделью.", "Осторожно, у меня очень изысканный вкус." },
+    koKR = { "오, 직접 만드는 거야? 보여 줘!", "나만의 테마라... 내가 모델이 되어 줄게.", "조심해, 난 취향이 아주 까다롭거든." },
+    zhCN = { "哦，你在做自己的主题？给我看看！", "定制主题……我来当你的模特。", "小心，我的品味可是很挑剔的。" },
+    zhTW = { "哦，你在做自己的主題？給我看看！", "訂製主題……我來當你的模特兒。", "小心，我的品味可是很挑剔的。" },
+}
+CAT_CUSTOM.esMX = CAT_CUSTOM.esES
+for loc, list in pairs(CAT_CUSTOM) do
+    local dest = (loc == "enUS") and enUS or T[loc]
+    if dest then dest.CAT_CUSTOM_LINES = list end
+end
 CAT_THEME.esMX = CAT_THEME.esES
 for loc, list in pairs(CAT_THEME) do
     local dest = (loc == "enUS") and enUS or T[loc]

@@ -9434,7 +9434,8 @@ function DWE.InitOptionsPanel()
             cp.dweRaised = true
             cp:SetFrameStrata("TOOLTIP")
             cp:Raise()
-            -- (le chat garde sa bulle tant que le selecteur est ouvert)
+            -- (le chat commente la premiere fois, et garde sa bulle tant que le selecteur est ouvert)
+            if DWE.CatReactCustom then DWE.CatReactCustom() end
             if DWE.BubbleCatHold then DWE.BubbleCatHold(true) end
         end
         local KEYS = { { "bg", L.CUSTOM_BG }, { "border", L.CUSTOM_BORDER }, { "text", L.CUSTOM_TEXT }, { "sel", L.CUSTOM_SEL } }

@@ -4505,6 +4505,7 @@ do
     local tl = DWE.L.CAT_THEME_LINES
     check(type(tl) == "table" and #tl == 8, "options cat: reacts to a theme with its own phrases in this language")
     check(type(DWE.CatReactTheme) == "function", "options cat: theme reaction wired")
+    check(type(DWE.L.CAT_CUSTOM_LINES) == "table" and #DWE.L.CAT_CUSTOM_LINES == 3 and type(DWE.CatReactCustom) == "function", "options cat: a line when a custom theme is started")
 end
 for t in pairs(M.missingTextures) do check(false, "missing texture file: " .. t) end
 print(string.format("[%s DUI=%s Spoken=%s] %d checks, %d failed, %d runtime errors", locale, tostring(withDUI), tostring(withSpoken), checks, failed, #M.errors))
