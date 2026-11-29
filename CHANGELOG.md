@@ -1,5 +1,19 @@
 # Changelog / Journal des versions
 
+## 1.17.3
+
+**English**
+
+### Fixed
+- Plaques: the bottom of the signature is no longer slightly cut off (letters like g, p, q and y), on all four materials.
+
+---
+
+**Français**
+
+### Corrections
+- Plaques : le bas de la signature n'est plus légèrement rogné (les lettres comme g, p, q et y), sur les quatre matières.
+
 ## 1.17.2
 
 **English**

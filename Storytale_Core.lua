@@ -4469,9 +4469,13 @@ local function LayoutNote()
     local ornW = nsz * 5.2
     local ornH = ornW * 36 / 192
     local gap1, gap2 = math.floor(nsz * 0.9 + 0.5), math.floor(nsz * 0.5 + 0.5)
+    -- (+ une marge sous la signature : la zone du texte coupe ce qui depasse, et la hauteur du
+    -- jeu ne compte pas tout le bas des lettres g, p, q, y ni l'ombre ; vu le 29/11, le « g » de
+    -- « Ranger » rogne sur les quatre matieres)
+    local sigPad = math.ceil(nsz * 0.4)
     local function SigHeight()
         if not sigText then return 0 end
-        return gap1 + ornH + gap2 + TextHeight(sigFs, nsz)
+        return gap1 + ornH + gap2 + TextHeight(sigFs, nsz) + sigPad
     end
     local hi = NOTE.noteHi
     if round and plate.bevel then

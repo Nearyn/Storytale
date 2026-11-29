@@ -1922,6 +1922,26 @@ do
     M.FireEvent("ITEM_TEXT_BEGIN"); M.FireEvent("ITEM_TEXT_READY")
     check(not hi:IsShown() and DWE.noteText:GetJustifyH() == "LEFT", "plain note again: no bevel, left-aligned")
     M.FireEvent("ITEM_TEXT_CLOSED"); M.RunTimers()
+    -- Plaque signee : la zone de texte va un peu sous la signature (le bas du « g » de « Ranger »
+    -- etait rogne, 29/11), sur les quatre matieres.
+    do
+        local oldBook, oldPage = M.book, M.bookPage
+        for _, mat in ipairs({ "Stone", "Bronze", "Marble", "Silver" }) do
+            DWE.PlateMaterial = function() return mat end
+            M.book = { title = "Sylvanas", pages = { "Text of the plaque.\n\n- Sylvanas Windrunner - Ranger General of Quel'Thalas" } }
+            M.FireEvent("ITEM_TEXT_BEGIN"); M.FireEvent("ITEM_TEXT_READY")
+            local sig = DWE.NOTE.noteSig
+            local pt = sig._points and sig._points[1]
+            local top = pt and -(pt[5] or 0) or 0
+            local bottom = top + sig:GetStringHeight()
+            local ch = DWE.NOTE.noteChild:GetHeight()
+            local _, size = DWE.noteText:GetFont()
+            check(sig:IsShown() and ch >= bottom + math.ceil((size or 14) * 0.3), mat .. " plate: room under the signature for g, p, q, y (" .. ch .. " / " .. bottom .. ")")
+            M.FireEvent("ITEM_TEXT_CLOSED"); M.RunTimers()
+        end
+        M.book, M.bookPage = oldBook, oldPage
+        DWE.PlateMaterial = oldPM
+    end
     -- Y a la manette, pour chaque sorte de texte : le symbole s'allume menu ouvert, s'eteint ferme,
     -- et ne clignote pas la premiere fois.
     local oldUse = DWE.PadInUse
