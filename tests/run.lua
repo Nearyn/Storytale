@@ -4586,7 +4586,27 @@ do
     local tl = DWE.L.CAT_THEME_LINES
     check(type(tl) == "table" and #tl == 8, "options cat: reacts to a theme with its own phrases in this language")
     check(type(DWE.CatReactTheme) == "function", "options cat: theme reaction wired")
-    check(type(DWE.L.CAT_CUSTOM_LINES) == "table" and #DWE.L.CAT_CUSTOM_LINES == 3 and type(DWE.CatReactCustom) == "function", "options cat: a line when a custom theme is started")
+    check(type(DWE.L.CAT_CUSTOM_LINES) == "table" and #DWE.L.CAT_CUSTOM_LINES == 8 and type(DWE.CatReactCustom) == "function", "options cat: lines for the colour picker")
+    do -- a chaque ouverture du selecteur de couleurs, mais pas plus d'une fois toutes les 40 s
+        DWE.OpenOptionsWindow()
+        local w = rawget(_G, "StorytaleOptionsWindow")
+        local c = w and w.cat
+        if c then
+            c:Show()
+            local said, oldSay, oldGT, t = 0, c.Say, _G.GetTime, 1000
+            c.Say = function() said = said + 1 return false end
+            _G.GetTime = function() return t end
+            DWE.CatReactCustom(); DWE.CatReactCustom()
+            t = t + 20; DWE.CatReactCustom()
+            local early = said
+            t = t + 25; DWE.CatReactCustom()
+            check(early == 1 and said == 2, "options cat: comments the colour picker again, but not more than once every 40 s (" .. early .. "/" .. said .. ")")
+            c.Say, _G.GetTime = oldSay, oldGT
+        else
+            check(false, "options cat: options window has its cat")
+        end
+        if w then w:Hide() end
+    end
 end
 for t in pairs(M.missingTextures) do check(false, "missing texture file: " .. t) end
 print(string.format("[%s DUI=%s Spoken=%s] %d checks, %d failed, %d runtime errors", locale, tostring(withDUI), tostring(withSpoken), checks, failed, #M.errors))
