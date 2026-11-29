@@ -12,7 +12,7 @@ do
     local EXTRA = { "BookAutoScroll", "BookHighlight", "BookTurnFX", "BookVoiceTurn", "BookStopOnClose",
         "BookVoiceOff", "RibbonSeen", "GamePad", "PadTipSeen", "PadTips", "DUIPos", "SpokenStyleChosen",
         "SpokenSkin", "SpokenButton", "BookSkin", "PlateSkin", "CustomColors", "CustomPresets", "HideUI", "HideKeep", "NameCVars", "ZoneArt", "ZoneArtPaper", "MinimapHide", "MinimapAngle", "DefaultsV", "SpokenTipSeen", "RoundScale", "RoundPos", "RoundRibbonSeen", "Profiles", "PlateRestore", "BubbleHighlight", "BubbleMode",
-        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound" }
+        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound", "PadHints" }
     DWE.EXTRA_VARS = EXTRA
     local me = ...
 
@@ -3317,11 +3317,14 @@ end
 -- Astuces manette, chacune montree une seule fois, la premiere fois que l'element sert a la
 -- manette : conversation, livre (pages, ruban), lecteur miniature de Spoken (Share).
 DWE.PAD_TIPS = { talk = "PAD_TIP", book = "PAD_TIP_BOOK", spoken = "PAD_TIP_SPOKEN", manual = "PAD_TIP_MANUAL", library = "PAD_TIP_LIBRARY" }
+-- Chaque aide revient une fois par session (connexion ou /reload) ; la case "Afficher les aides
+-- des boutons" (options > Manette) les coupe toutes.
+DWE.padTipsShown = {}
 function DWE.PadTipSeen(kind)
     if type(DialogueWheelE_PadTips) ~= "table" then
         DialogueWheelE_PadTips = { talk = DialogueWheelE_PadTipSeen == true or nil }
     end
-    return DialogueWheelE_PadTips[kind] == true
+    return DWE.padTipsShown[kind] == true
 end
 function DWE.PadTipCheck()
     if not (DWE.PadInUse and DWE.PadInUse()) then return end
@@ -3341,9 +3344,11 @@ function DWE.PadTipCheck()
     end
 end
 function DWE.ShowPadTip(kind)
+    if not DWE.PadHintsOn() then return end -- aides des boutons coupees (options > Manette)
     kind = DWE.PAD_TIPS[kind] and kind or "talk"
     DWE.PadTipSeen(kind)
     DialogueWheelE_PadTips[kind] = true
+    DWE.padTipsShown[kind] = true
     if kind == "talk" then DialogueWheelE_PadTipSeen = true end
     local tip = DWE.padTip
     if not tip then
@@ -3405,6 +3410,7 @@ function DisableKeys()
     DWE.needBindingClear = false
     ClearOverrideBindings(f)
 end
+DWE.DisableKeys = DisableKeys
 
 --------------------------------------------------------------------------------
 -- Commande /dwe npc : diagnostic du suivi du PNJ (a taper pendant une conversation)
@@ -3493,7 +3499,8 @@ SlashCmdList.DIALOGUEWHEELE = function(msg)
         for _, n in ipairs({ "Gamepad_Ltr_A_64", "Gamepad_Ltr_A_32", "Gamepad_Shp_Cross_64", "Gamepad_Shp_Cross_32",
             "Gamepad_Gen_1_64", "Gamepad_Glyphs_Xbox_A", "gamepad_glyphs_xbox_a", "gamepad-glyphs-xbox-a",
             "gamepad-xbox1-buttona-normal", "Gamepad_Xbox1_ButtonA_Normal", "gamepad_xbox1_buttona_normal",
-            "gamepad-ps-buttoncross-flat-normal", "gamepad_ps_buttoncross_flat_normal", "Gamepad_PS_ButtonCross_Flat_Normal" }) do
+            "gamepad-ps-buttoncross-flat-normal", "gamepad_ps_buttoncross_flat_normal", "Gamepad_PS_ButtonCross_Flat_Normal",
+            unpack(DWE.PAD_DPAD_ATLASES or {}) }) do
             if atlas and atlas(n) then found[#found + 1] = n end
         end
         P("atlas: " .. (#found > 0 and table.concat(found, ", ") or "none"))

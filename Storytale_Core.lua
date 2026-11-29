@@ -2294,7 +2294,22 @@ end
 -- {NEXT} / {PREV} (avance manuelle de la bulle). Le jeu donne l'icone du bouton pour la manette
 -- branchee (formes PlayStation, lettres Xbox, generique) ; sans manette : "A/Croix".
 DWE.PAD_TOKEN_KEYS = { A = "PAD1", B = "PAD2", X = "PAD3", Y = "PAD4", LB = "PADLSHOULDER",
-    RB = "PADRSHOULDER", LT = "PADLTRIGGER", RT = "PADRTRIGGER", SHARE = "PADSOCIAL" }
+    RB = "PADRSHOULDER", LT = "PADLTRIGGER", RT = "PADRTRIGGER", SHARE = "PADSOCIAL",
+    UP = "PADDUP", DOWN = "PADDDOWN", LEFT = "PADDLEFT", RIGHT = "PADDRIGHT" }
+-- Icone de la croix entiere, si le jeu en a une (sinon haut + bas).
+DWE.PAD_DPAD_ATLASES = { "Gamepad_Gen_DPad_32", "Gamepad_Gen_Dpad_32", "Gamepad_Gen_DPad_64", "Gamepad_Shp_DPad_32",
+    "Gamepad_Ltr_DPad_32", "Gamepad_Gen_DPadAll_32", "Gamepad_Gen_DPad_All_32" }
+function DWE.PadDPadIcon()
+    if not DWE.PadIcon("PADDUP") then return nil end
+    local atlas = C_Texture and C_Texture.GetAtlasInfo
+    local n = DWE.PAD_ICON_SIZE
+    if atlas then
+        for _, a in ipairs(DWE.PAD_DPAD_ATLASES) do
+            if atlas(a) then return "|A:" .. a .. ":" .. n .. ":" .. n .. "|a" end
+        end
+    end
+    return DWE.PadIcon("PADDUP") .. DWE.PadIcon("PADDDOWN")
+end
 do
 local PAD_FALLBACK_ORDER = { "A", "B", "X", "Y", "LB", "RB", "LT", "RT" }
 function DWE.PadLabelStyle()
@@ -2354,7 +2369,14 @@ function DWE.PadButtonText(token)
 end
 function DWE.PadText(s)
     if type(s) ~= "string" then return s end
-    return (s:gsub("{(%u+)}", function(t) return DWE.PadButtonText(t) end))
+    if not DWE.PadIcon("PADDLEFT") then
+        -- Sans icones : la croix en mots.
+        s = s:gsub("{LEFT}{RIGHT}", DWE.L.PAD_DPAD_LR or "D-pad left/right"):gsub("{DPAD}", DWE.L.PAD_DPAD or "D-pad")
+    end
+    return (s:gsub("{(%u+)}", function(t)
+        if t == "DPAD" then return DWE.PadDPadIcon() end
+        return DWE.PadButtonText(t)
+    end))
 end
 end
 -- Textes a remettre a jour quand la manette change (icones) ou que les boutons changent.
@@ -2366,6 +2388,15 @@ function DWE.PadTextSet(fs, template)
 end
 function DWE.PadTextRefresh()
     for fs, template in pairs(DWE.padTexts) do fs:SetText(DWE.PadText(template)) end
+    for fs in pairs(DWE.padHintTexts) do fs:SetShown(DWE.PadHintsOn()) end
+end
+-- Aides des boutons de la manette (bulles d'aide, touches de la file, bas de la fenetre
+-- d'options) : affichees par defaut, une case dans options > Manette les coupe.
+function DWE.PadHintsOn() return DialogueWheelE_PadHints ~= false end
+DWE.padHintTexts = setmetatable({}, { __mode = "k" })
+function DWE.PadHintSet(fs, template)
+    DWE.PadTextSet(fs, template)
+    if fs then DWE.padHintTexts[fs] = true; fs:SetShown(DWE.PadHintsOn()) end
 end
 do
     local f = CreateFrame("Frame")
@@ -5869,6 +5900,10 @@ do
                 icon = "Interface\\Icons\\INV_Misc_Book_11",
                 click = function()
                     if DWE.CloseAllDialogue then DWE.CloseAllDialogue() end
+                    -- Sans attendre la confirmation du jeu (ITEM_TEXT_CLOSED, parfois absente ou
+                    -- tardive) : le livre et ses boutons de manette s'en vont tout de suite, sinon
+                    -- ils gardaient la manette et plus rien ne repondait (vu en jeu le 29/11).
+                    if DWE.textBox and DWE.textBox:IsShown() and DWE.DisableKeys then pcall(DWE.DisableKeys) end
                     lib.Open()
                 end }
         end
@@ -5934,6 +5969,9 @@ do
                 b:SetScript("OnClick", function(self)
                     if self.item and not self.item.off then
                         self.item.click()
+                        -- Entree qui ferme le livre (Bibliotheque) : surtout ne pas le redessiner,
+                        -- il se rouvrait par-dessus et gardait la manette (vu en jeu le 29/11).
+                        if self.item.action then return end
                         if DWE.RefreshBookOptions then DWE.RefreshBookOptions() end
                         DWE.RibbonBarRefresh()
                     end
@@ -10202,6 +10240,12 @@ function DWE.InitOptionsPanel()
     ---------------------------------------------------------------- Manette
     y = keysY - 214
     AddSection(L.SEC_PAD, y)
+    AddCheck(L.PAD_HINTS or "Show the button hints", 300, y - 32, function() return DWE.PadHintsOn() end, function(self)
+        DialogueWheelE_PadHints = self:GetChecked() and true or false
+        DWE.PadTextRefresh()
+        if not DialogueWheelE_PadHints and DWE.padTip then DWE.padTip:Hide() end
+        if DWE.SpokenQueueUI and DWE.SpokenQueueUI.Refresh then DWE.SpokenQueueUI.Refresh() end
+    end)
     AddCheck(L.PAD_USE, 16, y - 32, function() return DialogueWheelE_GamePad ~= false end, function(self)
         DialogueWheelE_GamePad = self:GetChecked() and true or false
         DWE.RefreshBindings()

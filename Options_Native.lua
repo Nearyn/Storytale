@@ -112,7 +112,7 @@ local function MakeWindow()
     close:SetScript("OnClick", function() f:Hide() end)
     f.hint = f:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
     f.hint:SetPoint("BOTTOM", 0, 16)
-    if DWE.PadTextSet then DWE.PadTextSet(f.hint, L.OPT_WINDOW_HINT or "") else f.hint:SetText(L.OPT_WINDOW_HINT or "") end
+    if DWE.PadHintSet then DWE.PadHintSet(f.hint, L.OPT_WINDOW_HINT or "") else f.hint:SetText(L.OPT_WINDOW_HINT or "") end
 
     -- Onglets : une page d'options chacun.
     f.tabs = {}
