@@ -1662,6 +1662,21 @@ do
         tick(0.05)
         check(DWE.BubbleExtraLinesShown() == 0, "empty text after a half-written one: no old line left over (" .. DWE.BubbleExtraLinesShown() .. ")")
     end
+    -- Points de progression : un par morceau, rien pour un seul morceau
+    do
+        clip = nil
+        local long = ("This sentence is long enough to need its own part of the bubble. "):rep(14)
+        DWE.SetDialogueText("p", long)
+        for _ = 1, 3 do now = now + 0.05; tick(0.05) end
+        local n, i, cur = DWE.BubbleProgress()
+        if n > 1 then
+            check(i == 1 and cur and cur >= 0 and cur <= 1, "progress: first part being written (" .. tostring(i) .. ", " .. tostring(cur) .. ")")
+        end
+        DWE.SetDialogueText("p", "Short line.")
+        tick(0.05)
+        local n2, i2 = DWE.BubbleProgress()
+        check(n2 <= 1 and i2 == nil, "progress: nothing for a single part")
+    end
     -- Le PNJ parle de lui-meme (bulle du jeu) : notre bulle s'efface le temps de la sienne
     do
         local oG = GetTime

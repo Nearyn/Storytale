@@ -2903,3 +2903,126 @@ do
         DWE.Bubble.HushFor(DWE.Bubble.HushTime(msg))
     end)
 end
+
+-- Ou en est-on dans la replique : un point par morceau de texte (plein = lu, celui en cours se
+-- remplit pendant l'ecriture), au-dessus de la bulle. Plus de BUBBLE_DOTS_MAX morceaux : une
+-- barre a crans. Rien pour un seul morceau. (Idee de Tiradox, 01/12.)
+-- DialogueWheelE_BubbleProgress = false pour ne rien afficher.
+DWE.BUBBLE_DOTS_MAX = 6
+do
+    local prog = CreateFrame("Frame", nil, bubble)
+    prog:SetPoint("BOTTOM", bubble, "TOP", 0, 3)
+    prog:SetSize(10, 10)
+    prog:Hide()
+    DWE.bubbleProgress = prog
+    local MASK = [[Interface\CharacterFrame\TempPortraitAlphaMask]]
+    local DOT, GAP, BAR_W, BAR_H = 8, 5, 120, 3
+    local dots, cells = {}, {}
+    local function Circle(parent, size, layer)
+        local t = parent:CreateTexture(nil, layer)
+        t:SetTexture([[Interface\Buttons\WHITE8X8]])
+        t:SetSize(size, size)
+        if parent.CreateMaskTexture and t.AddMaskTexture then
+            local m = parent:CreateMaskTexture()
+            m:SetTexture(MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            m:SetAllPoints(t)
+            t:AddMaskTexture(m)
+        end
+        return t
+    end
+    local function Dot(i)
+        local d = dots[i]
+        if d then return d end
+        d = CreateFrame("Frame", nil, prog)
+        d:SetSize(DOT, DOT)
+        d.back = Circle(d, DOT, "BACKGROUND")
+        d.back:SetPoint("CENTER")
+        d.fill = Circle(d, DOT, "ARTWORK")
+        d.fill:SetPoint("CENTER")
+        dots[i] = d
+        return d
+    end
+    local function Cell(i)
+        local c = cells[i]
+        if c then return c end
+        c = CreateFrame("Frame", nil, prog)
+        c.back = c:CreateTexture(nil, "BACKGROUND")
+        c.back:SetTexture([[Interface\Buttons\WHITE8X8]])
+        c.back:SetAllPoints()
+        c.fill = c:CreateTexture(nil, "ARTWORK")
+        c.fill:SetTexture([[Interface\Buttons\WHITE8X8]])
+        c.fill:SetPoint("TOPLEFT")
+        c.fill:SetPoint("BOTTOMLEFT")
+        cells[i] = c
+        return c
+    end
+    -- Part de chaque morceau deja ecrite : 1 avant le morceau en cours, 0 apres.
+    function DWE.BubbleProgress()
+        local n = #(state.segs or {})
+        if n <= 1 or state.dots or DWE.catSaying or state.phase == "idle" then return n, nil end
+        local i = state.index or 1
+        local cur = 1
+        if state.phase == "typing" and not PageMode() then
+            local len = state.lens[i] or 0
+            cur = len > 0 and math.min(1, (state.typed or 0) / len) or 1
+        end
+        return n, i, cur
+    end
+    local key
+    prog:SetScript("OnUpdate", function(self)
+        local n, i, cur = DWE.BubbleProgress()
+        if not i or DialogueWheelE_BubbleProgress == false or (scroll.max or 0) > 0 then self:Hide() return end
+        local r, g, b = text:GetTextColor()
+        local bar = n > DWE.BUBBLE_DOTS_MAX
+        local k = n .. (bar and "b" or "d")
+        if k ~= key then
+            key = k
+            for _, d in ipairs(dots) do d:Hide() end
+            for _, c in ipairs(cells) do c:Hide() end
+            if bar then
+                local w = (BAR_W - GAP * (n - 1)) / n
+                self:SetSize(BAR_W, BAR_H)
+                for j = 1, n do
+                    local c = Cell(j)
+                    c:SetSize(w, BAR_H)
+                    c:ClearAllPoints()
+                    c:SetPoint("LEFT", self, "LEFT", (j - 1) * (w + GAP), 0)
+                    c:Show()
+                end
+            else
+                self:SetSize(n * DOT + (n - 1) * GAP, DOT)
+                for j = 1, n do
+                    local d = Dot(j)
+                    d:ClearAllPoints()
+                    d:SetPoint("LEFT", self, "LEFT", (j - 1) * (DOT + GAP), 0)
+                    d:Show()
+                end
+            end
+        end
+        for j = 1, n do
+            local part = (j < i and 1) or (j == i and cur) or 0
+            if bar then
+                local c = cells[j]
+                c.back:SetVertexColor(r, g, b, 0.25)
+                c.fill:SetVertexColor(r, g, b, 0.9)
+                c.fill:SetWidth(math.max(0.01, c:GetWidth() * part))
+                c.fill:SetShown(part > 0)
+            else
+                local d = dots[j]
+                d.back:SetVertexColor(r, g, b, 0.28)
+                d.fill:SetVertexColor(r, g, b, 0.95)
+                -- le point se remplit depuis le centre
+                local sz = math.max(0.01, DOT * part)
+                d.fill:SetSize(sz, sz)
+                d.fill:SetShown(part > 0)
+            end
+        end
+    end)
+    local watch = CreateFrame("Frame", nil, bubble)
+    watch:SetScript("OnUpdate", function()
+        local n, i = DWE.BubbleProgress()
+        if i and DialogueWheelE_BubbleProgress ~= false and (scroll.max or 0) <= 0 then
+            if not prog:IsShown() then prog:Show() end
+        elseif prog:IsShown() then prog:Hide() end
+    end)
+end
