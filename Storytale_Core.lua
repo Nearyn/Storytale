@@ -10279,6 +10279,10 @@ function DWE.InitOptionsPanel()
         DialogueWheelE_BubbleMode = (id == "page" or id == "manual") and id or nil
         if DWE.Bubble and DWE.Bubble.RefreshHighlight then DWE.Bubble.RefreshHighlight() end
     end, 2, 190) -- (deux par colonne : "Ecriture progressive" est long, la fenetre fait 600)
+    -- Points de progression au-dessus de la bulle (decoches par defaut).
+    AddCheck(L.BUBBLE_PROGRESS or "Progress dots above the bubble", 16, y - 104, function() return DialogueWheelE_BubbleProgress == true end, function(self)
+        DialogueWheelE_BubbleProgress = self:GetChecked() and true or nil
+    end)
 
     ---------------------------------------------------------------- Interface
     y = y - 126

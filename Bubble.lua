@@ -2904,40 +2904,30 @@ do
     end)
 end
 
--- Ou en est-on dans la replique : un point par morceau de texte (plein = lu, celui en cours se
--- remplit pendant l'ecriture), au-dessus de la bulle. Plus de BUBBLE_DOTS_MAX morceaux : une
--- barre a crans. Rien pour un seul morceau. (Idee de Tiradox, 01/12.)
--- DialogueWheelE_BubbleProgress = false pour ne rien afficher.
+-- Ou en est-on dans la replique : un anneau par morceau de texte (plein = lu, celui en cours se
+-- remplit pendant l'ecriture), au-dessus de la bulle, a gauche (le "?" du PNJ est au milieu).
+-- Plus de BUBBLE_DOTS_MAX morceaux : une barre a crans. Rien pour un seul morceau.
+-- Option (decochee par defaut) : DialogueWheelE_BubbleProgress. (Idee de Tiradox, 01/12.)
 DWE.BUBBLE_DOTS_MAX = 6
 do
     local prog = CreateFrame("Frame", nil, bubble)
-    prog:SetPoint("BOTTOM", bubble, "TOP", 0, 3)
+    prog:SetPoint("BOTTOMLEFT", bubble, "TOPLEFT", 14, 3)
     prog:SetSize(10, 10)
     prog:Hide()
     DWE.bubbleProgress = prog
-    local MASK = [[Interface\CharacterFrame\TempPortraitAlphaMask]]
-    local DOT, GAP, BAR_W, BAR_H = 8, 5, 120, 3
+    local RING, FILL = "Interface\\AddOns\\Storytale\\DotRing.png", "Interface\\AddOns\\Storytale\\DotFill.png"
+    local DOT, GAP, BAR_W, BAR_H = 9, 5, 120, 3
     local dots, cells = {}, {}
-    local function Circle(parent, size, layer)
-        local t = parent:CreateTexture(nil, layer)
-        t:SetTexture([[Interface\Buttons\WHITE8X8]])
-        t:SetSize(size, size)
-        if parent.CreateMaskTexture and t.AddMaskTexture then
-            local m = parent:CreateMaskTexture()
-            m:SetTexture(MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-            m:SetAllPoints(t)
-            t:AddMaskTexture(m)
-        end
-        return t
-    end
     local function Dot(i)
         local d = dots[i]
         if d then return d end
         d = CreateFrame("Frame", nil, prog)
         d:SetSize(DOT, DOT)
-        d.back = Circle(d, DOT, "BACKGROUND")
-        d.back:SetPoint("CENTER")
-        d.fill = Circle(d, DOT, "ARTWORK")
+        d.back = d:CreateTexture(nil, "BACKGROUND")
+        d.back:SetTexture(RING)
+        d.back:SetAllPoints()
+        d.fill = d:CreateTexture(nil, "ARTWORK")
+        d.fill:SetTexture(FILL)
         d.fill:SetPoint("CENTER")
         dots[i] = d
         return d
@@ -2956,7 +2946,7 @@ do
         cells[i] = c
         return c
     end
-    -- Part de chaque morceau deja ecrite : 1 avant le morceau en cours, 0 apres.
+    -- Nombre de morceaux, morceau en cours et part deja ecrite de celui-ci (nil : rien a montrer).
     function DWE.BubbleProgress()
         local n = #(state.segs or {})
         if n <= 1 or state.dots or DWE.catSaying or state.phase == "idle" then return n, nil end
@@ -2968,10 +2958,14 @@ do
         end
         return n, i, cur
     end
+    local function Wanted()
+        local _, i = DWE.BubbleProgress()
+        return i and DialogueWheelE_BubbleProgress == true and (scroll.max or 0) <= 0
+    end
     local key
     prog:SetScript("OnUpdate", function(self)
+        if not Wanted() then self:Hide() return end
         local n, i, cur = DWE.BubbleProgress()
-        if not i or DialogueWheelE_BubbleProgress == false or (scroll.max or 0) > 0 then self:Hide() return end
         local r, g, b = text:GetTextColor()
         local bar = n > DWE.BUBBLE_DOTS_MAX
         local k = n .. (bar and "b" or "d")
@@ -3009,9 +3003,9 @@ do
                 c.fill:SetShown(part > 0)
             else
                 local d = dots[j]
-                d.back:SetVertexColor(r, g, b, 0.28)
+                d.back:SetVertexColor(r, g, b, 0.85)
                 d.fill:SetVertexColor(r, g, b, 0.95)
-                -- le point se remplit depuis le centre
+                -- l'anneau se remplit depuis le centre
                 local sz = math.max(0.01, DOT * part)
                 d.fill:SetSize(sz, sz)
                 d.fill:SetShown(part > 0)
@@ -3020,8 +3014,7 @@ do
     end)
     local watch = CreateFrame("Frame", nil, bubble)
     watch:SetScript("OnUpdate", function()
-        local n, i = DWE.BubbleProgress()
-        if i and DialogueWheelE_BubbleProgress ~= false and (scroll.max or 0) <= 0 then
+        if Wanted() then
             if not prog:IsShown() then prog:Show() end
         elseif prog:IsShown() then prog:Hide() end
     end)

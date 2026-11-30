@@ -1431,6 +1431,22 @@ local PAPER_OPAQUE_LABEL = {
 for loc, t in pairs(PAPER_OPAQUE_LABEL) do
     if PAD_HELP[loc] then PAD_HELP[loc].PAPER_OPAQUE = t end
 end
+-- Points de progression au-dessus de la bulle (decoches par defaut).
+local BUBBLE_PROGRESS_LABEL = {
+    enUS = "Progress dots above the bubble",
+    frFR = "Points de progression au-dessus de la bulle",
+    deDE = "Fortschrittspunkte über der Sprechblase",
+    esES = "Puntos de progreso sobre el bocadillo",
+    itIT = "Punti di avanzamento sopra il fumetto",
+    ptBR = "Pontos de progresso acima do balão",
+    ruRU = "Точки прогресса над облачком",
+    koKR = "말풍선 위 진행 점",
+    zhCN = "气泡上方的进度点",
+    zhTW = "氣泡上方的進度點",
+}
+for loc, t in pairs(BUBBLE_PROGRESS_LABEL) do
+    if PAD_HELP[loc] then PAD_HELP[loc].BUBBLE_PROGRESS = t end
+end
 for loc, w in pairs(PAD_DPAD_WORDS) do
     if PAD_HELP[loc] then PAD_HELP[loc].PAD_DPAD, PAD_HELP[loc].PAD_DPAD_LR = w[1], w[2] end
 end
