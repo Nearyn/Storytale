@@ -1236,7 +1236,10 @@ local function UpdateDialogueText(event)
         -- (Sans fin de quete notee, on ne garde rien : le jeu ne signale pas toujours qu'on s'est
         -- eloigne de la fenetre de quete.)
         -- (Seulement sans voix : si une voix lisait la quete, c'est elle qui decide, voir plus bas.)
-        local quick = not hold.voiced and now < hold.untilT and hold.closedAt and (now - hold.closedAt) < DWE.QUEST_HOLD_REOPEN
+        -- (hold.kept : deja garde sur cet ecran ; le jeu le redessine parfois juste apres, et sans
+        -- voix la quete laissait place a l'accueil vide en pleine ecriture, bulle riquiqui, 30/11)
+        local quick = not hold.voiced and now < hold.untilT
+            and (hold.kept or (hold.closedAt and (now - hold.closedAt) < DWE.QUEST_HOLD_REOPEN))
         -- ... ou la voix lit encore ce texte de quete : on le garde, la bulle suit la voix.
         if hold.npc and npc == hold.npc and (quick or DWE.SpokenReading(hold.body)) then
             -- Quand la voix aura fini ce texte de quete, la bulle passera a la salutation.
@@ -1244,6 +1247,7 @@ local function UpdateDialogueText(event)
             header, body = hold.header, hold.body
             -- Gardee pour les retours suivants (on peut repartir et revenir plusieurs fois pendant
             -- que la voix lit) ; ensuite, seule la voix decide (plus de "retour rapide").
+            if quick then hold.kept = true end
             hold.closedAt = nil
             DWE.questHold = hold
         end

@@ -4782,6 +4782,24 @@ do
     M.FireEvent("GOSSIP_SHOW")
     check(DWE.bookRawBody == "I'm the master tinker.", "walked away without a quest-closed event: NPC greeting")
     M.FireEvent("GOSSIP_CLOSED")
+    -- Sans voix, revenu tout de suite : la quete reste, meme si le jeu redessine l'ecran juste apres
+    do
+        local oSp0 = rawget(_G, "Spoken"); _G.Spoken = nil
+        M.FireEvent("QUEST_DETAIL")
+        M.FireEvent("QUEST_FINISHED")
+        t = t + 0.3
+        M.FireEvent("GOSSIP_SHOW")
+        check(DWE.bookRawBody == M.questText, "no voice, came back at once: quest text kept")
+        t = t + 0.2
+        M.FireEvent("GOSSIP_SHOW")
+        check(DWE.bookRawBody == M.questText, "no voice: quest text still kept when the screen is redrawn")
+        t = t + 60
+        M.FireEvent("GOSSIP_SHOW")
+        check(DWE.bookRawBody == "I'm the master tinker.", "no voice: greeting once the quest text had its reading time")
+        M.FireEvent("GOSSIP_CLOSED")
+        _G.Spoken = oSp0
+        DWE.questHold = nil
+    end
     -- Revenu pendant que la voix lit encore la quete : la quete reste (la bulle suit la voix).
     local oSp = rawget(_G, "Spoken")
     _G.Spoken = { GetNowPlaying = function() return { text = M.questText } end, IsPaused = function() return false end }
