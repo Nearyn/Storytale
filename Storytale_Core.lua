@@ -7371,6 +7371,7 @@ function DWE.NPCModel() return sizer.model end
 -- DWE.MODEL_BUBBLE : valeurs fournies avec l'addon (fichier du modele -> { x, y }).
 DWE.MODEL_BUBBLE = DWE.MODEL_BUBBLE or {
     [1100087] = { x = -9.5, y = -2.3 }, -- elfe de sang masculin (Archimage Lan'dalock, 30/11)
+    [7478487] = { x = -6.2, y = -2.1 }, -- Skyborne masculin (Denaaris Stargale, 30/11)
 }
 function DWE.ModelBubbleOffset(model)
     model = model or sizer.model
