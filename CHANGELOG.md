@@ -1,5 +1,23 @@
 # Changelog / Journal des versions
 
+## 1.19.1
+
+**English**
+
+### Fixed
+- Works with DaylightUI: its NPC window now leaves conversations and quests to Storytale (its vendor and trainer windows stay), so the two no longer open together.
+- Hide UI during conversations with DaylightUI: its bars and panels now fade away with the rest and come back at the end, instead of staying hidden until a reload.
+- Nameplates drawn by an interface addon (DaylightUI and others) are hidden during a conversation like the game's own, so the NPC's name no longer shows under the bubble.
+
+---
+
+**Français**
+
+### Corrections
+- Compatible avec DaylightUI : sa fenêtre de PNJ laisse maintenant les dialogues et les quêtes à Storytale (ses fenêtres de marchand et d'entraîneur restent), les deux ne s'ouvrent plus ensemble.
+- Cacher l'interface pendant les conversations avec DaylightUI : ses barres et panneaux s'effacent maintenant avec le reste et reviennent à la fin, au lieu de rester cachés jusqu'à un rechargement.
+- Les barres de nom dessinées par un addon d'interface (DaylightUI et d'autres) sont cachées pendant une conversation comme celles du jeu : le nom du PNJ n'apparaît plus sous la bulle.
+
 ## 1.19.0
 
 **English**
