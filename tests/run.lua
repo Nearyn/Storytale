@@ -960,6 +960,21 @@ do
         local p2 = DWE.choiceBox._points[#DWE.choiceBox._points]
         check(p2 and math.abs(p2[5] - p0[5]) < 0.5, "model wheel height: other models keep theirs")
         DialogueWheelE_ModelWheel = nil
+        -- glisser la roue la deplace elle, pas la bulle (30/11)
+        talk(1100258)
+        local keepMO = DialogueWheelE_ModelOffset
+        DialogueWheelE_ModelOffset = nil
+        local oC, cx, cy = GetCursorPosition, 500, 400
+        GetCursorPosition = function() return cx, cy end
+        DWE.DragStart("wheel")
+        cy = 430
+        follower._scripts.OnUpdate(follower, 0.016)
+        DWE.DragStop("wheel")
+        GetCursorPosition = oC
+        check(DialogueWheelE_ModelOffset == nil, "dragging the wheel does not move the bubble")
+        check(type(DialogueWheelE_ModelWheel) == "table" and DWE.ModelWheelY(1100258) > 0, "dragging the wheel up: wheel height kept for this model")
+        DialogueWheelE_ModelWheel = nil
+        DialogueWheelE_ModelOffset = keepMO
     end
     DWE.SetModelBubbleOffset(1100258, 1.65, -10, -2)
     check(#DialogueWheelE_ModelOffset[1100258].pts == 2 and DWE.ModelBubbleOffset(1100258, 1.65) == -10, "model offset per zoom: set again at about the same zoom, replaced")

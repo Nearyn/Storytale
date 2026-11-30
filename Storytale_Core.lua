@@ -7649,7 +7649,7 @@ local function UpdateDrag()
     local m = DWE.WheelLeft() and -1 or 1
     -- La roue garde un ecart lateral plafonne (voir AnchorTo) : meme facteur ici.
     local kx = dragging.which == "wheel" and (follow.zoomF or 1) * math.min(0.7, follow.sizeF or 1) or k
-    if dragging.model then
+    if dragging.model and dragging.which == "bubble" then
         DWE.SetModelBubbleOffset(dragging.model, dragging.z,
             dragging.ox + (cx - dragging.cx) / k, dragging.oy + (cy - dragging.cy) / k)
         pcall(AnchorTo, follow.plate)
