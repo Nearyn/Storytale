@@ -3490,7 +3490,7 @@ local function DiagnoseNPC()
         end
         local wt = type(DialogueWheelE_ModelWheel) == "table" and DialogueWheelE_ModelWheel[DWE.NPCModel()]
         for _, p in ipairs(type(wt) == "table" and wt.pts or {}) do
-            Out(string.format("  roue : zoom %.2f -> hauteur %.1f", p.z, p.y))
+            Out(string.format("  roue : zoom %.2f -> ecart %.1f, hauteur %.1f", p.z, p.x, p.y))
         end
     end
     Out("npc existe=" .. Safe(UnitExists, "npc") .. " nom=" .. Safe(UnitName, "npc")

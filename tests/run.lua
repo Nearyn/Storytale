@@ -973,6 +973,12 @@ do
         GetCursorPosition = oC
         check(DialogueWheelE_ModelOffset == nil, "dragging the wheel does not move the bubble")
         check(type(DialogueWheelE_ModelWheel) == "table" and DWE.ModelWheelY(1100258) > 0, "dragging the wheel up: wheel height kept for this model")
+        talk(119376)
+        local p3 = DWE.choiceBox._points[#DWE.choiceBox._points]
+        DWE.SetModelWheel(1100258, 1, 25, 0)
+        talk(1100258)
+        local p4 = DWE.choiceBox._points[#DWE.choiceBox._points]
+        check(p3 and p4 and p4[4] > p3[4], "model wheel gap: farther for this model only")
         DialogueWheelE_ModelWheel = nil
         DialogueWheelE_ModelOffset = keepMO
     end

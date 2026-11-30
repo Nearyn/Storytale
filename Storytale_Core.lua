@@ -7418,14 +7418,17 @@ function DWE.EntryOffset(e, z)
 end
 -- Hauteur de la roue propre a un modele : la "taille" lue sur certains modeles est gonflee (elfe
 -- de sang, Skyborne : 9,8 pour une taille d'humain) et la roue descendait aux genoux (30/11).
--- Seulement en hauteur : le cote et l'ecart lateral restent communs (face/dos, roue a gauche).
+-- Hauteur et eloignement (x : vers l'exterieur, cote choisi dans les options, jamais en miroir).
 DWE.MODEL_WHEEL = DWE.MODEL_WHEEL or {}
-function DWE.ModelWheelY(model, z)
+function DWE.ModelWheel(model, z)
     model = model or sizer.model
-    if not model then return 0 end
+    if not model then return 0, 0 end
     local own = type(DialogueWheelE_ModelWheel) == "table" and DialogueWheelE_ModelWheel[model]
     local e = (type(own) == "table" and own) or DWE.MODEL_WHEEL[model]
-    local _, y = DWE.EntryOffset(e, z)
+    return DWE.EntryOffset(e, z)
+end
+function DWE.ModelWheelY(model, z)
+    local _, y = DWE.ModelWheel(model, z)
     return y
 end
 function DWE.SetZoomPoint(store, model, z, x, y)
@@ -7450,10 +7453,11 @@ function DWE.SetModelBubbleOffset(model, z, x, y)
     if type(DialogueWheelE_ModelOffset) ~= "table" then DialogueWheelE_ModelOffset = {} end
     DWE.SetZoomPoint(DialogueWheelE_ModelOffset, model, z, x, y)
 end
-function DWE.SetModelWheelY(model, z, y)
+function DWE.SetModelWheel(model, z, x, y)
     if type(DialogueWheelE_ModelWheel) ~= "table" then DialogueWheelE_ModelWheel = {} end
-    DWE.SetZoomPoint(DialogueWheelE_ModelWheel, model, z, 0, y)
+    DWE.SetZoomPoint(DialogueWheelE_ModelWheel, model, z, x, y)
 end
+function DWE.SetModelWheelY(model, z, y) DWE.SetModelWheel(model, z, 0, y) end
 
 -- Echelle de l'interface pour ce PNJ : plus petite pour un petit PNJ.
 local function UIScaleFor(sf)
@@ -7497,13 +7501,15 @@ local function AnchorTo(plate)
 
     -- Milieu de la roue au niveau du bras ; avec la bulle, la roue reste sous la bulle si elles
     -- se touchent sur le cote (la bulle grandit vers le haut, son bas ne bouge pas).
-    local wy = (o.wheelY + DWE.ModelWheelY()) * k
+    local mwx, mwy = DWE.ModelWheel()
+    local wheelX = o.wheelX + mwx
+    local wy = (o.wheelY + mwy) * k
     -- Ce qui a servi a placer la roue : si la liste change de hauteur (nouvelle page de dialogue
     -- du meme PNJ) ou si la bulle apparait ou disparait, le suivi replace la roue (voir plus bas).
     follow.wheelH, follow.bubbleOn = DWE.WheelAnchorKey()
     if DWE.bubble and DWE.bubble:IsShown() and DWE.BubbleMaxWidth then
         local bubbleRight = o.bubbleX * k + DWE.BubbleMaxWidth() * bs / 2
-        if bubbleRight > o.wheelX * k - 4 then
+        if bubbleRight > wheelX * k - 4 then
             local okH, wh = pcall(choiceBox.GetHeight, choiceBox)
             wh = (okH and type(wh) == "number") and wh * ws or 0
             wy = math.min(wy, o.bubbleY * k - closeDrop - 10 - wh / 2)
@@ -7516,7 +7522,7 @@ local function AnchorTo(plate)
     -- (Plafond proche de celui du nain : plus la roue est loin du PNJ, plus elle semble flotter
     -- quand on tourne autour ou qu'on s'approche, car le zoom suit la camera, pas la distance.)
     local kx = f * math.min(0.7, sf)
-    choiceBox:SetPoint(m == 1 and "LEFT" or "RIGHT", plate, "CENTER", m * o.wheelX * kx / ws, wy / ws)
+    choiceBox:SetPoint(m == 1 and "LEFT" or "RIGHT", plate, "CENTER", m * wheelX * kx / ws, wy / ws)
     DWE.SnapToPixels(choiceBox)
     if not DWE.IsCinema() then
         local tp = m == 1 and "BOTTOMRIGHT" or "BOTTOMLEFT"
@@ -7608,7 +7614,7 @@ function DWE.DragStart(which)
         if which == "wheel" and sizer.model then
             -- hauteur de la roue retenue pour ce modele (et ce zoom) ; l'ecart lateral reste commun
             dragging.model, dragging.z = sizer.model, follow.zoomF or 1
-            dragging.my = DWE.ModelWheelY(sizer.model, dragging.z)
+            dragging.mx, dragging.my = DWE.ModelWheel(sizer.model, dragging.z)
         end
         if which == "bubble" and sizer.model then
             -- la bulle se regle pour ce modele de PNJ (race et sexe), pas pour tous, et pour ce zoom
@@ -7655,10 +7661,12 @@ local function UpdateDrag()
         pcall(AnchorTo, follow.plate)
         return
     end
-    o[dragging.which .. "X"] = dragging.ox + m * (cx - dragging.cx) / kx
     if dragging.which == "wheel" and dragging.model then
-        DWE.SetModelWheelY(dragging.model, dragging.z, dragging.my + (cy - dragging.cy) / k)
+        -- (tout pour ce modele : eloignement et hauteur)
+        DWE.SetModelWheel(dragging.model, dragging.z,
+            dragging.mx + m * (cx - dragging.cx) / kx, dragging.my + (cy - dragging.cy) / k)
     else
+        o[dragging.which .. "X"] = dragging.ox + m * (cx - dragging.cx) / kx
         o[dragging.which .. "Y"] = dragging.oy + (cy - dragging.cy) / k
     end
     pcall(AnchorTo, follow.plate)
