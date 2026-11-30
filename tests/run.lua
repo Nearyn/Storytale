@@ -1617,6 +1617,24 @@ do
         tick(0.05)
         check(DWE.BubbleExtraLinesShown() == 0, "empty text after a half-written one: no old line left over (" .. DWE.BubbleExtraLinesShown() .. ")")
     end
+    -- Le PNJ parle de lui-meme (bulle du jeu) : notre bulle s'efface le temps de la sienne
+    do
+        local oG = GetTime
+        local t = 500
+        GetTime = function() return t end
+        DWE.SetDialogueText("q", "Welcome to Dalaran, paladin.")
+        DWE.bubble:Show()
+        local hf = DWE.Bubble.hushFrame
+        local function runAll(dt) if hf:IsShown() then hf._scripts.OnUpdate(hf, dt) end end
+        M.FireEvent("CHAT_MSG_MONSTER_SAY", "The skycutter to Zephras Isle has just arrived.", "Somebody Else")
+        check(not DWE.Bubble.Hushed(), "another NPC's chatter: bubble stays")
+        M.FireEvent("CHAT_MSG_MONSTER_SAY", "The skycutter to Zephras Isle has just arrived.", "Theridran")
+        for _ = 1, 10 do t = t + 0.05; runAll(0.05) end
+        check(DWE.bubble.dweHush == 0, "the NPC talks by himself: our bubble fades out (" .. tostring(DWE.bubble.dweHush) .. ")")
+        for _ = 1, 200 do t = t + 0.05; runAll(0.05) end
+        check(DWE.bubble.dweHush == 1 and not DWE.Bubble.Hushed(), "his bubble gone: ours comes back (" .. tostring(DWE.bubble.dweHush) .. ")")
+        GetTime = oG
+    end
     DWE.GeneratedTimings["test-generated-clip"] = nil
 end
 

@@ -71,15 +71,20 @@ bubble:Hide()
 do
     local rawSetAlpha = bubble.SetAlpha
     bubble.dweWant = 1
+    -- dweHush : 0 a 1, la bulle s'efface pendant qu'une bulle du jeu parle (voir HushFor)
     function bubble:SetAlpha(a)
         self.dweWant = a
-        rawSetAlpha(self, self.dweWaitHide and 0 or a)
+        rawSetAlpha(self, self.dweWaitHide and 0 or a * (self.dweHush or 1))
     end
     function bubble:DWEWaitHide(on)
         on = on and true or false
         if self.dweWaitHide == on then return end
         self.dweWaitHide = on
-        rawSetAlpha(self, on and 0 or (self.dweWant or 1))
+        rawSetAlpha(self, on and 0 or (self.dweWant or 1) * (self.dweHush or 1))
+    end
+    function bubble:DWEHush(v)
+        self.dweHush = v
+        rawSetAlpha(self, self.dweWaitHide and 0 or (self.dweWant or 1) * v)
     end
 end
 DWE.bubble = bubble
@@ -2851,4 +2856,50 @@ function DWE.BubbleCatSay(anchor, phrase)
         C_Timer.After(stay, function() if catToken == mine and not DWE.catHold then DWE.BubbleCatEnd() end end)
     end
     return true
+end
+
+-- Le PNJ a qui l'on parle dit une phrase de lui-meme (bulle du jeu, ex. Arcaniste Laurain qui
+-- annonce le vaisseau) : deux bulles l'une sur l'autre. La notre s'efface le temps de la sienne,
+-- puis revient. L'ecriture continue dessous : elle suit toujours la voix de Spoken, qui n'est
+-- pas touchee. (Le jeu interdit de cacher ses bulles dans les donjons : on s'efface, nous.)
+DWE.HUSH_FADE = 0.25
+function DWE.Bubble.HushTime(msg)
+    local n = (type(msg) == "string" and not (issecretvalue and issecretvalue(msg))) and #msg or 60
+    return math.max(3, math.min(10, 2.5 + n * 0.055))
+end
+do
+    local hush = CreateFrame("Frame")
+    DWE.Bubble.hushFrame = hush
+    local untilT, startT, v = nil, nil, 1
+    hush:Hide()
+    hush:SetScript("OnUpdate", function(self, elapsed)
+        local now = GetTime and GetTime() or 0
+        if not bubble:IsShown() then untilT = nil end
+        -- (hors donjon, on voit quand la bulle du jeu a disparu : on revient sans attendre)
+        if untilT and startT and now - startT > 1 and C_ChatBubbles and C_ChatBubbles.GetAllChatBubbles then
+            local ok, list = pcall(C_ChatBubbles.GetAllChatBubbles)
+            if ok and type(list) == "table" and #list == 0 then untilT = nil end
+        end
+        local target = (untilT and now < untilT) and 0 or 1
+        local step = elapsed / DWE.HUSH_FADE
+        if v < target then v = math.min(target, v + step) elseif v > target then v = math.max(target, v - step) end
+        bubble:DWEHush(v)
+        if v == 1 and target == 1 then untilT = nil self:Hide() end
+    end)
+    function DWE.Bubble.HushFor(seconds)
+        local now = GetTime and GetTime() or 0
+        startT, untilT = now, now + seconds
+        hush:Show()
+    end
+    function DWE.Bubble.Hushed() return untilT ~= nil or v < 1 end
+    local ev = CreateFrame("Frame")
+    for _, e in ipairs({ "CHAT_MSG_MONSTER_SAY", "CHAT_MSG_MONSTER_YELL" }) do pcall(ev.RegisterEvent, ev, e) end
+    ev:SetScript("OnEvent", function(_, _, msg, sender)
+        if not bubble:IsShown() or type(sender) ~= "string" then return end
+        if issecretvalue and issecretvalue(sender) then return end
+        local okN, name = pcall(UnitName, "npc")
+        if not okN or type(name) ~= "string" or (issecretvalue and issecretvalue(name)) then return end
+        if name ~= sender then return end
+        DWE.Bubble.HushFor(DWE.Bubble.HushTime(msg))
+    end)
 end
