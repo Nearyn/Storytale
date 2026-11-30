@@ -661,13 +661,13 @@ function Focus.WatchPage(event)
         if ui and ui.installed and ui.UpdateNotice then pcall(ui.UpdateNotice) end
     end
     if not (C_Timer and C_Timer.After and UnitGUID) or not Focus.Smart() then return end
-    local guid, seq = UnitGUID("npc"), Focus.lineSeq or 0
+    local guid, seq = DWE.NpcGUID(), Focus.lineSeq or 0
     if not guid then return end
     Focus.pageSerial = (Focus.pageSerial or 0) + 1
     local serial = Focus.pageSerial
     C_Timer.After(quest and 1.3 or 0.9, function()
         if Focus.pageSerial ~= serial or (Focus.lineSeq or 0) ~= seq then return end
-        if not Focus.npc or UnitGUID("npc") ~= guid then return end
+        if not Focus.npc or DWE.NpcGUID() ~= guid then return end
         local name = UnitName and UnitName("npc")
         local _, queue = Env()
         for _, c in ipairs(queue and queue.sounds or {}) do

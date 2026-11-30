@@ -1201,11 +1201,11 @@ local function UpdateDialogueText(event)
     if event == "GOSSIP_SHOW" then
         body = C_GossipInfo and C_GossipInfo.GetText and C_GossipInfo.GetText()
         -- (gardee pour la fenetre du maitre de guilde, qui n'a pas de texte a elle)
-        DWE.lastGossip = { npc = UnitGUID and UnitGUID("npc") or nil, body = body }
+        DWE.lastGossip = { npc = DWE.NpcGUID(), body = body }
     elseif event == "GUILD_REGISTRAR_SHOW" then
         body = GuildRegistrarText and GuildRegistrarText.GetText and GuildRegistrarText:GetText()
         local last = DWE.lastGossip
-        if (body == nil or body == "") and last and last.npc == (UnitGUID and UnitGUID("npc") or nil) then body = last.body end
+        if (body == nil or body == "") and last and last.npc == DWE.NpcGUID() then body = last.body end
         body = body or ""
     elseif event == "QUEST_GREETING" then
         body = GetGreetingText and GetGreetingText()
@@ -1227,12 +1227,12 @@ local function UpdateDialogueText(event)
     local quest = event == "QUEST_DETAIL" or event == "QUEST_PROGRESS" or event == "QUEST_COMPLETE"
     if quest and type(body) == "string" and not (issecretvalue and issecretvalue(body)) and body ~= "" then
         DWE.questHold = { untilT = now + math.min(40, 3 + #body * 0.065), header = header, body = body,
-            npc = UnitGUID and UnitGUID("npc") or nil }
+            npc = DWE.NpcGUID() }
     elseif (event == "GOSSIP_SHOW" or event == "QUEST_GREETING") and DWE.questHold then
         local hold = DWE.questHold
         DWE.questHold = nil
         -- Seulement pour le meme PNJ : sinon un autre PNJ "parlait" avec la quete du precedent.
-        local npc = UnitGUID and UnitGUID("npc") or nil
+        local npc = DWE.NpcGUID()
         -- (Sans fin de quete notee, on ne garde rien : le jeu ne signale pas toujours qu'on s'est
         -- eloigne de la fenetre de quete.)
         -- (Seulement sans voix : si une voix lisait la quete, c'est elle qui decide, voir plus bas.)
@@ -1265,7 +1265,7 @@ function DWE.WatchHeldQuest(hold, header, body)
     local function Check()
         if DWE.heldWatch ~= w then return end
         local now = GetTime and GetTime() or 0
-        local npc = UnitGUID and UnitGUID("npc") or nil
+        local npc = DWE.NpcGUID()
         if npc ~= w.npc or now - w.startT > DWE.HELD_WATCH_MAX then DWE.heldWatch = nil return end
         local api = rawget(_G, "Spoken")
         local okP, paused = pcall(function() return api.IsPaused(api) end)

@@ -11,6 +11,15 @@ local ADDON_PATH = "Interface\\AddOns\\Storytale\\"
 --------------------------------------------------------------------------------
 DWE.perf = { on = false, t = {}, n = {} }
 
+-- Identifiant du PNJ a qui l'on parle, ou nil. Dans un donjon le jeu peut le rendre "secret" :
+-- illisible et impossible a comparer (erreur vue le 30/11, ecran de quete en donjon).
+function DWE.NpcGUID()
+    if not UnitGUID then return nil end
+    local ok, g = pcall(UnitGUID, "npc")
+    if not ok or g == nil or (issecretvalue and issecretvalue(g)) then return nil end
+    return g
+end
+
 --------------------------------------------------------------------------------
 -- Erreurs (/storytale errors) : une erreur Lua dans un code qui tourne en continu (a chaque image)
 -- peut passer inapercue et s'accumuler (memoire, ralentissements). Les fonctions surveillees
@@ -6731,8 +6740,8 @@ end
 DWE.lastNPC = { guid = nil, t = 0 }
 function DWE.RememberNPC()
     if not (UnitGUID and Check(UnitExists, "npc")) then return end
-    local ok, guid = pcall(UnitGUID, "npc")
-    if ok and guid then DWE.lastNPC.guid = guid DWE.lastNPC.t = GetTime and GetTime() or 0 end
+    local guid = DWE.NpcGUID()
+    if guid then DWE.lastNPC.guid = guid DWE.lastNPC.t = GetTime and GetTime() or 0 end
 end
 function DWE.LastNPCGUID() return DWE.lastNPC.guid end
 
