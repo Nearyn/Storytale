@@ -7369,7 +7369,9 @@ function DWE.NPCModel() return sizer.model end
 -- fois au clic droit, vaut pour tous les PNJ de ce modele. En unites d'ecran (avant zoom et
 -- taille), jamais en miroir : c'est un ecart du modele, pas un choix de cote.
 -- DWE.MODEL_BUBBLE : valeurs fournies avec l'addon (fichier du modele -> { x, y }).
-DWE.MODEL_BUBBLE = DWE.MODEL_BUBBLE or {}
+DWE.MODEL_BUBBLE = DWE.MODEL_BUBBLE or {
+    [1100087] = { x = -9.5, y = -2.3 }, -- elfe de sang masculin (Archimage Lan'dalock, 30/11)
+}
 function DWE.ModelBubbleOffset(model)
     model = model or sizer.model
     if not model then return 0, 0 end
