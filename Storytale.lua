@@ -3483,7 +3483,11 @@ local function DiagnoseNPC()
     Out("taille du PNJ : " .. tostring(DWE.NPCHeight and DWE.NPCHeight() or "?") .. " (facteur " .. tostring(DWE.NPCSizeFactor and DWE.NPCSizeFactor() or "?") .. ")")
     if DWE.NPCModel then
         local mx, my = DWE.ModelBubbleOffset()
-        Out("modele : " .. tostring(DWE.NPCModel()) .. " (decalage de bulle " .. string.format("%.1f, %.1f", mx, my) .. ")")
+        Out("modele : " .. tostring(DWE.NPCModel()) .. " (decalage de bulle " .. string.format("%.1f, %.1f", mx, my)
+            .. ", zoom " .. string.format("%.2f", DWE.FollowZoom() or 1) .. ")")
+        for _, p in ipairs(DWE.ModelBubblePoints() or {}) do
+            Out(string.format("  reglage : zoom %.2f -> %.1f, %.1f", p.z, p.x, p.y))
+        end
     end
     Out("npc existe=" .. Safe(UnitExists, "npc") .. " nom=" .. Safe(UnitName, "npc")
         .. " | softinteract existe=" .. Safe(UnitExists, "softinteract") .. " =npc:" .. Safe(UnitIsUnit, "softinteract", "npc"))

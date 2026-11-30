@@ -939,6 +939,17 @@ do
     talk(119376)
     check(math.abs(bubbleX() - (base + 7)) < 0.5, "model offset shipped with the addon is used")
     DWE.MODEL_BUBBLE[119376] = nil
+    -- reglee a deux zooms : chaque zoom a sa place, entre les deux on glisse
+    DialogueWheelE_ModelOffset = nil
+    DWE.SetModelBubbleOffset(1100258, 0.6, -4, 0)
+    DWE.SetModelBubbleOffset(1100258, 1.6, -12, -2)
+    local ax = DWE.ModelBubbleOffset(1100258, 0.6)
+    local bx = DWE.ModelBubbleOffset(1100258, 1.6)
+    local mx = DWE.ModelBubbleOffset(1100258, 1.1)
+    check(ax == -4 and bx == -12 and math.abs(mx - (-8)) < 0.01, "model offset per zoom: far, near and in between (" .. ax .. ", " .. bx .. ", " .. mx .. ")")
+    check(DWE.ModelBubbleOffset(1100258, 3) == -12 and DWE.ModelBubbleOffset(1100258, 0.2) == -4, "model offset per zoom: past the ends, the nearest setting")
+    DWE.SetModelBubbleOffset(1100258, 1.65, -10, -2)
+    check(#DialogueWheelE_ModelOffset[1100258].pts == 2 and DWE.ModelBubbleOffset(1100258, 1.65) == -10, "model offset per zoom: set again at about the same zoom, replaced")
     DWE.ResetNPCOffset()
     check(DialogueWheelE_ModelOffset == nil, "reset positions also clears the model offsets")
     talk(nil)

@@ -7363,6 +7363,11 @@ end
 DWE.NPCSizeFactor = SizeFactor
 function DWE.NPCHeight() return sizer.height end
 function DWE.NPCModel() return sizer.model end
+function DWE.FollowZoom() return follow.zoomF end
+function DWE.ModelBubblePoints(model)
+    local own = type(DialogueWheelE_ModelOffset) == "table" and DialogueWheelE_ModelOffset[model or sizer.model]
+    return type(own) == "table" and type(own.pts) == "table" and own.pts or nil
+end
 
 -- Decalage de la bulle propre a un modele : le point au-dessus du PNJ (celui du "?" de quete du
 -- jeu) n'est pas toujours au-dessus de sa tete (ex. elfe de sang masculin, 30/11). Corrige une
@@ -7373,13 +7378,52 @@ DWE.MODEL_BUBBLE = DWE.MODEL_BUBBLE or {
     [1100087] = { x = -9.0, y = -5.9 }, -- elfe de sang masculin (Archimage Lan'dalock, 30/11)
     [7478487] = { x = -6.2, y = -2.1 }, -- Skyborne masculin (Denaaris Stargale, 30/11)
 }
-function DWE.ModelBubbleOffset(model)
-    model = model or sizer.model
-    if not model then return 0, 0 end
+-- Regle a plusieurs zooms : e.pts = { { z = facteur de zoom, x, y }, ... } ; entre deux reglages,
+-- on glisse de l'un a l'autre (le point du jeu et la tete ne sont pas a la meme profondeur : un
+-- seul ecart ne va pas a tous les zooms, 30/11). Sinon { x, y } pour tous les zooms.
+DWE.ZOOM_SAME = 0.15 -- ecart de zoom en dessous duquel un reglage remplace le precedent
+DWE.ZOOM_PTS_MAX = 5
+function DWE.ModelEntry(model)
     local own = type(DialogueWheelE_ModelOffset) == "table" and DialogueWheelE_ModelOffset[model]
     local e = (type(own) == "table" and own) or DWE.MODEL_BUBBLE[model]
-    if type(e) ~= "table" then return 0, 0 end
-    return tonumber(e.x) or 0, tonumber(e.y) or 0
+    return type(e) == "table" and e or nil
+end
+function DWE.ModelBubbleOffset(model, z)
+    model = model or sizer.model
+    if not model then return 0, 0 end
+    local e = DWE.ModelEntry(model)
+    if not e then return 0, 0 end
+    local pts = type(e.pts) == "table" and e.pts or nil
+    if not pts or #pts == 0 then return tonumber(e.x) or 0, tonumber(e.y) or 0 end
+    z = z or follow.zoomF or 1
+    local lo, hi
+    for _, p in ipairs(pts) do
+        if p.z <= z and (not lo or p.z > lo.z) then lo = p end
+        if p.z >= z and (not hi or p.z < hi.z) then hi = p end
+    end
+    lo, hi = lo or hi, hi or lo
+    if lo == hi or hi.z == lo.z then return lo.x, lo.y end
+    local t = (z - lo.z) / (hi.z - lo.z)
+    return lo.x + (hi.x - lo.x) * t, lo.y + (hi.y - lo.y) * t
+end
+-- Enregistre le reglage de la bulle pour ce modele, au zoom z.
+function DWE.SetModelBubbleOffset(model, z, x, y)
+    if type(DialogueWheelE_ModelOffset) ~= "table" then DialogueWheelE_ModelOffset = {} end
+    local e = DialogueWheelE_ModelOffset[model]
+    if type(e) ~= "table" or type(e.pts) ~= "table" then
+        e = { pts = {} }
+        DialogueWheelE_ModelOffset[model] = e
+    end
+    local near, nd
+    for _, p in ipairs(e.pts) do
+        local d = math.abs(p.z - z)
+        if not nd or d < nd then near, nd = p, d end
+    end
+    if near and (nd < DWE.ZOOM_SAME or #e.pts >= DWE.ZOOM_PTS_MAX) then
+        near.z, near.x, near.y = z, x, y
+    else
+        e.pts[#e.pts + 1] = { z = z, x = x, y = y }
+    end
 end
 
 -- Echelle de l'interface pour ce PNJ : plus petite pour un petit PNJ.
@@ -7533,9 +7577,9 @@ function DWE.DragStart(which)
         local cx, cy = CursorUI()
         dragging = { which = which, cx = cx, cy = cy, ox = o[which .. "X"], oy = o[which .. "Y"] }
         if which == "bubble" and sizer.model then
-            -- la bulle se regle pour ce modele de PNJ (race et sexe), pas pour tous
-            dragging.model = sizer.model
-            dragging.ox, dragging.oy = DWE.ModelBubbleOffset(sizer.model)
+            -- la bulle se regle pour ce modele de PNJ (race et sexe), pas pour tous, et pour ce zoom
+            dragging.model, dragging.z = sizer.model, follow.zoomF or 1
+            dragging.ox, dragging.oy = DWE.ModelBubbleOffset(sizer.model, dragging.z)
         end
         return
     end
@@ -7572,9 +7616,8 @@ local function UpdateDrag()
     -- La roue garde un ecart lateral plafonne (voir AnchorTo) : meme facteur ici.
     local kx = dragging.which == "wheel" and (follow.zoomF or 1) * math.min(0.7, follow.sizeF or 1) or k
     if dragging.model then
-        if type(DialogueWheelE_ModelOffset) ~= "table" then DialogueWheelE_ModelOffset = {} end
-        DialogueWheelE_ModelOffset[dragging.model] = {
-            x = dragging.ox + (cx - dragging.cx) / k, y = dragging.oy + (cy - dragging.cy) / k }
+        DWE.SetModelBubbleOffset(dragging.model, dragging.z,
+            dragging.ox + (cx - dragging.cx) / k, dragging.oy + (cy - dragging.cy) / k)
         pcall(AnchorTo, follow.plate)
         return
     end
