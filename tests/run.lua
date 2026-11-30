@@ -1684,6 +1684,27 @@ GetNumQuestLogChoices = function() return 3 end
 GetQuestLogChoiceInfo = function(i) return "Choice " .. i, 134400, 1, 2 end
 GetNumQuestLogRewards = function() return 0 end
 M.questID = 555
+-- Recompenses pas encore chargees par le jeu : demandees, puis l'apercu et "Terminer" suivent
+do
+    C_QuestLog = C_QuestLog or {}
+    local oH, oR = C_QuestLog.HaveQuestRewardData, C_QuestLog.RequestLoadQuestByID
+    local loaded, asked = false, nil
+    C_QuestLog.HaveQuestRewardData = function() return loaded end
+    C_QuestLog.RequestLoadQuestByID = function(q) asked = q end
+    GetNumQuestLogChoices = function() return loaded and 3 or 0 end
+    M.FireEvent("QUEST_PROGRESS")
+    check(asked == 555, "rewards not loaded yet: the game is asked for them")
+    check(DWE.currentOptions[2 + OFF].disabled ~= true, "no choices known yet: Complete not greyed")
+    loaded = true
+    M.FireEvent("QUEST_DATA_LOAD_RESULT", 555, true)
+    local n = 0
+    for i = 1, 12 do local b = DWE.GetRewardButton(i) if b:IsShown() and b.canChoose then n = n + 1 end end
+    check(n == 3, "rewards loaded: the choices appear (" .. n .. ")")
+    check(DWE.currentOptions[2 + OFF].disabled == true, "rewards loaded: Complete greyed until a pick")
+    M.FireEvent("QUEST_FINISHED")
+    C_QuestLog.HaveQuestRewardData, C_QuestLog.RequestLoadQuestByID = oH, oR
+    GetNumQuestLogChoices = function() return 3 end
+end
 -- Quete pas terminee : "vous pourrez choisir", pas de selection possible
 local oldComp = IsQuestCompletable
 IsQuestCompletable = function() return false end

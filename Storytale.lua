@@ -218,6 +218,7 @@ for _, event in ipairs({
 end
 -- Maitre de guilde (fenetre a part du jeu, "Services disponibles") : dans la roue aussi. Le jeu
 -- l'ouvre par son gestionnaire d'interactions ; on le traduit en GUILD_REGISTRAR_SHOW / _CLOSED.
+pcall(f.RegisterEvent, f, "QUEST_DATA_LOAD_RESULT") -- recompenses d'une quete chargees
 pcall(f.RegisterEvent, f, "PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
 pcall(f.RegisterEvent, f, "PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
 
@@ -824,7 +825,16 @@ local function GetQuestLogDataForProgress(qID)
         return nil
     end
 
+    -- Recompenses pas encore chargees par le jeu (une quete pas ouverte dans le journal depuis la
+    -- connexion) : les objets au choix manquaient (vu le 30/11). On les demande ; l'apercu est
+    -- refait quand elles arrivent.
+    local loading = false
+    if C_QuestLog and C_QuestLog.HaveQuestRewardData and not C_QuestLog.HaveQuestRewardData(qID) then
+        loading = true
+        if C_QuestLog.RequestLoadQuestByID then pcall(C_QuestLog.RequestLoadQuestByID, qID) end
+    end
     local data = {
+        loading = loading,
         xp = GetQuestLogRewardXP and GetQuestLogRewardXP(qID) or 0,
         money = GetQuestLogRewardMoney and GetQuestLogRewardMoney(qID) or 0,
         rewards = {},
@@ -921,6 +931,17 @@ local function UpdatePreview(event)
     DWE.rewLine:SetPoint("TOPRIGHT", topAnchor, "BOTTOMRIGHT", Inset(topAnchor, false), topOffset)
 
     local logData = (event == "QUEST_PROGRESS" and GetQuestID) and GetQuestLogDataForProgress(GetQuestID()) or nil
+    if logData and logData.loading then needsRefresh = true end
+    -- Choix arrives apres la construction de la roue : "Terminer" reste grise tant qu'aucun
+    -- n'est choisi, comme si on les avait eus des le debut.
+    if logData and #logData.choices > 1 and not DWE.selectedRewardIndex and not DWE.ConvToDUI() then
+        for _, opt in ipairs(DWE.currentOptions or {}) do
+            if opt.isCompleteBtn and not opt.disabled then
+                opt.disabled, opt.icon = true, ICON_QUEST_INCOMPLETE
+                if DWE.builtAt then DWE.UpdateVisuals() end
+            end
+        end
+    end
     local inWindow = (event == "QUEST_DETAIL" or event == "QUEST_COMPLETE")
 
     -- Ligne XP / argent / reputation.
@@ -3988,7 +4009,7 @@ f:SetScript("OnEvent", function(_, event, arg1)
         local btn = DWE.hoveredRewardBtn
         if btn and btn:IsShown() then DWE.ShowRewardTooltip(btn) end
         return
-    elseif event == "GET_ITEM_INFO_RECEIVED" then
+    elseif event == "GET_ITEM_INFO_RECEIVED" or event == "QUEST_DATA_LOAD_RESULT" then
         if DWE.needsItemRefresh and DWE.lastQuestEvent and DWE.choiceBox:IsShown() then
             UpdatePreview(DWE.lastQuestEvent)
         end
