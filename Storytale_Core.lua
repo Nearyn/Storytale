@@ -3675,6 +3675,7 @@ local function ShowBack()
 end
 DWE.ShowBackUI = ShowBack
 local function RestoreUI()
+    if DWE.cineBars then DWE.cineBars.collectedAt = nil end
     ShowBack()
     RestoreNames()
     wipe(protectedUI)
@@ -3725,7 +3726,11 @@ cineBars:SetScript("OnUpdate", function(self, dt)
         pcall(DWE.HideMinimapPins)
     end
     -- Tout efface : cache pour de bon. Retour : remontre avant de reapparaitre en fondu.
-    if self.want and a == 1 then HideFaded() elseif not self.want and next(shownUI) then ShowBack() end
+    if self.want and a == 1 then
+        local t0 = DWE.PerfNow()
+        HideFaded()
+        if next(hiddenUI) then DWE.PerfAdd("hide", t0) end
+    elseif not self.want and next(shownUI) then ShowBack() end
     if a == 0 and not self.want then
         RestoreUI()
         self:Hide()
@@ -3760,9 +3765,16 @@ function DWE.UpdateCinemaBars()
         cineTop:SetShown(cinema and true or false)
         cineBot:SetShown(cinema and true or false)
     end
-    if want then
+    -- Le debut d'une conversation appelle ceci plusieurs fois d'affilee (texte, roue, bulle...) :
+    -- l'interface n'est reparcourue qu'une fois par seconde (6 fois d'un coup faisait ramer).
+    local now = GetTime and GetTime()
+    if want and now and cineBars.collectedAt and now - cineBars.collectedAt < 1 then
+        -- (les noms, eux, toujours : rendus en combat, ils sont recaches ensuite)
+        if not (InCombatLockdown and InCombatLockdown()) then HideNames() end
+    elseif want then
         local t0 = DWE.PerfNow()
         CollectUI()
+        cineBars.collectedAt = now
         DWE.PerfAdd("total", t0)
     end
     DWE.DaylightHush(want)
