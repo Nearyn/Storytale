@@ -1298,6 +1298,13 @@ local function HideSoft()
     if state.customShown == "soft" then state.customShown = nil end
     text:Show()
 end
+-- (tests) lignes dessinees a part encore affichees
+function DWE.BubbleExtraLinesShown()
+    local n = 0
+    for _, t in ipairs(tails) do if t:IsShown() then n = n + 1 end end
+    for _, fs in pairs(soft.lines) do if fs:IsShown() then n = n + 1 end end
+    return n
+end
 local HideBufs = HideSoft -- (ancien nom, encore appele ailleurs)
 DWE.BubbleHideBufs = HideSoft
 -- Lignes du texte et largeur de chaque debut de ligne (mesurees une fois par texte).
@@ -2423,6 +2430,8 @@ function DWE.Bubble.SetText(s)
         -- Valeur protegee par le jeu : impossible a decouper, affichee telle quelle.
         state.segs, state.phase = {}, "idle"
         bubble:DWEWaitHide(false)
+        HideTails()
+        HideSoft()
         FitTo(s)
         return
     end
@@ -2446,6 +2455,10 @@ function DWE.Bubble.SetText(s)
     if #state.segs == 0 then
         state.phase = "idle"
         bubble:DWEWaitHide(false)
+        -- Lignes deja ecrites du texte d'avant (dessinees a part) : effacees. Elles restaient par-
+        -- dessus les "..." et debordaient de la bulle (vu le 30/11 : texte de quete puis accueil vide).
+        HideTails()
+        HideSoft()
         FitTo(DWE.L.NO_TEXT)
         if hasGradient then text:SetAlphaGradient(100, 1) end
         text:SetText(DWE.L.NO_TEXT)

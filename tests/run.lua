@@ -1577,6 +1577,16 @@ do
         DWE.fluidLog = nil
         check(worst <= 0.15 + 1e-6, "generated timings: Theridran flows, stops only at punctuation (longest other stop " .. worst .. " s at '" .. at:sub(-12) .. "')")
     end
+    -- Texte de quete a moitie ecrit, puis accueil vide ("...") : ses lignes deja ecrites
+    -- disparaissent (elles debordaient de la petite bulle, vu le 30/11).
+    do
+        clip = nil
+        DWE.SetDialogueText("q", "The more scourge artifacts we can recover intact for study, the more complete our understanding will be. Bring them to me.")
+        for _ = 1, 30 do now = now + 0.05; tick(0.05) end
+        DWE.SetDialogueText("q", "")
+        tick(0.05)
+        check(DWE.BubbleExtraLinesShown() == 0, "empty text after a half-written one: no old line left over (" .. DWE.BubbleExtraLinesShown() .. ")")
+    end
     DWE.GeneratedTimings["test-generated-clip"] = nil
 end
 
