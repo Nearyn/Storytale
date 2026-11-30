@@ -3493,7 +3493,12 @@ local function DiagnoseNPC()
             if okC and okU and type(py) == "number" and type(uy) == "number" then
                 local sc = (plate:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
                 Out(string.format("plaque / centre de l'ecran : x %+.0f, y %+.0f (zoom %.2f)", px * sc - ux, py * sc - uy, DWE.FollowZoom() or 1))
+            else
+                Out("plaque / centre de l'ecran : illisible (" .. tostring(okC) .. ", " .. type(py)
+                    .. (issecretvalue and issecretvalue(py) and ", secret" or "") .. ")")
             end
+        else
+            Out("plaque / centre de l'ecran : pas de plaque suivie")
         end
         for _, p in ipairs(DWE.ModelBubblePoints() or {}) do
             Out(string.format("  reglage : zoom %.2f -> %.1f, %.1f", p.z, p.x, p.y))
