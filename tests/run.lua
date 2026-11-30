@@ -1083,6 +1083,28 @@ for _ = 1, 40 do M.RunTimers() end
 check(plate.UnitFrame:GetAlpha() == 1, "plate alpha restored after removal")
 check(math.abs(addonPlate:GetAlpha() - 0.9) < 0.001, "an addon's own plate gets its opacity back after the conversation")
 check(not DWE.IsFollowingNPC(), "not following after close")
+-- Donjon : plaques amicales interdites par le jeu, mise en page voulue (bulle sans pointe, centree)
+do
+    local oI, oPlates = IsInInstance, M.plates
+    IsInInstance = function() return true, "party" end
+    M.plates = {}
+    DWE.choiceBox:Show()
+    for _ = 1, 3 do follower._scripts.OnUpdate(follower, 0.05) end
+    check(DWE.bubbleNoTail == true, "dungeon: bubble without its tail")
+    local p1, rel, p2 = DWE.choiceBox:GetPoint(1)
+    check(p1 == "TOP" and rel == UIParent and p2 == "CENTER", "dungeon: wheel centered on screen (" .. tostring(p1) .. " " .. tostring(p2) .. ")")
+    local b1, brel, b2 = DWE.bubble:GetPoint(1)
+    check(b1 == "BOTTOM" and brel == UIParent and b2 == "CENTER", "dungeon: bubble centered above the wheel")
+    check(DWE.choiceBox:GetAlpha() == 1, "dungeon: shown at once, no waiting for a plate")
+    DWE.choiceBox:Hide(); M.RunTimers()
+    check(DWE.bubbleNoTail == false, "after the conversation the bubble gets its tail back")
+    IsInInstance = function() return false end
+    DWE.choiceBox:Show()
+    follower._scripts.OnUpdate(follower, 0.05)
+    check(DWE.bubbleNoTail ~= true, "outside: bubble keeps its tail")
+    DWE.choiceBox:Hide(); M.RunTimers()
+    IsInInstance, M.plates = oI, oPlates
+end
 check(DWE.choiceBox._points[1] and DWE.choiceBox._points[1][2] ~= plate, "wheel back to fixed place after close")
 -- No plate at all: wheel still appears at its fixed place.
 M.plates = {}

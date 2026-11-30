@@ -7224,7 +7224,31 @@ local function Reveal()
     if DWE.bubble then DWE.bubble:SetAlpha(1) end
 end
 
+-- Donjons et raids : le jeu interdit aux addons les plaques des PNJ amicaux (depuis la 7.2, Classic
+-- et Forever compris) ; on ne peut pas suivre leur tete. Plutot qu'une bulle dont la pointe montre
+-- le vide, une mise en page voulue : bulle sans pointe centree, roue juste en dessous.
+-- (DWE.instanceLayout = false pour revenir a la place fixe habituelle)
+function DWE.InInstanceLayout()
+    if DWE.instanceLayout == false or not IsInInstance then return false end
+    local ok, inside = pcall(IsInInstance)
+    return ok and inside and true or false
+end
+function DWE.InstanceLayout()
+    local h = (UIParent.GetHeight and UIParent:GetHeight()) or 768
+    if type(h) ~= "number" or h <= 0 then h = 768 end
+    follow.instLaid = true
+    if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(true) end
+    choiceBox:ClearAllPoints()
+    choiceBox:SetPoint("TOP", UIParent, "CENTER", 0, h * 0.06)
+    DWE.SetGripCorner(choiceBox, "TOP")
+    textBox:ClearAllPoints()
+    textBox:SetPoint("BOTTOM", UIParent, "CENTER", 0, h * 0.06 + 22)
+    DWE.SetGripCorner(textBox, "BOTTOM")
+    if DWE.Bubble and DWE.Bubble.PinScreen then DWE.Bubble.PinScreen(0, h * 0.06 + 22) end
+    DWE.UpdateTextPanelVisuals()
+end
 local function RestoreFixed()
+    if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(false) end
     if DWE.Bubble then DWE.Bubble.Pin(nil) end
     choiceBox:ClearAllPoints()
     DWE.RestorePosition()
@@ -7348,6 +7372,10 @@ end
 -- Les ecarts sont en unites d'UIParent : multiplies par le facteur de zoom et de taille du
 -- PNJ, divises par l'echelle de chaque cadre.
 local function AnchorTo(plate)
+    if follow.instLaid then
+        follow.instLaid = nil
+        if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(false) end
+    end
     local o = NPCOffset()
     local sf = SizeFactor()
     local f = ZoomFactor()
@@ -7399,7 +7427,7 @@ local function Unpin()
     if DWE.FLog then DWE.FLog("decroche (plaque perdue, place fixe)") end
     follow.plate = nil
     SetFrameScales(1)
-    RestoreFixed()
+    if DWE.InInstanceLayout() then pcall(DWE.InstanceLayout) else RestoreFixed() end
 end
 
 -- A la manette, a la fermeture du gossip, le jeu enleve la cible ; la plaque du PNJ n'existait
@@ -7776,7 +7804,13 @@ follower:SetScript("OnUpdate", DWE.Prof("suivi du PNJ", function(_, elapsed)
         Reveal()
     else
         Unpin() -- plaque perdue (PNJ hors champ...) : retour a la place fixe
-        if follow.wait > APPEAR_DELAY then Reveal() end
+        if DWE.InInstanceLayout() then
+            -- (pas d'attente : dans un donjon la plaque ne viendra pas)
+            if not follow.instLaid then pcall(DWE.InstanceLayout) end
+            Reveal()
+        elseif follow.wait > APPEAR_DELAY then
+            Reveal()
+        end
     end
 end))
 
@@ -7838,7 +7872,7 @@ local function StopFollow()
     DWE.FLog("fin suivi")
     follower:Hide()
     dragging = nil
-    local wasPinned = follow.plate ~= nil
+    local wasPinned = follow.plate ~= nil or follow.instLaid
     follow = {}
     choiceBox:SetAlpha(1)
     textBox:SetAlpha(1)

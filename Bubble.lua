@@ -567,9 +567,12 @@ local function ShowGw2(on)
     end
 end
 
+local styleNoTail = false -- bulle sans pointe (donjons : pas de PNJ a montrer, voir InstanceLayout)
 local function ApplyStyle(name)
-    if styleName == name then return end
+    local noTail = DWE.bubbleNoTail == true
+    if styleName == name and styleNoTail == noTail then return end
     styleName = name
+    styleNoTail = noTail
     DWE.bubbleTipDX = 0
     local st = STYLES[name]
     local native = DWE.Gw2Native and DWE.Gw2Native(name)
@@ -596,7 +599,7 @@ local function ApplyStyle(name)
         -- la droite pour que le bout tombe sur le PNJ (vu en jeu le 27/11 : pointe a gauche).
         DWE.bubbleTipDX = (st.art == "BubbleFantasy") and 4 or 3
         fantasyTail:ClearAllPoints()
-        if st.split then
+        if st.split and not noTail then
             -- pointe sans ses premieres lignes (fond deja donne par l'ouverture), posee sur le contour
             fantasyTail:SetTexCoord(0, 1, TAIL_ROW / 32, 1)
             fantasyTail:SetSize(32, 32 - TAIL_ROW)
@@ -610,14 +613,20 @@ local function ApplyStyle(name)
             HideSplit()
             fantasy:Show()
         end
-        fantasyTail:Show()
+        fantasyTail:SetShown(not noTail)
     else
         HideSplit()
         fantasy:Hide()
         fantasyTail:Hide()
         ShowGameStyle()
+        if noTail then tail:Hide() end
     end
-    if st.custom then
+    if st.custom and noTail then
+        -- (sans pointe : le contour entier, ferme)
+        for _, t in pairs(splitEdge) do t:Hide() end
+        customTailEdge:Hide()
+        customEdge:Show()
+    elseif st.custom then
         -- Ouverte comme les autres bulles : contour decoupe autour de la pointe, pointe posee
         -- dessus (avant : contour entier sous une pointe plus etroite, encoche ouverte).
         SplitArt(st, splitEdge, "BubbleCustomEdge")
@@ -2526,6 +2535,21 @@ function DWE.Bubble.SetShown(show)
     bubble:Show()
 end
 
+-- Bulle sans pointe (donjons) : redessinee tout de suite si elle change.
+function DWE.Bubble.SetNoTail(on)
+    on = on and true or false
+    if (DWE.bubbleNoTail == true) == on then return end
+    DWE.bubbleNoTail = on
+    if styleName then local n = styleName; styleName = nil; pcall(ApplyStyle, n) end
+end
+-- Bulle posee a l'ecran (donjons), son bas au point (x, y) depuis le centre.
+function DWE.Bubble.PinScreen(x, y)
+    if DWE.catSaying and DWE.BubbleCatEnd then DWE.BubbleCatEnd() end
+    bubble:ClearAllPoints()
+    bubble:SetPoint("BOTTOM", UIParent, "CENTER", x or 0, y or 0)
+    bubble.pinned = true
+    DWE.SetGripCorner(bubble, "BOTTOM")
+end
 -- Accroche la bulle au-dessus de la plaque du PNJ (nil = position fixe).
 function DWE.Bubble.Pin(plate, x, y)
     if DWE.catSaying and DWE.BubbleCatEnd then DWE.BubbleCatEnd() end
