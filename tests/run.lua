@@ -802,6 +802,8 @@ local plate = CreateFrame("Frame", nil, UIParent)
 plate.namePlateUnitToken = "nameplate1"
 plate.UnitFrame = CreateFrame("Frame", nil, plate)
 plate._restricted = true
+-- (plaque dessinee par un addon d'interface : son cadre a cote de celui du jeu, comme DaylightUI)
+local addonPlate = CreateFrame("Frame", nil, plate); addonPlate:SetAlpha(0.9)
 local enemy = CreateFrame("Frame", nil, UIParent)
 enemy.namePlateUnitToken = "nameplate2"
 enemy.UnitFrame = CreateFrame("Frame", nil, enemy)
@@ -849,6 +851,10 @@ check(tp and tp[2] == plate, "popup pinned to the NPC plate")
 check(DWE.choiceBox:GetAlpha() == 1, "wheel revealed once pinned")
 check(plate.UnitFrame:GetAlpha() == 0, "friendly plate masked")
 check(enemy.UnitFrame:GetAlpha() == 1, "enemy plate untouched")
+check(addonPlate:GetAlpha() == 0, "an addon's own plate (DaylightUI) is hidden too")
+addonPlate:SetAlpha(0.7) -- (l'addon remet son opacite)
+follower._scripts.OnUpdate(follower, 0.016)
+check(addonPlate:GetAlpha() == 0, "an addon's own plate stays hidden when the addon shows it again")
 check(DWE.IsFollowingNPC(), "following NPC")
 GetCameraZoom = function() return 2 end
 follower._scripts.OnUpdate(follower, 0.016)
@@ -1037,6 +1043,7 @@ check(M.cvars.nameplateShowFriendlyNPCs == "0", "player setting restored on clos
 check(plate.UnitFrame:GetAlpha() == 0, "plate stays invisible while being removed")
 for _ = 1, 40 do M.RunTimers() end
 check(plate.UnitFrame:GetAlpha() == 1, "plate alpha restored after removal")
+check(math.abs(addonPlate:GetAlpha() - 0.9) < 0.001, "an addon's own plate gets its opacity back after the conversation")
 check(not DWE.IsFollowingNPC(), "not following after close")
 check(DWE.choiceBox._points[1] and DWE.choiceBox._points[1][2] ~= plate, "wheel back to fixed place after close")
 -- No plate at all: wheel still appears at its fixed place.

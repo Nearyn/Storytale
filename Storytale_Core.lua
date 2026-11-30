@@ -6912,11 +6912,57 @@ function DWE.PlateRestoreParts(uf, parts)
     if fs then fs:Hide() end
 end
 
+-- Plaques dessinees par un addon (DaylightUI, et d'autres) : leur cadre est un enfant de la
+-- plaque, a cote du cadre du jeu (UnitFrame) qu'elles cachent elles-memes. Cacher le cadre du jeu
+-- ne suffisait pas : le nom du PNJ restait sous la bulle (vu le 30/11). Ces cadres-la sont
+-- effaces aussi, a chaque image (l'addon remet leur opacite), puis rendus a la fin.
+DWE.maskedKids = DWE.maskedKids or {} -- cadre d'addon sur une plaque -> { plate, alpha d'origine }
+function DWE.MaskPlateKids(plate, uf, hide)
+    local okK, kids = pcall(function() return { plate:GetChildren() } end)
+    if not okK then return end
+    for _, k in ipairs(kids) do
+        if k ~= uf and not (k.IsForbidden and k:IsForbidden()) then
+            local info = DWE.maskedKids[k]
+            if hide then
+                if not info then
+                    local a = k:GetAlpha()
+                    if type(a) ~= "number" or (issecretvalue and issecretvalue(a)) then a = 1 end
+                    info = { plate = plate, alpha = a }
+                    DWE.maskedKids[k] = info
+                end
+                info.plate = plate
+                if k:GetAlpha() ~= 0 then pcall(k.SetAlpha, k, 0) end
+            elseif info then
+                pcall(k.SetAlpha, k, info.alpha)
+                DWE.maskedKids[k] = nil
+            end
+        end
+    end
+end
+function DWE.UnmaskPlateKids(onlyGone)
+    for k, info in pairs(DWE.maskedKids) do
+        local okS, shown = pcall(function() return info.plate:IsShown() end)
+        if not onlyGone or not (okS and shown) then
+            pcall(k.SetAlpha, k, info.alpha)
+            DWE.maskedKids[k] = nil
+        end
+    end
+end
 local function MaskFriendlyPlates()
     if not (savedPlateCVar or DWE.savedShowAll) then return end
     for _, plate in ipairs(GetPlates()) do
         local uf = plate.UnitFrame
         if uf and not (uf.IsForbidden and uf:IsForbidden()) then
+            local tokenK = PlateToken(plate)
+            local hideK
+            if tokenK and DWE.plateSeen then
+                local okG, g = pcall(UnitGUID, tokenK)
+                local okS, seen = pcall(function() return okG and g and DWE.plateSeen[g] end)
+                hideK = not (okS and seen)
+            elseif tokenK then
+                hideK = not Check(UnitCanAttack, "player", tokenK)
+            end
+            DWE.MaskPlateKids(plate, uf, hideK)
             local token = PlateToken(plate)
             -- Rien ne doit changer a l'ecran : les plaques que le joueur voyait avant la
             -- conversation restent visibles, celles apparues a cause de nos reglages sont cachees.
@@ -6963,6 +7009,7 @@ local function MaskFriendlyPlates()
 end
 
 local function UnmaskPlates(onlyGone)
+    DWE.UnmaskPlateKids(onlyGone)
     for uf, parts in pairs(maskedFrames) do
         local gone = true
         if onlyGone then
@@ -7003,7 +7050,7 @@ function DWE.UnmaskWhenGone(stillMasking)
         if stillMasking() then return end -- une conversation a repris : elle garde ses plaques
         t = t + 0.05
         UnmaskPlates(t < 1.5)
-        if next(maskedFrames) and t < 1.5 then C_Timer.After(0.05, Step) end
+        if (next(maskedFrames) or next(DWE.maskedKids)) and t < 1.5 then C_Timer.After(0.05, Step) end
     end
     C_Timer.After(0.05, Step)
 end
