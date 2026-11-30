@@ -649,6 +649,36 @@ do
     gone:Hide(); _G.SomeGoneFrame = nil
     check(math.abs(chat:GetAlpha() - 1) < 0.001 and math.abs(holder:GetAlpha() - 1) < 0.001, "hide UI: the rest comes back")
     other:SetAlpha(1)
+    -- DaylightUI : ses cadres ne sont pas touches, on lui demande d'endormir les siens (son fondu)
+    do
+        local calls = {}
+        _G.DaylightUI = { Fade = {
+            Hush = function(name, prefixes) calls[#calls + 1] = "hush:" .. name .. ":" .. table.concat(prefixes, ",") end,
+            Unhush = function(name) calls[#calls + 1] = "unhush:" .. name end } }
+        local dl = CreateFrame("Frame", "DaylightUIInfoPanelTest", UIParent); dl:Show(); dl:SetAlpha(0.6)
+        DialogueWheelE_HideUI = true; DWE.UpdateCinemaBars(); run()
+        check(math.abs(dl:GetAlpha() - 0.6) < 0.001 and dl:IsShown(), "hide UI: DaylightUI's frames are left to its own fade")
+        check(calls[1] == "hush:storytale:", "hide UI: DaylightUI asked to quiet its whole UI (" .. tostring(calls[1]) .. ")")
+        DialogueWheelE_HideKeep = { chat = true, minimap = true }
+        DWE.RefreshHideUI(); run()
+        local last = calls[#calls]
+        check(last:find("^hush:storytale:") and not last:find("Chat") and last:find("InfoPanel.tracker") and not last:find("InfoPanel,"),
+            "hide UI: DaylightUI keeps what the player keeps (" .. last .. ")")
+        DialogueWheelE_HideKeep = nil
+        DialogueWheelE_HideUI = false; DWE.UpdateCinemaBars(); run()
+        check(calls[#calls] == "unhush:storytale", "hide UI: DaylightUI woken up at the end")
+        local n = #calls
+        DWE.UpdateCinemaBars()
+        check(#calls == n, "hide UI: DaylightUI not woken twice")
+        dl:Hide(); _G.DaylightUIInfoPanelTest = nil
+        -- Sa fenetre de PNJ laisse les dialogues a Storytale
+        _G.DaylightUI.Npc = { TALK_ADDONS = { "Immersion", "DialogueUI" } }
+        check(DWE.JoinDaylightTalk() and DWE.JoinDaylightTalk(), "DaylightUI: Storytale joins its talk addons")
+        local list = _G.DaylightUI.Npc.TALK_ADDONS
+        check(#list == 3 and list[3] == "Storytale", "DaylightUI: listed once, after Immersion and DialogueUI")
+        _G.DaylightUI = nil
+        check(DWE.JoinDaylightTalk() == false, "DaylightUI absent: nothing to join")
+    end
     -- noms au-dessus des personnages : caches pendant la conversation, rendus a la fin
     M.cvars.UnitNameNPC, M.cvars.UnitNameFriendlyPlayerName, M.cvars.UnitNameOwn = "1", "1", "0"
     DialogueWheelE_HideUI = true; DWE.UpdateCinemaBars(); run()

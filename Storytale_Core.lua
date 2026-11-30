@@ -3322,8 +3322,51 @@ local function KeepFrame(fr)
     if fr == choiceBox or fr == textBox or fr == DWE.bubble or fr == DWE.cineBars then return true end
     local ok, name = pcall(fr.GetName, fr)
     if not ok or type(name) ~= "string" then return false end
+    if name:find("^DaylightUI") and DWE.DaylightFade() then return true end -- (son propre fondu : voir DaylightHush)
     return KEEP_UI[name] or name:find("^DialogueWheelE") or name:find("^Storytale") or name:find("^DWE") or name:find("^DUI")
         or name:find("^Spoken") or name:find("^StaticPopup")
+end
+-- DaylightUI anime lui-meme l'opacite de ses cadres (sa documentation demande de ne pas y
+-- toucher) : effaces par nous, ils se battaient avec son fondu et restaient invisibles apres la
+-- conversation (signale par un joueur le 30/11). On lui demande plutot de les endormir, avec son
+-- propre mecanisme (celui des vols et du feu de camp), et on ne touche plus a ses cadres.
+function DWE.DaylightFade()
+    local d = rawget(_G, "DaylightUI")
+    local f = type(d) == "table" and d.Fade
+    if type(f) == "table" and type(f.Hush) == "function" and type(f.Unhush) == "function" then return f end
+    return nil
+end
+-- Ses zones (cles "Module.zone") a endormir, sauf ce que le joueur garde.
+function DWE.DaylightHushAreas()
+    local keep = DialogueWheelE_HideKeep
+    if type(keep) ~= "table" or not next(keep) then return { "" } end
+    local list = {}
+    local function Add(...) for _, p in ipairs({ ... }) do list[#list + 1] = p end end
+    if not keep.bars then Add("ActionBars") end
+    if not keep.auras then Add("Buffs") end
+    if not keep.chat then Add("Chat") end
+    if not keep.units then Add("UnitFrames") end
+    if not keep.tracker then Add("Quests") end
+    if keep.minimap and not keep.tracker then
+        Add("InfoPanel.tracker")
+    elseif keep.tracker and not keep.minimap then
+        Add("InfoPanel.panel", "InfoPanel.xp", "InfoPanel.data", "InfoPanel.databar", "InfoPanel.meter", "InfoPanel.threat")
+    elseif not keep.minimap then
+        Add("InfoPanel")
+    end
+    Add("QoL", "Nameplates")
+    return list
+end
+local daylightHushed = false
+function DWE.DaylightHush(on)
+    local f = DWE.DaylightFade()
+    if not f then return end
+    on = on and true or false
+    if not on and not daylightHushed then return end
+    daylightHushed = on
+    -- (Hush remplace la liste : rappele, il suit un changement de ce que le joueur garde)
+    if on then pcall(f.Hush, "storytale", DWE.DaylightHushAreas())
+    else pcall(f.Unhush, "storytale") end
 end
 -- "Cacher l'interface" : tout s'efface, sauf ce que le joueur choisit de garder (rien par defaut).
 -- Noms des cadres du jeu et des addons d'interface les plus courants (ElvUI, GW2 UI, Bartender,
@@ -3602,6 +3645,7 @@ function DWE.RefreshHideUI()
     if DWE.cineBars.want then
         CollectUI()
         FadeUI(DWE.cineBars.alpha or 0)
+        DWE.DaylightHush(true)
     end
 end
 
@@ -3669,6 +3713,7 @@ function DWE.UpdateCinemaBars()
         cineBot:SetShown(cinema and true or false)
     end
     if want then CollectUI() end
+    DWE.DaylightHush(want)
     if want and not cineBars:IsShown() then
         cineTop:SetHeight(ScreenHeight() * 0.09)
         if (cineBot:GetHeight() or 0) <= 0 then cineBot:SetHeight(ScreenHeight() * 0.12) end

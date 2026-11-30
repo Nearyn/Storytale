@@ -4588,6 +4588,27 @@ if DWE.GuardScripts then DWE.GuardScripts(f, "events") end
 -- Share (manette) ouvre et ferme les options de Storytale par defaut : une seule fois, et
 -- seulement si le joueur n'a rien mis sur ce bouton (on n'ecrase jamais ses raccourcis). Pendant
 -- une conversation ou un livre, Share reste au lecteur de Spoken comme avant.
+-- DaylightUI a sa propre fenetre de PNJ, qui laisse les dialogues et les quetes aux addons de sa
+-- liste (Immersion, DialogueUI) : Storytale s'y ajoute, sinon sa fenetre s'ouvrait en meme temps
+-- (signale par un joueur le 30/11). Il ne la lit qu'a la connexion : on s'y ajoute des qu'il est
+-- charge, avant ou apres nous. Ses marchands et entraineurs restent a lui.
+function DWE.JoinDaylightTalk()
+    local d = rawget(_G, "DaylightUI")
+    local npc = type(d) == "table" and d.Npc
+    local list = type(npc) == "table" and npc.TALK_ADDONS
+    if type(list) ~= "table" then return false end
+    for _, n in ipairs(list) do if n == "Storytale" then return true end end
+    list[#list + 1] = "Storytale"
+    return true
+end
+if not DWE.JoinDaylightTalk() then
+    local f = CreateFrame("Frame")
+    f:RegisterEvent("ADDON_LOADED")
+    f:RegisterEvent("PLAYER_LOGIN")
+    f:SetScript("OnEvent", function(self, event)
+        if DWE.JoinDaylightTalk() or event == "PLAYER_LOGIN" then self:UnregisterAllEvents() end
+    end)
+end
 function DWE.BindShareToOptions()
     if DialogueWheelE_PadOptionsBound or (InCombatLockdown and InCombatLockdown()) then return end
     if not (SetBinding and GetBindingAction) then return end
