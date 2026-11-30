@@ -3485,21 +3485,6 @@ local function DiagnoseNPC()
         local mx, my = DWE.ModelBubbleOffset()
         Out("modele : " .. tostring(DWE.NPCModel()) .. " (decalage de bulle " .. string.format("%.1f, %.1f", mx, my)
             .. ", zoom " .. string.format("%.2f", DWE.FollowZoom() or 1) .. ")")
-        -- (test face/dos : hauteur de la plaque par rapport au centre de l'ecran, ou est le joueur)
-        local plate = DWE.FollowPlate and DWE.FollowPlate()
-        if plate then
-            local okC, px, py = pcall(plate.GetCenter, plate)
-            local okU, ux, uy = pcall(UIParent.GetCenter, UIParent)
-            if okC and okU and type(py) == "number" and type(uy) == "number" then
-                local sc = (plate:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
-                Out(string.format("plaque / centre de l'ecran : x %+.0f, y %+.0f (zoom %.2f)", px * sc - ux, py * sc - uy, DWE.FollowZoom() or 1))
-            else
-                Out("plaque / centre de l'ecran : illisible (" .. tostring(okC) .. ", " .. type(py)
-                    .. (issecretvalue and issecretvalue(py) and ", secret" or "") .. ")")
-            end
-        else
-            Out("plaque / centre de l'ecran : pas de plaque suivie")
-        end
         for _, p in ipairs(DWE.ModelBubblePoints() or {}) do
             Out(string.format("  reglage : zoom %.2f -> %.1f, %.1f", p.z, p.x, p.y))
         end

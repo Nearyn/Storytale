@@ -7380,7 +7380,10 @@ DWE.MODEL_BUBBLE = DWE.MODEL_BUBBLE or {
     [1100087] = { pts = {
         { z = 0.45, x = -6.0, y = 10.6 }, { z = 0.72, x = -7.6, y = 6.3 }, { z = 1.01, x = -7.8, y = 1.0 },
         { z = 2.00, x = -9.4, y = -5.6 }, { z = 2.40, x = -11.6, y = -9.8 } } },
-    [7478487] = { x = -6.2, y = -2.1 }, -- Skyborne masculin (Denaaris Stargale, 30/11)
+    -- Skyborne masculin (Denaaris Stargale, regle a 4 zooms le 30/11)
+    [7478487] = { pts = {
+        { z = 0.45, x = -3.9, y = 18.8 }, { z = 0.86, x = -8.1, y = -4.9 },
+        { z = 1.54, x = -8.5, y = -6.7 }, { z = 2.40, x = -7.4, y = -5.5 } } },
 }
 -- Regle a plusieurs zooms : e.pts = { { z = facteur de zoom, x, y }, ... } ; entre deux reglages,
 -- on glisse de l'un a l'autre (le point du jeu et la tete ne sont pas a la meme profondeur : un
