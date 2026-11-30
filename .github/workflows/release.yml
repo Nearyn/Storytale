@@ -20,6 +20,8 @@ jobs:
     env:
       # Cle Wago (secret du depot) : sans elle, l'envoi sur Wago est simplement saute.
       WAGO_API_TOKEN: ${{ secrets.WAGO_API_TOKEN }}
+      # Cle CurseForge (secret du depot) : sans elle, l'envoi sur CurseForge est saute.
+      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -61,6 +63,7 @@ jobs:
           if [ ! -s notes.md ]; then echo "Version $V" > notes.md; fi
 
       - name: Publier
+        id: publish
         if: steps.exists.outputs.skip == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -84,3 +87,28 @@ jobs:
             "https://addons.wago.io/api/projects/aNer2062/version")
           echo "Wago : HTTP $code (Forever $PATCH)"
           if [ "$code" != "200" ] && [ "$code" != "201" ]; then cat wago_result.json; exit 1; fi
+
+      # Meme zip et meme changelog sur CurseForge (projet 1811916), version de jeu WoW Forever
+      # 1.60.1 (id 17053 ; sinon cherchee par son nom). Un fichier par version : jamais renvoye
+      # (CurseForge peut mettre longtemps a le traiter, c'est normal).
+      - name: Publier sur CurseForge
+        # (meme si Wago a echoue : seule la release GitHub doit avoir reussi)
+        if: ${{ !cancelled() && steps.publish.outcome == 'success' && env.CF_API_TOKEN != '' }}
+        run: |
+          V="${{ steps.v.outputs.version }}"
+          curl -sS --retry 3 --retry-delay 10 -H "X-Api-Token: $CF_API_TOKEN" \
+            "https://wow.curseforge.com/api/game/versions" > cf_versions.json || true
+          GV=$(jq -r '[.[] | select(.id == 17053)] | first | .id // empty' cf_versions.json 2>/dev/null)
+          [ -n "$GV" ] || GV=$(jq -r '[.[] | select(.name == "1.60.1")] | first | .id // empty' cf_versions.json 2>/dev/null)
+          [ -n "$GV" ] || GV=17053
+          jq -n --arg n "Storytale $V" --argjson gv "$GV" --rawfile c notes.md \
+            '{displayName: $n, releaseType: "release", changelog: $c, changelogType: "markdown", gameVersions: [$gv]}' > cf.json
+          cp build/Storytale.zip "Storytale-$V.zip"
+          # (pas de --retry ici : un envoi repete creerait un doublon)
+          code=$(curl -sS -w "%{http_code}" -o cf_result.json \
+            -H "X-Api-Token: $CF_API_TOKEN" \
+            -F "metadata=<cf.json" -F "file=@Storytale-$V.zip" \
+            "https://wow.curseforge.com/api/projects/1811916/upload-file")
+          echo "CurseForge : HTTP $code (version de jeu $GV)"
+          cat cf_result.json; echo
+          if [ "$code" != "200" ] && [ "$code" != "201" ]; then exit 1; fi
