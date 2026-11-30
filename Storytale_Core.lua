@@ -3388,6 +3388,44 @@ local KEEP_GROUPS = {
     { id = "tracker", "^ObjectiveTracker", "^QuestWatchFrame", "^WatchFrame", "^KT_", "^!KalielsTracker", "^GwQuestTracker", "^GW2_.*Tracker" },
 }
 DWE.HIDEUI_KEEP_GROUPS = KEEP_GROUPS
+-- /storytale perfui : temps passe a cacher l'interface, en millisecondes, par etape, et la pire
+-- image pendant la mesure.
+DWE.hidePerf = nil
+function DWE.PerfNow() return DWE.hidePerf and debugprofilestop and debugprofilestop() or nil end
+function DWE.PerfAdd(key, t0)
+    local p = DWE.hidePerf
+    if not (p and t0 and debugprofilestop) then return end
+    local ms = debugprofilestop() - t0
+    local e = p[key] or { n = 0, ms = 0, max = 0 }
+    p[key] = e
+    e.n, e.ms = e.n + 1, e.ms + ms
+    if ms > e.max then e.max = ms end
+end
+function DWE.StartHidePerf()
+    DWE.hidePerf = {}
+    DWE.hidePerfWorst = 0
+    local f = DWE.hidePerfFrame or CreateFrame("Frame")
+    DWE.hidePerfFrame = f
+    f:SetScript("OnUpdate", function(_, dt)
+        if not DWE.hidePerf then f:SetScript("OnUpdate", nil) return end
+        if dt > (DWE.hidePerfWorst or 0) then DWE.hidePerfWorst = dt end
+    end)
+end
+function DWE.PerfReport()
+    local p = DWE.hidePerf
+    if not p then return end
+    local P = function(t) print("|cffd4af37Storytale|r perfui " .. t) end
+    local keys = {}
+    for k, e in pairs(p) do if type(e) == "table" then keys[#keys + 1] = k end end
+    table.sort(keys)
+    if #keys == 0 then P(": rien mesure (parle a un PNJ avec Cacher l'interface)") end
+    for _, k in ipairs(keys) do
+        local e = p[k]
+        P(string.format("%s : %d fois, %.1f ms en tout, %.1f ms max", k, e.n, e.ms, e.max))
+    end
+    if (DWE.hidePerfWorst or 0) > 0 then P(string.format("pire image : %.0f ms", DWE.hidePerfWorst * 1000)) end
+    DWE.hidePerf = nil
+end
 local function KeptByPlayer(fr)
     local keep = DialogueWheelE_HideKeep
     if type(keep) ~= "table" or not next(keep) then return false end
@@ -3478,9 +3516,27 @@ function DWE.HideMinimapPins()
         end)
     end
 end
+-- Une plaque de nom (hors d'UIParent), sauf celle du PNJ a qui l'on parle.
+local function CollectPlate(plate)
+    if (plate.IsForbidden and plate:IsForbidden()) or hiddenUI[plate] then return false end
+    local token = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+    if token and UnitIsUnit and UnitIsUnit(token, "npc") then return false end
+    local a = plate:GetAlpha()
+    if type(a) == "number" and not (issecretvalue and issecretvalue(a)) and a > 0 then
+        hiddenUI[plate] = a
+        plateUI[plate] = true
+        WatchAlpha(plate)
+        return true
+    end
+    return false
+end
+DWE.CollectPlate = CollectPlate
 local function CollectUI()
     if InCombatLockdown and InCombatLockdown() then return end
+    local t0 = DWE.PerfNow()
     HideNames()
+    DWE.PerfAdd("names", t0)
+    t0 = DWE.PerfNow()
     if not UIParent.GetChildren then return end
     local list = { UIParent:GetChildren() }
     -- (chaque cadre dans un pcall : un cadre interdit aux addons ne doit rien casser)
@@ -3542,26 +3598,18 @@ local function CollectUI()
         end)
     end
     pcall(DWE.HideMinimapPins)
+    DWE.PerfAdd("interface", t0)
     -- Plaques de nom (hors d'UIParent) et tout ce que d'autres addons y accrochent (icones de
     -- quetes de Questie...), sauf celle du PNJ a qui l'on parle (Storytale s'en sert deja) et sauf
     -- si le joueur garde les noms.
+    local t1 = DWE.PerfNow()
     local keep = DialogueWheelE_HideKeep
     if type(keep) == "table" and keep.names then return end
     local okP, plates = pcall(function() return C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() end)
-    if not okP or type(plates) ~= "table" then return end
-    for _, plate in ipairs(plates) do
-        pcall(function()
-            if (plate.IsForbidden and plate:IsForbidden()) or hiddenUI[plate] then return end
-            local token = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
-            if token and UnitIsUnit and UnitIsUnit(token, "npc") then return end
-            local a = plate:GetAlpha()
-            if type(a) == "number" and not (issecretvalue and issecretvalue(a)) and a > 0 then
-                hiddenUI[plate] = a
-                plateUI[plate] = true
-                WatchAlpha(plate)
-            end
-        end)
+    if okP and type(plates) == "table" then
+        for _, plate in ipairs(plates) do pcall(CollectPlate, plate) end
     end
+    DWE.PerfAdd("plates", t1)
 end
 DWE.CollectHiddenUI = CollectUI
 local function FadeUI(f)
@@ -3712,7 +3760,11 @@ function DWE.UpdateCinemaBars()
         cineTop:SetShown(cinema and true or false)
         cineBot:SetShown(cinema and true or false)
     end
-    if want then CollectUI() end
+    if want then
+        local t0 = DWE.PerfNow()
+        CollectUI()
+        DWE.PerfAdd("total", t0)
+    end
     DWE.DaylightHush(want)
     if want and not cineBars:IsShown() then
         cineTop:SetHeight(ScreenHeight() * 0.09)
@@ -3732,12 +3784,21 @@ do
     combat:RegisterEvent("PLAYER_LOGIN")
     combat:RegisterEvent("PLAYER_LOGOUT")
     combat:RegisterEvent("NAME_PLATE_UNIT_ADDED")
-    combat:SetScript("OnEvent", function(_, event)
+    combat:SetScript("OnEvent", function(_, event, unit)
         if event == "NAME_PLATE_UNIT_ADDED" then
-            -- plaque apparue pendant la conversation : effacee elle aussi
-            if cineBars.want and cineBars:IsShown() then
-                pcall(CollectUI)
-                FadeUI(cineBars.alpha or 0)
+            -- Plaque apparue pendant la conversation : effacee elle aussi. Seulement elle : au
+            -- debut d'une conversation le jeu en ajoute des dizaines d'un coup (plaques amicales),
+            -- et tout reparcourir pour chacune faisait ramer (vu a Hurlevent le 30/11).
+            if cineBars.want and cineBars:IsShown() and not (InCombatLockdown and InCombatLockdown()) then
+                local keep = DialogueWheelE_HideKeep
+                if type(keep) == "table" and keep.names then return end
+                local t0 = DWE.PerfNow()
+                local okP, plate = pcall(function() return C_NamePlate.GetNamePlateForUnit(unit) end)
+                if okP and plate then
+                    local okC, added = pcall(CollectPlate, plate)
+                    if okC and added then FadeOne(plate, hiddenUI[plate] * (1 - (cineBars.alpha or 0))) end
+                end
+                DWE.PerfAdd("plate+", t0)
             end
         elseif event == "PLAYER_LOGIN" or event == "PLAYER_LOGOUT" then
             -- Noms caches lors d'un plantage ou d'une deconnexion en pleine conversation : rendus.
