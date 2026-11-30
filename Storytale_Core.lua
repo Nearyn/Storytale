@@ -3322,8 +3322,51 @@ local function KeepFrame(fr)
     if fr == choiceBox or fr == textBox or fr == DWE.bubble or fr == DWE.cineBars then return true end
     local ok, name = pcall(fr.GetName, fr)
     if not ok or type(name) ~= "string" then return false end
+    if name:find("^DaylightUI") and DWE.DaylightFade() then return true end -- (son propre fondu : voir DaylightHush)
     return KEEP_UI[name] or name:find("^DialogueWheelE") or name:find("^Storytale") or name:find("^DWE") or name:find("^DUI")
         or name:find("^Spoken") or name:find("^StaticPopup")
+end
+-- DaylightUI anime lui-meme l'opacite de ses cadres (sa documentation demande de ne pas y
+-- toucher) : effaces par nous, ils se battaient avec son fondu et restaient invisibles apres la
+-- conversation (signale par un joueur le 30/11). On lui demande plutot de les endormir, avec son
+-- propre mecanisme (celui des vols et du feu de camp), et on ne touche plus a ses cadres.
+function DWE.DaylightFade()
+    local d = rawget(_G, "DaylightUI")
+    local f = type(d) == "table" and d.Fade
+    if type(f) == "table" and type(f.Hush) == "function" and type(f.Unhush) == "function" then return f end
+    return nil
+end
+-- Ses zones (cles "Module.zone") a endormir, sauf ce que le joueur garde.
+function DWE.DaylightHushAreas()
+    local keep = DialogueWheelE_HideKeep
+    if type(keep) ~= "table" or not next(keep) then return { "" } end
+    local list = {}
+    local function Add(...) for _, p in ipairs({ ... }) do list[#list + 1] = p end end
+    if not keep.bars then Add("ActionBars") end
+    if not keep.auras then Add("Buffs") end
+    if not keep.chat then Add("Chat") end
+    if not keep.units then Add("UnitFrames") end
+    if not keep.tracker then Add("Quests") end
+    if keep.minimap and not keep.tracker then
+        Add("InfoPanel.tracker")
+    elseif keep.tracker and not keep.minimap then
+        Add("InfoPanel.panel", "InfoPanel.xp", "InfoPanel.data", "InfoPanel.databar", "InfoPanel.meter", "InfoPanel.threat")
+    elseif not keep.minimap then
+        Add("InfoPanel")
+    end
+    Add("QoL", "Nameplates")
+    return list
+end
+local daylightHushed = false
+function DWE.DaylightHush(on)
+    local f = DWE.DaylightFade()
+    if not f then return end
+    on = on and true or false
+    if not on and not daylightHushed then return end
+    daylightHushed = on
+    -- (Hush remplace la liste : rappele, il suit un changement de ce que le joueur garde)
+    if on then pcall(f.Hush, "storytale", DWE.DaylightHushAreas())
+    else pcall(f.Unhush, "storytale") end
 end
 -- "Cacher l'interface" : tout s'efface, sauf ce que le joueur choisit de garder (rien par defaut).
 -- Noms des cadres du jeu et des addons d'interface les plus courants (ElvUI, GW2 UI, Bartender,
@@ -3602,6 +3645,7 @@ function DWE.RefreshHideUI()
     if DWE.cineBars.want then
         CollectUI()
         FadeUI(DWE.cineBars.alpha or 0)
+        DWE.DaylightHush(true)
     end
 end
 
@@ -3669,6 +3713,7 @@ function DWE.UpdateCinemaBars()
         cineBot:SetShown(cinema and true or false)
     end
     if want then CollectUI() end
+    DWE.DaylightHush(want)
     if want and not cineBars:IsShown() then
         cineTop:SetHeight(ScreenHeight() * 0.09)
         if (cineBot:GetHeight() or 0) <= 0 then cineBot:SetHeight(ScreenHeight() * 0.12) end
@@ -6867,11 +6912,57 @@ function DWE.PlateRestoreParts(uf, parts)
     if fs then fs:Hide() end
 end
 
+-- Plaques dessinees par un addon (DaylightUI, et d'autres) : leur cadre est un enfant de la
+-- plaque, a cote du cadre du jeu (UnitFrame) qu'elles cachent elles-memes. Cacher le cadre du jeu
+-- ne suffisait pas : le nom du PNJ restait sous la bulle (vu le 30/11). Ces cadres-la sont
+-- effaces aussi, a chaque image (l'addon remet leur opacite), puis rendus a la fin.
+DWE.maskedKids = DWE.maskedKids or {} -- cadre d'addon sur une plaque -> { plate, alpha d'origine }
+function DWE.MaskPlateKids(plate, uf, hide)
+    local okK, kids = pcall(function() return { plate:GetChildren() } end)
+    if not okK then return end
+    for _, k in ipairs(kids) do
+        if k ~= uf and not (k.IsForbidden and k:IsForbidden()) then
+            local info = DWE.maskedKids[k]
+            if hide then
+                if not info then
+                    local a = k:GetAlpha()
+                    if type(a) ~= "number" or (issecretvalue and issecretvalue(a)) then a = 1 end
+                    info = { plate = plate, alpha = a }
+                    DWE.maskedKids[k] = info
+                end
+                info.plate = plate
+                if k:GetAlpha() ~= 0 then pcall(k.SetAlpha, k, 0) end
+            elseif info then
+                pcall(k.SetAlpha, k, info.alpha)
+                DWE.maskedKids[k] = nil
+            end
+        end
+    end
+end
+function DWE.UnmaskPlateKids(onlyGone)
+    for k, info in pairs(DWE.maskedKids) do
+        local okS, shown = pcall(function() return info.plate:IsShown() end)
+        if not onlyGone or not (okS and shown) then
+            pcall(k.SetAlpha, k, info.alpha)
+            DWE.maskedKids[k] = nil
+        end
+    end
+end
 local function MaskFriendlyPlates()
     if not (savedPlateCVar or DWE.savedShowAll) then return end
     for _, plate in ipairs(GetPlates()) do
         local uf = plate.UnitFrame
         if uf and not (uf.IsForbidden and uf:IsForbidden()) then
+            local tokenK = PlateToken(plate)
+            local hideK
+            if tokenK and DWE.plateSeen then
+                local okG, g = pcall(UnitGUID, tokenK)
+                local okS, seen = pcall(function() return okG and g and DWE.plateSeen[g] end)
+                hideK = not (okS and seen)
+            elseif tokenK then
+                hideK = not Check(UnitCanAttack, "player", tokenK)
+            end
+            DWE.MaskPlateKids(plate, uf, hideK)
             local token = PlateToken(plate)
             -- Rien ne doit changer a l'ecran : les plaques que le joueur voyait avant la
             -- conversation restent visibles, celles apparues a cause de nos reglages sont cachees.
@@ -6918,6 +7009,7 @@ local function MaskFriendlyPlates()
 end
 
 local function UnmaskPlates(onlyGone)
+    DWE.UnmaskPlateKids(onlyGone)
     for uf, parts in pairs(maskedFrames) do
         local gone = true
         if onlyGone then
@@ -6958,7 +7050,7 @@ function DWE.UnmaskWhenGone(stillMasking)
         if stillMasking() then return end -- une conversation a repris : elle garde ses plaques
         t = t + 0.05
         UnmaskPlates(t < 1.5)
-        if next(maskedFrames) and t < 1.5 then C_Timer.After(0.05, Step) end
+        if (next(maskedFrames) or next(DWE.maskedKids)) and t < 1.5 then C_Timer.After(0.05, Step) end
     end
     C_Timer.After(0.05, Step)
 end

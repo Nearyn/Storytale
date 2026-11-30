@@ -649,6 +649,36 @@ do
     gone:Hide(); _G.SomeGoneFrame = nil
     check(math.abs(chat:GetAlpha() - 1) < 0.001 and math.abs(holder:GetAlpha() - 1) < 0.001, "hide UI: the rest comes back")
     other:SetAlpha(1)
+    -- DaylightUI : ses cadres ne sont pas touches, on lui demande d'endormir les siens (son fondu)
+    do
+        local calls = {}
+        _G.DaylightUI = { Fade = {
+            Hush = function(name, prefixes) calls[#calls + 1] = "hush:" .. name .. ":" .. table.concat(prefixes, ",") end,
+            Unhush = function(name) calls[#calls + 1] = "unhush:" .. name end } }
+        local dl = CreateFrame("Frame", "DaylightUIInfoPanelTest", UIParent); dl:Show(); dl:SetAlpha(0.6)
+        DialogueWheelE_HideUI = true; DWE.UpdateCinemaBars(); run()
+        check(math.abs(dl:GetAlpha() - 0.6) < 0.001 and dl:IsShown(), "hide UI: DaylightUI's frames are left to its own fade")
+        check(calls[1] == "hush:storytale:", "hide UI: DaylightUI asked to quiet its whole UI (" .. tostring(calls[1]) .. ")")
+        DialogueWheelE_HideKeep = { chat = true, minimap = true }
+        DWE.RefreshHideUI(); run()
+        local last = calls[#calls]
+        check(last:find("^hush:storytale:") and not last:find("Chat") and last:find("InfoPanel.tracker") and not last:find("InfoPanel,"),
+            "hide UI: DaylightUI keeps what the player keeps (" .. last .. ")")
+        DialogueWheelE_HideKeep = nil
+        DialogueWheelE_HideUI = false; DWE.UpdateCinemaBars(); run()
+        check(calls[#calls] == "unhush:storytale", "hide UI: DaylightUI woken up at the end")
+        local n = #calls
+        DWE.UpdateCinemaBars()
+        check(#calls == n, "hide UI: DaylightUI not woken twice")
+        dl:Hide(); _G.DaylightUIInfoPanelTest = nil
+        -- Sa fenetre de PNJ laisse les dialogues a Storytale
+        _G.DaylightUI.Npc = { TALK_ADDONS = { "Immersion", "DialogueUI" } }
+        check(DWE.JoinDaylightTalk() and DWE.JoinDaylightTalk(), "DaylightUI: Storytale joins its talk addons")
+        local list = _G.DaylightUI.Npc.TALK_ADDONS
+        check(#list == 3 and list[3] == "Storytale", "DaylightUI: listed once, after Immersion and DialogueUI")
+        _G.DaylightUI = nil
+        check(DWE.JoinDaylightTalk() == false, "DaylightUI absent: nothing to join")
+    end
     -- noms au-dessus des personnages : caches pendant la conversation, rendus a la fin
     M.cvars.UnitNameNPC, M.cvars.UnitNameFriendlyPlayerName, M.cvars.UnitNameOwn = "1", "1", "0"
     DialogueWheelE_HideUI = true; DWE.UpdateCinemaBars(); run()
@@ -772,6 +802,8 @@ local plate = CreateFrame("Frame", nil, UIParent)
 plate.namePlateUnitToken = "nameplate1"
 plate.UnitFrame = CreateFrame("Frame", nil, plate)
 plate._restricted = true
+-- (plaque dessinee par un addon d'interface : son cadre a cote de celui du jeu, comme DaylightUI)
+local addonPlate = CreateFrame("Frame", nil, plate); addonPlate:SetAlpha(0.9)
 local enemy = CreateFrame("Frame", nil, UIParent)
 enemy.namePlateUnitToken = "nameplate2"
 enemy.UnitFrame = CreateFrame("Frame", nil, enemy)
@@ -819,6 +851,10 @@ check(tp and tp[2] == plate, "popup pinned to the NPC plate")
 check(DWE.choiceBox:GetAlpha() == 1, "wheel revealed once pinned")
 check(plate.UnitFrame:GetAlpha() == 0, "friendly plate masked")
 check(enemy.UnitFrame:GetAlpha() == 1, "enemy plate untouched")
+check(addonPlate:GetAlpha() == 0, "an addon's own plate (DaylightUI) is hidden too")
+addonPlate:SetAlpha(0.7) -- (l'addon remet son opacite)
+follower._scripts.OnUpdate(follower, 0.016)
+check(addonPlate:GetAlpha() == 0, "an addon's own plate stays hidden when the addon shows it again")
 check(DWE.IsFollowingNPC(), "following NPC")
 GetCameraZoom = function() return 2 end
 follower._scripts.OnUpdate(follower, 0.016)
@@ -1007,6 +1043,7 @@ check(M.cvars.nameplateShowFriendlyNPCs == "0", "player setting restored on clos
 check(plate.UnitFrame:GetAlpha() == 0, "plate stays invisible while being removed")
 for _ = 1, 40 do M.RunTimers() end
 check(plate.UnitFrame:GetAlpha() == 1, "plate alpha restored after removal")
+check(math.abs(addonPlate:GetAlpha() - 0.9) < 0.001, "an addon's own plate gets its opacity back after the conversation")
 check(not DWE.IsFollowingNPC(), "not following after close")
 check(DWE.choiceBox._points[1] and DWE.choiceBox._points[1][2] ~= plate, "wheel back to fixed place after close")
 -- No plate at all: wheel still appears at its fixed place.
