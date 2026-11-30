@@ -12,7 +12,7 @@ do
     local EXTRA = { "BookAutoScroll", "BookHighlight", "BookTurnFX", "BookVoiceTurn", "BookStopOnClose",
         "BookVoiceOff", "RibbonSeen", "GamePad", "PadTipSeen", "PadTips", "DUIPos", "SpokenStyleChosen",
         "SpokenSkin", "SpokenButton", "BookSkin", "PlateSkin", "CustomColors", "CustomPresets", "HideUI", "HideKeep", "NameCVars", "ZoneArt", "ZoneArtPaper", "MinimapHide", "MinimapAngle", "DefaultsV", "SpokenTipSeen", "RoundScale", "RoundPos", "RoundRibbonSeen", "Profiles", "PlateRestore", "BubbleHighlight", "BubbleMode",
-        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound", "PadHints", "PaperOpaque", "PadHintsKeep", "ModelOffset" }
+        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound", "PadHints", "PaperOpaque", "PadHintsKeep", "ModelOffset", "ModelWheel" }
     DWE.EXTRA_VARS = EXTRA
     local me = ...
 
@@ -3487,6 +3487,10 @@ local function DiagnoseNPC()
             .. ", zoom " .. string.format("%.2f", DWE.FollowZoom() or 1) .. ")")
         for _, p in ipairs(DWE.ModelBubblePoints() or {}) do
             Out(string.format("  reglage : zoom %.2f -> %.1f, %.1f", p.z, p.x, p.y))
+        end
+        local wt = type(DialogueWheelE_ModelWheel) == "table" and DialogueWheelE_ModelWheel[DWE.NPCModel()]
+        for _, p in ipairs(type(wt) == "table" and wt.pts or {}) do
+            Out(string.format("  roue : zoom %.2f -> hauteur %.1f", p.z, p.y))
         end
     end
     Out("npc existe=" .. Safe(UnitExists, "npc") .. " nom=" .. Safe(UnitName, "npc")

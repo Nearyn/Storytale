@@ -7398,8 +7398,11 @@ end
 function DWE.ModelBubbleOffset(model, z)
     model = model or sizer.model
     if not model then return 0, 0 end
-    local e = DWE.ModelEntry(model)
-    if not e then return 0, 0 end
+    return DWE.EntryOffset(DWE.ModelEntry(model), z)
+end
+-- Ecart d'un reglage { x, y } ou { pts } au zoom z (voir plus haut).
+function DWE.EntryOffset(e, z)
+    if type(e) ~= "table" then return 0, 0 end
     local pts = type(e.pts) == "table" and e.pts or nil
     if not pts or #pts == 0 then return tonumber(e.x) or 0, tonumber(e.y) or 0 end
     z = z or follow.zoomF or 1
@@ -7413,13 +7416,23 @@ function DWE.ModelBubbleOffset(model, z)
     local t = (z - lo.z) / (hi.z - lo.z)
     return lo.x + (hi.x - lo.x) * t, lo.y + (hi.y - lo.y) * t
 end
--- Enregistre le reglage de la bulle pour ce modele, au zoom z.
-function DWE.SetModelBubbleOffset(model, z, x, y)
-    if type(DialogueWheelE_ModelOffset) ~= "table" then DialogueWheelE_ModelOffset = {} end
-    local e = DialogueWheelE_ModelOffset[model]
+-- Hauteur de la roue propre a un modele : la "taille" lue sur certains modeles est gonflee (elfe
+-- de sang, Skyborne : 9,8 pour une taille d'humain) et la roue descendait aux genoux (30/11).
+-- Seulement en hauteur : le cote et l'ecart lateral restent communs (face/dos, roue a gauche).
+DWE.MODEL_WHEEL = DWE.MODEL_WHEEL or {}
+function DWE.ModelWheelY(model, z)
+    model = model or sizer.model
+    if not model then return 0 end
+    local own = type(DialogueWheelE_ModelWheel) == "table" and DialogueWheelE_ModelWheel[model]
+    local e = (type(own) == "table" and own) or DWE.MODEL_WHEEL[model]
+    local _, y = DWE.EntryOffset(e, z)
+    return y
+end
+function DWE.SetZoomPoint(store, model, z, x, y)
+    local e = store[model]
     if type(e) ~= "table" or type(e.pts) ~= "table" then
         e = { pts = {} }
-        DialogueWheelE_ModelOffset[model] = e
+        store[model] = e
     end
     local near, nd
     for _, p in ipairs(e.pts) do
@@ -7431,6 +7444,15 @@ function DWE.SetModelBubbleOffset(model, z, x, y)
     else
         e.pts[#e.pts + 1] = { z = z, x = x, y = y }
     end
+end
+-- Enregistre le reglage de la bulle pour ce modele, au zoom z.
+function DWE.SetModelBubbleOffset(model, z, x, y)
+    if type(DialogueWheelE_ModelOffset) ~= "table" then DialogueWheelE_ModelOffset = {} end
+    DWE.SetZoomPoint(DialogueWheelE_ModelOffset, model, z, x, y)
+end
+function DWE.SetModelWheelY(model, z, y)
+    if type(DialogueWheelE_ModelWheel) ~= "table" then DialogueWheelE_ModelWheel = {} end
+    DWE.SetZoomPoint(DialogueWheelE_ModelWheel, model, z, 0, y)
 end
 
 -- Echelle de l'interface pour ce PNJ : plus petite pour un petit PNJ.
@@ -7475,7 +7497,7 @@ local function AnchorTo(plate)
 
     -- Milieu de la roue au niveau du bras ; avec la bulle, la roue reste sous la bulle si elles
     -- se touchent sur le cote (la bulle grandit vers le haut, son bas ne bouge pas).
-    local wy = o.wheelY * k
+    local wy = (o.wheelY + DWE.ModelWheelY()) * k
     -- Ce qui a servi a placer la roue : si la liste change de hauteur (nouvelle page de dialogue
     -- du meme PNJ) ou si la bulle apparait ou disparait, le suivi replace la roue (voir plus bas).
     follow.wheelH, follow.bubbleOn = DWE.WheelAnchorKey()
@@ -7583,6 +7605,11 @@ function DWE.DragStart(which)
         local o = NPCOffset()
         local cx, cy = CursorUI()
         dragging = { which = which, cx = cx, cy = cy, ox = o[which .. "X"], oy = o[which .. "Y"] }
+        if which == "wheel" and sizer.model then
+            -- hauteur de la roue retenue pour ce modele (et ce zoom) ; l'ecart lateral reste commun
+            dragging.model, dragging.z = sizer.model, follow.zoomF or 1
+            dragging.my = DWE.ModelWheelY(sizer.model, dragging.z)
+        end
         if which == "bubble" and sizer.model then
             -- la bulle se regle pour ce modele de PNJ (race et sexe), pas pour tous, et pour ce zoom
             dragging.model, dragging.z = sizer.model, follow.zoomF or 1
@@ -7629,7 +7656,11 @@ local function UpdateDrag()
         return
     end
     o[dragging.which .. "X"] = dragging.ox + m * (cx - dragging.cx) / kx
-    o[dragging.which .. "Y"] = dragging.oy + (cy - dragging.cy) / k
+    if dragging.which == "wheel" and dragging.model then
+        DWE.SetModelWheelY(dragging.model, dragging.z, dragging.my + (cy - dragging.cy) / k)
+    else
+        o[dragging.which .. "Y"] = dragging.oy + (cy - dragging.cy) / k
+    end
     pcall(AnchorTo, follow.plate)
 end
 
@@ -7642,6 +7673,7 @@ end
 function DWE.ResetNPCOffset()
     DialogueWheelE_NPCOffset = nil
     DialogueWheelE_ModelOffset = nil
+    DialogueWheelE_ModelWheel = nil
     DialogueWheelE_BookPos = nil
     DialogueWheelE_DUIPos = nil
     if DWE.DUIToLeft then DWE.DUIToLeft() end

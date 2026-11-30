@@ -948,6 +948,19 @@ do
     local mx = DWE.ModelBubbleOffset(1100258, 1.1)
     check(ax == -4 and bx == -12 and math.abs(mx - (-8)) < 0.01, "model offset per zoom: far, near and in between (" .. ax .. ", " .. bx .. ", " .. mx .. ")")
     check(DWE.ModelBubbleOffset(1100258, 3) == -12 and DWE.ModelBubbleOffset(1100258, 0.2) == -4, "model offset per zoom: past the ends, the nearest setting")
+    -- hauteur de la roue propre au modele : seulement la hauteur bouge
+    do
+        talk(1100258)
+        local p0 = DWE.choiceBox._points[#DWE.choiceBox._points]
+        DWE.SetModelWheelY(1100258, 1, 40)
+        talk(1100258)
+        local p1 = DWE.choiceBox._points[#DWE.choiceBox._points]
+        check(p0 and p1 and p1[4] == p0[4] and p1[5] > p0[5], "model wheel height: the wheel goes up for this model, same side gap (" .. tostring(p0 and p0[5]) .. " -> " .. tostring(p1 and p1[5]) .. ")")
+        talk(119376)
+        local p2 = DWE.choiceBox._points[#DWE.choiceBox._points]
+        check(p2 and math.abs(p2[5] - p0[5]) < 0.5, "model wheel height: other models keep theirs")
+        DialogueWheelE_ModelWheel = nil
+    end
     DWE.SetModelBubbleOffset(1100258, 1.65, -10, -2)
     check(#DialogueWheelE_ModelOffset[1100258].pts == 2 and DWE.ModelBubbleOffset(1100258, 1.65) == -10, "model offset per zoom: set again at about the same zoom, replaced")
     DWE.ResetNPCOffset()
