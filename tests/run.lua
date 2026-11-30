@@ -1795,7 +1795,11 @@ M.FireEvent("QUEST_FINISHED")
 IsQuestCompletable = oldComp
 M.FireEvent("QUEST_PROGRESS")
 check(DWE.chooseHeader:GetText():find(DWE.L.CHOOSE_HDR, 1, true), "completed quest: 'choose your reward' header")
-check(DWE.currentOptions[2 + OFF].rawLabel == DWE.L.COMPLETE and DWE.currentOptions[2 + OFF].disabled == true, "Complete greyed until a reward is picked")
+do
+    local voiced = DWE.SpokenFocus and DWE.SpokenFocus.Available and DWE.SpokenFocus.Available()
+    local want = voiced and DWE.L.CONTINUE or DWE.L.COMPLETE
+    check(DWE.currentOptions[2 + OFF].rawLabel == want and DWE.currentOptions[2 + OFF].disabled == true, "Complete greyed until a reward is picked (named Continue with Spoken, two steps like Blizzard)")
+end
 local logChoice
 for i = 1, 12 do local b = DWE.GetRewardButton(i) if b:IsShown() and b.canChoose and b.itemIndex == 3 then logChoice = b end end
 check(logChoice ~= nil, "rewards selectable at Continue step")

@@ -1625,10 +1625,13 @@ function BuildOptions(event, keepSelection)
                 and not DWE.ConvToDUI() -- theme DialogueUI : le choix se fait sur l'ecran final
             -- "Terminer la quete" directement : la recompense choisie ici est donnee des que le
             -- jeu ouvre l'ecran final (pas de deuxieme etape a valider).
+            -- Avec Spoken, l'ecran final reste ouvert pour la replique de fin (voir QUEST_COMPLETE) :
+            -- deux temps comme chez Blizzard, donc "Continuer" ici, "Terminer la quete" ensuite.
+            local voiced = DWE.SpokenFocus and DWE.SpokenFocus.Available and DWE.SpokenFocus.Available()
             AddOption({
                 isCompleteBtn = true,
                 icon = needsPick and ICON_QUEST_INCOMPLETE or ICON_QUEST_ACTIVE,
-                rawLabel = L.COMPLETE,
+                rawLabel = voiced and L.CONTINUE or L.COMPLETE,
                 disabled = needsPick,
                 action = function()
                     DWE.autoReward = { questID = GetQuestID and GetQuestID() or 0, index = DWE.selectedRewardIndex }
