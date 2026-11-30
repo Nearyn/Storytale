@@ -2669,6 +2669,48 @@ popFrame:SetScript("OnUpdate", DWE.Prof("texte progressif", function(_, elapsed)
     end
 end))
 
+-- Cadre de texte et sous-titres (themes sans bulle) : la suite n'est pas affichee pendant
+-- l'ecriture. Avec l'option des points de progression, une fine barre en bas du cadre se remplit
+-- du premier au dernier mot (01/12).
+do
+    local bar = CreateFrame("Frame", nil, textBox)
+    bar:SetPoint("BOTTOM", textBox, "BOTTOM", 0, 6)
+    bar:SetSize(120, 2)
+    bar:Hide()
+    bar.back = bar:CreateTexture(nil, "BACKGROUND")
+    bar.back:SetTexture([[Interface\Buttons\WHITE8X8]])
+    bar.back:SetAllPoints()
+    bar.fill = bar:CreateTexture(nil, "ARTWORK")
+    bar.fill:SetTexture([[Interface\Buttons\WHITE8X8]])
+    bar.fill:SetPoint("TOPLEFT")
+    bar.fill:SetPoint("BOTTOMLEFT")
+    DWE.popupProgress = bar
+    function DWE.PopupProgress()
+        if pop.phase ~= "typing" or DWE.bookMode or (pop.len or 0) <= 0 then return nil end
+        return math.min(1, (pop.typed or 0) / pop.len)
+    end
+    local function Wanted()
+        return DialogueWheelE_BubbleProgress == true and textBox:IsShown() and DWE.PopupProgress() ~= nil
+    end
+    bar:SetScript("OnUpdate", function(self)
+        local part = Wanted() and DWE.PopupProgress()
+        if not part then self:Hide() return end
+        local okW, w = pcall(textBox.GetWidth, textBox)
+        w = (okW and type(w) == "number") and math.max(60, math.min(240, w * 0.35)) or 120
+        self:SetWidth(w)
+        local r, g, b = textBody:GetTextColor()
+        self.back:SetVertexColor(r, g, b, 0.22)
+        self.fill:SetVertexColor(r, g, b, 0.85)
+        self.fill:SetWidth(math.max(0.01, w * part))
+    end)
+    local watch = CreateFrame("Frame", nil, textBox)
+    watch:SetScript("OnUpdate", function()
+        if Wanted() then
+            if not bar:IsShown() then bar:Show() end
+        elseif bar:IsShown() then bar:Hide() end
+    end)
+end
+
 textBox:HookScript("OnMouseUp", function(_, button)
     if button == "LeftButton" and pop.phase == "typing" then
         pop.manual = true
@@ -2911,12 +2953,12 @@ end
 DWE.BUBBLE_DOTS_MAX = 6
 do
     local prog = CreateFrame("Frame", nil, bubble)
-    prog:SetPoint("BOTTOMLEFT", bubble, "TOPLEFT", 14, 3)
+    prog:SetPoint("BOTTOMLEFT", bubble, "TOPLEFT", 14, 7)
     prog:SetSize(10, 10)
     prog:Hide()
     DWE.bubbleProgress = prog
     local RING, FILL = "Interface\\AddOns\\Storytale\\DotRing.png", "Interface\\AddOns\\Storytale\\DotFill.png"
-    local DOT, GAP, BAR_W, BAR_H = 9, 5, 120, 3
+    local DOT, GAP, BAR_W, BAR_H = 7, 4, 120, 3
     local dots, cells = {}, {}
     local function Dot(i)
         local d = dots[i]
