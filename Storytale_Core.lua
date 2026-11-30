@@ -7364,6 +7364,7 @@ DWE.NPCSizeFactor = SizeFactor
 function DWE.NPCHeight() return sizer.height end
 function DWE.NPCModel() return sizer.model end
 function DWE.FollowZoom() return follow.zoomF end
+function DWE.FollowPlate() return follow.plate end
 function DWE.ModelBubblePoints(model)
     local own = type(DialogueWheelE_ModelOffset) == "table" and DialogueWheelE_ModelOffset[model or sizer.model]
     return type(own) == "table" and type(own.pts) == "table" and own.pts or nil
@@ -7375,7 +7376,10 @@ end
 -- taille), jamais en miroir : c'est un ecart du modele, pas un choix de cote.
 -- DWE.MODEL_BUBBLE : valeurs fournies avec l'addon (fichier du modele -> { x, y }).
 DWE.MODEL_BUBBLE = DWE.MODEL_BUBBLE or {
-    [1100087] = { x = -9.0, y = -5.9 }, -- elfe de sang masculin (Archimage Lan'dalock, 30/11)
+    -- elfe de sang masculin (Archimage Lan'dalock, regle a 5 zooms le 30/11)
+    [1100087] = { pts = {
+        { z = 0.45, x = -6.0, y = 10.6 }, { z = 0.72, x = -7.6, y = 6.3 }, { z = 1.01, x = -7.8, y = 1.0 },
+        { z = 2.00, x = -9.4, y = -5.6 }, { z = 2.40, x = -11.6, y = -9.8 } } },
     [7478487] = { x = -6.2, y = -2.1 }, -- Skyborne masculin (Denaaris Stargale, 30/11)
 }
 -- Regle a plusieurs zooms : e.pts = { { z = facteur de zoom, x, y }, ... } ; entre deux reglages,

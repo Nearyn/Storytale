@@ -3486,8 +3486,8 @@ local function DiagnoseNPC()
         Out("modele : " .. tostring(DWE.NPCModel()) .. " (decalage de bulle " .. string.format("%.1f, %.1f", mx, my)
             .. ", zoom " .. string.format("%.2f", DWE.FollowZoom() or 1) .. ")")
         -- (test face/dos : hauteur de la plaque par rapport au centre de l'ecran, ou est le joueur)
-        local okP, plate = pcall(function() return C_NamePlate.GetNamePlateForUnit("npc") end)
-        if okP and plate then
+        local plate = DWE.FollowPlate and DWE.FollowPlate()
+        if plate then
             local okC, px, py = pcall(plate.GetCenter, plate)
             local okU, ux, uy = pcall(UIParent.GetCenter, UIParent)
             if okC and okU and type(py) == "number" and type(uy) == "number" then
