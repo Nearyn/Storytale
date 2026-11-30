@@ -43,6 +43,19 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # Lancement a la main sur une version deja publiee : verifie seulement que la cle CurseForge
+      # marche (lecture des versions de jeu), sans rien envoyer nulle part.
+      - name: Verifier la cle CurseForge
+        if: steps.exists.outputs.skip == 'true' && github.event_name == 'workflow_dispatch'
+        run: |
+          if [ -z "$CF_API_TOKEN" ]; then echo "Cle CurseForge absente (secret CF_API_TOKEN)"; exit 1; fi
+          code=$(curl -sS -w "%{http_code}" -o cf_versions.json -H "X-Api-Token: $CF_API_TOKEN" \
+            "https://wow.curseforge.com/api/game/versions")
+          echo "CurseForge : HTTP $code"
+          if [ "$code" != "200" ]; then head -c 300 cf_versions.json; echo; exit 1; fi
+          echo "Versions de jeu lues : $(jq length cf_versions.json)"
+          echo "Forever 1.60.1 (id 17053) : $(jq -c '[.[] | select(.id == 17053 or .name == "1.60.1") | {id, name, gameVersionTypeID}]' cf_versions.json)"
+
       - name: Construire le zip
         if: steps.exists.outputs.skip == 'false'
         run: |
