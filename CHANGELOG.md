@@ -1,5 +1,19 @@
 # Changelog / Journal des versions
 
+## 1.19.2
+
+**English**
+
+### Fixed
+- Hide UI during conversations: no more brief stutter when a conversation opens, especially in busy cities. The interface is now gathered once instead of several times in a row.
+
+---
+
+**Français**
+
+### Corrections
+- Cacher l'interface pendant les conversations : plus de petit ralentissement à l'ouverture d'une conversation, surtout dans les villes animées. L'interface est maintenant rassemblée une seule fois au lieu de plusieurs fois d'affilée.
+
 ## 1.19.1
 
 **English**

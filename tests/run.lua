@@ -723,7 +723,45 @@ do
     M.plates = { pOther, pNpc }
     DialogueWheelE_HideUI = true; DWE.UpdateCinemaBars(); run()
     check(pOther:GetAlpha() < 0.01 and math.abs(pNpc:GetAlpha() - 1) < 0.001, "hide UI: other nameplates (and icons on them) hidden, not the NPC's " .. pOther:GetAlpha() .. " " .. pNpc:GetAlpha() .. " " .. tostring(DWE.cineBars.want))
-    DialogueWheelE_HideUI = false; DWE.UpdateCinemaBars(); run()
+    -- plaque arrivee pendant la conversation : effacee seule, sans tout reparcourir (ramait)
+    do
+        local pNew = CreateFrame("Frame"); pNew.namePlateUnitToken = "nameplate9"; pNew:Show(); pNew:SetAlpha(1)
+        local oF = C_NamePlate.GetNamePlateForUnit
+        C_NamePlate.GetNamePlateForUnit = function(u) if u == "nameplate9" then return pNew end end
+        local late = CreateFrame("Frame", "LateUIFrameTest", UIParent); late:Show(); late:SetAlpha(1)
+        local oT = debugprofilestop
+        debugprofilestop = function() return os.clock() * 1000 end
+        DWE.StartHidePerf()
+        for _ = 1, 30 do M.FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate9") end
+        check(pNew:GetAlpha() < 0.01, "hide UI: a nameplate added meanwhile is faded at once")
+        check(DWE.HiddenUI[late] == nil, "hide UI: a new nameplate does not rewalk the whole interface")
+        check(DWE.hidePerf["plate+"] and DWE.hidePerf["plate+"].n == 30 and DWE.hidePerf.interface == nil, "perf: plate additions measured alone")
+        local printed = {}
+        local oP = print; print = function(t) printed[#printed + 1] = t end
+        DWE.PerfReport()
+        print = oP
+        debugprofilestop = oT
+        check(#printed >= 1 and printed[1]:find("plate%+ : 30 fois") and DWE.hidePerf == nil, "perf: report printed (" .. tostring(printed[1]) .. ")")
+        C_NamePlate.GetNamePlateForUnit = oF
+        DialogueWheelE_HideUI = false; DWE.UpdateCinemaBars(); run()
+        check(math.abs(pNew:GetAlpha() - 1) < 0.001, "hide UI: the late nameplate back at the end")
+        late:Hide(); _G.LateUIFrameTest = nil; pNew:Hide()
+    end
+    -- debut de conversation : appele plusieurs fois d'affilee, l'interface parcourue une seule fois
+    do
+        local oG, oT, t = GetTime, debugprofilestop, 100
+        GetTime = function() return t end
+        debugprofilestop = function() return os.clock() * 1000 end
+        DWE.StartHidePerf()
+        DialogueWheelE_HideUI = true
+        for _ = 1, 6 do DWE.UpdateCinemaBars() end
+        check(DWE.hidePerf.total and DWE.hidePerf.total.n == 1, "hide UI: interface walked once at the start of a conversation")
+        t = 102; DWE.UpdateCinemaBars()
+        check(DWE.hidePerf.total.n == 2, "hide UI: walked again a moment later (frames shown meanwhile)")
+        DWE.hidePerf = nil
+        GetTime, debugprofilestop = oG, oT
+        DialogueWheelE_HideUI = false; DWE.UpdateCinemaBars(); run()
+    end
     check(math.abs(pOther:GetAlpha() - 1) < 0.001, "hide UI: nameplates back at the end")
     M.plates = savedPlates
     pOther:Hide(); pNpc:Hide()

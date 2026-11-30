@@ -3486,6 +3486,14 @@ SlashCmdList.DIALOGUEWHEELE = function(msg)
         DiagnoseNPC()
     elseif msg:match("^errors") then
         DWE.ErrorsReport(msg:match("^errors%s+(%S+)"))
+    elseif msg:match("^%s*perfui") then
+        -- Mesure du temps passe a cacher l'interface (option Cacher l'interface).
+        if DWE.hidePerf then
+            DWE.PerfReport()
+        else
+            DWE.StartHidePerf()
+            print("|cffd4af37Storytale|r perfui : mesure en cours. Parle a un PNJ, puis retape /storytale perfui.")
+        end
     elseif msg:match("^%s*padicons") then
         -- Diagnostic : comment le jeu nomme et dessine les boutons de la manette (icones).
         local function P(t) print("|cffd4af37Storytale|r " .. tostring(t):gsub("|", "||")) end
