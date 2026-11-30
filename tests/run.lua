@@ -16,6 +16,7 @@ do
                     SetModelByUnit = function() end,
                     SetModelByFileID = function() return true end,
                     GetMaxBoundingBox = function() return -0.5, -0.5, 0, 0.5, 0.5, M.npcHeight end,
+                    GetModelFileID = function() return M.npcModel end,
                 }
             end
         end
@@ -914,6 +915,35 @@ M.npcHeight = 5.5
 DWE.choiceBox:Show()
 for _ = 1, 3 do follower._scripts.OnUpdate(follower, 0.05) end
 check(DWE.choiceBox:GetScale() == 1, "human NPC: normal size")
+-- Decalage de bulle propre a un modele (race et sexe) : seulement pour ce modele
+do
+    local function bubbleX()
+        local p = DWE.bubble._points[#DWE.bubble._points]
+        return p and p[4]
+    end
+    local function talk(model)
+        DWE.choiceBox:Hide(); M.RunTimers()
+        M.npcModel = model
+        DWE.choiceBox:Show()
+        for _ = 1, 3 do follower._scripts.OnUpdate(follower, 0.05) end
+    end
+    talk(1100258)
+    local base = bubbleX()
+    check(DWE.NPCModel() == 1100258, "NPC model read from the hidden 3D copy")
+    DialogueWheelE_ModelOffset = { [1100258] = { x = -20, y = 0 } }
+    talk(1100258)
+    check(base and bubbleX() and math.abs(bubbleX() - (base - 20)) < 0.5, "model offset: bubble moved for this model (" .. tostring(base) .. " -> " .. tostring(bubbleX()) .. ")")
+    talk(119376)
+    check(math.abs(bubbleX() - base) < 0.5, "another model (Stormwind guard): bubble not moved")
+    DWE.MODEL_BUBBLE[119376] = { x = 7, y = 0 }
+    talk(119376)
+    check(math.abs(bubbleX() - (base + 7)) < 0.5, "model offset shipped with the addon is used")
+    DWE.MODEL_BUBBLE[119376] = nil
+    DWE.ResetNPCOffset()
+    check(DialogueWheelE_ModelOffset == nil, "reset positions also clears the model offsets")
+    talk(nil)
+    check(math.abs(bubbleX() - base) < 0.5, "unknown model: no offset")
+end
 -- Meme PNJ, page suivante avec moins de choix : la roue se replace (elle gardait la place
 -- calculee pour la longue liste du debut, ex. garde de Hurlevent puis "Au revoir" seul).
 do

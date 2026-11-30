@@ -7313,7 +7313,7 @@ local function BoxHeight(actor)
 end
 
 local function StartMeasure()
-    sizer.height, sizer.wait = nil, 0
+    sizer.height, sizer.wait, sizer.model = nil, 0, nil
     if sizer.broken then return end
     if not sizer.actor then
         local ok, scene = pcall(CreateFrame, "ModelScene", nil, UIParent)
@@ -7335,6 +7335,11 @@ local function PollMeasure(elapsed)
     local h = BoxHeight(sizer.actor)
     if h and h > 0.2 and h < 60 then
         sizer.height = h
+        -- Fichier du modele (race et sexe, ou creature) : decalage de bulle propre a ce modele.
+        local okM, fid = pcall(function() return sizer.actor:GetModelFileID() end)
+        if okM and type(fid) == "number" and not (issecretvalue and issecretvalue(fid)) and fid > 0 then
+            sizer.model = fid
+        end
         if sizer.scene then sizer.scene:Hide() end
         return true
     end
@@ -7357,6 +7362,22 @@ local function SizeFactor()
 end
 DWE.NPCSizeFactor = SizeFactor
 function DWE.NPCHeight() return sizer.height end
+function DWE.NPCModel() return sizer.model end
+
+-- Decalage de la bulle propre a un modele : le point au-dessus du PNJ (celui du "?" de quete du
+-- jeu) n'est pas toujours au-dessus de sa tete (ex. elfe de sang masculin, 30/11). Corrige une
+-- fois au clic droit, vaut pour tous les PNJ de ce modele. En unites d'ecran (avant zoom et
+-- taille), jamais en miroir : c'est un ecart du modele, pas un choix de cote.
+-- DWE.MODEL_BUBBLE : valeurs fournies avec l'addon (fichier du modele -> { x, y }).
+DWE.MODEL_BUBBLE = DWE.MODEL_BUBBLE or {}
+function DWE.ModelBubbleOffset(model)
+    model = model or sizer.model
+    if not model then return 0, 0 end
+    local own = type(DialogueWheelE_ModelOffset) == "table" and DialogueWheelE_ModelOffset[model]
+    local e = (type(own) == "table" and own) or DWE.MODEL_BUBBLE[model]
+    if type(e) ~= "table" then return 0, 0 end
+    return tonumber(e.x) or 0, tonumber(e.y) or 0
+end
 
 -- Echelle de l'interface pour ce PNJ : plus petite pour un petit PNJ.
 local function UIScaleFor(sf)
@@ -7428,7 +7449,10 @@ local function AnchorTo(plate)
         DWE.SetGripCorner(textBox, tp)
     end
     DWE.SetGripCorner(choiceBox, m == 1 and "TOPLEFT" or "TOPRIGHT")
-    if DWE.Bubble then DWE.Bubble.Pin(plate, m * o.bubbleX * k / bs, (o.bubbleY * k - closeDrop) / bs) end
+    if DWE.Bubble then
+        local mx, my = DWE.ModelBubbleOffset()
+        DWE.Bubble.Pin(plate, (m * o.bubbleX + mx) * k / bs, ((o.bubbleY + my) * k - closeDrop) / bs)
+    end
 end
 
 local function Unpin()
@@ -7505,6 +7529,11 @@ function DWE.DragStart(which)
         local o = NPCOffset()
         local cx, cy = CursorUI()
         dragging = { which = which, cx = cx, cy = cy, ox = o[which .. "X"], oy = o[which .. "Y"] }
+        if which == "bubble" and sizer.model then
+            -- la bulle se regle pour ce modele de PNJ (race et sexe), pas pour tous
+            dragging.model = sizer.model
+            dragging.ox, dragging.oy = DWE.ModelBubbleOffset(sizer.model)
+        end
         return
     end
     local frame = (which == "wheel") and choiceBox or textBox
@@ -7539,6 +7568,13 @@ local function UpdateDrag()
     local m = DWE.WheelLeft() and -1 or 1
     -- La roue garde un ecart lateral plafonne (voir AnchorTo) : meme facteur ici.
     local kx = dragging.which == "wheel" and (follow.zoomF or 1) * math.min(0.7, follow.sizeF or 1) or k
+    if dragging.model then
+        if type(DialogueWheelE_ModelOffset) ~= "table" then DialogueWheelE_ModelOffset = {} end
+        DialogueWheelE_ModelOffset[dragging.model] = {
+            x = dragging.ox + (cx - dragging.cx) / k, y = dragging.oy + (cy - dragging.cy) / k }
+        pcall(AnchorTo, follow.plate)
+        return
+    end
     o[dragging.which .. "X"] = dragging.ox + m * (cx - dragging.cx) / kx
     o[dragging.which .. "Y"] = dragging.oy + (cy - dragging.cy) / k
     pcall(AnchorTo, follow.plate)
@@ -7552,6 +7588,7 @@ end
 -- Bouton des options : remet les ecarts et les tailles par defaut.
 function DWE.ResetNPCOffset()
     DialogueWheelE_NPCOffset = nil
+    DialogueWheelE_ModelOffset = nil
     DialogueWheelE_BookPos = nil
     DialogueWheelE_DUIPos = nil
     if DWE.DUIToLeft then DWE.DUIToLeft() end
