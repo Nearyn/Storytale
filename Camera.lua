@@ -40,8 +40,14 @@ local function Wanted(c)
         w.test_cameraOverShoulder = side
         w.CameraKeepCharacterCentered = 0
     end
+    -- Champ de vision (objectif plus serre ou plus large), si le jeu le permet.
+    local fov = tonumber(c.fov)
+    if fov then w.cameraFov = fov end
     if c.focus then
+        -- (avec sa force : a 0 dans certains clients, la camera ne bougeait pas)
         w.test_cameraTargetFocusInteractEnable = 1
+        w.test_cameraTargetFocusInteractStrengthYaw = 1
+        w.test_cameraTargetFocusInteractStrengthPitch = 0.75
         w.CameraKeepCharacterCentered = 0
     end
     return w
@@ -98,7 +104,7 @@ local function Pop()
     cam.saved = {}
 end
 local function Saved()
-    return { side = DialogueWheelE_ConvCamShoulder, focus = DialogueWheelE_ConvCamFocus == true }
+    return { side = DialogueWheelE_ConvCamShoulder, focus = DialogueWheelE_ConvCamFocus == true, fov = DialogueWheelE_ConvCamFov }
 end
 function DWE.CamShoulderAvailable() return Has("test_cameraOverShoulder") end
 
@@ -151,6 +157,9 @@ end
 --------------------------------------------------------------------------------
 local SIDE_MAX, SIDE_SPEED = 3, 1.6     -- decalage de cote (unites du jeu), par seconde
 local TILT_SPEED = 0.35                 -- inclinaison (vitesse de la camera du jeu)
+local FOV_MIN, FOV_MAX, FOV_SPEED = 50, 90, 20 -- champ de vision (degres), par seconde
+-- (champ de vision : touches fixes, les memes sur tous les claviers)
+local FOV_KEYS = { PAGEUP = "narrow", PAGEDOWN = "wide", NUMPADPLUS = "narrow", NUMPADMINUS = "wide" }
 -- Touches : les fleches, et celles de deplacement du joueur (ses raccourcis, quelle que soit
 -- la disposition de son clavier : ZQSD, WASD, ou autre).
 local KEYS
@@ -175,12 +184,14 @@ end
 local over
 
 local function Clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
-local function Live() Push({ side = over.side, focus = over.focus }) end
+local function Live() Push({ side = over.side, focus = over.focus, fov = over.fov }) end
 local function Status()
     if not over then return end
     local on, off = L.CAM_ON or "on", L.CAM_OFF or "off"
-    over.state:SetText(string.format(L.CAM_STATE or "Side offset: %+.1f   ·   Faces the NPC: %s",
-        over.side or 0, over.focus and on or off))
+    local st = string.format(L.CAM_STATE or "Side offset: %+.1f   ·   Faces the NPC: %s",
+        over.side or 0, over.focus and on or off)
+    if over.fov then st = st .. "   ·   " .. string.format(L.CAM_FOV_STATE or "Field of view: %d°", math.floor(over.fov + 0.5)) end
+    over.state:SetText(st)
 end
 -- Inclinaison : la camera du jeu tourne vers le haut ou le bas tant que la touche est tenue.
 local function Tilt(dir)
@@ -262,12 +273,12 @@ local function MakeOverlay()
             return
         end
         if key == "F" then self.focus = not self.focus; Live(); Status() return end
-        if key == "R" then self.side = 0; Live(); Status() return end
-        local dir = KEYS[key]
+        if key == "R" then self.side, self.fov = 0, nil; Live(); Status() return end
+        local dir = KEYS[key] or FOV_KEYS[key]
         if dir then self.held[dir] = true end
     end)
     f:SetScript("OnKeyUp", function(self, key)
-        local dir = KEYS[key]
+        local dir = KEYS[key] or FOV_KEYS[key]
         if dir then self.held[dir] = nil end
     end)
     f:SetScript("OnUpdate", function(self, el)
@@ -277,8 +288,12 @@ local function MakeOverlay()
         local dy = (h.up and 1 or 0) - (h.down and 1 or 0)
         Tilt(dy > 0 and "up" or (dy < 0 and "down") or nil)
         local dx = (h.right and 1 or 0) - (h.left and 1 or 0)
-        if dx == 0 then return end
+        local df = (h.wide and 1 or 0) - (h.narrow and 1 or 0)
+        if dx == 0 and df == 0 then return end
         self.side = Clamp((self.side or 0) + dx * SIDE_SPEED * el, -SIDE_MAX, SIDE_MAX)
+        if df ~= 0 and Has("cameraFov") then
+            self.fov = Clamp((self.fov or cam.saved.cameraFov or CVarNum("cameraFov") or 90) + df * FOV_SPEED * el, FOV_MIN, FOV_MAX)
+        end
         Live()
         Status()
     end)
@@ -304,6 +319,7 @@ function DWE.CamSetupStart()
     -- (ce que le jeu de ce client ne permet pas n'est pas propose)
     local lines = {}
     for line in (kt .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = line end
+    if Has("cameraFov") then table.insert(lines, #lines, L.CAM_FOV_KEYS or "Page Up / Page Down: narrower / wider view") end
     if not Has("test_cameraTargetFocusInteractEnable") then table.remove(lines, 4) end
     if not Has("test_cameraOverShoulder") then table.remove(lines, 5 - (#lines < 5 and 1 or 0)); table.remove(lines, 2) end
     over.keys:SetText(table.concat(lines, "\n"))
@@ -314,7 +330,7 @@ function DWE.CamSetupStart()
     -- (on part de la vue deja enregistree, s'il y en a une)
     if DialogueWheelE_ConvCamSaved == true and SetView then pcall(SetView, VIEW) end
     local c = Saved()
-    over.side, over.focus = tonumber(c.side) or 0, c.focus and true or false
+    over.side, over.focus, over.fov = tonumber(c.side) or 0, c.focus and true or false, tonumber(c.fov)
     over.held = {}
     Live()
     Status()
@@ -343,6 +359,7 @@ function DWE.CamSetupEnd(save)
         DialogueWheelE_ConvCamShoulder = side ~= 0 and side or nil
         DialogueWheelE_ConvCamHeight = nil
         DialogueWheelE_ConvCamFocus = over and over.focus and true or nil
+        DialogueWheelE_ConvCamFov = over and over.fov and math.floor(over.fov + 0.5) or nil
         if DEFAULT_CHAT_FRAME then
             DEFAULT_CHAT_FRAME:AddMessage("|cffd4af37Storytale|r : " .. (L.CAM_SAVED or "conversation view saved."))
         end

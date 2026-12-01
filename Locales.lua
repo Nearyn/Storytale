@@ -1818,6 +1818,16 @@ CAM_TEXTS.ruRU.CAM_HINT = "Щёлкните правой кнопкой по NPC
 CAM_TEXTS.koKR.CAM_HINT = "NPC를 오른쪽 클릭해 실제 대화 장면을 잡으세요 (F는 그때만 보입니다)."
 CAM_TEXTS.zhCN.CAM_HINT = "右键点击一个 NPC，为真实对话构图（F 仅在对话时可见）。"
 CAM_TEXTS.zhTW.CAM_HINT = "右鍵點擊一個 NPC，為真實對話構圖（F 僅在對話時可見）。"
+CAM_TEXTS.enUS.CAM_FOV_KEYS, CAM_TEXTS.enUS.CAM_FOV_STATE = "Page Up / Page Down: narrower / wider view", "Field of view: %d°"
+CAM_TEXTS.frFR.CAM_FOV_KEYS, CAM_TEXTS.frFR.CAM_FOV_STATE = "Page préc. / Page suiv. : champ plus serré / plus large", "Champ de vision : %d°"
+CAM_TEXTS.deDE.CAM_FOV_KEYS, CAM_TEXTS.deDE.CAM_FOV_STATE = "Bild auf / Bild ab: engeres / weiteres Bild", "Sichtfeld: %d°"
+CAM_TEXTS.esES.CAM_FOV_KEYS, CAM_TEXTS.esES.CAM_FOV_STATE = "Re Pág / Av Pág: plano más cerrado / más abierto", "Campo de visión: %d°"
+CAM_TEXTS.itIT.CAM_FOV_KEYS, CAM_TEXTS.itIT.CAM_FOV_STATE = "Pag su / Pag giù: inquadratura più stretta / più larga", "Campo visivo: %d°"
+CAM_TEXTS.ptBR.CAM_FOV_KEYS, CAM_TEXTS.ptBR.CAM_FOV_STATE = "Page Up / Page Down: enquadramento mais fechado / mais aberto", "Campo de visão: %d°"
+CAM_TEXTS.ruRU.CAM_FOV_KEYS, CAM_TEXTS.ruRU.CAM_FOV_STATE = "Page Up / Page Down: уже / шире обзор", "Поле зрения: %d°"
+CAM_TEXTS.koKR.CAM_FOV_KEYS, CAM_TEXTS.koKR.CAM_FOV_STATE = "Page Up / Page Down: 시야 좁게 / 넓게", "시야각: %d°"
+CAM_TEXTS.zhCN.CAM_FOV_KEYS, CAM_TEXTS.zhCN.CAM_FOV_STATE = "Page Up / Page Down：视野更窄 / 更宽", "视野：%d°"
+CAM_TEXTS.zhTW.CAM_FOV_KEYS, CAM_TEXTS.zhTW.CAM_FOV_STATE = "Page Up / Page Down：視野更窄 / 更寬", "視野：%d°"
 CAM_TEXTS.esMX = CAM_TEXTS.esES
 for loc, list in pairs(CAM_TEXTS) do
     local dest = (loc == "enUS") and enUS or T[loc]
