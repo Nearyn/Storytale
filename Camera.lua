@@ -573,7 +573,10 @@ local function MakeOverlay()
     f.viewBtns = {}
     -- "Enregistrer sous..." : un nom, tape ici (l'interface du jeu est cachee pendant le reglage).
     local saveAs = KeyButton(L.CAM_SAVE_AS or "Save as…", function() DWE.CamSetupAskName() end)
-    saveAs:SetPoint("BOTTOM", f, "BOTTOM", 0, 92)
+    -- (sur la meme ligne qu'Enregistrer et Annuler, au milieu)
+    saveAs:SetPoint("BOTTOM", f, "BOTTOM", 0, 56)
+    save:ClearAllPoints(); save:SetPoint("RIGHT", saveAs, "LEFT", -40, 0)
+    cancel:ClearAllPoints(); cancel:SetPoint("LEFT", saveAs, "RIGHT", 40, 0)
     local eb = CreateFrame("EditBox", nil, f)
     eb:SetSize(260, 30)
     eb:SetPoint("BOTTOM", saveAs, "TOP", 0, 34)
