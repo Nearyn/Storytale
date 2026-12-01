@@ -1067,6 +1067,7 @@ local bookState = {}
 local function ResetBook(active, title)
     bookState = { active = active, title = title or "", pages = {}, currentPage = 1, maxPage = 0 }
     DWE.plateTranslated = nil -- (chaque stele a runes s'ouvre sur ses runes)
+    DWE.plateAuto = nil
 end
 ResetBook(false)
 
@@ -1679,12 +1680,13 @@ function BuildOptions(event, keepSelection)
     end
 
     -- Stele gravee de runes : "Traduire" montre le texte, "Original" revient aux runes.
-    if isBook and DWE.PlateHasRunes and DWE.PlateHasRunes() and (DWE.PlateRunesShown() or DWE.plateTranslated) then
+    if isBook and DWE.PlateHasRunes and DWE.PlateHasRunes() and (DWE.PlateRunesShown() or DWE.plateTranslated) and not DWE.plateAuto then
         local shown = DWE.PlateRunesShown()
         AddOption({
             icon = "Interface\\Icons\\INV_Misc_Book_11",
             rawLabel = shown and (L.RUNE_TRANSLATE or "Translate") or (L.RUNE_ORIGINAL or "Original"),
             action = function()
+                if DWE.plateAuto then return end -- (Spoken l'a deja traduite)
                 DWE.plateTranslated = DWE.PlateRunesShown() or nil
                 local o = DWE.currentOptions[DWE.selectedIndex]
                 if o then o.rawLabel = DWE.plateTranslated and (L.RUNE_ORIGINAL or "Original") or (L.RUNE_TRANSLATE or "Translate") end

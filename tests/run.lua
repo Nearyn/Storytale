@@ -4575,6 +4575,19 @@ do
         M.FlushPending()
     end
     check(M.addonDir == nil or io.open(M.addonDir .. "/PlateElvenRunes.png", "rb") ~= nil, "elven stele with runes shipped")
+    -- Spoken lit la stele : l'animation part d'elle-meme, une fois.
+    local ok2 = DWE.OpenLibraryBook and DWE.OpenLibraryBook("Ancient Inscription", { "May the light of Elune shine." }, "Elven", true)
+    if ok2 then
+        local saved = DWE.PlateRunesShown
+        DWE.PlateRunesShown = function() return false end
+        if DWE.UpdateTextPanelVisuals then DWE.UpdateTextPanelVisuals() end
+        M.RunTimers()
+        check(DWE.plateAuto and DWE.plateTranslated and DWE.runeFX.active, "read by Spoken: the runes light up and become the text on their own")
+        DWE.PlateRunesShown = saved
+        DWE.CloseAllDialogue()
+        M.FlushPending()
+        check(not DWE.plateAuto, "next stele opens on its runes again")
+    end
 end
 -- Texte HTML d'une tombe : seulement le texte.
 do

@@ -4669,6 +4669,17 @@ local function LayoutNote()
     NOTE.noteThumb:SetColorTexture(ruleC[1], ruleC[2], ruleC[3], 0.5)
     -- Stele gravee de runes : ses runes d'abord, le texte apres "Traduire" (ou si Spoken la lit).
     local runesShown = DWE.PlateRunesShown and DWE.PlateRunesShown()
+    -- Spoken lit la stele : ses runes s'allument et deviennent le texte d'elles-memes, une fois
+    -- (sans Spoken, c'est le bouton "Traduire").
+    if plate and not runesShown and not DWE.plateTranslated and not DWE.plateAuto
+        and DWE.PlateHasRunes and DWE.PlateHasRunes() then
+        DWE.plateAuto, DWE.plateTranslated = true, true
+        if C_Timer and C_Timer.After then
+            C_Timer.After(0, function()
+                if DWE.plateTranslated and DWE.RuneTranslateFX then DWE.RuneTranslateFX() end
+            end)
+        end
+    end
     -- (stele elfique : son en-tete, "The Shrine of Mel'Thandris", grave sur l'anneau, a la place
     -- de ses runes ; la pierre est alors sans aucune rune)
     local ringTitle, ringRest
