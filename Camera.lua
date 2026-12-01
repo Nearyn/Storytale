@@ -659,7 +659,7 @@ local function MakeOverlay()
     f.padNote = Text(12, 1, 0.55, 0.45, "LEFT")
     f.padNote:SetPoint("TOPLEFT", f.state, "BOTTOMLEFT", 0, -8)
     f.padNote:SetWidth(300)
-    f.padNote:SetText(L.CAM_PAD_NOSIDE or "Gamepad mode: left / right and height only show during a conversation; talk to an NPC to see them.")
+    f.padNote:SetText(L.CAM_PAD_NOSIDE or "Gamepad mode: the game only shows left / right and height in a conversation, once the view is saved.")
     -- En bas au centre : enregistrer, annuler (cliquables aussi).
     local function KeyButton(label, fn)
         local b = CreateFrame("Button", nil, f)
