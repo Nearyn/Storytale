@@ -1061,7 +1061,8 @@ end
 -- Habillage bulle du theme choisi, meme en mode cadre (la bulle du chat des options).
 -- Opacite du fond : celle du curseur, sauf pour les themes papier en cadre si la case "Le papier
 -- reste opaque" est cochee (les bulles suivent toujours le curseur).
-DWE.PAPER_THEMES = { parchment = true, parchment_dark = true, folio = true, folio_dark = true, velin = true,
+-- (Night Folio n'y est pas : opaque, son fond nuit couvre trop, demande de Nearyn 01/12)
+DWE.PAPER_THEMES = { parchment = true, parchment_dark = true, folio = true, velin = true,
     bookpaper = true, bookpaper_dark = true, dui_brown = true, dui_dark = true, arcane = true, sylvan = true }
 function DWE.ThemeIsPaper(id)
     id = id or CurrentTheme()

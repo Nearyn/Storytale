@@ -2614,7 +2614,7 @@ do
             check(DWE.ThemeIsPaper() and DWE.ThemeOpacity() == 0.5, "paper theme follows the opacity slider by default")
             DialogueWheelE_PaperOpaque = true
             check(DWE.ThemeOpacity() == 1, "paper stays opaque when asked")
-            check(DWE.ThemeOpacity("bookpaper") == 1 and DWE.ThemeOpacity("folio_dark") == 1, "paper stays opaque: the books' paper skin too")
+            check(DWE.ThemeOpacity("bookpaper") == 1 and DWE.ThemeOpacity("folio_dark") ~= 1, "paper stays opaque: the books' paper skin too, not Night Folio")
             local dark
             for _, id in ipairs({ "dark", "obsidian", "custom", "transparent" }) do
                 if not DWE.ThemeIsPaper(id) then dark = id break end
