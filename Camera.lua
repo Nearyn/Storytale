@@ -498,7 +498,8 @@ local function MakeOverlay()
     f.padHelp = Text(15, 0.95, 0.95, 0.95, "LEFT")
     f.padHelp:SetPoint("BOTTOMLEFT", f.mouse, "TOPLEFT", 0, 24)
     -- (icones des boutons de la manette branchee, comme partout ailleurs dans Storytale)
-    local padT = L.CAM_PAD or "Gamepad\nRight stick: turn the camera\nLeft stick or {DPAD}: left / right, height\n{LT} – {RT}: closer / further\n{LB} – {RB}: narrower / wider view\n{Y}: face the NPC   {X}: reset\n{A}: save   {B}: cancel"
+    local padT = (L.CAM_PAD or "Gamepad\nRight stick: turn the camera\nLeft stick or {DPAD}: left / right, height\n{LT} – {RT}: closer / further\n{LB} – {RB}: narrower / wider view\n{Y}: face the NPC   {X}: reset\n{A}: save   {B}: cancel")
+        .. "\n{SHARE}" .. (L.CAM_PAD_NEXT or ": next view")
     if DWE.PadTextSet then DWE.PadTextSet(f.padHelp, padT) else f.padHelp:SetText(padT) end
     f.padHelp:Hide()
     f.keys = Text(15, 0.95, 0.95, 0.95, "RIGHT")
@@ -738,19 +739,6 @@ local function MakeOverlay()
         Status()
     end)
     -- Manette (si elle est activee dans le jeu) : boutons et sticks pris le temps du reglage.
-    local PAD = { PADDLEFT = "left", PADDRIGHT = "right", PADDUP = "up", PADDDOWN = "down",
-        PADLSHOULDER = "narrow", PADRSHOULDER = "wide", PADLTRIGGER = "zin", PADRTRIGGER = "zout" }
-    if f.EnableGamePadButton then
-        pcall(f.EnableGamePadButton, f, true)
-        f:SetScript("OnGamePadButtonDown", function(self, b)
-            if b == "PAD1" then DWE.CamSetupEnd(true) return end
-            if b == "PAD2" then DWE.CamSetupEnd(false) return end
-            if b == "PAD3" then self:GetScript("OnKeyDown")(self, "R") return end
-            if b == "PAD4" then self:GetScript("OnKeyDown")(self, "F") return end
-            if PAD[b] then self.held[PAD[b]] = true end
-        end)
-        f:SetScript("OnGamePadButtonUp", function(self, b) if PAD[b] then self.held[PAD[b]] = nil end end)
-    end
     if f.EnableGamePadStick then
         f:SetScript("OnGamePadStick", function(self, stick, x, y)
             if stick == "Camera" or stick == "Right" then self.stickR = { x = x, y = y }
@@ -770,6 +758,47 @@ local function MakeOverlay()
     end)
     f:Hide()
     return f
+end
+
+-- Boutons de la manette pendant le reglage : par des raccourcis prioritaires (comme la roue en
+-- conversation), un cadre seul ne recevait pas la croix (gauche / droite et hauteur sans effet a la
+-- manette, vu le 01/12). Tenus : appui et relachement ; Share / Vue : vue suivante.
+local PAD_HOLD = { PADDLEFT = "left", PADDRIGHT = "right", PADDUP = "up", PADDDOWN = "down",
+    PADLSHOULDER = "narrow", PADRSHOULDER = "wide", PADLTRIGGER = "zin", PADRTRIGGER = "zout" }
+local PAD_PRESS = { PAD1 = "save", PAD2 = "cancel", PAD3 = "reset", PAD4 = "focus", PADSOCIAL = "next", PADBACK = "next" }
+local padBtns = {}
+local function PadButton(key)
+    if padBtns[key] then return padBtns[key] end
+    local b = CreateFrame("Button", "StorytaleCamPad" .. key, UIParent)
+    b:RegisterForClicks("AnyDown", "AnyUp")
+    b:SetScript("OnClick", function(_, _, down)
+        if not (cam.setup and over) then return end
+        local hold = PAD_HOLD[key]
+        if hold then over.held[hold] = down and true or nil return end
+        if not down then return end
+        local act = PAD_PRESS[key]
+        if act == "save" then DWE.CamSetupEnd(true)
+        elseif act == "cancel" then DWE.CamSetupEnd(false)
+        elseif act == "reset" then over:GetScript("OnKeyDown")(over, "R")
+        elseif act == "focus" then over:GetScript("OnKeyDown")(over, "F")
+        elseif act == "next" then
+            local list = DWE.CamViewNames()
+            if #list > 0 then
+                local nextOne = list[1]
+                for i, n in ipairs(list) do if n == over.loadedView then nextOne = list[i % #list + 1] end end
+                DWE.CamSetupLoad(nextOne)
+            end
+        end
+    end)
+    padBtns[key] = b
+    return b
+end
+local function PadBind(on)
+    if not over or (InCombatLockdown and InCombatLockdown()) or not SetOverrideBindingClick then return end
+    ClearOverrideBindings(over)
+    if not on then return end
+    for k in pairs(PAD_HOLD) do SetOverrideBindingClick(over, true, k, PadButton(k):GetName()) end
+    for k in pairs(PAD_PRESS) do SetOverrideBindingClick(over, true, k, PadButton(k):GetName()) end
 end
 
 function DWE.CamSetupStart(withDefault)
@@ -821,6 +850,7 @@ function DWE.CamSetupStart(withDefault)
     local padOn = DialogueWheelE_GamePad ~= false and gp and gp.GetAllDeviceIDs and #(gp.GetAllDeviceIDs() or {}) > 0
     over.padHelp:SetShown(padOn and true or false)
     if padOn and over.EnableGamePadStick then pcall(over.EnableGamePadStick, over, true) end
+    if padOn then PadBind(true) end
     over.focusCb:SetShown(Has("test_cameraTargetFocusInteractEnable"))
     DWE.ConvCamFocusSync(over.focus)
     Live()
@@ -973,7 +1003,7 @@ function DWE.CamSetupEnd(save, name)
         if place.step == "pitch" and place.dir then pcall(_G["MoveView" .. place.dir .. "Stop"]) end
         place.step = nil; place:Hide()
     end
-    if over then over:Hide(); over.held = {} end
+    if over then PadBind(false); over:Hide(); over.held = {} end
     if UIParent then UIParent:SetAlpha(cam.uiAlpha or 1) end
     DWE.camSetupActive = nil
     if save then

@@ -1908,6 +1908,16 @@ CAM_TEXTS.zhCN.CAM_VIEWS_FULL, CAM_TEXTS.zhCN.CAM_NO_VIEW, CAM_TEXTS.zhCN.CAM_SL
 CAM_TEXTS.zhCN.CAM_SLOT, CAM_TEXTS.zhCN.CAM_SLOT_FREE = "游戏视角 %d", "空闲"
 CAM_TEXTS.zhTW.CAM_VIEWS_FULL, CAM_TEXTS.zhTW.CAM_NO_VIEW, CAM_TEXTS.zhTW.CAM_SLOTS_NOTE = "最多 3 個視角：請在選項中刪除一個，或載入一個並覆蓋儲存。", "無", "每個視角佔用遊戲的一個儲存視角（2、3、5）：遊戲的「儲存視角」按鍵和其他鏡頭插件也會使用它們。"
 CAM_TEXTS.zhTW.CAM_SLOT, CAM_TEXTS.zhTW.CAM_SLOT_FREE = "遊戲視角 %d", "空閒"
+CAM_TEXTS.enUS.CAM_PAD_NEXT = ": next view"
+CAM_TEXTS.frFR.CAM_PAD_NEXT = " : vue suivante"
+CAM_TEXTS.deDE.CAM_PAD_NEXT = ": nächste Ansicht"
+CAM_TEXTS.esES.CAM_PAD_NEXT = ": vista siguiente"
+CAM_TEXTS.itIT.CAM_PAD_NEXT = ": visuale successiva"
+CAM_TEXTS.ptBR.CAM_PAD_NEXT = ": próxima visão"
+CAM_TEXTS.ruRU.CAM_PAD_NEXT = ": следующий вид"
+CAM_TEXTS.koKR.CAM_PAD_NEXT = ": 다음 시점"
+CAM_TEXTS.zhCN.CAM_PAD_NEXT = "：下一个视角"
+CAM_TEXTS.zhTW.CAM_PAD_NEXT = "：下一個視角"
 CAM_TEXTS.esMX = CAM_TEXTS.esES
 for loc, list in pairs(CAM_TEXTS) do
     local dest = (loc == "enUS") and enUS or T[loc]
