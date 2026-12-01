@@ -177,47 +177,45 @@ local function MakeOverlay()
     f:SetAllPoints(WorldFrame)
     f:SetFrameStrata("FULLSCREEN_DIALOG")
     f:EnableMouse(false) -- la souris va au jeu : tourner et zoomer, comme d'habitude
-    -- Bandes de cinema, pour bien voir le cadre de la conversation.
-    local function Band(point)
-        local t = f:CreateTexture(nil, "BACKGROUND")
-        t:SetColorTexture(0, 0, 0, 0.55)
-        t:SetPoint(point .. "LEFT")
-        t:SetPoint(point .. "RIGHT")
-        t:SetHeight(70)
-        return t
+    -- Sobre, comme les sous-titres de Storytale : du texte a meme l'ecran, avec son ombre ; rien
+    -- d'autre devant le decor.
+    local face = DWE.FontPath and DWE.ThemeFontId and DWE.FontPath(DWE.ThemeFontId()) or STANDARD_TEXT_FONT
+    local function Text(size, r, g, b)
+        local fs = f:CreateFontString(nil, "OVERLAY")
+        if not pcall(fs.SetFont, fs, face, size, "") then fs:SetFont(STANDARD_TEXT_FONT, size, "") end
+        fs:SetTextColor(r, g, b)
+        fs:SetShadowColor(0, 0, 0, 1)
+        fs:SetShadowOffset(1.5, -1.5)
+        fs:SetJustifyH("CENTER")
+        return fs
     end
-    Band("TOP"); Band("BOTTOM")
-    -- Panneau d'aide, en haut.
-    local p = CreateFrame("Frame", nil, f, "BackdropTemplate")
-    p:SetSize(560, 190)
-    p:SetPoint("TOP", f, "TOP", 0, -24)
-    p:EnableMouse(true)
-    if p.SetBackdrop then
-        p:SetBackdrop({ bgFile = [[Interface\DialogFrame\UI-DialogBox-Background-Dark]],
-            edgeFile = [[Interface\DialogFrame\UI-DialogBox-Border]], tile = true, tileSize = 32, edgeSize = 24,
-            insets = { left = 6, right = 6, top = 6, bottom = 6 } })
-    end
-    local title = p:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOP", 0, -16)
+    local title = Text(22, 1, 0.82, 0.35)
+    title:SetPoint("TOP", f, "TOP", 0, -34)
     title:SetText(L.CAM_SETUP_TITLE or "Conversation camera")
-    local help = p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    help:SetPoint("TOP", title, "BOTTOM", 0, -10)
-    help:SetWidth(520)
-    help:SetSpacing(3)
+    local help = Text(14, 0.95, 0.95, 0.95)
+    help:SetPoint("TOP", title, "BOTTOM", 0, -12)
+    help:SetWidth(900)
+    help:SetSpacing(5)
     f.help = help
-    f.state = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    f.state:SetPoint("TOP", help, "BOTTOM", 0, -10)
-    local save = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
-    save:SetSize(170, 24)
-    save:SetPoint("BOTTOMRIGHT", p, "BOTTOM", -6, 14)
-    save:SetText(L.CAM_SAVE or "Save this view (Enter)")
-    save:SetScript("OnClick", function() DWE.CamSetupEnd(true) end)
-    local cancel = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
-    cancel:SetSize(170, 24)
-    cancel:SetPoint("BOTTOMLEFT", p, "BOTTOM", 6, 14)
-    cancel:SetText(L.CAM_CANCEL or "Cancel (Esc)")
-    cancel:SetScript("OnClick", function() DWE.CamSetupEnd(false) end)
-    f.panel = p
+    f.state = Text(13, 1, 0.82, 0.35)
+    f.state:SetPoint("TOP", help, "BOTTOM", 0, -12)
+    -- En bas : les deux touches, cliquables aussi.
+    local function KeyButton(label, fn)
+        local b = CreateFrame("Button", nil, f)
+        local fs = Text(16, 1, 1, 1)
+        fs:SetParent(b)
+        fs:SetPoint("CENTER")
+        fs:SetText(label)
+        b:SetSize((fs:GetStringWidth() or 120) + 24, 30)
+        b:SetScript("OnEnter", function() fs:SetTextColor(1, 0.82, 0.35) end)
+        b:SetScript("OnLeave", function() fs:SetTextColor(1, 1, 1) end)
+        b:SetScript("OnClick", fn)
+        return b
+    end
+    local save = KeyButton(L.CAM_SAVE or "Save this view (Enter)", function() DWE.CamSetupEnd(true) end)
+    save:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -24, 48)
+    local cancel = KeyButton(L.CAM_CANCEL or "Cancel (Esc)", function() DWE.CamSetupEnd(false) end)
+    cancel:SetPoint("BOTTOMLEFT", f, "BOTTOM", 24, 48)
     -- Clavier : pris au jeu pendant le reglage (le personnage ne bouge pas).
     f.held = {}
     f:EnableKeyboard(true)
