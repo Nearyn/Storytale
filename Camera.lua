@@ -409,6 +409,9 @@ local function Restore()
     if DWE.ConvCamFocusSync then DWE.ConvCamFocusSync() end
 end
 DWE.ConvCamRestore = Restore
+-- Camera de conversation en place (pas l'ecran de reglage) : la roue et la bulle y ont leur propre
+-- ecart (DialogueWheelE_CamOff, voir Storytale_Core).
+function DWE.CamConvActive() return (cam.on and not cam.setup) and true or false end
 
 -- Appele par DWE.UpdateCinemaBars a chaque changement (texte, roue, bulle montres ou caches).
 -- Fin de conversation : un court delai, pour ne pas faire l'aller-retour entre deux fenetres
