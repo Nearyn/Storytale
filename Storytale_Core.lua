@@ -10637,6 +10637,37 @@ function DWE.InitOptionsPanel()
     camBtn:SetSize(220, 24)
     camBtn:SetText(L.CONV_CAM_SET or "Set the conversation view")
     camBtn:SetScript("OnClick", function() if DWE.CamSetupStart then DWE.CamSetupStart() end end)
+    -- Vues du joueur : un clic passe a la suivante (elle sert tout de suite en conversation) ;
+    -- "Supprimer" enleve celle affichee (pas la vue Storytale), apres confirmation.
+    local viewBtn = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
+    viewBtn:SetPoint("LEFT", camBtn, "RIGHT", 8, 0)
+    viewBtn:SetSize(190, 24)
+    local delBtn = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
+    delBtn:SetPoint("LEFT", viewBtn, "RIGHT", 6, 0)
+    delBtn:SetSize(90, 24)
+    delBtn:SetText(L.CAM_VIEW_DEL or "Delete")
+    local function ViewRefresh()
+        if not DWE.CamViewLabel then return end
+        if DWE.CamViewMigrate then pcall(DWE.CamViewMigrate) end
+        viewBtn:SetText(string.format(L.CAM_VIEW_BTN or "View: %s", DWE.CamViewLabel(DialogueWheelE_CamViewActive)))
+        if DialogueWheelE_CamViewActive then delBtn:Enable() else delBtn:Disable() end
+    end
+    viewBtn:SetScript("OnClick", function()
+        local names, cur = DWE.CamViewNames(), DialogueWheelE_CamViewActive or false
+        local nextOne = names[1]
+        for i, n in ipairs(names) do if n == cur then nextOne = names[i % #names + 1] end end
+        DWE.CamViewUse(nextOne or nil)
+        ViewRefresh()
+    end)
+    delBtn:SetScript("OnClick", function()
+        local n = DialogueWheelE_CamViewActive
+        if not n then return end
+        DWE.Ask({ text = L.CAM_VIEW_DEL_CONFIRM or "Delete the camera view \"%s\"?", arg = n,
+            onAccept = function() DWE.CamViewDelete(n); ViewRefresh() end })
+    end)
+    viewBtn:SetScript("OnShow", ViewRefresh)
+    refreshers[#refreshers + 1] = ViewRefresh
+    ViewRefresh()
     -- Bouton de la mini-carte (ouvre ces options).
     AddCheck(L.MINIMAP_BTN, 16, y - 62, function() return DialogueWheelE_MinimapHide ~= true end, function(self)
         DialogueWheelE_MinimapHide = (not self:GetChecked()) and true or nil

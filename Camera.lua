@@ -205,22 +205,72 @@ function DWE.CamShoulderAvailable() return Has("test_cameraOverShoulder") end
 -- gardee dans sa configuration (cameraYawE, cameraPitchE, cameraDistanceE), qu'on peut ecrire.
 DWE.CONV_CAM_DEFAULT = { yaw = 10.46, pitch = 7.71, dist = 6.01, side = 0.95, height = 0.2, fov = 72, focus = true }
 function DWE.CamApplyDefault()
-    local d = DWE.CONV_CAM_DEFAULT
     if not (SetCVar and Has("cameraYawE") and Has("cameraPitchE") and Has("cameraDistanceE")) then
         if DWE.CamSetupStart then DWE.CamSetupStart() end -- (vue impossible a ecrire : on la regle)
         return
     end
-    Quiet()
-    pcall(SetCVar, "cameraYawE", tostring(d.yaw))
-    pcall(SetCVar, "cameraPitchE", tostring(d.pitch))
-    pcall(SetCVar, "cameraDistanceE", tostring(d.dist))
-    DialogueWheelE_ConvCamShoulder = Has("test_cameraOverShoulder") and d.side or nil
-    DialogueWheelE_ConvCamHeight = Has("test_cameraDynamicPitchBaseFovPad") and d.height or nil
-    DialogueWheelE_ConvCamFov = Has("cameraFov") and d.fov or nil
-    DialogueWheelE_ConvCamFocus = Has("test_cameraTargetFocusInteractEnable") and d.focus or nil
+    DWE.CamViewUse(DialogueWheelE_CamViewActive)
+end
+-- Vues du joueur (01/12) : plusieurs cadrages enregistres sous un nom, a choisir dans les options
+-- ou dans le reglage. La vue fournie avec l'addon est toujours la, et ne se supprime pas.
+-- DialogueWheelE_CamViews[nom] = { yaw, pitch, dist, side, height, fov, focus } ;
+-- DialogueWheelE_CamViewActive = nom (nil : la vue Storytale).
+local function Views()
+    if type(DialogueWheelE_CamViews) ~= "table" then DialogueWheelE_CamViews = {} end
+    return DialogueWheelE_CamViews
+end
+function DWE.CamViewNames()
+    local list = {}
+    for n in pairs(Views()) do list[#list + 1] = n end
+    table.sort(list, function(a, b) return a:lower() < b:lower() end)
+    table.insert(list, 1, false) -- (false : la vue Storytale)
+    return list
+end
+function DWE.CamViewLabel(n) return n or (L.CAM_DEFAULT_NAME or "Storytale") end
+function DWE.CamViewData(n)
+    if not n then return DWE.CONV_CAM_DEFAULT end
+    return Views()[n]
+end
+-- La vue choisie devient celle des conversations (vue 5 du jeu, et nos reglages).
+function DWE.CamViewUse(n)
+    local v = DWE.CamViewData(n)
+    if not v then return end
+    DialogueWheelE_CamViewActive = n or nil
+    if SetCVar and Has("cameraYawE") then
+        Quiet()
+        pcall(SetCVar, "cameraYawE", tostring(v.yaw))
+        pcall(SetCVar, "cameraPitchE", tostring(v.pitch))
+        pcall(SetCVar, "cameraDistanceE", tostring(v.dist))
+    end
+    DialogueWheelE_ConvCamShoulder = (tonumber(v.side) or 0) ~= 0 and v.side or nil
+    DialogueWheelE_ConvCamHeight = v.height
+    DialogueWheelE_ConvCamFov = v.fov
+    DialogueWheelE_ConvCamFocus = v.focus and true or nil
     DialogueWheelE_ConvCamSaved = true
     DialogueWheelE_ConvCam = true
     if DWE.ConvCamFocusSync then DWE.ConvCamFocusSync() end
+end
+-- Vue du moment (apres SaveView) gardee sous un nom.
+function DWE.CamViewStore(n, st)
+    if type(n) ~= "string" or n == "" then return end
+    Views()[n] = { yaw = CVarNum("cameraYawE"), pitch = CVarNum("cameraPitchE"), dist = CVarNum("cameraDistanceE"),
+        side = st.side, height = st.height, fov = st.fov, focus = st.focus and true or nil }
+    DialogueWheelE_CamViewActive = n
+end
+function DWE.CamViewDelete(n)
+    if not n or not Views()[n] then return end
+    Views()[n] = nil
+    if DialogueWheelE_CamViewActive == n then DWE.CamViewUse(nil) end
+end
+-- (vue reglee avant les vues nommees : elle devient "Ma vue", rien ne se perd)
+function DWE.CamViewMigrate()
+    if DialogueWheelE_ConvCamSaved == true and DialogueWheelE_CamViews == nil and Has("cameraYawE") then
+        local name = L.CAM_MY_VIEW or "My view"
+        Views()[name] = { yaw = CVarNum("cameraYawE"), pitch = CVarNum("cameraPitchE"), dist = CVarNum("cameraDistanceE"),
+            side = DialogueWheelE_ConvCamShoulder, height = DialogueWheelE_ConvCamHeight, fov = DialogueWheelE_ConvCamFov,
+            focus = DialogueWheelE_ConvCamFocus }
+        DialogueWheelE_CamViewActive = name
+    end
 end
 function DWE.ConvCamOn()
     return DialogueWheelE_ConvCam == true and DialogueWheelE_ConvCamSaved == true and SetView ~= nil
@@ -516,6 +566,37 @@ local function MakeOverlay()
     save:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -30, 56)
     local cancel = KeyButton(L.CAM_CANCEL or "Cancel (Esc)", function() DWE.CamSetupEnd(false) end)
     cancel:SetPoint("BOTTOMLEFT", f, "BOTTOM", 30, 56)
+    -- A gauche, au milieu : les vues du joueur ; un clic en charge une (on la voit tout de suite).
+    f.viewsT = Text(15, 1, 0.82, 0.35, "LEFT")
+    f.viewsT:SetPoint("LEFT", f, "LEFT", 60, 120)
+    f.viewsT:SetText(L.CAM_VIEWS or "Views")
+    f.viewBtns = {}
+    -- "Enregistrer sous..." : un nom, tape ici (l'interface du jeu est cachee pendant le reglage).
+    local saveAs = KeyButton(L.CAM_SAVE_AS or "Save as…", function() DWE.CamSetupAskName() end)
+    saveAs:SetPoint("BOTTOM", f, "BOTTOM", 0, 92)
+    local eb = CreateFrame("EditBox", nil, f)
+    eb:SetSize(260, 30)
+    eb:SetPoint("BOTTOM", saveAs, "TOP", 0, 34)
+    eb:SetAutoFocus(false)
+    eb:SetMaxLetters(32)
+    pcall(eb.SetFont, eb, face, 18, "")
+    eb:SetTextColor(1, 1, 1)
+    eb:SetJustifyH("CENTER")
+    local ebLine = eb:CreateTexture(nil, "ARTWORK")
+    ebLine:SetTexture([[Interface\Buttons\WHITE8X8]]); ebLine:SetVertexColor(1, 0.82, 0.35, 0.8)
+    ebLine:SetPoint("BOTTOMLEFT"); ebLine:SetPoint("BOTTOMRIGHT"); ebLine:SetHeight(1)
+    local ebT = Text(15, 1, 0.82, 0.35)
+    ebT:SetPoint("BOTTOM", eb, "TOP", 0, 6)
+    ebT:SetText(L.CAM_NAME_PROMPT or "Name of this view (Enter to save, Esc to cancel):")
+    ebT:SetParent(eb)
+    eb:SetScript("OnEnterPressed", function(self)
+        local name = (self:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+        self:ClearFocus(); self:Hide()
+        if name ~= "" and name ~= DWE.CamViewLabel(nil) then DWE.CamSetupEnd(true, name) end
+    end)
+    eb:SetScript("OnEscapePressed", function(self) self:ClearFocus(); self:Hide() end)
+    eb:Hide()
+    f.nameBox = eb
     -- Revenir a la vue fournie avec l'addon (volontairement, ici : on la voit, Echap l'annule).
     local def = KeyButton(L.CAM_DEFAULT or "Default view", function() DWE.CamSetupDefault() end)
     def:SetPoint("BOTTOM", f, "BOTTOM", 0, 20)
@@ -525,6 +606,7 @@ local function MakeOverlay()
     f:EnableKeyboard(true)
     if f.SetPropagateKeyboardInput then pcall(f.SetPropagateKeyboardInput, f, false) end
     f:SetScript("OnKeyDown", function(self, key)
+        if self.nameBox:HasFocus() then return end
         if key == "ESCAPE" then DWE.CamSetupEnd(false) return end
         if key == "ENTER" then DWE.CamSetupEnd(true) return end
         if key == "PRINTSCREEN" and self.SetPropagateKeyboardInput then
@@ -652,6 +734,10 @@ function DWE.CamSetupStart()
     local c = Saved()
     over.side, over.focus, over.fov = tonumber(c.side) or 0, c.focus and true or false, tonumber(c.fov)
     over.held = {}
+    over.loadedView = nil
+    DWE.CamViewMigrate()
+    DWE.CamSetupViews()
+    over.nameBox:Hide()
     over.focusCb:SetChecked(over.focus)
     over.height = tonumber(c.height)
     over.heightSl:SetShown(Has("test_cameraDynamicPitchBaseFovPad"))
@@ -675,6 +761,64 @@ function DWE.CamSetupStart()
     over:Show()
 end
 
+function DWE.CamSetupAskName()
+    if not (cam.setup and over) then return end
+    over.held = {}
+    over.nameBox:SetText(DialogueWheelE_CamViewActive or "")
+    over.nameBox:Show()
+    over.nameBox:SetFocus()
+    over.nameBox:HighlightText()
+end
+-- Charger une vue pendant le reglage (on la voit ; Echap rend la vue d'avant).
+function DWE.CamSetupLoad(n)
+    if not (cam.setup and over) then return end
+    if not n then DWE.CamSetupDefault() return end
+    local v = DWE.CamViewData(n)
+    if not v then return end
+    cam.prevView = cam.prevView or { CVarNum("cameraYawE"), CVarNum("cameraPitchE"), CVarNum("cameraDistanceE") }
+    if SetCVar and Has("cameraYawE") then
+        Quiet()
+        pcall(SetCVar, "cameraYawE", tostring(v.yaw))
+        pcall(SetCVar, "cameraPitchE", tostring(v.pitch))
+        pcall(SetCVar, "cameraDistanceE", tostring(v.dist))
+        pcall(SetView, VIEW)
+    end
+    over.side, over.height, over.fov = tonumber(v.side) or 0, v.height, v.fov
+    over.focus = v.focus and true or false
+    over.focusCb:SetChecked(over.focus)
+    DWE.ConvCamFocusSync(over.focus)
+    over.loadedView = n
+    Live(); Status(); DWE.CamSetupViews()
+end
+function DWE.CamSetupViews()
+    if not over then return end
+    for _, b in ipairs(over.viewBtns) do b:Hide() end
+    local cur = over.loadedView
+    if cur == nil then cur = DialogueWheelE_CamViewActive or false end
+    for i, n in ipairs(DWE.CamViewNames()) do
+        local b = over.viewBtns[i]
+        if not b then
+            b = CreateFrame("Button", nil, over)
+            b.fs = b:CreateFontString(nil, "OVERLAY")
+            local face = DWE.FontPath and DWE.ThemeFontId and DWE.FontPath(DWE.ThemeFontId()) or STANDARD_TEXT_FONT
+            if not pcall(b.fs.SetFont, b.fs, face, 15, "") then b.fs:SetFont(STANDARD_TEXT_FONT, 15, "") end
+            b.fs:SetShadowColor(0, 0, 0, 1); b.fs:SetShadowOffset(1.5, -1.5)
+            b.fs:SetPoint("LEFT")
+            b:SetScript("OnEnter", function(self) self.fs:SetTextColor(1, 0.82, 0.35) end)
+            b:SetScript("OnLeave", function(self) self.fs:SetTextColor(self.r, self.g, self.b) end)
+            over.viewBtns[i] = b
+        end
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", over.viewsT, "BOTTOMLEFT", 0, -6 - (i - 1) * 24)
+        local on = (n == cur)
+        b.fs:SetText((on and "• " or "   ") .. DWE.CamViewLabel(n or nil))
+        b.r, b.g, b.b = on and 1 or 0.92, on and 0.82 or 0.92, on and 0.35 or 0.92
+        b.fs:SetTextColor(b.r, b.g, b.b)
+        b:SetSize((b.fs:GetStringWidth() or 100) + 10, 22)
+        b:SetScript("OnClick", function() over.loadedView = n; DWE.CamSetupLoad(n or nil) end)
+        b:Show()
+    end
+end
 function DWE.CamSetupDefault()
     if not (cam.setup and over and SetCVar and Has("cameraYawE")) then return end
     local d = DWE.CONV_CAM_DEFAULT
@@ -691,10 +835,13 @@ function DWE.CamSetupDefault()
     over.focus = Has("test_cameraTargetFocusInteractEnable") and d.focus or false
     over.focusCb:SetChecked(over.focus)
     DWE.ConvCamFocusSync(over.focus)
+    over.loadedView = false
     Live(); Status()
+    DWE.CamSetupViews()
 end
-function DWE.CamSetupEnd(save)
+function DWE.CamSetupEnd(save, name)
     if not cam.setup then return end
+    if over and over.nameBox and over.nameBox:IsShown() then over.nameBox:ClearFocus(); over.nameBox:Hide() end
     cam.setup = nil
     local pv = cam.prevView
     cam.prevView = nil
@@ -715,6 +862,16 @@ function DWE.CamSetupEnd(save)
         DialogueWheelE_ConvCamHeight = over and over.height and math.floor(over.height * 100 + 0.5) / 100 or nil
         DialogueWheelE_ConvCamFocus = over and over.focus and true or nil
         DialogueWheelE_ConvCamFov = over and over.fov and math.floor(over.fov + 0.5) or nil
+        -- Vue gardee sous son nom : "Enregistrer sous" (nom tape), ou la vue chargee ; la vue
+        -- Storytale ne se remplace pas : enregistree, elle devient "Ma vue".
+        local target = name
+        if not target then
+            local cur = over and over.loadedView
+            if cur == nil then cur = DialogueWheelE_CamViewActive end
+            target = cur or (L.CAM_MY_VIEW or "My view")
+        end
+        DWE.CamViewStore(target, { side = DialogueWheelE_ConvCamShoulder, height = DialogueWheelE_ConvCamHeight,
+            fov = DialogueWheelE_ConvCamFov, focus = DialogueWheelE_ConvCamFocus })
         if DEFAULT_CHAT_FRAME then
             DEFAULT_CHAT_FRAME:AddMessage("|cffd4af37Storytale|r : " .. (L.CAM_SAVED or "conversation view saved."))
         end
