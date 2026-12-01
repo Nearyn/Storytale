@@ -872,7 +872,8 @@ local function MakeOverlay()
         pcall(m.RegisterEvent, m, "GLOBAL_MOUSE_DOWN")
         m:SetScript("OnEvent", function() f.inputPad = false end)
     end
-    if f.EnableGamePadStick then
+    -- (le client doit connaitre ce script : sinon SetScript leve une erreur)
+    if f.EnableGamePadStick and f.HasScript and f:HasScript("OnGamePadStick") then
         f:SetScript("OnGamePadStick", function(self, stick, x, y)
             -- (un stick pousse : on est a la manette, ses aides reviennent)
             -- (seulement les vrais sticks, franchement pousses : le jeu envoie aussi un stick

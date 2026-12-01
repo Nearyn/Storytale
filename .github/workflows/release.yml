@@ -61,7 +61,9 @@ jobs:
         run: |
           mkdir -p build/Storytale
           rsync -a --exclude '.git*' --exclude '.github' --exclude 'build' \
-            --exclude 'CHANGELOG.md' --exclude 'README*' --exclude '*.py' --exclude 'docs' --exclude 'tests' --exclude 'tools' ./ build/Storytale/
+            --exclude 'CHANGELOG.md' --exclude 'README*' --exclude '*.py' --exclude 'docs' --exclude 'tests' --exclude 'tools' \
+            --exclude 'Storytale_Vanilla.toc' --exclude 'Storytale_TBC.toc' ./ build/Storytale/
+          # (versions Classic : pas encore publiees, a retirer de la liste une fois testees en jeu)
           cd build && zip -qr Storytale.zip Storytale
 
       - name: Notes de version

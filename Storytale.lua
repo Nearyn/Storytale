@@ -2954,6 +2954,7 @@ end
 function DWE.PadZoomStick(on)
     local c = DWE.padCatcher
     if not c.EnableGamePadStick or InCombatLockdown() then return end
+    if not (c.HasScript and c:HasScript("OnGamePadStick")) then return end -- (client sans ce script)
     if on then
         c:SetScript("OnGamePadStick", ZoomStick)
         pcall(c.EnableGamePadStick, c, true)

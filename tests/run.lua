@@ -1966,7 +1966,8 @@ do
     check(asked == 555, "rewards not loaded yet: the game is asked for them")
     check(DWE.currentOptions[2 + OFF].disabled ~= true, "no choices known yet: Complete not greyed")
     loaded = true
-    M.FireEvent("QUEST_DATA_LOAD_RESULT", 555, true)
+    -- (Classic n'a pas cet evenement : les recompenses arrivent avec les infos d'objets)
+    M.FireEvent(M.flavor and "GET_ITEM_INFO_RECEIVED" or "QUEST_DATA_LOAD_RESULT", 555, true)
     local n = 0
     for i = 1, 12 do local b = DWE.GetRewardButton(i) if b:IsShown() and b.canChoose then n = n + 1 end end
     check(n == 3, "rewards loaded: the choices appear (" .. n .. ")")
