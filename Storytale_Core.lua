@@ -7432,6 +7432,18 @@ end
 -- Hauteur de reference (boite du modele d'un humain, garde de Hurlevent ~5,5 dans les unites
 -- de la scene de modele ; mesure faite en jeu).
 local REF_HEIGHT = 5.5
+-- Tailles fournies avec l'addon (mesurees dans la partie de Nearyn) : modele -> hauteur, et PNJ
+-- -> { m = modele, h = hauteur } pour ceux dont le jeu donne mal le modele. Avec elles, la bulle
+-- est a sa place des la premiere image, sans attendre que le jeu ait charge le PNJ.
+DWE.MODEL_HEIGHTS = DWE.MODEL_HEIGHTS or {
+    [968705] = 5.5,
+    [986648] = 7.108,
+}
+DWE.NPC_SEEN = DWE.NPC_SEEN or {
+    npc267321 = { m = 968705, h = 5.5 },
+    npc267331 = { m = 986648, h = 7.108 },
+    npc2980 = { m = 968705, h = 5.5 },
+}
 local SMALL_HEIGHT, SMALL_FACTOR = 4.3, 0.55
 local sizer = {}
 
@@ -7454,7 +7466,7 @@ sizer.seen = {}
 local function StartMeasure()
     sizer.height, sizer.wait, sizer.model = nil, 0, nil
     local nk = DWE.NpcKey and DWE.NpcKey()
-    local saved = nk and type(DialogueWheelE_NPCSeen) == "table" and DialogueWheelE_NPCSeen[nk]
+    local saved = nk and ((type(DialogueWheelE_NPCSeen) == "table" and DialogueWheelE_NPCSeen[nk]) or DWE.NPC_SEEN[nk])
     if nk and not sizer.seen[nk] and type(saved) == "table" and tonumber(saved.h) then
         sizer.seen[nk] = { model = tonumber(saved.m), height = tonumber(saved.h) }
     end
@@ -7508,7 +7520,8 @@ local function PollMeasure(elapsed)
     -- Modele deja mesure un jour (sauvegarde) : son fichier se lit souvent bien avant sa boite ;
     -- sa taille est connue, tout est en place des maintenant.
     local fid0 = sizer.ReadModel()
-    local known = fid0 and type(DialogueWheelE_ModelHeights) == "table" and tonumber(DialogueWheelE_ModelHeights[fid0])
+    local known = fid0 and ((type(DialogueWheelE_ModelHeights) == "table" and tonumber(DialogueWheelE_ModelHeights[fid0]))
+        or tonumber(DWE.MODEL_HEIGHTS[fid0]))
     if known then
         sizer.model, sizer.height = fid0, known
         sizer.Remember()
