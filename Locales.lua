@@ -1868,6 +1868,16 @@ CAM_TEXTS.ruRU.CAM_AXES, CAM_TEXTS.ruRU.CAM_DISTANCE, CAM_TEXTS.ruRU.CAM_PAD = "
 CAM_TEXTS.koKR.CAM_AXES, CAM_TEXTS.koKR.CAM_DISTANCE, CAM_TEXTS.koKR.CAM_PAD = "왼쪽 / 오른쪽  ·  높이", "거리: %.1f", "게임패드\n오른쪽 스틱: 카메라 회전\n왼쪽 스틱 또는 방향 패드: 왼쪽 / 오른쪽, 높이\nLT / L2 – RT / R2: 가까이 / 멀리\nLB / L1 – RB / R1: 시야 좁게 / 넓게\nY / 세모: NPC 쪽으로   X / 네모: 초기화\nA / 엑스: 저장   B / 동그라미: 취소"
 CAM_TEXTS.zhCN.CAM_AXES, CAM_TEXTS.zhCN.CAM_DISTANCE, CAM_TEXTS.zhCN.CAM_PAD = "左 / 右  ·  高度", "距离：%.1f", "手柄\n右摇杆：旋转镜头\n左摇杆或方向键：左 / 右，高度\nLT / L2 – RT / R2：拉近 / 拉远\nLB / L1 – RB / R1：视野更窄 / 更宽\nY / 三角：转向 NPC   X / 方块：重置\nA / 叉：保存   B / 圆圈：取消"
 CAM_TEXTS.zhTW.CAM_AXES, CAM_TEXTS.zhTW.CAM_DISTANCE, CAM_TEXTS.zhTW.CAM_PAD = "左 / 右  ·  高度", "距離：%.1f", "手把\n右搖桿：旋轉鏡頭\n左搖桿或方向鍵：左 / 右，高度\nLT / L2 – RT / R2：拉近 / 拉遠\nLB / L1 – RB / R1：視野更窄 / 更寬\nY / 三角：轉向 NPC   X / 方塊：重置\nA / 叉：儲存   B / 圓圈：取消"
+CAM_TEXTS.enUS.CAM_DEFAULT = "Default view (Backspace)"
+CAM_TEXTS.frFR.CAM_DEFAULT = "Vue par défaut (Retour arrière)"
+CAM_TEXTS.deDE.CAM_DEFAULT = "Standardansicht (Rücktaste)"
+CAM_TEXTS.esES.CAM_DEFAULT = "Vista predeterminada (Retroceso)"
+CAM_TEXTS.itIT.CAM_DEFAULT = "Vista predefinita (Backspace)"
+CAM_TEXTS.ptBR.CAM_DEFAULT = "Vista padrão (Backspace)"
+CAM_TEXTS.ruRU.CAM_DEFAULT = "Вид по умолчанию (Backspace)"
+CAM_TEXTS.koKR.CAM_DEFAULT = "기본 시점 (백스페이스)"
+CAM_TEXTS.zhCN.CAM_DEFAULT = "默认视角（退格键）"
+CAM_TEXTS.zhTW.CAM_DEFAULT = "預設視角（退格鍵）"
 CAM_TEXTS.esMX = CAM_TEXTS.esES
 for loc, list in pairs(CAM_TEXTS) do
     local dest = (loc == "enUS") and enUS or T[loc]

@@ -516,6 +516,10 @@ local function MakeOverlay()
     save:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -30, 56)
     local cancel = KeyButton(L.CAM_CANCEL or "Cancel (Esc)", function() DWE.CamSetupEnd(false) end)
     cancel:SetPoint("BOTTOMLEFT", f, "BOTTOM", 30, 56)
+    -- Revenir a la vue fournie avec l'addon (volontairement, ici : on la voit, Echap l'annule).
+    local def = KeyButton(L.CAM_DEFAULT or "Default view", function() DWE.CamSetupDefault() end)
+    def:SetPoint("BOTTOM", f, "BOTTOM", 0, 20)
+    f.defBtn = def
     -- Clavier : pris au jeu pendant le reglage (le personnage ne bouge pas).
     f.held = {}
     f:EnableKeyboard(true)
@@ -533,6 +537,7 @@ local function MakeOverlay()
             self.focus = not self.focus; self.focusCb:SetChecked(self.focus)
             DWE.ConvCamFocusSync(self.focus); Live(); Status() return
         end
+        if key == "BACKSPACE" then DWE.CamSetupDefault() return end
         if key == "R" then
             self.side, self.fov, self.height = 0, nil, nil
             Live(); Status() return
@@ -670,9 +675,34 @@ function DWE.CamSetupStart()
     over:Show()
 end
 
+function DWE.CamSetupDefault()
+    if not (cam.setup and over and SetCVar and Has("cameraYawE")) then return end
+    local d = DWE.CONV_CAM_DEFAULT
+    -- (vue 5 du joueur gardee : Echap la lui rend)
+    cam.prevView = cam.prevView or { CVarNum("cameraYawE"), CVarNum("cameraPitchE"), CVarNum("cameraDistanceE") }
+    Quiet()
+    pcall(SetCVar, "cameraYawE", tostring(d.yaw))
+    pcall(SetCVar, "cameraPitchE", tostring(d.pitch))
+    pcall(SetCVar, "cameraDistanceE", tostring(d.dist))
+    pcall(SetView, VIEW)
+    over.side = Has("test_cameraOverShoulder") and d.side or 0
+    over.height = Has("test_cameraDynamicPitchBaseFovPad") and d.height or nil
+    over.fov = Has("cameraFov") and d.fov or nil
+    over.focus = Has("test_cameraTargetFocusInteractEnable") and d.focus or false
+    over.focusCb:SetChecked(over.focus)
+    DWE.ConvCamFocusSync(over.focus)
+    Live(); Status()
+end
 function DWE.CamSetupEnd(save)
     if not cam.setup then return end
     cam.setup = nil
+    local pv = cam.prevView
+    cam.prevView = nil
+    if not save and pv and SetCVar then
+        if pv[1] then pcall(SetCVar, "cameraYawE", tostring(pv[1])) end
+        if pv[2] then pcall(SetCVar, "cameraPitchE", tostring(pv[2])) end
+        if pv[3] then pcall(SetCVar, "cameraDistanceE", tostring(pv[3])) end
+    end
     if over then over:Hide(); over.held = {} end
     if UIParent then UIParent:SetAlpha(cam.uiAlpha or 1) end
     DWE.camSetupActive = nil
