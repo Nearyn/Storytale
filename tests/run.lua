@@ -927,41 +927,41 @@ do
         DWE.choiceBox:Show()
         for _ = 1, 3 do follower._scripts.OnUpdate(follower, 0.05) end
     end
-    talk(1100258)
+    talk(9990001)
     local base = bubbleX()
-    check(DWE.NPCModel() == 1100258, "NPC model read from the hidden 3D copy")
-    DialogueWheelE_ModelOffset = { [1100258] = { x = -20, y = 0 } }
-    talk(1100258)
+    check(DWE.NPCModel() == 9990001, "NPC model read from the hidden 3D copy")
+    DialogueWheelE_ModelOffset = { [9990001] = { x = -20, y = 0 } }
+    talk(9990001)
     check(base and bubbleX() and math.abs(bubbleX() - (base - 20)) < 0.5, "model offset: bubble moved for this model (" .. tostring(base) .. " -> " .. tostring(bubbleX()) .. ")")
-    talk(119376)
+    talk(9990002)
     check(math.abs(bubbleX() - base) < 0.5, "another model (Stormwind guard): bubble not moved")
-    DWE.MODEL_BUBBLE[119376] = { x = 7, y = 0 }
-    talk(119376)
+    DWE.MODEL_BUBBLE[9990002] = { x = 7, y = 0 }
+    talk(9990002)
     check(math.abs(bubbleX() - (base + 7)) < 0.5, "model offset shipped with the addon is used")
-    DWE.MODEL_BUBBLE[119376] = nil
+    DWE.MODEL_BUBBLE[9990002] = nil
     -- reglee a deux zooms : chaque zoom a sa place, entre les deux on glisse
     DialogueWheelE_ModelOffset = nil
-    DWE.SetModelBubbleOffset(1100258, 0.6, -4, 0)
-    DWE.SetModelBubbleOffset(1100258, 1.6, -12, -2)
-    local ax = DWE.ModelBubbleOffset(1100258, 0.6)
-    local bx = DWE.ModelBubbleOffset(1100258, 1.6)
-    local mx = DWE.ModelBubbleOffset(1100258, 1.1)
+    DWE.SetModelBubbleOffset(9990001, 0.6, -4, 0)
+    DWE.SetModelBubbleOffset(9990001, 1.6, -12, -2)
+    local ax = DWE.ModelBubbleOffset(9990001, 0.6)
+    local bx = DWE.ModelBubbleOffset(9990001, 1.6)
+    local mx = DWE.ModelBubbleOffset(9990001, 1.1)
     check(ax == -4 and bx == -12 and math.abs(mx - (-8)) < 0.01, "model offset per zoom: far, near and in between (" .. ax .. ", " .. bx .. ", " .. mx .. ")")
-    check(DWE.ModelBubbleOffset(1100258, 3) == -12 and DWE.ModelBubbleOffset(1100258, 0.2) == -4, "model offset per zoom: past the ends, the nearest setting")
+    check(DWE.ModelBubbleOffset(9990001, 3) == -12 and DWE.ModelBubbleOffset(9990001, 0.2) == -4, "model offset per zoom: past the ends, the nearest setting")
     -- hauteur de la roue propre au modele : seulement la hauteur bouge
     do
-        talk(1100258)
+        talk(9990001)
         local p0 = DWE.choiceBox._points[#DWE.choiceBox._points]
-        DWE.SetModelWheelY(1100258, 1, 40)
-        talk(1100258)
+        DWE.SetModelWheelY(9990001, 1, 40)
+        talk(9990001)
         local p1 = DWE.choiceBox._points[#DWE.choiceBox._points]
         check(p0 and p1 and p1[4] == p0[4] and p1[5] > p0[5], "model wheel height: the wheel goes up for this model, same side gap (" .. tostring(p0 and p0[5]) .. " -> " .. tostring(p1 and p1[5]) .. ")")
-        talk(119376)
+        talk(9990002)
         local p2 = DWE.choiceBox._points[#DWE.choiceBox._points]
         check(p2 and math.abs(p2[5] - p0[5]) < 0.5, "model wheel height: other models keep theirs")
         DialogueWheelE_ModelWheel = nil
         -- glisser la roue la deplace elle, pas la bulle (30/11)
-        talk(1100258)
+        talk(9990001)
         local keepMO = DialogueWheelE_ModelOffset
         DialogueWheelE_ModelOffset = nil
         local oC, cx, cy = GetCursorPosition, 500, 400
@@ -972,18 +972,18 @@ do
         DWE.DragStop("wheel")
         GetCursorPosition = oC
         check(DialogueWheelE_ModelOffset == nil, "dragging the wheel does not move the bubble")
-        check(type(DialogueWheelE_ModelWheel) == "table" and DWE.ModelWheelY(1100258) > 0, "dragging the wheel up: wheel height kept for this model")
-        talk(119376)
+        check(type(DialogueWheelE_ModelWheel) == "table" and DWE.ModelWheelY(9990001) > 0, "dragging the wheel up: wheel height kept for this model")
+        talk(9990002)
         local p3 = DWE.choiceBox._points[#DWE.choiceBox._points]
-        DWE.SetModelWheel(1100258, 1, 25, 0)
-        talk(1100258)
+        DWE.SetModelWheel(9990001, 1, 25, 0)
+        talk(9990001)
         local p4 = DWE.choiceBox._points[#DWE.choiceBox._points]
         check(p3 and p4 and p4[4] > p3[4], "model wheel gap: farther for this model only")
         DialogueWheelE_ModelWheel = nil
         DialogueWheelE_ModelOffset = keepMO
     end
-    DWE.SetModelBubbleOffset(1100258, 1.65, -10, -2)
-    check(#DialogueWheelE_ModelOffset[1100258].pts == 2 and DWE.ModelBubbleOffset(1100258, 1.65) == -10, "model offset per zoom: set again at about the same zoom, replaced")
+    DWE.SetModelBubbleOffset(9990001, 1.65, -10, -2)
+    check(#DialogueWheelE_ModelOffset[9990001].pts == 2 and DWE.ModelBubbleOffset(9990001, 1.65) == -10, "model offset per zoom: set again at about the same zoom, replaced")
     DWE.ResetNPCOffset()
     check(DialogueWheelE_ModelOffset == nil, "reset positions also clears the model offsets")
     talk(nil)

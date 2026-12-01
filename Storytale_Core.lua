@@ -7375,11 +7375,19 @@ end
 -- fois au clic droit, vaut pour tous les PNJ de ce modele. En unites d'ecran (avant zoom et
 -- taille), jamais en miroir : c'est un ecart du modele, pas un choix de cote.
 -- DWE.MODEL_BUBBLE : valeurs fournies avec l'addon (fichier du modele -> { x, y }).
+-- Reglages fournis avec l'addon : modeles de l'Alliance regles par Nearyn a plusieurs zooms (01/12).
 DWE.MODEL_BUBBLE = DWE.MODEL_BUBBLE or {
-    -- elfe de sang masculin (Archimage Lan'dalock, regle a 5 zooms le 30/11)
-    [1100087] = { pts = {
-        { z = 0.45, x = -6.0, y = 10.6 }, { z = 0.72, x = -7.6, y = 6.3 }, { z = 1.01, x = -7.8, y = 1.0 },
-        { z = 2.00, x = -9.4, y = -5.6 }, { z = 2.40, x = -11.6, y = -9.8 } } },
+    [878772] = { pts = { { z = 0.45, x = 0.0, y = -0.2 }, { z = 1.20, x = 1.3, y = -24.5 }, { z = 2.40, x = 1.3, y = -27.1 } } },
+    [900914] = { pts = { { z = 0.45, x = -2.4, y = -35.2 }, { z = 1.10, x = 1.0, y = -75.6 }, { z = 2.40, x = -3.2, y = -101.6 } } },
+    [921844] = { pts = { { z = 0.45, x = 2.7, y = 3.1 }, { z = 1.06, x = 1.5, y = -21.7 }, { z = 1.31, x = -0.5, y = -21.2 }, { z = 1.83, x = 1.2, y = -19.9 }, { z = 2.29, x = 1.5, y = -18.6 } } },
+    [940356] = { pts = { { z = 0.45, x = 0.1, y = -30.5 }, { z = 0.94, x = 0.4, y = -78.3 }, { z = 1.77, x = -3.3, y = -64.1 }, { z = 2.40, x = -5.7, y = -106.7 } } },
+    [950080] = { pts = { { z = 0.45, x = -0.2, y = -16.5 }, { z = 0.95, x = 2.9, y = -38.2 }, { z = 2.20, x = -1.1, y = -39.7 }, { z = 2.40, x = -1.7, y = -45.1 } } },
+    [974343] = { pts = { { z = 0.45, x = 0.1, y = -3.0 }, { z = 0.86, x = -1.0, y = -26.0 }, { z = 1.15, x = -1.6, y = -27.3 }, { z = 1.81, x = -0.1, y = -22.5 }, { z = 2.40, x = -1.1, y = -22.7 } } },
+    [1000764] = { pts = { { z = 0.45, x = 0.0, y = 20.2 }, { z = 0.84, x = -0.1, y = -2.1 }, { z = 2.40, x = -0.4, y = -13.1 } } },
+    [1011653] = { pts = { { z = 0.45, x = 0.3, y = 9.6 }, { z = 0.95, x = 1.8, y = -9.2 }, { z = 1.38, x = -0.0, y = -10.2 }, { z = 2.40, x = 1.7, y = -13.1 } } },
+    [1100087] = { pts = { { z = 0.45, x = -5.3, y = 12.8 }, { z = 0.92, x = -8.4, y = -0.4 }, { z = 2.40, x = -8.8, y = -9.1 } } },
+    [1100258] = { pts = { { z = 0.45, x = 0.0, y = 10.4 }, { z = 0.84, x = 0.9, y = -1.6 }, { z = 2.40, x = -0.3, y = -4.6 } } },
+    [7478494] = { pts = { { z = 0.45, x = -0.4, y = 11.9 }, { z = 0.62, x = -1.3, y = 2.2 }, { z = 0.91, x = -0.9, y = -5.3 }, { z = 1.64, x = -1.9, y = -6.2 }, { z = 2.00, x = -0.9, y = -5.2 } } },
     -- Skyborne masculin (Denaaris Stargale, regle a 4 zooms le 30/11)
     [7478487] = { pts = {
         { z = 0.45, x = -3.9, y = 18.8 }, { z = 0.86, x = -8.1, y = -4.9 },
@@ -7419,7 +7427,20 @@ end
 -- Hauteur de la roue propre a un modele : la "taille" lue sur certains modeles est gonflee (elfe
 -- de sang, Skyborne : 9,8 pour une taille d'humain) et la roue descendait aux genoux (30/11).
 -- Hauteur et eloignement (x : vers l'exterieur, cote choisi dans les options, jamais en miroir).
-DWE.MODEL_WHEEL = DWE.MODEL_WHEEL or {}
+DWE.MODEL_WHEEL = DWE.MODEL_WHEEL or {
+    [878772] = { pts = { { z = 2.40, x = 17.7, y = -25.3 } } },
+    [900914] = { pts = { { z = 0.45, x = 43.3, y = -132.9 }, { z = 1.10, x = -13.7, y = -52.5 }, { z = 2.40, x = 0.0, y = -130.7 } } },
+    [921844] = { pts = { { z = 0.45, x = -31.8, y = 76.4 }, { z = 1.01, x = -54.8, y = 74.1 }, { z = 1.31, x = -52.6, y = 78.9 }, { z = 2.32, x = -73.1, y = 90.6 } } },
+    [940356] = { pts = { { z = 0.49, x = 4.4, y = -248.5 }, { z = 0.86, x = -0.6, y = -190.1 }, { z = 2.40, x = -17.6, y = -161.8 } } },
+    [950080] = { pts = { { z = 0.86, x = -16.2, y = -94.1 }, { z = 1.38, x = -26.3, y = -57.0 }, { z = 2.00, x = -34.6, y = -34.0 }, { z = 2.40, x = -30.0, y = -47.9 } } },
+    [974343] = { pts = { { z = 0.45, x = -17.4, y = 46.2 }, { z = 1.13, x = -33.9, y = 71.9 }, { z = 1.51, x = -43.7, y = 80.7 }, { z = 1.88, x = -1.1, y = 61.6 }, { z = 2.27, x = -55.7, y = 88.9 } } },
+    [1000764] = { pts = { { z = 0.45, x = -16.0, y = 58.5 }, { z = 1.90, x = -72.4, y = 8.4 }, { z = 2.40, x = -60.2, y = 27.7 } } },
+    [1011653] = { pts = { { z = 0.46, x = 4.7, y = 94.7 }, { z = 0.62, x = -12.2, y = 37.0 }, { z = 1.19, x = -25.9, y = -11.4 }, { z = 1.97, x = -26.9, y = 31.0 }, { z = 2.40, x = -10.0, y = 11.6 } } },
+    [1100087] = { pts = { { z = 1.02, x = 0.0, y = 80.2 }, { z = 1.38, x = -9.5, y = 83.2 }, { z = 2.32, x = -30.5, y = 100.5 } } },
+    [1100258] = { pts = { { z = 0.45, x = -45.4, y = 71.3 }, { z = 0.66, x = -46.8, y = 87.8 }, { z = 0.92, x = -54.1, y = 92.8 }, { z = 1.56, x = -62.7, y = 100.5 }, { z = 2.40, x = -57.2, y = 96.9 } } },
+    [7478487] = { pts = { { z = 0.45, x = -34.5, y = 102.7 }, { z = 0.95, x = -56.5, y = 87.1 }, { z = 1.20, x = -64.5, y = 97.0 } } },
+    [7478494] = { pts = { { z = 0.60, x = -31.7, y = 50.6 }, { z = 0.83, x = -31.7, y = 49.7 }, { z = 1.30, x = -66.2, y = 73.2 }, { z = 2.40, x = -64.4, y = 76.0 } } },
+}
 function DWE.ModelWheel(model, z)
     model = model or sizer.model
     if not model then return 0, 0 end
