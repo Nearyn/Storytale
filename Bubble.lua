@@ -35,7 +35,10 @@ local STYLES = {
     game = { pad = 14, color = { 1, 1, 1 }, shadow = false },
     -- Bulle d'Azeroth facon PNJ : le texte jaune pale des PNJ qui parlent (ChatTypeInfo.MONSTER_SAY).
     game_npc = { pad = 14, color = { 1, 1, 0.624 }, shadow = false },
-    fantasy = { pad = 20, color = { 0.18, 0.10, 0.04 }, shadow = false, art = "BubbleFantasy", slice = 24 },
+    -- (image 128 : ouverte sous la pointe comme les autres, ouverture a sa mesure ; avant, le filet
+    -- dore et le contour traversaient le haut de la pointe, 01/12)
+    fantasy = { pad = 20, color = { 0.18, 0.10, 0.04 }, shadow = false, art = "BubbleFantasy", slice = 24, split = true,
+        size = 128, soft = { mouth = 8, top = 8, row = 0 } },
     whisper = { pad = 14, color = { 1, 0.66, 1 }, shadow = false, art = "BubbleWhisper", slice = 16, split = true },
 }
 -- Bulles 64x64 dont la pointe (32x32) a ses bords a partir de la 10e ligne : le bas de la bulle
@@ -213,6 +216,49 @@ end
 local okDetect, found = pcall(DetectGameArt)
 gameArt = okDetect and found or "fallback"
 
+-- Bulle d'Azeroth : bord du bas ouvert sous la pointe (deux morceaux de bord, et le fond du jeu
+-- dans l'ouverture jusqu'au haut de la pointe), comme les bulles de l'addon. Avant, le bord
+-- traversait le haut de la pointe (01/12). on = false : bord entier (sans pointe).
+local gameMouth
+local function GameMouth(on)
+    local art = bubble.art
+    local e, c = art and art.BottomEdge, art and art.Center
+    if not (e and c and art.BottomLeftCorner and art.BottomRightCorner) then return end
+    if not gameMouth then
+        local function Clone(src)
+            local t = art:CreateTexture(nil, (src:GetDrawLayer()))
+            local atlas = src.GetAtlas and src:GetAtlas()
+            if atlas and atlas ~= "" then t:SetAtlas(atlas) else
+                t:SetTexture(src:GetTexture()); t:SetTexCoord(src:GetTexCoord())
+            end
+            return t
+        end
+        gameMouth = { right = Clone(e), fill = Clone(c) }
+    end
+    local eh = e:GetHeight() or 0
+    e:ClearAllPoints()
+    if not on or eh <= 0 then
+        e:SetPoint("BOTTOMLEFT", art.BottomLeftCorner, "BOTTOMRIGHT")
+        e:SetPoint("TOPRIGHT", art.BottomRightCorner, "TOPLEFT")
+        gameMouth.right:Hide(); gameMouth.fill:Hide()
+        return
+    end
+    local half = math.max(4, (tail:GetWidth() or 20) * 0.3)
+    local x = DWE.gameTailX or 0
+    e:SetPoint("BOTTOMLEFT", art.BottomLeftCorner, "BOTTOMRIGHT")
+    e:SetPoint("TOPRIGHT", art, "BOTTOM", x - half, eh)
+    local r = gameMouth.right
+    r:ClearAllPoints()
+    r:SetPoint("BOTTOMLEFT", art, "BOTTOM", x + half, 0)
+    r:SetPoint("TOPRIGHT", art.BottomRightCorner, "TOPLEFT")
+    r:Show()
+    local f = gameMouth.fill
+    f:ClearAllPoints()
+    f:SetPoint("BOTTOMLEFT", art, "BOTTOM", x - half, math.min(eh, DWE.gameTailY or 6))
+    f:SetPoint("TOPRIGHT", art, "BOTTOM", x + half, eh)
+    f:Show()
+end
+DWE.BubbleGameMouth = GameMouth
 local function ShowGameStyle()
     if gameArt == "nineslice" then
         bubble:SetBackdrop(nil)
@@ -230,8 +276,10 @@ local function ShowGameStyle()
             tail:ClearAllPoints()
             tail:SetPoint("TOP", bubble, "BOTTOM", DWE.gameTailX or 0, DWE.gameTailY or 6)
             tail:Show()
+            pcall(GameMouth, DWE.bubbleNoTail ~= true)
         else
             tail:Hide()
+            pcall(GameMouth, false)
         end
     elseif gameArt == "legacy" then
         bubble:SetBackdrop(LEGACY_BACKDROP)
@@ -303,10 +351,11 @@ for _, k in ipairs({ "tl", "t", "tr", "l", "c", "r", "bl", "bL", "m", "bR", "br"
     splitEdge[k]:Hide()
 end
 local function SplitArt(st, set, art)
-    local S, u = st.slice, st.slice / 64
+    local N = st.size or 64
+    local S, u = st.slice, st.slice / N
     local MOUTH = st.soft and st.soft.mouth or MOUTH
     local TAIL_TOP = st.soft and st.soft.top or TAIL_TOP
-    local v = 1 - TAIL_TOP / 64
+    local v = 1 - TAIL_TOP / N
     set = set or split
     for _, t in pairs(set) do t:SetTexture(ADDON_PATH .. (art or st.art) .. ".png"); t:ClearAllPoints() end
     local p = set
@@ -331,8 +380,8 @@ local function SplitArt(st, set, art)
     p.m:SetPoint("TOPRIGHT", bubble, "BOTTOM", MOUTH, S)
     -- (seulement le milieu de l'image, a sa taille : etire sur 12 pixels, tout le bas d'un
     -- parchemin faisait une bande plus claire au-dessus de la pointe)
-    local mw = MOUTH / 64
-    if st.soft then
+    local mw = MOUTH / N
+    if st.soft and st.soft.flat then
         -- (bas fondu : le fond plein du milieu de l'image, jusqu'en bas)
         p.m:SetTexCoord(0.5 - mw, 0.5 + mw, 0.5 - u / 2, 0.5)
     else
@@ -640,7 +689,7 @@ local function ApplyStyle(name)
         -- la pointe des bulles dessinees (mesure le 01/12 sur un garde du Kirin Tor, 4 themes,
         -- rien d'autre ne bougeant). La bulle se decale d'autant a gauche.
         DWE.bubbleTipDX = -4
-        if noTail then tail:Hide() end
+        if noTail then tail:Hide(); pcall(GameMouth, false) end
     end
     if st.custom and noTail then
         -- (sans pointe : le contour entier, ferme)
