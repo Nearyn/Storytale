@@ -908,6 +908,7 @@ function DWE.CamSetupStart(withDefault)
     pcall(SaveView, BACK)
     local okZ, z = pcall(GetCameraZoom)
     cam.startZoom = okZ and tonumber(z) or nil
+    cam.zoom0 = cam.startZoom
     cam.backLost = nil
     DWE.CamViewMigrate()
     -- (on part de la vue des conversations, s'il y en a une)
