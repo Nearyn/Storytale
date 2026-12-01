@@ -299,7 +299,7 @@ end
 -- Option cochee sans vue : le reglage s'ouvre sur le cadrage fourni avec l'addon.
 function DWE.CamApplyDefault()
     if ActiveSlot() then DWE.CamViewUse(ActiveSlot()) return end
-    if DWE.CamSetupStart then DWE.CamSetupStart(true) end
+    if DWE.CamSetupStart then DWE.CamSetupStart() end
 end
 function DWE.ConvCamOn()
     return DialogueWheelE_ConvCam == true and SetView ~= nil and ActiveSlot() ~= nil
@@ -940,16 +940,23 @@ function DWE.CamPlaceDefault()
     place.step, place.t = "wait", 0
     place:Show()
 end
+-- "Vue par defaut" : la camera et les reglages du jeu par defaut (Blizzard), rien de Storytale :
+-- camera remise derriere le personnage, sans decalage, hauteur ni champ de vision changes.
 function DWE.CamSetupDefault()
     if not (cam.setup and over) then return end
-    local d = DWE.CONV_CAM_DEFAULT
-    DWE.CamPlaceDefault()
-    over.side = Has("test_cameraOverShoulder") and d.side or 0
-    over.height = Has("test_cameraDynamicPitchBaseFovPad") and d.height or nil
-    over.fov = Has("cameraFov") and d.fov or nil
-    over.focus = Has("test_cameraTargetFocusInteractEnable") and d.focus or false
-    over.focusCb:SetChecked(over.focus)
-    DWE.ConvCamFocusSync(over.focus)
+    if place:IsShown() then
+        if place.step == "pitch" and place.dir then pcall(_G["MoveView" .. place.dir .. "Stop"]) end
+        place.step = nil; place:Hide()
+    end
+    DWE.CamStopMoves()
+    if ResetView and SetView then
+        cam.backLost = true
+        pcall(ResetView, BACK)
+        pcall(SetView, BACK)
+    end
+    over.side, over.height, over.fov, over.focus = 0, nil, nil, false
+    over.focusCb:SetChecked(false)
+    DWE.ConvCamFocusSync(false)
     over.loadedView = nil
     Live(); Status()
     DWE.CamSetupViews()
