@@ -777,6 +777,19 @@ local function MakeOverlay()
     -- manette, ses aides et ses icones ; au clavier ou a la souris, les leurs.
     function f.SetPadMode(self, pad)
         self.padMode = pad
+        -- Decalage et hauteur grises seulement quand on se sert vraiment de la manette, en mode
+        -- manette du jeu (qui les ignore alors) ; jamais a la souris ou au clavier (01/12).
+        local off = pad and CVarNum("GamePadEnable") == 1 or false
+        self.sideOff = off
+        if self.padNote then self.padNote:SetShown(off) end
+        if self.axes then
+            self.axes:SetAlpha(off and 0.3 or 1)
+            if self.axes.EnableMouse then self.axes:EnableMouse(not off) end
+        end
+        if self.heightSl then
+            self.heightSl:SetAlpha(off and 0.3 or 1)
+            if self.heightSl.EnableMouse then self.heightSl:EnableMouse(not off) end
+        end
         self.padHelp:SetShown(pad)
         self.mouse:SetShown(not pad)
         self.keys:SetShown(not pad)
@@ -1037,14 +1050,7 @@ function DWE.CamSetupStart(withDefault)
     local gp = rawget(_G, "C_GamePad")
     local padOn = DialogueWheelE_GamePad ~= false and gp and gp.GetAllDeviceIDs and #(gp.GetAllDeviceIDs() or {}) > 0
     over.padOn = padOn and true or false
-    -- (decalage et hauteur toujours reglables : le verrou "mode manette" se declenchait sans
-    -- manette, demande de Nearyn le 01/12)
-    over.sideOff = false
-    over.padNote:SetShown(over.sideOff)
-    over.axes:SetAlpha(over.sideOff and 0.3 or 1)
-    over.heightSl:SetAlpha(over.sideOff and 0.3 or 1)
-    if over.heightSl.EnableMouse then over.heightSl:EnableMouse(not over.sideOff) end
-    if over.axes.EnableMouse then over.axes:EnableMouse(not over.sideOff) end
+    -- (decalage et hauteur : grises seulement a la manette, voir SetPadMode)
     over.inputPad = DWE.PadInUse and DWE.PadInUse() and true or false
     over.curX = nil
     over:SetPadMode(over.padOn and over.inputPad and true or false)
