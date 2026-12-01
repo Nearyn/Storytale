@@ -3723,7 +3723,7 @@ SlashCmdList.DIALOGUEWHEELE = function(msg)
         -- "/storytale fluide" active (relancer ne coupe plus) ; "/storytale fluide off" coupe.
         DWE.fluidLog = not msg:match("off")
         Out("fluidite de la bulle : " .. (DWE.fluidLog and "mesure activee (un resume a la fin de chaque replique ecrite ; /storytale fluide off pour couper)" or "mesure coupee") .. ".")
-    elseif msg:match("^%s*pointe") then
+    elseif msg:match("^%s*images") then
         -- Images de la bulle affichees : fichier, transparence propre, couleur (alpha), transparence
         -- a l'ecran (pointe plus opaque que la bulle, 01/12).
         local n = 0
