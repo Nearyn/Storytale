@@ -2316,7 +2316,7 @@ end
 -- branchee (formes PlayStation, lettres Xbox, generique) ; sans manette : "A/Croix".
 DWE.PAD_TOKEN_KEYS = { A = "PAD1", B = "PAD2", X = "PAD3", Y = "PAD4", LB = "PADLSHOULDER",
     RB = "PADRSHOULDER", LT = "PADLTRIGGER", RT = "PADRTRIGGER", SHARE = "PADSOCIAL",
-    UP = "PADDUP", DOWN = "PADDDOWN", LEFT = "PADDLEFT", RIGHT = "PADDRIGHT", RS = "PADRSTICK" }
+    UP = "PADDUP", DOWN = "PADDDOWN", LEFT = "PADDLEFT", RIGHT = "PADDRIGHT", RS = "PADRSTICK", LS = "PADLSTICK" }
 -- Icone de la croix entiere, si le jeu en a une (sinon haut + bas).
 DWE.PAD_DPAD_ATLASES = { "Gamepad_Gen_DPad_32", "Gamepad_Gen_Dpad_32", "Gamepad_Gen_DPad_64", "Gamepad_Shp_DPad_32",
     "Gamepad_Ltr_DPad_32", "Gamepad_Gen_DPadAll_32", "Gamepad_Gen_DPad_All_32" }
@@ -2353,6 +2353,7 @@ end
 local function PadFallback(token)
     if token == "SHARE" then return "Share" end
     if token == "RS" then return "RS / R3" end
+    if token == "LS" then return "LS / L3" end
     local ps = DWE.L.PAD_PS_NAMES or ""
     -- (caracteres pleine chasse : remplaces avant de couper, ils font plusieurs octets)
     local line = (ps:match("\n(.*)$") or ""):gsub("：", ":"):gsub("，", ",")

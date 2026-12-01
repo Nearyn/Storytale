@@ -1928,6 +1928,16 @@ CAM_TEXTS.ruRU.CAM_PAD_SAVEAS, CAM_TEXTS.ruRU.CAM_AUTO_NAME = ": сохрани�
 CAM_TEXTS.koKR.CAM_PAD_SAVEAS, CAM_TEXTS.koKR.CAM_AUTO_NAME = ": 새 시점으로 저장", "시점 %d"
 CAM_TEXTS.zhCN.CAM_PAD_SAVEAS, CAM_TEXTS.zhCN.CAM_AUTO_NAME = "：另存为新视角", "视角 %d"
 CAM_TEXTS.zhTW.CAM_PAD_SAVEAS, CAM_TEXTS.zhTW.CAM_AUTO_NAME = "：另存為新視角", "視角 %d"
+CAM_TEXTS.enUS.CAM_PAD_DEFAULT = ": default view"
+CAM_TEXTS.frFR.CAM_PAD_DEFAULT = " : vue par défaut"
+CAM_TEXTS.deDE.CAM_PAD_DEFAULT = ": Standardansicht"
+CAM_TEXTS.esES.CAM_PAD_DEFAULT = ": vista predeterminada"
+CAM_TEXTS.itIT.CAM_PAD_DEFAULT = ": visuale predefinita"
+CAM_TEXTS.ptBR.CAM_PAD_DEFAULT = ": visão padrão"
+CAM_TEXTS.ruRU.CAM_PAD_DEFAULT = ": вид по умолчанию"
+CAM_TEXTS.koKR.CAM_PAD_DEFAULT = ": 기본 시점"
+CAM_TEXTS.zhCN.CAM_PAD_DEFAULT = "：默认视角"
+CAM_TEXTS.zhTW.CAM_PAD_DEFAULT = "：預設視角"
 CAM_TEXTS.esMX = CAM_TEXTS.esES
 for loc, list in pairs(CAM_TEXTS) do
     local dest = (loc == "enUS") and enUS or T[loc]
