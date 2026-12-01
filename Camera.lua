@@ -579,7 +579,7 @@ local function MakeOverlay()
     cancel:ClearAllPoints(); cancel:SetPoint("LEFT", saveAs, "RIGHT", 40, 0)
     local eb = CreateFrame("EditBox", nil, f)
     eb:SetSize(260, 30)
-    eb:SetPoint("BOTTOM", saveAs, "TOP", 0, 34)
+    eb:SetPoint("BOTTOM", f, "BOTTOM", 0, 110)
     eb:SetAutoFocus(false)
     eb:SetMaxLetters(32)
     pcall(eb.SetFont, eb, face, 18, "")
@@ -598,6 +598,9 @@ local function MakeOverlay()
         if name ~= "" and name ~= DWE.CamViewLabel(nil) then DWE.CamSetupEnd(true, name) end
     end)
     eb:SetScript("OnEscapePressed", function(self) self:ClearFocus(); self:Hide() end)
+    -- (le temps de taper le nom, la case du PNJ et le conseil s'effacent : meme endroit)
+    eb:SetScript("OnShow", function() f.focusCb:SetAlpha(0); f.focusCb:EnableMouse(false) end)
+    eb:SetScript("OnHide", function() f.focusCb:SetAlpha(1); f.focusCb:EnableMouse(true) end)
     eb:Hide()
     f.nameBox = eb
     -- Revenir a la vue fournie avec l'addon (volontairement, ici : on la voit, Echap l'annule).
@@ -636,7 +639,7 @@ local function MakeOverlay()
     end)
     f:SetScript("OnUpdate", function(self, el)
         local talking = UnitExists and UnitExists("npc")
-        self.hint:SetShown(not talking)
+        self.hint:SetShown(not talking and not self.nameBox:IsShown())
         -- (distance : suit la molette en direct)
         -- Maj + molette : champ de vision (la molette seule reste au jeu : la distance).
         local shift = IsShiftKeyDown and IsShiftKeyDown() and Has("cameraFov") and true or false
