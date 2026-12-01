@@ -7423,7 +7423,9 @@ end
 -- (texte dans la bande du bas) et Sans cadre ont leurs propres ecarts (demande de Nearyn, 01/12).
 DWE.LOST_OFF_DEFAULT = { wx = -85, wy = -45, by = -7 }
 DWE.INST_OFF_DEFAULT = { wx = -85, wy = -45, by = -7 }
-DWE.THEME_OFF_DEFAULT = { cinema = { wx = 0, wy = 0, by = 0 }, transparent = { wx = -85, wy = -45, by = -7 } }
+-- (themes en cadre, pas en bulle : une place commune "frame")
+DWE.THEME_OFF_DEFAULT = { cinema = { wx = 0, wy = 0, by = 0 }, transparent = { wx = -85, wy = -45, by = -7 },
+    frame = { wx = -85, wy = -45, by = -7 } }
 function DWE.LostOffTable(inst, create)
     local function Copy(src) local t = {} for k, v in pairs(src) do t[k] = v end return t end
     local name = inst and "DialogueWheelE_InstOff" or "DialogueWheelE_LostOff"
@@ -7439,6 +7441,7 @@ function DWE.LostOffTable(inst, create)
         root.bx, root.v = nil, 2
     end
     local th = DWE.ThemeId and DWE.ThemeId()
+    if not DWE.THEME_OFF_DEFAULT[th] and DWE.IsBubbleTheme and not DWE.IsBubbleTheme() then th = "frame" end
     local tdef = th and DWE.THEME_OFF_DEFAULT[th]
     if tdef then
         if root and type(root[th]) == "table" then return root[th] end
