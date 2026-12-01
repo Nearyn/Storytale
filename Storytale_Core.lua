@@ -4023,6 +4023,16 @@ end
 -- s'il ne fait que repeter le titre (deja grave en haut). La signature : le dernier paragraphe
 -- s'il commence par un tiret ("- Thoras Trollbane", "- Falstad Wildhammer -" puis son titre
 -- sur la ligne suivante).
+function DWE.PlateLongTitle(title, text)
+    if type(title) ~= "string" or type(text) ~= "string" or title == "" then return nil end
+    if issecretvalue and (issecretvalue(title) or issecretvalue(text)) then return nil end
+    local first = text:gsub("\r", ""):gsub("^%s+", ""):match("^([^\n]+)\n%s*\n")
+    first = first and first:gsub("%s+$", "")
+    if not first or #first > 60 or first:find("[%.!%?]$") then return nil end
+    local t = title:gsub("^%s+", ""):gsub("%s+$", "")
+    if #first > #t and first:sub(1, #t):lower() == t:lower() and first:sub(#t + 1, #t + 1):find("%s") then return first end
+    return nil
+end
 function DWE.PlateSplit(title, text)
     local DASH = DWE.PLATE_DASH
     local Key = DWE.PlateKey
@@ -4749,6 +4759,10 @@ local function LayoutNote()
     -- Plaque : paragraphes, et signature gravee a part sous un losange (pas pour un hommage).
     local sigText
     if plate and DWE.PlateSplit and not (DWE.MemorialOpen and DWE.MemorialOpen()) then
+        -- (titre du jeu plus court que la ligne de titre du texte : "Archmage Khadgar", puis
+        -- "Archmage Khadgar of the Kirin Tor" : celle du texte devient le titre, une seule fois)
+        local long = not noTitle and DWE.PlateLongTitle(plain or title, body)
+        if long then plain = long; textHeader:SetText(long) end
         body, sigText = DWE.PlateSplit(plain or title, body)
     end
     -- Texte centre par le jeu (epitaphe en HTML align="center"), ou plaque ronde : centre ici.

@@ -4593,6 +4593,9 @@ do
         check(not DWE.plateAuto, "next stele opens on its runes again")
     end
 end
+check(DWE.PlateLongTitle("Archmage Khadgar", "Archmage Khadgar of the Kirin Tor\r\n\r\nFormer apprentice.") == "Archmage Khadgar of the Kirin Tor"
+    and DWE.PlateLongTitle("Archmage Khadgar of the Kirin Tor", "Archmage Khadgar of the Kirin Tor\n\nFormer apprentice.") == nil
+    and DWE.PlateLongTitle("Danath", "Danath Trollbane was here. He left.\n\nMore.") == nil, "plaque: the text's longer title line replaces the game's short title")
 -- Texte HTML d'une tombe : seulement le texte.
 do
     local out = DWE.PlainItemText('<HTML>\n<BODY>\n<H1 align="center">\nAnthony Ray Stark\n</H1>\n<H2 align="center">\n1961 - 2005\n</H2>\n</BODY>\n</HTML>')
