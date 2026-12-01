@@ -1433,16 +1433,16 @@ for loc, t in pairs(PAPER_OPAQUE_LABEL) do
 end
 -- Points de progression au-dessus de la bulle (decoches par defaut).
 local BUBBLE_PROGRESS_LABEL = {
-    enUS = "Progress dots above the bubble",
-    frFR = "Points de progression au-dessus de la bulle",
-    deDE = "Fortschrittspunkte über der Sprechblase",
-    esES = "Puntos de progreso sobre el bocadillo",
-    itIT = "Punti di avanzamento sopra il fumetto",
-    ptBR = "Pontos de progresso acima do balão",
-    ruRU = "Точки прогресса над облачком",
-    koKR = "말풍선 위 진행 점",
-    zhCN = "气泡上方的进度点",
-    zhTW = "氣泡上方的進度點",
+    enUS = "Show the text's progress",
+    frFR = "Afficher la progression du texte",
+    deDE = "Textfortschritt anzeigen",
+    esES = "Mostrar el progreso del texto",
+    itIT = "Mostra l'avanzamento del testo",
+    ptBR = "Mostrar o progresso do texto",
+    ruRU = "Показывать ход текста",
+    koKR = "텍스트 진행 표시",
+    zhCN = "显示文本进度",
+    zhTW = "顯示文字進度",
 }
 for loc, t in pairs(BUBBLE_PROGRESS_LABEL) do
     if PAD_HELP[loc] then PAD_HELP[loc].BUBBLE_PROGRESS = t end
