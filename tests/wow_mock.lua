@@ -35,6 +35,8 @@ end
 M.new = new
 
 function Object:GetName() return self._name end
+function Object:EnableMouse(on) self._mouse = on and true or false end
+function Object:IsMouseEnabled() return self._mouse == true end
 function Object:GetParent() return self._parent end
 function Object:SetParent(p) self._parent = p end
 function Object:IsForbidden() return false end

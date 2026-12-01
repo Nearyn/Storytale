@@ -16,6 +16,7 @@ do
                     SetModelByUnit = function() end,
                     SetModelByFileID = function() return true end,
                     GetMaxBoundingBox = function() return -0.5, -0.5, 0, 0.5, 0.5, M.npcHeight end,
+                    GetModelFileID = function() return M.npcModel end,
                 }
             end
         end
@@ -108,7 +109,7 @@ SlashCmdList = {}
 local chat = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) table.insert(chat, m) end }
 -- Load the addon ------------------------------------------------------------
-for _, file in ipairs({ "Locales.lua", "Storytale_Core.lua", "GeneratedTimings.lua", "Bubble.lua", "SpokenFocus.lua", "SpokenQueueUI.lua", "Storytale.lua", "SpokenNarrator.lua", "Library.lua", "Options_Native.lua", "MinimapButton.lua" }) do
+for _, file in ipairs({ "Locales.lua", "Storytale_Core.lua", "GeneratedTimings.lua", "Bubble.lua", "Camera.lua", "SpokenFocus.lua", "SpokenQueueUI.lua", "Storytale.lua", "SpokenNarrator.lua", "Library.lua", "Options_Native.lua", "MinimapButton.lua" }) do
     local chunk, err = loadfile(dir .. "/" .. file)
     check(chunk ~= nil, "compile " .. file .. ": " .. tostring(err))
     local ok, rerr = pcall(chunk, "Storytale", {})
@@ -914,6 +915,115 @@ M.npcHeight = 5.5
 DWE.choiceBox:Show()
 for _ = 1, 3 do follower._scripts.OnUpdate(follower, 0.05) end
 check(DWE.choiceBox:GetScale() == 1, "human NPC: normal size")
+-- Decalage de bulle propre a un modele (race et sexe) : seulement pour ce modele
+do
+    local function bubbleX()
+        local p = DWE.bubble._points[#DWE.bubble._points]
+        return p and p[4]
+    end
+    local function talk(model)
+        DWE.choiceBox:Hide(); M.RunTimers()
+        M.npcModel = model
+        DWE.choiceBox:Show()
+        for _ = 1, 3 do follower._scripts.OnUpdate(follower, 0.05) end
+    end
+    talk(9990001)
+    local base = bubbleX()
+    check(DWE.NPCModel() == 9990001, "NPC model read from the hidden 3D copy")
+    DialogueWheelE_ModelOffset = { [9990001] = { x = -20, y = 0 } }
+    talk(9990001)
+    check(base and bubbleX() and math.abs(bubbleX() - (base - 20)) < 0.5, "model offset: bubble moved for this model (" .. tostring(base) .. " -> " .. tostring(bubbleX()) .. ")")
+    talk(9990002)
+    check(math.abs(bubbleX() - base) < 0.5, "another model (Stormwind guard): bubble not moved")
+    DWE.MODEL_BUBBLE[9990002] = { x = 7, y = 0 }
+    talk(9990002)
+    check(math.abs(bubbleX() - (base + 7)) < 0.5, "model offset shipped with the addon is used")
+    DWE.MODEL_BUBBLE[9990002] = nil
+    -- reglee a deux zooms : chaque zoom a sa place, entre les deux on glisse
+    DialogueWheelE_ModelOffset = nil
+    DWE.SetModelBubbleOffset(9990001, 0.6, -4, 0)
+    DWE.SetModelBubbleOffset(9990001, 1.6, -12, -2)
+    local ax = DWE.ModelBubbleOffset(9990001, 0.6)
+    local bx = DWE.ModelBubbleOffset(9990001, 1.6)
+    local mx = DWE.ModelBubbleOffset(9990001, 1.1)
+    check(ax == -4 and bx == -12 and math.abs(mx - (-8)) < 0.01, "model offset per zoom: far, near and in between (" .. ax .. ", " .. bx .. ", " .. mx .. ")")
+    check(DWE.ModelBubbleOffset(9990001, 3) == -12 and DWE.ModelBubbleOffset(9990001, 0.2) == -4, "model offset per zoom: past the ends, the nearest setting")
+    -- hauteur de la roue propre au modele : seulement la hauteur bouge
+    do
+        talk(9990001)
+        local p0 = DWE.choiceBox._points[#DWE.choiceBox._points]
+        DWE.SetModelWheelY(9990001, 1, 40)
+        talk(9990001)
+        local p1 = DWE.choiceBox._points[#DWE.choiceBox._points]
+        check(p0 and p1 and p1[4] == p0[4] and p1[5] > p0[5], "model wheel height: the wheel goes up for this model, same side gap (" .. tostring(p0 and p0[5]) .. " -> " .. tostring(p1 and p1[5]) .. ")")
+        talk(9990002)
+        local p2 = DWE.choiceBox._points[#DWE.choiceBox._points]
+        check(p2 and math.abs(p2[5] - p0[5]) < 0.5, "model wheel height: other models keep theirs")
+        DialogueWheelE_ModelWheel = nil
+        -- glisser la roue la deplace elle, pas la bulle (30/11)
+        talk(9990001)
+        local keepMO = DialogueWheelE_ModelOffset
+        DialogueWheelE_ModelOffset = nil
+        local oC, cx, cy = GetCursorPosition, 500, 400
+        GetCursorPosition = function() return cx, cy end
+        DWE.DragStart("wheel")
+        cy = 430
+        follower._scripts.OnUpdate(follower, 0.016)
+        DWE.DragStop("wheel")
+        GetCursorPosition = oC
+        check(DialogueWheelE_ModelOffset == nil, "dragging the wheel does not move the bubble")
+        check(type(DialogueWheelE_ModelWheel) == "table" and DWE.ModelWheelY(9990001) > 0, "dragging the wheel up: wheel height kept for this model")
+        talk(9990002)
+        local p3 = DWE.choiceBox._points[#DWE.choiceBox._points]
+        DWE.SetModelWheel(9990001, 1, 25, 0)
+        talk(9990001)
+        local p4 = DWE.choiceBox._points[#DWE.choiceBox._points]
+        check(p3 and p4 and p4[4] > p3[4], "model wheel gap: farther for this model only")
+        DialogueWheelE_ModelWheel = nil
+        -- modele illisible : le reglage va a CE PNJ, plus a tous (Chef Hawkwind, 01/12)
+        do
+            local oG = UnitGUID
+            UnitGUID = function(u) if u == "npc" then return "Creature-0-1-2-3-4567-0000ABCD" end return oG and oG(u) end
+            talk(nil)
+            local before = DWE.NPCModel and DWE.NPCModel()
+            local o0 = type(DialogueWheelE_NPCOffset) == "table" and DialogueWheelE_NPCOffset.wheelX
+            GetCursorPosition = function() return 500, 400 end
+            DWE.DragStart("wheel")
+            GetCursorPosition = function() return 540, 430 end
+            follower._scripts.OnUpdate(follower, 0.016)
+            DWE.DragStop("wheel")
+            GetCursorPosition = oC
+            local o1 = type(DialogueWheelE_NPCOffset) == "table" and DialogueWheelE_NPCOffset.wheelX
+            check(before == "npc4567" and type(DialogueWheelE_ModelWheel) == "table" and DialogueWheelE_ModelWheel.npc4567 ~= nil and o0 == o1, "unknown model: the wheel is set for this NPC, not for every NPC (" .. tostring(before) .. ")")
+            -- le meme PNJ plus tard, son modele lu cette fois : son reglage tient toujours
+            local wx = DWE.ModelWheel()
+            talk(9990001)
+            check(wx ~= 0 and DWE.ModelWheel() == wx, "the NPC's own setting still used once its model is read (it came back to the left)")
+            -- Maj + glisser : pour ce PNJ seulement (garde a cheval / garde a pied, meme modele)
+            DialogueWheelE_ModelOffset = { [9990001] = { x = -3, y = 0 } }
+            local oS = IsShiftKeyDown
+            IsShiftKeyDown = function() return true end
+            GetCursorPosition = function() return 500, 400 end
+            DWE.DragStart("bubble")
+            GetCursorPosition = function() return 470, 400 end
+            follower._scripts.OnUpdate(follower, 0.016)
+            DWE.DragStop("bubble")
+            GetCursorPosition = oC
+            IsShiftKeyDown = oS
+            check(DialogueWheelE_ModelOffset[9990001].x == -3 and type(DialogueWheelE_ModelOffset.npc4567) == "table", "shift + drag: set for this NPC only, its model's setting untouched")
+            DialogueWheelE_ModelWheel = nil
+            UnitGUID = oG
+        end
+        DialogueWheelE_ModelOffset = keepMO
+    end
+    DWE.SetModelBubbleOffset(9990001, 1.65, -10, -2)
+    check(#DialogueWheelE_ModelOffset[9990001].pts == 2 and DWE.ModelBubbleOffset(9990001, 1.65) == -10, "model offset per zoom: set again at about the same zoom, replaced")
+    DWE.ResetNPCOffset()
+    check(DialogueWheelE_ModelOffset and DialogueWheelE_ModelOffset[9990001], "reset positions keeps the model calibrations")
+    DialogueWheelE_ModelOffset = nil
+    talk(nil)
+    check(math.abs(bubbleX() - base) < 0.5, "unknown model: no offset")
+end
 -- Meme PNJ, page suivante avec moins de choix : la roue se replace (elle gardait la place
 -- calculee pour la longue liste du debut, ex. garde de Hurlevent puis "Au revoir" seul).
 do
@@ -1083,6 +1193,28 @@ for _ = 1, 40 do M.RunTimers() end
 check(plate.UnitFrame:GetAlpha() == 1, "plate alpha restored after removal")
 check(math.abs(addonPlate:GetAlpha() - 0.9) < 0.001, "an addon's own plate gets its opacity back after the conversation")
 check(not DWE.IsFollowingNPC(), "not following after close")
+-- Donjon : plaques amicales interdites par le jeu, mise en page voulue (bulle sans pointe, centree)
+do
+    local oI, oPlates = IsInInstance, M.plates
+    IsInInstance = function() return true, "party" end
+    M.plates = {}
+    DWE.choiceBox:Show()
+    for _ = 1, 3 do follower._scripts.OnUpdate(follower, 0.05) end
+    check(DWE.bubbleNoTail == true, "dungeon: bubble without its tail")
+    local p1, rel, p2 = DWE.choiceBox:GetPoint(1)
+    check(p1 == "BOTTOM" and rel == UIParent and p2 == "BOTTOM", "dungeon: wheel laid above the bars (" .. tostring(p1) .. " " .. tostring(p2) .. ")")
+    local b1, brel, b2 = DWE.bubble:GetPoint(1)
+    check(b1 == "BOTTOM" and brel == UIParent and b2 == "CENTER", "dungeon: bubble centered above the wheel")
+    check(DWE.choiceBox:GetAlpha() == 1, "dungeon: shown at once, no waiting for a plate")
+    DWE.choiceBox:Hide(); M.RunTimers()
+    check(DWE.bubbleNoTail == false, "after the conversation the bubble gets its tail back")
+    IsInInstance = function() return false end
+    DWE.choiceBox:Show()
+    follower._scripts.OnUpdate(follower, 0.05)
+    check(DWE.bubbleNoTail ~= true, "outside: bubble keeps its tail")
+    DWE.choiceBox:Hide(); M.RunTimers()
+    IsInInstance, M.plates = oI, oPlates
+end
 check(DWE.choiceBox._points[1] and DWE.choiceBox._points[1][2] ~= plate, "wheel back to fixed place after close")
 -- No plate at all: wheel still appears at its fixed place.
 M.plates = {}
@@ -1122,12 +1254,12 @@ check(tgp and tgp[1] == "BOTTOMRIGHT", "popup grip is bottom-right")
 local wgp = wg._points[#wg._points]
 check(wgp and wgp[1] == "BOTTOMRIGHT", "wheel grip is bottom-right")
 dragGrip(tg, 40, -20) -- right = wider, down = taller
-check(DialogueWheelE_TextW == w0 + 40 and DialogueWheelE_TextH == nil, "popup max width set by grip, height follows text: " .. tostring(DialogueWheelE_TextW))
+check(DWE.TextWGet() == w0 + 40 and DialogueWheelE_TextH == nil, "popup max width set by grip, height follows text: " .. tostring(DWE.TextWGet()))
 -- Frame fits its text: one short line = narrow, low frame
 DWE.SetDialogueText("Falfindel", "How may I help you?")
-check(DWE.textBox:GetWidth() < DialogueWheelE_TextW and DWE.textBox:GetHeight() <= 64, "short text: frame shrinks to it (" .. DWE.textBox:GetWidth() .. "x" .. DWE.textBox:GetHeight() .. ")")
+check(DWE.textBox:GetWidth() < DWE.TextWGet() and DWE.textBox:GetHeight() <= 64, "short text: frame shrinks to it (" .. DWE.textBox:GetWidth() .. "x" .. DWE.textBox:GetHeight() .. ")")
 DWE.SetDialogueText("Falfindel", string.rep("A long sentence about the war. ", 12))
-check(DWE.textBox:GetWidth() == DialogueWheelE_TextW, "long text: frame at max width")
+check(DWE.textBox:GetWidth() <= DWE.TextWGet() + 2 and DWE.textBox:GetWidth() >= DWE.TextWGet() * 0.5, "long text: frame fits the longest line, within the max width")
 check(DWE.textBox:GetScale() == 1, "popup not zoomed")
 local fpath, fsize = DWE.textBody:GetFont()
 check(fsize == (tonumber(DialogueWheelE_FontSize) or 13), "font size unchanged by resizing")
@@ -1141,7 +1273,7 @@ DialogueWheelE_Locked = false
 DWE.ApplyLock()
 check(wg:IsShown(), "grips back when unlocked")
 DWE.ResetNPCOffset()
-check(DialogueWheelE_WheelWidth == nil and DialogueWheelE_TextW == nil, "reset clears sizes")
+check(DialogueWheelE_WheelWidth == nil and next(DialogueWheelE_TextWs or {}) == nil, "reset clears sizes")
 
 -- Speech bubble theme --------------------------------------------------------
 DialogueWheelE_Theme = "bubble"
@@ -1555,6 +1687,144 @@ do
         DWE.fluidLog = nil
         check(worst <= 0.15 + 1e-6, "generated timings: Theridran flows, stops only at punctuation (longest other stop " .. worst .. " s at '" .. at:sub(-12) .. "')")
     end
+    -- Texte de quete a moitie ecrit, puis accueil vide ("...") : ses lignes deja ecrites
+    -- disparaissent (elles debordaient de la petite bulle, vu le 30/11).
+    do
+        clip = nil
+        DWE.SetDialogueText("q", "The more scourge artifacts we can recover intact for study, the more complete our understanding will be. Bring them to me.")
+        for _ = 1, 30 do now = now + 0.05; tick(0.05) end
+        DWE.SetDialogueText("q", "")
+        tick(0.05)
+        check(DWE.BubbleExtraLinesShown() == 0, "empty text after a half-written one: no old line left over (" .. DWE.BubbleExtraLinesShown() .. ")")
+    end
+    -- Points de progression : un par morceau, rien pour un seul morceau
+    do
+        clip = nil
+        local long = ("This sentence is long enough to need its own part of the bubble. "):rep(14)
+        DWE.SetDialogueText("p", long)
+        for _ = 1, 3 do now = now + 0.05; tick(0.05) end
+        local n, i, cur = DWE.BubbleProgress()
+        if n > 1 then
+            check(i == 1 and cur and cur >= 0 and cur <= 1, "progress: first part being written (" .. tostring(i) .. ", " .. tostring(cur) .. ")")
+        end
+        DWE.SetDialogueText("p", "Short line.")
+        tick(0.05)
+        local n2, i2 = DWE.BubbleProgress()
+        check(n2 <= 1 and i2 == nil, "progress: nothing for a single part")
+    end
+    -- La roue attend la fin du texte (option) : cachee et sans souris pendant que le texte
+    -- s'ecrit, de retour en fondu a la fin.
+    do
+        clip = nil
+        DialogueWheelE_WheelWait = true
+        local cb = DWE.choiceBox
+        local wd = DWE.wheelWaitDriver
+        local function wt() wd._scripts.OnUpdate(wd, 0.05) end
+        cb:Show(); cb:SetAlpha(1)
+        DWE.SetDialogueText("w", "Greetings, traveler. The roads are not safe these days, and the wolves grow bolder.")
+        DWE.bubble:Show()
+        for _ = 1, 3 do now = now + 0.05; tick(0.05); wt() end
+        check(DWE.BubbleSpeaking() and cb:GetAlpha() == 0 and not cb:IsMouseEnabled(), "wheel waits: hidden and not clickable while the NPC speaks")
+        cb:SetAlpha(1)
+        check(cb:GetAlpha() == 0, "wheel waits: nothing shows it before the end")
+        for _ = 1, 200 do if not DWE.BubbleSpeaking() then break end DWE.BubbleNext(); now = now + 0.05; tick(0.05); wt() end
+        for _ = 1, 12 do now = now + 0.05; tick(0.05); wt() end
+        check(not DWE.BubbleSpeaking() and cb:GetAlpha() == 1 and cb:IsMouseEnabled(), "wheel waits: back once the text is over (" .. tostring(DWE.BubbleSpeaking() and true or false) .. " " .. tostring(cb:GetAlpha()) .. " " .. tostring(cb:IsMouseEnabled() and true or false) .. ")")
+        DialogueWheelE_WheelWait = nil
+        DWE.SetDialogueText("w", "Short line.")
+        for _ = 1, 3 do now = now + 0.05; tick(0.05); wt() end
+        check(cb:GetAlpha() == 1, "wheel waits off: the wheel stays while the NPC speaks")
+        cb:Hide()
+    end
+    -- Camera de conversation : la vue enregistree pendant le dialogue, celle d'avant ensuite.
+    do
+        local calls = {}
+        local oS, oV, oG, oC, oT = SaveView, SetView, GetCVar, SetCVar, GetTime
+        local cv = { test_cameraOverShoulder = "0" }
+        local t = 900
+        GetTime = function() return t end
+        SaveView = function(n) calls[#calls + 1] = "save" .. n end
+        SetView = function(n) calls[#calls + 1] = "set" .. n end
+        GetCVar = function(k) return cv[k] end
+        SetCVar = function(k, v) cv[k] = v end
+        DialogueWheelE_ConvCam, DialogueWheelE_ConvCamSaved, DialogueWheelE_ConvCamShoulder = true, true, 1.2
+        -- (vue enregistree avant les vues nommees, format d'avant : "Ma vue", emplacement 5)
+        DialogueWheelE_CamViews, DialogueWheelE_CamViewActive, DialogueWheelE_CamMigrated = { ["My view"] = {} }, "My view", nil
+        DWE.textBox:Show()
+        DWE.UpdateCinemaBars()
+        check(table.concat(calls, ",") == "save4,set5" and cv.test_cameraOverShoulder == "1.2", "conversation camera: the saved view while talking (" .. table.concat(calls, ",") .. ")")
+        DWE.UpdateCinemaBars()
+        check(#calls == 2, "conversation camera: applied once per conversation")
+        DWE.textBox:Hide()
+        DWE.choiceBox:Hide()
+        if DWE.bubble then DWE.bubble:Hide() end
+        DWE.UpdateCinemaBars()
+        t = t + 1
+        M.RunTimers(); M.RunTimers(); M.RunTimers()
+        check(calls[3] == "set4" and cv.test_cameraOverShoulder == "0", "conversation camera: back to the player's view afterwards (" .. table.concat(calls, ",") .. ")")
+        DialogueWheelE_ConvCam = nil
+        calls = {}
+        DWE.textBox:Show(); DWE.UpdateCinemaBars(); DWE.textBox:Hide(); DWE.UpdateCinemaBars()
+        check(#calls == 0, "conversation camera off: the camera is left alone")
+        -- Reglage : enregistrer prend la vue du moment et coche l'option.
+        DialogueWheelE_ConvCamSaved = nil
+        DWE.CamSetupStart()
+        check(DWE.convCam.setup and _G.StorytaleCameraSetup and _G.StorytaleCameraSetup:IsShown(), "camera setup: the guide panel opens")
+        local ht = _G.StorytaleCameraSetup.keys:GetText() or ""
+        check(not ht:find("%%s") and ht:find("\n"), "camera setup: no movement key bound, the help names the arrows only (" .. ht:sub(1, 90) .. ")")
+        DWE.CamSetupEnd(false)
+        local oBK, oBT = GetBindingKey, GetBindingText
+        GetBindingKey = function(a) return ({ MOVEFORWARD = "Z", MOVEBACKWARD = "S", STRAFELEFT = "Q", STRAFERIGHT = "D" })[a] end
+        GetBindingText = function(k) return k end
+        DWE.CamSetupStart()
+        ht = _G.StorytaleCameraSetup.keys:GetText() or ""
+        check(ht:find("Q D", 1, true) and ht:find("Z S", 1, true), "camera setup: the help names the player's own movement keys (" .. ht:sub(1, 120) .. ")")
+        GetBindingKey, GetBindingText = oBK, oBT
+        DWE.CamSetupEnd(true)
+        check(DialogueWheelE_ConvCam == true and DialogueWheelE_ConvCamSaved == true and table.concat(calls, ","):find("save5,set4$"), "camera setup: saving keeps the view, the player's camera comes back (" .. table.concat(calls, ",") .. ")")
+        check(DialogueWheelE_CamViews[5] and DialogueWheelE_CamViewActive == 5, "camera views: the view set before named views is kept in slot 5")
+        -- Enregistrer sous : emplacements libres 3 puis 2, puis plus de place (le reglage reste ouvert).
+        calls = {}
+        DWE.CamSetupStart(); DWE.CamSetupEnd(true, "Close")
+        DWE.CamSetupStart(); DWE.CamSetupEnd(true, "Wide")
+        check(DialogueWheelE_CamViews[3].name == "Close" and DialogueWheelE_CamViews[2].name == "Wide" and DialogueWheelE_CamViewActive == 2
+            and table.concat(calls, ","):find("save3", 1, true) and table.concat(calls, ","):find("save2", 1, true), "camera views: saved in the game's free slots 3 then 2 (" .. table.concat(calls, ",") .. ")")
+        DWE.CamSetupStart(); DWE.CamSetupEnd(true, "Fourth")
+        check(DWE.convCam.setup and #DWE.CamViewNames() == 3, "camera views: no fourth view, the setup stays open")
+        DWE.CamSetupEnd(false)
+        calls = {}
+        DWE.CamViewUse(3); DWE.textBox:Show(); DWE.UpdateCinemaBars()
+        check(table.concat(calls, ","):find("set3", 1, true), "camera views: the chosen view is used in conversation (" .. table.concat(calls, ",") .. ")")
+        DWE.textBox:Hide(); DWE.UpdateCinemaBars(); t = t + 1; M.RunTimers(); M.RunTimers(); M.RunTimers()
+        DWE.CamViewDelete(3)
+        check(not DialogueWheelE_CamViews[3] and DialogueWheelE_CamViewActive == 5, "camera views: deleting the active view picks another")
+        DWE.CamViewDelete(5); DWE.CamViewDelete(2)
+        check(DialogueWheelE_ConvCam == nil and #DWE.CamViewNames() == 0, "camera views: no view left, the option turns off")
+        DialogueWheelE_ConvCam, DialogueWheelE_ConvCamSaved = true, nil
+        DWE.CamSetupStart(); DWE.CamSetupEnd(false)
+        check(DialogueWheelE_ConvCam == nil, "camera setup cancelled with no view: the option turns off")
+        DialogueWheelE_CamViews, DialogueWheelE_CamViewActive, DialogueWheelE_CamMigrated = nil, nil, nil
+        SaveView, SetView, GetCVar, SetCVar, GetTime = oS, oV, oG, oC, oT
+        DialogueWheelE_ConvCam, DialogueWheelE_ConvCamSaved, DialogueWheelE_ConvCamShoulder = nil, nil, nil
+    end
+    -- Le PNJ parle de lui-meme (bulle du jeu) : notre bulle s'efface le temps de la sienne
+    do
+        local oG = GetTime
+        local t = 500
+        GetTime = function() return t end
+        DWE.SetDialogueText("q", "Welcome to Dalaran, paladin.")
+        DWE.bubble:Show()
+        local hf = DWE.Bubble.hushFrame
+        local function runAll(dt) if hf:IsShown() then hf._scripts.OnUpdate(hf, dt) end end
+        M.FireEvent("CHAT_MSG_MONSTER_SAY", "The skycutter to Zephras Isle has just arrived.", "Somebody Else")
+        check(not DWE.Bubble.Hushed(), "another NPC's chatter: bubble stays")
+        M.FireEvent("CHAT_MSG_MONSTER_SAY", "The skycutter to Zephras Isle has just arrived.", "Theridran")
+        for _ = 1, 10 do t = t + 0.05; runAll(0.05) end
+        check(DWE.bubble.dweHush == 0, "the NPC talks by himself: our bubble fades out (" .. tostring(DWE.bubble.dweHush) .. ")")
+        for _ = 1, 200 do t = t + 0.05; runAll(0.05) end
+        check(DWE.bubble.dweHush == 1 and not DWE.Bubble.Hushed(), "his bubble gone: ours comes back (" .. tostring(DWE.bubble.dweHush) .. ")")
+        GetTime = oG
+    end
     DWE.GeneratedTimings["test-generated-clip"] = nil
 end
 
@@ -1684,6 +1954,27 @@ GetNumQuestLogChoices = function() return 3 end
 GetQuestLogChoiceInfo = function(i) return "Choice " .. i, 134400, 1, 2 end
 GetNumQuestLogRewards = function() return 0 end
 M.questID = 555
+-- Recompenses pas encore chargees par le jeu : demandees, puis l'apercu et "Terminer" suivent
+do
+    C_QuestLog = C_QuestLog or {}
+    local oH, oR = C_QuestLog.HaveQuestRewardData, C_QuestLog.RequestLoadQuestByID
+    local loaded, asked = false, nil
+    C_QuestLog.HaveQuestRewardData = function() return loaded end
+    C_QuestLog.RequestLoadQuestByID = function(q) asked = q end
+    GetNumQuestLogChoices = function() return loaded and 3 or 0 end
+    M.FireEvent("QUEST_PROGRESS")
+    check(asked == 555, "rewards not loaded yet: the game is asked for them")
+    check(DWE.currentOptions[2 + OFF].disabled ~= true, "no choices known yet: Complete not greyed")
+    loaded = true
+    M.FireEvent("QUEST_DATA_LOAD_RESULT", 555, true)
+    local n = 0
+    for i = 1, 12 do local b = DWE.GetRewardButton(i) if b:IsShown() and b.canChoose then n = n + 1 end end
+    check(n == 3, "rewards loaded: the choices appear (" .. n .. ")")
+    check(DWE.currentOptions[2 + OFF].disabled == true, "rewards loaded: Complete greyed until a pick")
+    M.FireEvent("QUEST_FINISHED")
+    C_QuestLog.HaveQuestRewardData, C_QuestLog.RequestLoadQuestByID = oH, oR
+    GetNumQuestLogChoices = function() return 3 end
+end
 -- Quete pas terminee : "vous pourrez choisir", pas de selection possible
 local oldComp = IsQuestCompletable
 IsQuestCompletable = function() return false end
@@ -1694,7 +1985,11 @@ M.FireEvent("QUEST_FINISHED")
 IsQuestCompletable = oldComp
 M.FireEvent("QUEST_PROGRESS")
 check(DWE.chooseHeader:GetText():find(DWE.L.CHOOSE_HDR, 1, true), "completed quest: 'choose your reward' header")
-check(DWE.currentOptions[2 + OFF].rawLabel == DWE.L.COMPLETE and DWE.currentOptions[2 + OFF].disabled == true, "Complete greyed until a reward is picked")
+do
+    local voiced = DWE.SpokenFocus and DWE.SpokenFocus.Available and DWE.SpokenFocus.Available()
+    local want = voiced and DWE.L.CONTINUE or DWE.L.COMPLETE
+    check(DWE.currentOptions[2 + OFF].rawLabel == want and DWE.currentOptions[2 + OFF].disabled == true, "Complete greyed until a reward is picked (named Continue with Spoken, two steps like Blizzard)")
+end
 local logChoice
 for i = 1, 12 do local b = DWE.GetRewardButton(i) if b:IsShown() and b.canChoose and b.itemIndex == 3 then logChoice = b end end
 check(logChoice ~= nil, "rewards selectable at Continue step")
@@ -2319,7 +2614,7 @@ do
             check(DWE.ThemeIsPaper() and DWE.ThemeOpacity() == 0.5, "paper theme follows the opacity slider by default")
             DialogueWheelE_PaperOpaque = true
             check(DWE.ThemeOpacity() == 1, "paper stays opaque when asked")
-            check(DWE.ThemeOpacity("bookpaper") == 1 and DWE.ThemeOpacity("folio_dark") == 1, "paper stays opaque: the books' paper skin too")
+            check(DWE.ThemeOpacity("bookpaper") == 1 and DWE.ThemeOpacity("folio_dark") ~= 1, "paper stays opaque: the books' paper skin too, not Night Folio")
             local dark
             for _, id in ipairs({ "dark", "obsidian", "custom", "transparent" }) do
                 if not DWE.ThemeIsPaper(id) then dark = id break end
@@ -2902,6 +3197,19 @@ do
     check(ui.cover.model and ui.cover.model.fileID and ui.cover.model:IsShown() and not ui.cover.open:IsShown(), "library: the lectern shows the closed 3D model")
     check(Lib.ModelFor({ kind = "letter", title = "x" }) == Lib.SCROLL_OPEN[1 + (120 % #Lib.SCROLL_OPEN)] and Lib.ModelFor({ kind = "plate", title = "x" }) == Lib.MODELS.plate, "library: letters and plates get their own model")
     check(Lib.ModelFor({ kind = "book", title = "x", entry = { o = 21581 } }) == 200902, "library: a book from the world gets its own binding, closed")
+    check(Lib.ModelFor({ kind = "plate", title = "Archmage Khadgar of the Kirin Tor", entry = { o = 696299, m = "Bronze" } }, "rub") == 199983, "library: a bronze plaque the table doesn't know keeps the bronze plaque model")
+    check(Lib.ModelFor({ kind = "plate", title = "Archmage Khadgar", entry = { o = 570207, m = "Dalaran" } }, "rub") == 243188, "library: Dalaran's stele shows its own disc")
+    do
+        local saved = DWE.OpenTrollTabletRaw
+        DWE.OpenTrollTabletRaw = function() return "Dalaran", "plaque" end
+        local s1, s2 = DialogueWheelE_Library, DialogueWheelE_LibraryShared
+        DialogueWheelE_Library = { ["archmage khadgar"] = { t = "Archmage Khadgar", p = {}, m = "Parchment" } }
+        DialogueWheelE_LibraryShared = {}
+        Lib.FixMaterial("Archmage Khadgar")
+        check(DialogueWheelE_Library["archmage khadgar"].m == "Dalaran" and Lib.Kind(DialogueWheelE_Library["archmage khadgar"]) == "plate", "library: Dalaran's stele, given as parchment by the game, goes to the rubbings")
+        DWE.OpenTrollTabletRaw = saved
+        DialogueWheelE_Library, DialogueWheelE_LibraryShared = s1, s2
+    end
     check(Lib.ModelFor({ kind = "book", title = "Aftermath of the Second War" }) == 200902, "library: an older book finds its object by title")
     check(Lib.ModelFor({ kind = "letter", title = "x" }, "shelf") == Lib.SCROLL_SHELF[1 + (120 % #Lib.SCROLL_SHELF)], "library: letters on the shelves use Uldaman's scrolls")
     Lib.ui.close:Click()
@@ -4338,7 +4646,7 @@ do
     _G.ItemTextGetMaterial, DWE.bookMode = oldMat, oldMode
     _G.SpokenReadables, _G.SpokenReadablesPlaces = oldSR, oldPl
     DWE.lastPlate = nil
-    check(M.addonDir == nil or io.open(M.addonDir .. "/PlateTroll.png", "rb") ~= nil and io.open(M.addonDir .. "/PlateTrollS.png", "rb") ~= nil and io.open(M.addonDir .. "/PlateTablet.png", "rb") ~= nil and io.open(M.addonDir .. "/PlateDalaran.png", "rb") ~= nil and io.open(M.addonDir .. "/PlateDalaranS.png", "rb") ~= nil and io.open(M.addonDir .. "/PlateDalaranGlow.png", "rb") ~= nil, "troll stele textures shipped")
+    check(M.addonDir == nil or io.open(M.addonDir .. "/PlateTroll.png", "rb") ~= nil and io.open(M.addonDir .. "/PlateTrollS.png", "rb") ~= nil and io.open(M.addonDir .. "/PlateTablet.png", "rb") ~= nil and io.open(M.addonDir .. "/PlateDalaranText.png", "rb") ~= nil and io.open(M.addonDir .. "/PlateDalaranRunes.png", "rb") ~= nil and io.open(M.addonDir .. "/PlateDalaranRuneGlow.png", "rb") ~= nil and io.open(M.addonDir .. "/PlateDalaranS.png", "rb") ~= nil and io.open(M.addonDir .. "/PlateDalaranGlow.png", "rb") ~= nil, "troll stele textures shipped")
 end
 -- Stele a runes (elfique) : ses runes d'abord, "Traduire" montre le texte, "Original" revient.
 do
@@ -4364,7 +4672,26 @@ do
         M.FlushPending()
     end
     check(M.addonDir == nil or io.open(M.addonDir .. "/PlateElvenRunes.png", "rb") ~= nil, "elven stele with runes shipped")
+    -- Spoken lit la stele : l'animation part d'elle-meme, une fois.
+    local ok2 = DWE.OpenLibraryBook and DWE.OpenLibraryBook("Ancient Inscription", { "May the light of Elune shine." }, "Elven", true)
+    if ok2 then
+        local saved = DWE.PlateRunesShown
+        DWE.PlateRunesShown = function() return false end
+        if DWE.UpdateTextPanelVisuals then DWE.UpdateTextPanelVisuals() end
+        M.RunTimers()
+        check(DWE.plateAuto and DWE.plateTranslated and DWE.runeFX.active, "read by Spoken: the runes light up and become the text on their own")
+        local fx = DWE.runeFX
+        for _ = 1, 140 do if fx.driver:GetScript("OnUpdate") then fx.driver:GetScript("OnUpdate")(fx.driver, 0.05) end end
+        check(not fx.kept and DWE.noteText:GetAlpha() == 1, "read by Spoken: the real text comes back after the animation, for the highlight")
+        DWE.PlateRunesShown = saved
+        DWE.CloseAllDialogue()
+        M.FlushPending()
+        check(not DWE.plateAuto, "next stele opens on its runes again")
+    end
 end
+check(DWE.PlateLongTitle("Archmage Khadgar", "Archmage Khadgar of the Kirin Tor\r\n\r\nFormer apprentice.") == "Archmage Khadgar of the Kirin Tor"
+    and DWE.PlateLongTitle("Archmage Khadgar of the Kirin Tor", "Archmage Khadgar of the Kirin Tor\n\nFormer apprentice.") == nil
+    and DWE.PlateLongTitle("Danath", "Danath Trollbane was here. He left.\n\nMore.") == nil, "plaque: the text's longer title line replaces the game's short title")
 -- Texte HTML d'une tombe : seulement le texte.
 do
     local out = DWE.PlainItemText('<HTML>\n<BODY>\n<H1 align="center">\nAnthony Ray Stark\n</H1>\n<H2 align="center">\n1961 - 2005\n</H2>\n</BODY>\n</HTML>')
@@ -4595,6 +4922,17 @@ do
     DWE.ForgetOpenText()
     ItemTextGetItem = function() return "The Seven Kingdoms" end
     check(DWE.OpenTrollTablet() == false, "standalone: books stay books")
+    -- Steles reconnues au titre : suivent le reglage des plaques, pas celui des livres.
+    local sB, sP, sM = DialogueWheelE_BookStyle, DialogueWheelE_PlateStyle, DWE.bookMode
+    DialogueWheelE_BookStyle, DialogueWheelE_PlateStyle, DWE.bookMode = nil, "blizzard", false
+    DWE.ForgetOpenText()
+    ItemTextGetItem = function() return "Ancient Inscription" end
+    check(DWE.BookStyleNow() == "blizzard", "elven stele follows the plaques setting (" .. tostring(DWE.BookStyleNow()) .. ")")
+    DWE.ForgetOpenText()
+    ItemTextGetItem = function() return "The Seven Kingdoms" end
+    check(DWE.BookStyleNow() == "addon", "a book still follows the books setting")
+    DialogueWheelE_BookStyle, DialogueWheelE_PlateStyle, DWE.bookMode = sB, sP, sM
+    DWE.ForgetOpenText()
     ItemTextGetItem, _G.SpokenReadables = oldGet, oldSR
 end
 -- "Par defaut" d'une page : seulement ses reglages, avec les valeurs d'une installation.
@@ -4729,6 +5067,24 @@ do
     M.FireEvent("GOSSIP_SHOW")
     check(DWE.bookRawBody == "I'm the master tinker.", "walked away without a quest-closed event: NPC greeting")
     M.FireEvent("GOSSIP_CLOSED")
+    -- Sans voix, revenu tout de suite : la quete reste, meme si le jeu redessine l'ecran juste apres
+    do
+        local oSp0 = rawget(_G, "Spoken"); _G.Spoken = nil
+        M.FireEvent("QUEST_DETAIL")
+        M.FireEvent("QUEST_FINISHED")
+        t = t + 0.3
+        M.FireEvent("GOSSIP_SHOW")
+        check(DWE.bookRawBody == M.questText, "no voice, came back at once: quest text kept")
+        t = t + 0.2
+        M.FireEvent("GOSSIP_SHOW")
+        check(DWE.bookRawBody == M.questText, "no voice: quest text still kept when the screen is redrawn")
+        t = t + 60
+        M.FireEvent("GOSSIP_SHOW")
+        check(DWE.bookRawBody == "I'm the master tinker.", "no voice: greeting once the quest text had its reading time")
+        M.FireEvent("GOSSIP_CLOSED")
+        _G.Spoken = oSp0
+        DWE.questHold = nil
+    end
     -- Revenu pendant que la voix lit encore la quete : la quete reste (la bulle suit la voix).
     local oSp = rawget(_G, "Spoken")
     _G.Spoken = { GetNowPlaying = function() return { text = M.questText } end, IsPaused = function() return false end }

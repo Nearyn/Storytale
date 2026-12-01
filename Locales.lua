@@ -1431,6 +1431,22 @@ local PAPER_OPAQUE_LABEL = {
 for loc, t in pairs(PAPER_OPAQUE_LABEL) do
     if PAD_HELP[loc] then PAD_HELP[loc].PAPER_OPAQUE = t end
 end
+-- Points de progression au-dessus de la bulle (decoches par defaut).
+local BUBBLE_PROGRESS_LABEL = {
+    enUS = "Show the text's progress",
+    frFR = "Afficher la progression du texte",
+    deDE = "Textfortschritt anzeigen",
+    esES = "Mostrar el progreso del texto",
+    itIT = "Mostra l'avanzamento del testo",
+    ptBR = "Mostrar o progresso do texto",
+    ruRU = "Показывать ход текста",
+    koKR = "텍스트 진행 표시",
+    zhCN = "显示文本进度",
+    zhTW = "顯示文字進度",
+}
+for loc, t in pairs(BUBBLE_PROGRESS_LABEL) do
+    if PAD_HELP[loc] then PAD_HELP[loc].BUBBLE_PROGRESS = t end
+end
 for loc, w in pairs(PAD_DPAD_WORDS) do
     if PAD_HELP[loc] then PAD_HELP[loc].PAD_DPAD, PAD_HELP[loc].PAD_DPAD_LR = w[1], w[2] end
 end
@@ -1757,6 +1773,201 @@ SHORT.esMX = SHORT.esES
 for loc, list in pairs(SHORT) do
     local dest = (loc == "enUS") and enUS or T[loc]
     if dest then for k, v in pairs(list) do dest[k] = v end end
+end
+
+-- Roue qui attend la fin du texte, camera de conversation (demandes de Tiradox, 01/12).
+local CAM_TEXTS = {
+    enUS = { WHEEL_WAIT = "Choices appear once the NPC has finished", WHEEL_WAIT_TIP = "The choices stay hidden while the bubble's text plays out. Click the bubble or use {KEY} to skip to the end.", CONV_CAM = "Conversation camera", CONV_CAM_TIP = "When you talk to an NPC, the camera moves to your saved view, then goes back where it was. Uses the game's camera views 2 to 5.", CONV_CAM_SET = "Set the conversation view", CAM_SETUP_TITLE = "Conversation camera", CAM_SETUP_HELP = "Place your camera as you like: hold a mouse button and drag to turn it, use the mouse wheel to zoom. Then save. The view follows your character's facing.", CAM_SHOULDER = "Left / right", CAM_SAVE = "Save this view", CAM_CANCEL = "Cancel", CAM_SAVED = "conversation view saved." },
+    frFR = { WHEEL_WAIT = "Les choix apparaissent quand le PNJ a fini", WHEEL_WAIT_TIP = "Les choix restent cachés tant que le texte de la bulle défile. Cliquez sur la bulle ou utilisez {KEY} pour aller à la fin.", CONV_CAM = "Caméra de conversation", CONV_CAM_TIP = "Quand vous parlez à un PNJ, la caméra va à votre vue enregistrée, puis revient où elle était. Utilise les vues de caméra 2 à 5 du jeu.", CONV_CAM_SET = "Régler la vue de conversation", CAM_SETUP_TITLE = "Caméra de conversation", CAM_SETUP_HELP = "Placez votre caméra comme vous voulez : maintenez un bouton de la souris et glissez pour la tourner, la molette pour zoomer. Puis enregistrez. La vue suit la direction de votre personnage.", CAM_SHOULDER = "Gauche / droite", CAM_SAVE = "Enregistrer cette vue", CAM_CANCEL = "Annuler", CAM_SAVED = "vue de conversation enregistrée." },
+    deDE = { WHEEL_WAIT = "Antworten erscheinen, wenn der NPC fertig ist", WHEEL_WAIT_TIP = "Die Antworten bleiben verborgen, solange der Text der Sprechblase läuft. Klicke auf die Sprechblase oder nutze {KEY}, um ans Ende zu springen.", CONV_CAM = "Gesprächskamera", CONV_CAM_TIP = "Wenn du mit einem NPC sprichst, fährt die Kamera zu deiner gespeicherten Ansicht und danach zurück. Nutzt die Kameraansichten 2 bis 5 des Spiels.", CONV_CAM_SET = "Gesprächsansicht einstellen", CAM_SETUP_TITLE = "Gesprächskamera", CAM_SETUP_HELP = "Stelle deine Kamera nach Wunsch ein: Maustaste halten und ziehen zum Drehen, Mausrad zum Zoomen. Dann speichern. Die Ansicht folgt der Blickrichtung deines Charakters.", CAM_SHOULDER = "Links / rechts", CAM_SAVE = "Diese Ansicht speichern", CAM_CANCEL = "Abbrechen", CAM_SAVED = "Gesprächsansicht gespeichert." },
+    esES = { WHEEL_WAIT = "Las opciones aparecen cuando el PNJ termina", WHEEL_WAIT_TIP = "Las opciones quedan ocultas mientras se muestra el texto del bocadillo. Haz clic en el bocadillo o usa {KEY} para ir al final.", CONV_CAM = "Cámara de conversación", CONV_CAM_TIP = "Al hablar con un PNJ, la cámara va a tu vista guardada y luego vuelve a donde estaba. Usa las vistas de cámara 2 a 5 del juego.", CONV_CAM_SET = "Ajustar la vista de conversación", CAM_SETUP_TITLE = "Cámara de conversación", CAM_SETUP_HELP = "Coloca la cámara como quieras: mantén un botón del ratón y arrastra para girarla, la rueda para el zoom. Luego guarda. La vista sigue la orientación de tu personaje.", CAM_SHOULDER = "Izquierda / derecha", CAM_SAVE = "Guardar esta vista", CAM_CANCEL = "Cancelar", CAM_SAVED = "vista de conversación guardada." },
+    itIT = { WHEEL_WAIT = "Le scelte compaiono quando il PNG ha finito", WHEEL_WAIT_TIP = "Le scelte restano nascoste mentre scorre il testo del fumetto. Clicca il fumetto o usa {KEY} per andare alla fine.", CONV_CAM = "Telecamera di conversazione", CONV_CAM_TIP = "Quando parli con un PNG, la telecamera va alla tua vista salvata, poi torna dov'era. Usa le viste da 2 a 5 del gioco.", CONV_CAM_SET = "Imposta la vista di conversazione", CAM_SETUP_TITLE = "Telecamera di conversazione", CAM_SETUP_HELP = "Posiziona la telecamera come vuoi: tieni premuto un tasto del mouse e trascina per ruotarla, la rotellina per lo zoom. Poi salva. La vista segue la direzione del personaggio.", CAM_SHOULDER = "Sinistra / destra", CAM_SAVE = "Salva questa vista", CAM_CANCEL = "Annulla", CAM_SAVED = "vista di conversazione salvata." },
+    ptBR = { WHEEL_WAIT = "As escolhas aparecem quando o NPC termina", WHEEL_WAIT_TIP = "As escolhas ficam ocultas enquanto o texto do balão passa. Clique no balão ou use {KEY} para ir ao fim.", CONV_CAM = "Câmera de conversa", CONV_CAM_TIP = "Ao falar com um NPC, a câmera vai para a sua vista salva e depois volta para onde estava. Usa as vistas de câmera 2 a 5 do jogo.", CONV_CAM_SET = "Ajustar a vista de conversa", CAM_SETUP_TITLE = "Câmera de conversa", CAM_SETUP_HELP = "Posicione a câmera como quiser: segure um botão do mouse e arraste para girá-la, a roda para o zoom. Depois salve. A vista acompanha a direção do personagem.", CAM_SHOULDER = "Esquerda / direita", CAM_SAVE = "Salvar esta vista", CAM_CANCEL = "Cancelar", CAM_SAVED = "vista de conversa salva." },
+    ruRU = { WHEEL_WAIT = "Варианты появляются, когда NPC договорил", WHEEL_WAIT_TIP = "Варианты скрыты, пока идёт текст облачка. Щёлкните по облачку или используйте {KEY}, чтобы перейти к концу.", CONV_CAM = "Камера разговора", CONV_CAM_TIP = "Во время разговора с NPC камера переходит к сохранённому виду, а потом возвращается. Использует виды камеры 2–5 игры.", CONV_CAM_SET = "Настроить вид разговора", CAM_SETUP_TITLE = "Камера разговора", CAM_SETUP_HELP = "Поставьте камеру как хотите: зажмите кнопку мыши и тяните, чтобы повернуть, колесо — приближение. Затем сохраните. Вид следует за направлением персонажа.", CAM_SHOULDER = "Влево / вправо", CAM_SAVE = "Сохранить этот вид", CAM_CANCEL = "Отмена", CAM_SAVED = "вид разговора сохранён." },
+    koKR = { WHEEL_WAIT = "NPC가 말을 마치면 선택지 표시", WHEEL_WAIT_TIP = "말풍선 글이 나오는 동안 선택지를 숨깁니다. 말풍선을 클릭하거나 {KEY}을 쓰면 끝으로 넘어갑니다.", CONV_CAM = "대화 카메라", CONV_CAM_TIP = "NPC와 대화하면 카메라가 저장한 시점으로 갔다가 끝나면 돌아옵니다. 게임의 카메라 시점 2~5를 사용합니다.", CONV_CAM_SET = "대화 시점 설정", CAM_SETUP_TITLE = "대화 카메라", CAM_SETUP_HELP = "원하는 대로 카메라를 놓으세요: 마우스 버튼을 누른 채 끌어 돌리고, 휠로 확대합니다. 그런 다음 저장하세요. 시점은 캐릭터가 보는 방향을 따릅니다.", CAM_SHOULDER = "왼쪽 / 오른쪽", CAM_SAVE = "이 시점 저장", CAM_CANCEL = "취소", CAM_SAVED = "대화 시점을 저장했습니다." },
+    zhCN = { WHEEL_WAIT = "NPC 说完后再显示选项", WHEEL_WAIT_TIP = "气泡文字播放时隐藏选项。点击气泡或使用{KEY}可直接到结尾。", CONV_CAM = "对话镜头", CONV_CAM_TIP = "与 NPC 对话时，镜头移到你保存的视角，结束后回到原处。使用游戏的第 2 至第 5 个镜头视角。", CONV_CAM_SET = "设置对话视角", CAM_SETUP_TITLE = "对话镜头", CAM_SETUP_HELP = "随意摆放镜头：按住鼠标键拖动旋转，滚轮缩放。然后保存。视角跟随角色朝向。", CAM_SHOULDER = "左 / 右", CAM_SAVE = "保存此视角", CAM_CANCEL = "取消", CAM_SAVED = "已保存对话视角。" },
+    zhTW = { WHEEL_WAIT = "NPC 說完後再顯示選項", WHEEL_WAIT_TIP = "氣泡文字播放時隱藏選項。點擊氣泡或使用{KEY}可直接到結尾。", CONV_CAM = "對話鏡頭", CONV_CAM_TIP = "與 NPC 對話時，鏡頭移到你儲存的視角，結束後回到原處。使用遊戲的第 2 至第 5 個鏡頭視角。", CONV_CAM_SET = "設定對話視角", CAM_SETUP_TITLE = "對話鏡頭", CAM_SETUP_HELP = "隨意擺放鏡頭：按住滑鼠鍵拖曳旋轉，滾輪縮放。然後儲存。視角跟隨角色朝向。", CAM_SHOULDER = "左 / 右", CAM_SAVE = "儲存此視角", CAM_CANCEL = "取消", CAM_SAVED = "已儲存對話視角。" },
+}
+CAM_TEXTS.enUS.CAM_SETUP_HELP, CAM_TEXTS.enUS.CAM_SAVE, CAM_TEXTS.enUS.CAM_CANCEL, CAM_TEXTS.enUS.CAM_STATE, CAM_TEXTS.enUS.CAM_ON, CAM_TEXTS.enUS.CAM_OFF = "Hold a mouse button and drag: turn the camera.   Mouse wheel: zoom.\nArrows or %s: move the camera left, right, up, down.\nF: turn the camera towards the NPC.   R: reset the offsets.\nThe view follows your character's facing. Your character does not move meanwhile.", "Save this view (Enter)", "Cancel (Esc)", "Left / right: %+.1f   Up / down: %.2f   Turn towards the NPC: %s", "on", "off"
+CAM_TEXTS.frFR.CAM_SETUP_HELP, CAM_TEXTS.frFR.CAM_SAVE, CAM_TEXTS.frFR.CAM_CANCEL, CAM_TEXTS.frFR.CAM_STATE, CAM_TEXTS.frFR.CAM_ON, CAM_TEXTS.frFR.CAM_OFF = "Clic maintenu et glisser : tourner la caméra.   Molette : zoom.\nFlèches ou %s : décaler la caméra à gauche, à droite, en haut, en bas.\nF : la caméra se tourne vers le PNJ.   R : décalages à zéro.\nLa vue suit la direction de votre personnage. Il ne bouge pas pendant le réglage.", "Enregistrer cette vue (Entrée)", "Annuler (Échap)", "Gauche / droite : %+.1f   Haut / bas : %.2f   Tournée vers le PNJ : %s", "oui", "non"
+CAM_TEXTS.deDE.CAM_SETUP_HELP, CAM_TEXTS.deDE.CAM_SAVE, CAM_TEXTS.deDE.CAM_CANCEL, CAM_TEXTS.deDE.CAM_STATE, CAM_TEXTS.deDE.CAM_ON, CAM_TEXTS.deDE.CAM_OFF = "Maustaste halten und ziehen: Kamera drehen.   Mausrad: Zoom.\nPfeiltasten oder %s: Kamera nach links, rechts, oben, unten verschieben.\nF: Kamera dreht sich zum NPC.   R: Verschiebung zurücksetzen.\nDie Ansicht folgt der Blickrichtung deines Charakters. Er bewegt sich währenddessen nicht.", "Ansicht speichern (Eingabe)", "Abbrechen (Esc)", "Links / rechts: %+.1f   Oben / unten: %.2f   Zum NPC gedreht: %s", "ja", "nein"
+CAM_TEXTS.esES.CAM_SETUP_HELP, CAM_TEXTS.esES.CAM_SAVE, CAM_TEXTS.esES.CAM_CANCEL, CAM_TEXTS.esES.CAM_STATE, CAM_TEXTS.esES.CAM_ON, CAM_TEXTS.esES.CAM_OFF = "Mantén un botón del ratón y arrastra: girar la cámara.   Rueda: zoom.\nFlechas o %s: mover la cámara a la izquierda, derecha, arriba, abajo.\nF: la cámara se gira hacia el PNJ.   R: quitar los desplazamientos.\nLa vista sigue la orientación de tu personaje. No se mueve durante el ajuste.", "Guardar esta vista (Intro)", "Cancelar (Esc)", "Izquierda / derecha: %+.1f   Arriba / abajo: %.2f   Hacia el PNJ: %s", "sí", "no"
+CAM_TEXTS.itIT.CAM_SETUP_HELP, CAM_TEXTS.itIT.CAM_SAVE, CAM_TEXTS.itIT.CAM_CANCEL, CAM_TEXTS.itIT.CAM_STATE, CAM_TEXTS.itIT.CAM_ON, CAM_TEXTS.itIT.CAM_OFF = "Tieni premuto un tasto del mouse e trascina: ruota la telecamera.   Rotellina: zoom.\nFrecce o %s: sposta la telecamera a sinistra, destra, in alto, in basso.\nF: la telecamera si gira verso il PNG.   R: azzera gli spostamenti.\nLa vista segue la direzione del personaggio. Non si muove durante la regolazione.", "Salva questa vista (Invio)", "Annulla (Esc)", "Sinistra / destra: %+.1f   Su / giù: %.2f   Verso il PNG: %s", "sì", "no"
+CAM_TEXTS.ptBR.CAM_SETUP_HELP, CAM_TEXTS.ptBR.CAM_SAVE, CAM_TEXTS.ptBR.CAM_CANCEL, CAM_TEXTS.ptBR.CAM_STATE, CAM_TEXTS.ptBR.CAM_ON, CAM_TEXTS.ptBR.CAM_OFF = "Segure um botão do mouse e arraste: girar a câmera.   Roda: zoom.\nSetas ou %s: mover a câmera para a esquerda, direita, cima, baixo.\nF: a câmera se vira para o NPC.   R: zerar os deslocamentos.\nA vista acompanha a direção do personagem. Ele não se move durante o ajuste.", "Salvar esta vista (Enter)", "Cancelar (Esc)", "Esquerda / direita: %+.1f   Cima / baixo: %.2f   Virada para o NPC: %s", "sim", "não"
+CAM_TEXTS.ruRU.CAM_SETUP_HELP, CAM_TEXTS.ruRU.CAM_SAVE, CAM_TEXTS.ruRU.CAM_CANCEL, CAM_TEXTS.ruRU.CAM_STATE, CAM_TEXTS.ruRU.CAM_ON, CAM_TEXTS.ruRU.CAM_OFF = "Зажмите кнопку мыши и тяните: поворот камеры.   Колесо: приближение.\nСтрелки или %s: сдвиг камеры влево, вправо, вверх, вниз.\nF: камера поворачивается к NPC.   R: сбросить сдвиг.\nВид следует за направлением персонажа. Во время настройки он не двигается.", "Сохранить вид (Enter)", "Отмена (Esc)", "Влево / вправо: %+.1f   Вверх / вниз: %.2f   К NPC: %s", "да", "нет"
+CAM_TEXTS.koKR.CAM_SETUP_HELP, CAM_TEXTS.koKR.CAM_SAVE, CAM_TEXTS.koKR.CAM_CANCEL, CAM_TEXTS.koKR.CAM_STATE, CAM_TEXTS.koKR.CAM_ON, CAM_TEXTS.koKR.CAM_OFF = "마우스 버튼을 누른 채 끌기: 카메라 회전.   휠: 확대/축소.\n방향키 또는 %s: 카메라를 왼쪽, 오른쪽, 위, 아래로 이동.\nF: 카메라가 NPC 쪽으로 돌아감.   R: 이동 초기화.\n시점은 캐릭터가 보는 방향을 따릅니다. 설정 중에는 캐릭터가 움직이지 않습니다.", "이 시점 저장 (Enter)", "취소 (Esc)", "왼쪽 / 오른쪽: %+.1f   위 / 아래: %.2f   NPC 쪽으로: %s", "켬", "끔"
+CAM_TEXTS.zhCN.CAM_SETUP_HELP, CAM_TEXTS.zhCN.CAM_SAVE, CAM_TEXTS.zhCN.CAM_CANCEL, CAM_TEXTS.zhCN.CAM_STATE, CAM_TEXTS.zhCN.CAM_ON, CAM_TEXTS.zhCN.CAM_OFF = "按住鼠标键拖动：旋转镜头。   滚轮：缩放。\n方向键或 %s：将镜头向左、右、上、下移动。\nF：镜头转向 NPC。   R：偏移归零。\n视角跟随角色朝向。设置期间角色不会移动。", "保存此视角（回车）", "取消（Esc）", "左 / 右：%+.1f   上 / 下：%.2f   转向 NPC：%s", "开", "关"
+CAM_TEXTS.zhTW.CAM_SETUP_HELP, CAM_TEXTS.zhTW.CAM_SAVE, CAM_TEXTS.zhTW.CAM_CANCEL, CAM_TEXTS.zhTW.CAM_STATE, CAM_TEXTS.zhTW.CAM_ON, CAM_TEXTS.zhTW.CAM_OFF = "按住滑鼠鍵拖曳：旋轉鏡頭。   滾輪：縮放。\n方向鍵或 %s：將鏡頭向左、右、上、下移動。\nF：鏡頭轉向 NPC。   R：偏移歸零。\n視角跟隨角色朝向。設定期間角色不會移動。", "儲存此視角（Enter）", "取消（Esc）", "左 / 右：%+.1f   上 / 下：%.2f   轉向 NPC：%s", "開", "關"
+CAM_TEXTS.enUS.CAM_NOTE, CAM_TEXTS.enUS.CAM_MOUSE, CAM_TEXTS.enUS.CAM_KEYS, CAM_TEXTS.enUS.CAM_ARROWS, CAM_TEXTS.enUS.CAM_STATE = "Frame the conversation as you like. The view follows your character's facing.", "Mouse\nHold a button and drag: turn the camera\nWheel: closer / further", "Keyboard\n%s: move the camera left / right\n%s: raise / lower the frame\nF: face the NPC (during the conversation)\nR: reset everything", "arrows", "Side offset: %+.1f   ·   Faces the NPC: %s"
+CAM_TEXTS.frFR.CAM_NOTE, CAM_TEXTS.frFR.CAM_MOUSE, CAM_TEXTS.frFR.CAM_KEYS, CAM_TEXTS.frFR.CAM_ARROWS, CAM_TEXTS.frFR.CAM_STATE = "Cadrez la conversation comme vous voulez. La vue suit la direction de votre personnage.", "Souris\nMaintenir un bouton et glisser : tourner la caméra\nMolette : rapprocher / éloigner", "Clavier\n%s : décaler la caméra à gauche / à droite\n%s : monter / descendre le cadre\nF : tournée vers le PNJ (pendant la conversation)\nR : tout remettre à zéro", "flèches", "Décalage : %+.1f   ·   Tournée vers le PNJ : %s"
+CAM_TEXTS.deDE.CAM_NOTE, CAM_TEXTS.deDE.CAM_MOUSE, CAM_TEXTS.deDE.CAM_KEYS, CAM_TEXTS.deDE.CAM_ARROWS, CAM_TEXTS.deDE.CAM_STATE = "Rahme das Gespräch nach Wunsch ein. Die Ansicht folgt der Blickrichtung deines Charakters.", "Maus\nTaste halten und ziehen: Kamera drehen\nMausrad: näher / weiter", "Tastatur\n%s: Kamera nach links / rechts verschieben\n%s: Bildausschnitt heben / senken\nF: zum NPC gedreht (während des Gesprächs)\nR: alles zurücksetzen", "Pfeiltasten", "Verschiebung: %+.1f   ·   Zum NPC gedreht: %s"
+CAM_TEXTS.esES.CAM_NOTE, CAM_TEXTS.esES.CAM_MOUSE, CAM_TEXTS.esES.CAM_KEYS, CAM_TEXTS.esES.CAM_ARROWS, CAM_TEXTS.esES.CAM_STATE = "Encuadra la conversación como quieras. La vista sigue la orientación de tu personaje.", "Ratón\nMantén un botón y arrastra: girar la cámara\nRueda: acercar / alejar", "Teclado\n%s: mover la cámara a izquierda / derecha\n%s: subir / bajar el encuadre\nF: hacia el PNJ (durante la conversación)\nR: restablecer todo", "flechas", "Desplazamiento: %+.1f   ·   Hacia el PNJ: %s"
+CAM_TEXTS.itIT.CAM_NOTE, CAM_TEXTS.itIT.CAM_MOUSE, CAM_TEXTS.itIT.CAM_KEYS, CAM_TEXTS.itIT.CAM_ARROWS, CAM_TEXTS.itIT.CAM_STATE = "Inquadra la conversazione come vuoi. La vista segue la direzione del personaggio.", "Mouse\nTieni premuto un tasto e trascina: ruota la telecamera\nRotellina: avvicina / allontana", "Tastiera\n%s: sposta la telecamera a sinistra / destra\n%s: alza / abbassa l'inquadratura\nF: verso il PNG (durante la conversazione)\nR: azzera tutto", "frecce", "Spostamento: %+.1f   ·   Verso il PNG: %s"
+CAM_TEXTS.ptBR.CAM_NOTE, CAM_TEXTS.ptBR.CAM_MOUSE, CAM_TEXTS.ptBR.CAM_KEYS, CAM_TEXTS.ptBR.CAM_ARROWS, CAM_TEXTS.ptBR.CAM_STATE = "Enquadre a conversa como quiser. A vista acompanha a direção do personagem.", "Mouse\nSegure um botão e arraste: girar a câmera\nRoda: aproximar / afastar", "Teclado\n%s: mover a câmera para a esquerda / direita\n%s: subir / descer o enquadramento\nF: virada para o NPC (durante a conversa)\nR: zerar tudo", "setas", "Deslocamento: %+.1f   ·   Virada para o NPC: %s"
+CAM_TEXTS.ruRU.CAM_NOTE, CAM_TEXTS.ruRU.CAM_MOUSE, CAM_TEXTS.ruRU.CAM_KEYS, CAM_TEXTS.ruRU.CAM_ARROWS, CAM_TEXTS.ruRU.CAM_STATE = "Настройте кадр разговора как хотите. Вид следует за направлением персонажа.", "Мышь\nЗажать кнопку и тянуть: поворот камеры\nКолесо: ближе / дальше", "Клавиатура\n%s: сдвиг камеры влево / вправо\n%s: поднять / опустить кадр\nF: камера к NPC (во время разговора)\nR: сбросить всё", "стрелки", "Сдвиг: %+.1f   ·   К NPC: %s"
+CAM_TEXTS.koKR.CAM_NOTE, CAM_TEXTS.koKR.CAM_MOUSE, CAM_TEXTS.koKR.CAM_KEYS, CAM_TEXTS.koKR.CAM_ARROWS, CAM_TEXTS.koKR.CAM_STATE = "대화 장면을 원하는 대로 잡으세요. 시점은 캐릭터가 보는 방향을 따릅니다.", "마우스\n버튼을 누른 채 끌기: 카메라 회전\n휠: 가까이 / 멀리", "키보드\n%s: 카메라를 왼쪽 / 오른쪽으로 이동\n%s: 화면 구도를 위 / 아래로\nF: NPC 쪽으로 (대화 중)\nR: 모두 초기화", "방향키", "이동: %+.1f   ·   NPC 쪽으로: %s"
+CAM_TEXTS.zhCN.CAM_NOTE, CAM_TEXTS.zhCN.CAM_MOUSE, CAM_TEXTS.zhCN.CAM_KEYS, CAM_TEXTS.zhCN.CAM_ARROWS, CAM_TEXTS.zhCN.CAM_STATE = "随意构图对话画面。视角跟随角色朝向。", "鼠标\n按住按键拖动：旋转镜头\n滚轮：拉近 / 拉远", "键盘\n%s：镜头左右移动\n%s：画面上移 / 下移\nF：转向 NPC（对话时）\nR：全部重置", "方向键", "偏移：%+.1f   ·   转向 NPC：%s"
+CAM_TEXTS.zhTW.CAM_NOTE, CAM_TEXTS.zhTW.CAM_MOUSE, CAM_TEXTS.zhTW.CAM_KEYS, CAM_TEXTS.zhTW.CAM_ARROWS, CAM_TEXTS.zhTW.CAM_STATE = "隨意構圖對話畫面。視角跟隨角色朝向。", "滑鼠\n按住按鍵拖曳：旋轉鏡頭\n滾輪：拉近 / 拉遠", "鍵盤\n%s：鏡頭左右移動\n%s：畫面上移 / 下移\nF：轉向 NPC（對話時）\nR：全部重置", "方向鍵", "偏移：%+.1f   ·   轉向 NPC：%s"
+CAM_TEXTS.enUS.CAM_HINT = "Right-click an NPC to frame a real conversation (F only shows then)."
+CAM_TEXTS.frFR.CAM_HINT = "Faites un clic droit sur un PNJ pour cadrer une vraie conversation (F ne se voit qu'alors)."
+CAM_TEXTS.deDE.CAM_HINT = "Rechtsklicke einen NPC, um ein echtes Gespräch einzurahmen (F wirkt nur dann)."
+CAM_TEXTS.esES.CAM_HINT = "Haz clic derecho en un PNJ para encuadrar una conversación real (F solo se ve entonces)."
+CAM_TEXTS.itIT.CAM_HINT = "Clic destro su un PNG per inquadrare una vera conversazione (F si vede solo allora)."
+CAM_TEXTS.ptBR.CAM_HINT = "Clique com o botão direito em um NPC para enquadrar uma conversa real (F só aparece então)."
+CAM_TEXTS.ruRU.CAM_HINT = "Щёлкните правой кнопкой по NPC, чтобы настроить кадр настоящего разговора (F видна только тогда)."
+CAM_TEXTS.koKR.CAM_HINT = "NPC를 오른쪽 클릭해 실제 대화 장면을 잡으세요 (F는 그때만 보입니다)."
+CAM_TEXTS.zhCN.CAM_HINT = "右键点击一个 NPC，为真实对话构图（F 仅在对话时可见）。"
+CAM_TEXTS.zhTW.CAM_HINT = "右鍵點擊一個 NPC，為真實對話構圖（F 僅在對話時可見）。"
+CAM_TEXTS.enUS.CAM_FOV_KEYS, CAM_TEXTS.enUS.CAM_FOV_STATE = "Shift + wheel, Page Up / Page Down: narrower / wider view", "Field of view: %d°"
+CAM_TEXTS.frFR.CAM_FOV_KEYS, CAM_TEXTS.frFR.CAM_FOV_STATE = "Maj + molette, Page préc. / Page suiv. : champ plus serré / plus large", "Champ de vision : %d°"
+CAM_TEXTS.deDE.CAM_FOV_KEYS, CAM_TEXTS.deDE.CAM_FOV_STATE = "Umschalt + Mausrad, Bild auf / Bild ab: engeres / weiteres Bild", "Sichtfeld: %d°"
+CAM_TEXTS.esES.CAM_FOV_KEYS, CAM_TEXTS.esES.CAM_FOV_STATE = "Mayús + rueda, Re Pág / Av Pág: plano más cerrado / más abierto", "Campo de visión: %d°"
+CAM_TEXTS.itIT.CAM_FOV_KEYS, CAM_TEXTS.itIT.CAM_FOV_STATE = "Maiusc + rotellina, Pag su / Pag giù: inquadratura più stretta / più larga", "Campo visivo: %d°"
+CAM_TEXTS.ptBR.CAM_FOV_KEYS, CAM_TEXTS.ptBR.CAM_FOV_STATE = "Shift + roda, Page Up / Page Down: enquadramento mais fechado / mais aberto", "Campo de visão: %d°"
+CAM_TEXTS.ruRU.CAM_FOV_KEYS, CAM_TEXTS.ruRU.CAM_FOV_STATE = "Shift + колесо, Page Up / Page Down: уже / шире обзор", "Поле зрения: %d°"
+CAM_TEXTS.koKR.CAM_FOV_KEYS, CAM_TEXTS.koKR.CAM_FOV_STATE = "Shift + 휠, Page Up / Page Down: 시야 좁게 / 넓게", "시야각: %d°"
+CAM_TEXTS.zhCN.CAM_FOV_KEYS, CAM_TEXTS.zhCN.CAM_FOV_STATE = "Shift + 滚轮、Page Up / Page Down：视野更窄 / 更宽", "视野：%d°"
+CAM_TEXTS.zhTW.CAM_FOV_KEYS, CAM_TEXTS.zhTW.CAM_FOV_STATE = "Shift + 滾輪、Page Up / Page Down：視野更窄 / 更寬", "視野：%d°"
+CAM_TEXTS.enUS.CAM_FOCUS_BOX, CAM_TEXTS.enUS.CAM_STATE2, CAM_TEXTS.enUS.CAM_HINT = "Turn the camera towards the NPC during conversations (F)", "Side offset: %+.1f", "Right-click an NPC to frame a real conversation."
+CAM_TEXTS.frFR.CAM_FOCUS_BOX, CAM_TEXTS.frFR.CAM_STATE2, CAM_TEXTS.frFR.CAM_HINT = "Tourner la caméra vers le PNJ pendant les conversations (F)", "Décalage : %+.1f", "Faites un clic droit sur un PNJ pour cadrer une vraie conversation."
+CAM_TEXTS.deDE.CAM_FOCUS_BOX, CAM_TEXTS.deDE.CAM_STATE2, CAM_TEXTS.deDE.CAM_HINT = "Kamera im Gespräch zum NPC drehen (F)", "Verschiebung: %+.1f", "Rechtsklicke einen NPC, um ein echtes Gespräch einzurahmen."
+CAM_TEXTS.esES.CAM_FOCUS_BOX, CAM_TEXTS.esES.CAM_STATE2, CAM_TEXTS.esES.CAM_HINT = "Girar la cámara hacia el PNJ en las conversaciones (F)", "Desplazamiento: %+.1f", "Haz clic derecho en un PNJ para encuadrar una conversación real."
+CAM_TEXTS.itIT.CAM_FOCUS_BOX, CAM_TEXTS.itIT.CAM_STATE2, CAM_TEXTS.itIT.CAM_HINT = "Girare la telecamera verso il PNG nelle conversazioni (F)", "Spostamento: %+.1f", "Clic destro su un PNG per inquadrare una vera conversazione."
+CAM_TEXTS.ptBR.CAM_FOCUS_BOX, CAM_TEXTS.ptBR.CAM_STATE2, CAM_TEXTS.ptBR.CAM_HINT = "Virar a câmera para o NPC nas conversas (F)", "Deslocamento: %+.1f", "Clique com o botão direito em um NPC para enquadrar uma conversa real."
+CAM_TEXTS.ruRU.CAM_FOCUS_BOX, CAM_TEXTS.ruRU.CAM_STATE2, CAM_TEXTS.ruRU.CAM_HINT = "Поворачивать камеру к NPC в разговоре (F)", "Сдвиг: %+.1f", "Щёлкните правой кнопкой по NPC, чтобы настроить кадр настоящего разговора."
+CAM_TEXTS.koKR.CAM_FOCUS_BOX, CAM_TEXTS.koKR.CAM_STATE2, CAM_TEXTS.koKR.CAM_HINT = "대화 중 카메라를 NPC 쪽으로 (F)", "이동: %+.1f", "NPC를 오른쪽 클릭해 실제 대화 장면을 잡으세요."
+CAM_TEXTS.zhCN.CAM_FOCUS_BOX, CAM_TEXTS.zhCN.CAM_STATE2, CAM_TEXTS.zhCN.CAM_HINT = "对话时镜头转向 NPC（F）", "偏移：%+.1f", "右键点击一个 NPC，为真实对话构图。"
+CAM_TEXTS.zhTW.CAM_FOCUS_BOX, CAM_TEXTS.zhTW.CAM_STATE2, CAM_TEXTS.zhTW.CAM_HINT = "對話時鏡頭轉向 NPC（F）", "偏移：%+.1f", "右鍵點擊一個 NPC，為真實對話構圖。"
+CAM_TEXTS.enUS.CAM_HEIGHT = "Height"
+CAM_TEXTS.frFR.CAM_HEIGHT = "Hauteur"
+CAM_TEXTS.deDE.CAM_HEIGHT = "Höhe"
+CAM_TEXTS.esES.CAM_HEIGHT = "Altura"
+CAM_TEXTS.itIT.CAM_HEIGHT = "Altezza"
+CAM_TEXTS.ptBR.CAM_HEIGHT = "Altura"
+CAM_TEXTS.ruRU.CAM_HEIGHT = "Высота"
+CAM_TEXTS.koKR.CAM_HEIGHT = "높이"
+CAM_TEXTS.zhCN.CAM_HEIGHT = "高度"
+CAM_TEXTS.zhTW.CAM_HEIGHT = "高度"
+CAM_TEXTS.enUS.CAM_HEIGHT_STATE = "Height: %d%%"
+CAM_TEXTS.frFR.CAM_HEIGHT_STATE = "Hauteur : %d %%"
+CAM_TEXTS.deDE.CAM_HEIGHT_STATE = "Höhe: %d %%"
+CAM_TEXTS.esES.CAM_HEIGHT_STATE = "Altura: %d %%"
+CAM_TEXTS.itIT.CAM_HEIGHT_STATE = "Altezza: %d%%"
+CAM_TEXTS.ptBR.CAM_HEIGHT_STATE = "Altura: %d%%"
+CAM_TEXTS.ruRU.CAM_HEIGHT_STATE = "Высота: %d%%"
+CAM_TEXTS.koKR.CAM_HEIGHT_STATE = "높이: %d%%"
+CAM_TEXTS.zhCN.CAM_HEIGHT_STATE = "高度：%d%%"
+CAM_TEXTS.zhTW.CAM_HEIGHT_STATE = "高度：%d%%"
+CAM_TEXTS.enUS.CAM_AXES, CAM_TEXTS.enUS.CAM_DISTANCE, CAM_TEXTS.enUS.CAM_PAD = "Left / right  ·  Height", "Distance: %.1f", "Gamepad\nRight stick: turn the camera\n{LT} – {RT}: closer / further\n{LB} – {RB}: narrower / wider view"
+CAM_TEXTS.frFR.CAM_AXES, CAM_TEXTS.frFR.CAM_DISTANCE, CAM_TEXTS.frFR.CAM_PAD = "Gauche / droite  ·  Hauteur", "Distance : %.1f", "Manette\nStick droit : tourner la caméra\n{LT} – {RT} : rapprocher / éloigner\n{LB} – {RB} : champ plus serré / plus large"
+CAM_TEXTS.deDE.CAM_AXES, CAM_TEXTS.deDE.CAM_DISTANCE, CAM_TEXTS.deDE.CAM_PAD = "Links / rechts  ·  Höhe", "Abstand: %.1f", "Gamepad\nRechter Stick: Kamera drehen\n{LT} – {RT}: näher / weiter\n{LB} – {RB}: engeres / weiteres Bild"
+CAM_TEXTS.esES.CAM_AXES, CAM_TEXTS.esES.CAM_DISTANCE, CAM_TEXTS.esES.CAM_PAD = "Izquierda / derecha  ·  Altura", "Distancia: %.1f", "Mando\nStick derecho: girar la cámara\n{LT} – {RT}: acercar / alejar\n{LB} – {RB}: plano más cerrado / más abierto"
+CAM_TEXTS.itIT.CAM_AXES, CAM_TEXTS.itIT.CAM_DISTANCE, CAM_TEXTS.itIT.CAM_PAD = "Sinistra / destra  ·  Altezza", "Distanza: %.1f", "Controller\nLevetta destra: ruota la telecamera\n{LT} – {RT}: avvicina / allontana\n{LB} – {RB}: inquadratura più stretta / più larga"
+CAM_TEXTS.ptBR.CAM_AXES, CAM_TEXTS.ptBR.CAM_DISTANCE, CAM_TEXTS.ptBR.CAM_PAD = "Esquerda / direita  ·  Altura", "Distância: %.1f", "Controle\nAnalógico direito: girar a câmera\n{LT} – {RT}: aproximar / afastar\n{LB} – {RB}: enquadramento mais fechado / mais aberto"
+CAM_TEXTS.ruRU.CAM_AXES, CAM_TEXTS.ruRU.CAM_DISTANCE, CAM_TEXTS.ruRU.CAM_PAD = "Влево / вправо  ·  Высота", "Расстояние: %.1f", "Геймпад\nПравый стик: поворот камеры\n{LT} – {RT}: ближе / дальше\n{LB} – {RB}: уже / шире обзор"
+CAM_TEXTS.koKR.CAM_AXES, CAM_TEXTS.koKR.CAM_DISTANCE, CAM_TEXTS.koKR.CAM_PAD = "왼쪽 / 오른쪽  ·  높이", "거리: %.1f", "게임패드\n오른쪽 스틱: 카메라 회전\n{LT} – {RT}: 가까이 / 멀리\n{LB} – {RB}: 시야 좁게 / 넓게"
+CAM_TEXTS.zhCN.CAM_AXES, CAM_TEXTS.zhCN.CAM_DISTANCE, CAM_TEXTS.zhCN.CAM_PAD = "左 / 右  ·  高度", "距离：%.1f", "手柄\n右摇杆：旋转镜头\n{LT} – {RT}：拉近 / 拉远\n{LB} – {RB}：视野更窄 / 更宽"
+CAM_TEXTS.zhTW.CAM_AXES, CAM_TEXTS.zhTW.CAM_DISTANCE, CAM_TEXTS.zhTW.CAM_PAD = "左 / 右  ·  高度", "距離：%.1f", "手把\n右搖桿：旋轉鏡頭\n{LT} – {RT}：拉近 / 拉遠\n{LB} – {RB}：視野更窄 / 更寬"
+CAM_TEXTS.enUS.CAM_DEFAULT = "Default view (Backspace)"
+CAM_TEXTS.frFR.CAM_DEFAULT = "Vue par défaut (Retour arrière)"
+CAM_TEXTS.deDE.CAM_DEFAULT = "Standardansicht (Rücktaste)"
+CAM_TEXTS.esES.CAM_DEFAULT = "Vista predeterminada (Retroceso)"
+CAM_TEXTS.itIT.CAM_DEFAULT = "Vista predefinita (Backspace)"
+CAM_TEXTS.ptBR.CAM_DEFAULT = "Vista padrão (Backspace)"
+CAM_TEXTS.ruRU.CAM_DEFAULT = "Вид по умолчанию (Backspace)"
+CAM_TEXTS.koKR.CAM_DEFAULT = "기본 시점 (백스페이스)"
+CAM_TEXTS.zhCN.CAM_DEFAULT = "默认视角（退格键）"
+CAM_TEXTS.zhTW.CAM_DEFAULT = "預設視角（退格鍵）"
+CAM_TEXTS.enUS.CAM_VIEWS, CAM_TEXTS.enUS.CAM_SAVE_AS, CAM_TEXTS.enUS.CAM_NAME_PROMPT, CAM_TEXTS.enUS.CAM_MY_VIEW, CAM_TEXTS.enUS.CAM_DEFAULT_NAME, CAM_TEXTS.enUS.CAM_VIEW_BTN, CAM_TEXTS.enUS.CAM_VIEW_DEL, CAM_TEXTS.enUS.CAM_VIEW_DEL_CONFIRM = "Views", "Save as…", "Name of this view (Enter to save, Esc to cancel):", "My view", "Storytale", "View: %s", "Delete", "Delete the camera view \"%s\"?"
+CAM_TEXTS.frFR.CAM_VIEWS, CAM_TEXTS.frFR.CAM_SAVE_AS, CAM_TEXTS.frFR.CAM_NAME_PROMPT, CAM_TEXTS.frFR.CAM_MY_VIEW, CAM_TEXTS.frFR.CAM_DEFAULT_NAME, CAM_TEXTS.frFR.CAM_VIEW_BTN, CAM_TEXTS.frFR.CAM_VIEW_DEL, CAM_TEXTS.frFR.CAM_VIEW_DEL_CONFIRM = "Vues", "Enregistrer sous…", "Nom de cette vue (Entrée pour enregistrer, Échap pour annuler) :", "Ma vue", "Storytale", "Vue : %s", "Supprimer", "Supprimer la vue de caméra « %s » ?"
+CAM_TEXTS.deDE.CAM_VIEWS, CAM_TEXTS.deDE.CAM_SAVE_AS, CAM_TEXTS.deDE.CAM_NAME_PROMPT, CAM_TEXTS.deDE.CAM_MY_VIEW, CAM_TEXTS.deDE.CAM_DEFAULT_NAME, CAM_TEXTS.deDE.CAM_VIEW_BTN, CAM_TEXTS.deDE.CAM_VIEW_DEL, CAM_TEXTS.deDE.CAM_VIEW_DEL_CONFIRM = "Ansichten", "Speichern unter…", "Name dieser Ansicht (Eingabe zum Speichern, Esc zum Abbrechen):", "Meine Ansicht", "Storytale", "Ansicht: %s", "Löschen", "Die Kameraansicht „%s“ löschen?"
+CAM_TEXTS.esES.CAM_VIEWS, CAM_TEXTS.esES.CAM_SAVE_AS, CAM_TEXTS.esES.CAM_NAME_PROMPT, CAM_TEXTS.esES.CAM_MY_VIEW, CAM_TEXTS.esES.CAM_DEFAULT_NAME, CAM_TEXTS.esES.CAM_VIEW_BTN, CAM_TEXTS.esES.CAM_VIEW_DEL, CAM_TEXTS.esES.CAM_VIEW_DEL_CONFIRM = "Vistas", "Guardar como…", "Nombre de esta vista (Intro para guardar, Esc para cancelar):", "Mi vista", "Storytale", "Vista: %s", "Borrar", "¿Borrar la vista de cámara «%s»?"
+CAM_TEXTS.itIT.CAM_VIEWS, CAM_TEXTS.itIT.CAM_SAVE_AS, CAM_TEXTS.itIT.CAM_NAME_PROMPT, CAM_TEXTS.itIT.CAM_MY_VIEW, CAM_TEXTS.itIT.CAM_DEFAULT_NAME, CAM_TEXTS.itIT.CAM_VIEW_BTN, CAM_TEXTS.itIT.CAM_VIEW_DEL, CAM_TEXTS.itIT.CAM_VIEW_DEL_CONFIRM = "Viste", "Salva come…", "Nome di questa vista (Invio per salvare, Esc per annullare):", "La mia vista", "Storytale", "Vista: %s", "Elimina", "Eliminare la vista «%s»?"
+CAM_TEXTS.ptBR.CAM_VIEWS, CAM_TEXTS.ptBR.CAM_SAVE_AS, CAM_TEXTS.ptBR.CAM_NAME_PROMPT, CAM_TEXTS.ptBR.CAM_MY_VIEW, CAM_TEXTS.ptBR.CAM_DEFAULT_NAME, CAM_TEXTS.ptBR.CAM_VIEW_BTN, CAM_TEXTS.ptBR.CAM_VIEW_DEL, CAM_TEXTS.ptBR.CAM_VIEW_DEL_CONFIRM = "Vistas", "Salvar como…", "Nome desta vista (Enter para salvar, Esc para cancelar):", "Minha vista", "Storytale", "Vista: %s", "Excluir", "Excluir a vista de câmera «%s»?"
+CAM_TEXTS.ruRU.CAM_VIEWS, CAM_TEXTS.ruRU.CAM_SAVE_AS, CAM_TEXTS.ruRU.CAM_NAME_PROMPT, CAM_TEXTS.ruRU.CAM_MY_VIEW, CAM_TEXTS.ruRU.CAM_DEFAULT_NAME, CAM_TEXTS.ruRU.CAM_VIEW_BTN, CAM_TEXTS.ruRU.CAM_VIEW_DEL, CAM_TEXTS.ruRU.CAM_VIEW_DEL_CONFIRM = "Виды", "Сохранить как…", "Название вида (Enter — сохранить, Esc — отмена):", "Мой вид", "Storytale", "Вид: %s", "Удалить", "Удалить вид камеры «%s»?"
+CAM_TEXTS.koKR.CAM_VIEWS, CAM_TEXTS.koKR.CAM_SAVE_AS, CAM_TEXTS.koKR.CAM_NAME_PROMPT, CAM_TEXTS.koKR.CAM_MY_VIEW, CAM_TEXTS.koKR.CAM_DEFAULT_NAME, CAM_TEXTS.koKR.CAM_VIEW_BTN, CAM_TEXTS.koKR.CAM_VIEW_DEL, CAM_TEXTS.koKR.CAM_VIEW_DEL_CONFIRM = "시점", "다른 이름으로 저장…", "이 시점의 이름 (Enter 저장, Esc 취소):", "내 시점", "Storytale", "시점: %s", "삭제", "카메라 시점 「%s」을(를) 삭제할까요?"
+CAM_TEXTS.zhCN.CAM_VIEWS, CAM_TEXTS.zhCN.CAM_SAVE_AS, CAM_TEXTS.zhCN.CAM_NAME_PROMPT, CAM_TEXTS.zhCN.CAM_MY_VIEW, CAM_TEXTS.zhCN.CAM_DEFAULT_NAME, CAM_TEXTS.zhCN.CAM_VIEW_BTN, CAM_TEXTS.zhCN.CAM_VIEW_DEL, CAM_TEXTS.zhCN.CAM_VIEW_DEL_CONFIRM = "视角", "另存为…", "视角名称（回车保存，Esc 取消）：", "我的视角", "Storytale", "视角：%s", "删除", "删除镜头视角「%s」？"
+CAM_TEXTS.zhTW.CAM_VIEWS, CAM_TEXTS.zhTW.CAM_SAVE_AS, CAM_TEXTS.zhTW.CAM_NAME_PROMPT, CAM_TEXTS.zhTW.CAM_MY_VIEW, CAM_TEXTS.zhTW.CAM_DEFAULT_NAME, CAM_TEXTS.zhTW.CAM_VIEW_BTN, CAM_TEXTS.zhTW.CAM_VIEW_DEL, CAM_TEXTS.zhTW.CAM_VIEW_DEL_CONFIRM = "視角", "另存為…", "視角名稱（Enter 儲存，Esc 取消）：", "我的視角", "Storytale", "視角：%s", "刪除", "刪除鏡頭視角「%s」？"
+CAM_TEXTS.enUS.CAM_VIEWS_FULL, CAM_TEXTS.enUS.CAM_NO_VIEW, CAM_TEXTS.enUS.CAM_SLOTS_NOTE = "3 views at most: delete one in the options, or load one and save over it.", "none", "Each view takes one of the game's saved views (2, 3, 5): its own \"Save View\" keys and other camera addons use them too."
+CAM_TEXTS.enUS.CAM_SLOT, CAM_TEXTS.enUS.CAM_SLOT_FREE = "game view %d", "free"
+CAM_TEXTS.frFR.CAM_VIEWS_FULL, CAM_TEXTS.frFR.CAM_NO_VIEW, CAM_TEXTS.frFR.CAM_SLOTS_NOTE = "3 vues au maximum : supprimez-en une dans les options, ou chargez-en une et enregistrez par-dessus.", "aucune", "Chaque vue occupe une vue enregistrée du jeu (2, 3, 5) : ses raccourcis « Enregistrer la vue » et d'autres addons de caméra s'en servent aussi."
+CAM_TEXTS.frFR.CAM_SLOT, CAM_TEXTS.frFR.CAM_SLOT_FREE = "vue du jeu %d", "libre"
+CAM_TEXTS.deDE.CAM_VIEWS_FULL, CAM_TEXTS.deDE.CAM_NO_VIEW, CAM_TEXTS.deDE.CAM_SLOTS_NOTE = "Höchstens 3 Ansichten: Lösche eine in den Optionen oder lade eine und speichere darüber.", "keine", "Jede Ansicht belegt eine gespeicherte Ansicht des Spiels (2, 3, 5): auch dessen Tasten „Ansicht speichern“ und andere Kamera-Addons nutzen sie."
+CAM_TEXTS.deDE.CAM_SLOT, CAM_TEXTS.deDE.CAM_SLOT_FREE = "Spielansicht %d", "frei"
+CAM_TEXTS.esES.CAM_VIEWS_FULL, CAM_TEXTS.esES.CAM_NO_VIEW, CAM_TEXTS.esES.CAM_SLOTS_NOTE = "3 vistas como máximo: borra una en las opciones, o carga una y guarda encima.", "ninguna", "Cada vista ocupa una vista guardada del juego (2, 3, 5): sus atajos «Guardar vista» y otros addons de cámara también las usan."
+CAM_TEXTS.esES.CAM_SLOT, CAM_TEXTS.esES.CAM_SLOT_FREE = "vista del juego %d", "libre"
+CAM_TEXTS.itIT.CAM_VIEWS_FULL, CAM_TEXTS.itIT.CAM_NO_VIEW, CAM_TEXTS.itIT.CAM_SLOTS_NOTE = "Al massimo 3 visuali: eliminane una nelle opzioni, oppure caricane una e salva sopra.", "nessuna", "Ogni visuale occupa una visuale salvata del gioco (2, 3, 5): anche i suoi tasti \"Salva visuale\" e altri addon per la telecamera le usano."
+CAM_TEXTS.itIT.CAM_SLOT, CAM_TEXTS.itIT.CAM_SLOT_FREE = "visuale del gioco %d", "libera"
+CAM_TEXTS.ptBR.CAM_VIEWS_FULL, CAM_TEXTS.ptBR.CAM_NO_VIEW, CAM_TEXTS.ptBR.CAM_SLOTS_NOTE = "No máximo 3 visões: exclua uma nas opções, ou carregue uma e salve por cima.", "nenhuma", "Cada visão ocupa uma visão salva do jogo (2, 3, 5): os atalhos \"Salvar visão\" e outros addons de câmera também as usam."
+CAM_TEXTS.ptBR.CAM_SLOT, CAM_TEXTS.ptBR.CAM_SLOT_FREE = "visão do jogo %d", "livre"
+CAM_TEXTS.ruRU.CAM_VIEWS_FULL, CAM_TEXTS.ruRU.CAM_NO_VIEW, CAM_TEXTS.ruRU.CAM_SLOTS_NOTE = "Не больше 3 видов: удалите один в настройках или загрузите вид и сохраните поверх.", "нет", "Каждый вид занимает сохранённый вид игры (2, 3, 5): их используют и её клавиши «Сохранить вид», и другие аддоны камеры."
+CAM_TEXTS.ruRU.CAM_SLOT, CAM_TEXTS.ruRU.CAM_SLOT_FREE = "вид игры %d", "свободно"
+CAM_TEXTS.koKR.CAM_VIEWS_FULL, CAM_TEXTS.koKR.CAM_NO_VIEW, CAM_TEXTS.koKR.CAM_SLOTS_NOTE = "시점은 최대 3개입니다. 설정에서 하나를 삭제하거나, 하나를 불러와 덮어써 저장하세요.", "없음", "각 시점은 게임의 저장 시점(2, 3, 5) 하나를 차지합니다. 게임의 \"시점 저장\" 단축키와 다른 카메라 애드온도 이를 사용합니다."
+CAM_TEXTS.koKR.CAM_SLOT, CAM_TEXTS.koKR.CAM_SLOT_FREE = "게임 시점 %d", "비어 있음"
+CAM_TEXTS.zhCN.CAM_VIEWS_FULL, CAM_TEXTS.zhCN.CAM_NO_VIEW, CAM_TEXTS.zhCN.CAM_SLOTS_NOTE = "最多 3 个视角：请在选项中删除一个，或载入一个并覆盖保存。", "无", "每个视角占用游戏的一个保存视角（2、3、5）：游戏的“保存视角”按键和其他镜头插件也会使用它们。"
+CAM_TEXTS.zhCN.CAM_SLOT, CAM_TEXTS.zhCN.CAM_SLOT_FREE = "游戏视角 %d", "空闲"
+CAM_TEXTS.zhTW.CAM_VIEWS_FULL, CAM_TEXTS.zhTW.CAM_NO_VIEW, CAM_TEXTS.zhTW.CAM_SLOTS_NOTE = "最多 3 個視角：請在選項中刪除一個，或載入一個並覆蓋儲存。", "無", "每個視角佔用遊戲的一個儲存視角（2、3、5）：遊戲的「儲存視角」按鍵和其他鏡頭插件也會使用它們。"
+CAM_TEXTS.zhTW.CAM_SLOT, CAM_TEXTS.zhTW.CAM_SLOT_FREE = "遊戲視角 %d", "空閒"
+CAM_TEXTS.enUS.CAM_PAD_NEXT = ": next view"
+CAM_TEXTS.frFR.CAM_PAD_NEXT = " : vue suivante"
+CAM_TEXTS.deDE.CAM_PAD_NEXT = ": nächste Ansicht"
+CAM_TEXTS.esES.CAM_PAD_NEXT = ": vista siguiente"
+CAM_TEXTS.itIT.CAM_PAD_NEXT = ": visuale successiva"
+CAM_TEXTS.ptBR.CAM_PAD_NEXT = ": próxima visão"
+CAM_TEXTS.ruRU.CAM_PAD_NEXT = ": следующий вид"
+CAM_TEXTS.koKR.CAM_PAD_NEXT = ": 다음 시점"
+CAM_TEXTS.zhCN.CAM_PAD_NEXT = "：下一个视角"
+CAM_TEXTS.zhTW.CAM_PAD_NEXT = "：下一個視角"
+CAM_TEXTS.enUS.CAM_PAD_SAVEAS, CAM_TEXTS.enUS.CAM_AUTO_NAME = ": save as a new view", "View %d"
+CAM_TEXTS.frFR.CAM_PAD_SAVEAS, CAM_TEXTS.frFR.CAM_AUTO_NAME = " : enregistrer comme nouvelle vue", "Vue %d"
+CAM_TEXTS.deDE.CAM_PAD_SAVEAS, CAM_TEXTS.deDE.CAM_AUTO_NAME = ": als neue Ansicht speichern", "Ansicht %d"
+CAM_TEXTS.esES.CAM_PAD_SAVEAS, CAM_TEXTS.esES.CAM_AUTO_NAME = ": guardar como nueva vista", "Vista %d"
+CAM_TEXTS.itIT.CAM_PAD_SAVEAS, CAM_TEXTS.itIT.CAM_AUTO_NAME = ": salva come nuova visuale", "Visuale %d"
+CAM_TEXTS.ptBR.CAM_PAD_SAVEAS, CAM_TEXTS.ptBR.CAM_AUTO_NAME = ": salvar como nova visão", "Visão %d"
+CAM_TEXTS.ruRU.CAM_PAD_SAVEAS, CAM_TEXTS.ruRU.CAM_AUTO_NAME = ": сохранить как новый вид", "Вид %d"
+CAM_TEXTS.koKR.CAM_PAD_SAVEAS, CAM_TEXTS.koKR.CAM_AUTO_NAME = ": 새 시점으로 저장", "시점 %d"
+CAM_TEXTS.zhCN.CAM_PAD_SAVEAS, CAM_TEXTS.zhCN.CAM_AUTO_NAME = "：另存为新视角", "视角 %d"
+CAM_TEXTS.zhTW.CAM_PAD_SAVEAS, CAM_TEXTS.zhTW.CAM_AUTO_NAME = "：另存為新視角", "視角 %d"
+CAM_TEXTS.enUS.CAM_PAD_DEFAULT = ": default view"
+CAM_TEXTS.frFR.CAM_PAD_DEFAULT = " : vue par défaut"
+CAM_TEXTS.deDE.CAM_PAD_DEFAULT = ": Standardansicht"
+CAM_TEXTS.esES.CAM_PAD_DEFAULT = ": vista predeterminada"
+CAM_TEXTS.itIT.CAM_PAD_DEFAULT = ": visuale predefinita"
+CAM_TEXTS.ptBR.CAM_PAD_DEFAULT = ": visão padrão"
+CAM_TEXTS.ruRU.CAM_PAD_DEFAULT = ": вид по умолчанию"
+CAM_TEXTS.koKR.CAM_PAD_DEFAULT = ": 기본 시점"
+CAM_TEXTS.zhCN.CAM_PAD_DEFAULT = "：默认视角"
+CAM_TEXTS.zhTW.CAM_PAD_DEFAULT = "：預設視角"
+CAM_TEXTS.enUS.CAM_PAD_NOSIDE = "Gamepad mode is on: the game ignores left / right and height."
+CAM_TEXTS.frFR.CAM_PAD_NOSIDE = "Mode manette actif : le jeu ignore gauche / droite et la hauteur."
+CAM_TEXTS.deDE.CAM_PAD_NOSIDE = "Gamepad-Modus aktiv: Das Spiel ignoriert Links / Rechts und Höhe."
+CAM_TEXTS.esES.CAM_PAD_NOSIDE = "Modo mando activo: el juego ignora izquierda / derecha y altura."
+CAM_TEXTS.itIT.CAM_PAD_NOSIDE = "Modalità controller attiva: il gioco ignora sinistra / destra e altezza."
+CAM_TEXTS.ptBR.CAM_PAD_NOSIDE = "Modo controle ativo: o jogo ignora esquerda / direita e altura."
+CAM_TEXTS.ruRU.CAM_PAD_NOSIDE = "Режим геймпада включён: игра игнорирует влево / вправо и высоту."
+CAM_TEXTS.koKR.CAM_PAD_NOSIDE = "게임패드 모드 사용 중: 게임이 좌우 이동과 높이를 무시합니다."
+CAM_TEXTS.zhCN.CAM_PAD_NOSIDE = "手柄模式已开启：游戏会忽略左右偏移和高度。"
+CAM_TEXTS.zhTW.CAM_PAD_NOSIDE = "手把模式已開啟：遊戲會忽略左右偏移和高度。"
+CAM_TEXTS.enUS.CAM_HINT_PAD = "Talk to an NPC to frame a real conversation."
+CAM_TEXTS.frFR.CAM_HINT_PAD = "Parlez à un PNJ pour cadrer une vraie conversation."
+CAM_TEXTS.deDE.CAM_HINT_PAD = "Sprich einen NPC an, um ein echtes Gespräch einzurahmen."
+CAM_TEXTS.esES.CAM_HINT_PAD = "Habla con un PNJ para encuadrar una conversación real."
+CAM_TEXTS.itIT.CAM_HINT_PAD = "Parla con un PNG per inquadrare una vera conversazione."
+CAM_TEXTS.ptBR.CAM_HINT_PAD = "Fale com um NPC para enquadrar uma conversa real."
+CAM_TEXTS.ruRU.CAM_HINT_PAD = "Поговорите с NPC, чтобы настроить кадр настоящего разговора."
+CAM_TEXTS.koKR.CAM_HINT_PAD = "NPC에게 말을 걸어 실제 대화를 구도로 잡으세요."
+CAM_TEXTS.zhCN.CAM_HINT_PAD = "与NPC对话，为真实对话取景。"
+CAM_TEXTS.zhTW.CAM_HINT_PAD = "與NPC對話，為真實對話取景。"
+CAM_TEXTS.esMX = CAM_TEXTS.esES
+for loc, list in pairs(CAM_TEXTS) do
+    local dest = (loc == "enUS") and enUS or T[loc]
+    if dest then for k, v in pairs(list) do dest[k] = v end end
+    -- (le nom du raccourci, tel que le jeu l'affiche dans cette langue)
+    if dest and dest.WHEEL_WAIT_TIP then
+        local key = dest.BUBBLE_NEXT_KEY or enUS.BUBBLE_NEXT_KEY or "Text: next"
+        local q = ({ frFR = { "« ", " »" }, ruRU = { "«", "»" }, deDE = { "„", "“" }, zhCN = { "“", "”" }, zhTW = { "「", "」" } })[loc] or { "\"", "\"" }
+        dest.WHEEL_WAIT_TIP = dest.WHEEL_WAIT_TIP:gsub("{KEY}", function() return q[1] .. key .. q[2] end)
+    end
 end
 
 local own = T[LOCALE] or {}

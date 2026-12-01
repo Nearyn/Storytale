@@ -661,13 +661,13 @@ function Focus.WatchPage(event)
         if ui and ui.installed and ui.UpdateNotice then pcall(ui.UpdateNotice) end
     end
     if not (C_Timer and C_Timer.After and UnitGUID) or not Focus.Smart() then return end
-    local guid, seq = UnitGUID("npc"), Focus.lineSeq or 0
+    local guid, seq = DWE.NpcGUID(), Focus.lineSeq or 0
     if not guid then return end
     Focus.pageSerial = (Focus.pageSerial or 0) + 1
     local serial = Focus.pageSerial
     C_Timer.After(quest and 1.3 or 0.9, function()
         if Focus.pageSerial ~= serial or (Focus.lineSeq or 0) ~= seq then return end
-        if not Focus.npc or UnitGUID("npc") ~= guid then return end
+        if not Focus.npc or DWE.NpcGUID() ~= guid then return end
         local name = UnitName and UnitName("npc")
         local _, queue = Env()
         for _, c in ipairs(queue and queue.sounds or {}) do
@@ -971,7 +971,10 @@ do
         local list = {}
         local note = DWE.NOTE and DWE.NOTE.noteText
         local sig = DWE.NOTE and DWE.NOTE.noteSig
-        for _, fs in ipairs({ DWE.textBody, DWE.textBody2, note, sig }) do
+        -- (plaque dont la ligne de titre est montree en titre : elle se surligne aussi, sinon ses
+        -- mots tombaient sur les memes mots plus loin dans le texte)
+        local hdr = DWE.hdrInText and DWE.textHeader or false
+        for _, fs in ipairs({ hdr, DWE.textBody or false, DWE.textBody2 or false, note or false, sig or false }) do
             if fs and fs:IsVisible() then list[#list + 1] = fs end
         end
         return list

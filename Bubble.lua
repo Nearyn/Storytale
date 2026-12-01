@@ -35,11 +35,18 @@ local STYLES = {
     game = { pad = 14, color = { 1, 1, 1 }, shadow = false },
     -- Bulle d'Azeroth facon PNJ : le texte jaune pale des PNJ qui parlent (ChatTypeInfo.MONSTER_SAY).
     game_npc = { pad = 14, color = { 1, 1, 0.624 }, shadow = false },
-    fantasy = { pad = 20, color = { 0.18, 0.10, 0.04 }, shadow = false, art = "BubbleFantasy", slice = 24 },
+    -- (image 128 : ouverte sous la pointe comme les autres, ouverture a sa mesure ; avant, le filet
+    -- dore et le contour traversaient le haut de la pointe, 01/12)
+    fantasy = { pad = 20, color = { 0.18, 0.10, 0.04 }, shadow = false, art = "BubbleFantasy", slice = 24, split = true,
+        size = 128, soft = { mouth = 8, top = 8, row = 0 } },
     whisper = { pad = 14, color = { 1, 0.66, 1 }, shadow = false, art = "BubbleWhisper", slice = 16, split = true },
 }
 -- Bulles 64x64 dont la pointe (32x32) a ses bords a partir de la 10e ligne : le bas de la bulle
 -- est ouvert a l'endroit de la pointe pour que ses bords prolongent le contour (voir SplitArt).
+-- Voile d'ombre (Halo) : bulle au bas fondu et pointe pleine des sa premiere ligne ; ouverte
+-- jusqu'en bas, avec le fond plein du milieu, la pointe posee juste dessous (avant : pointe
+-- posee sur le fondu, une bande plus foncee a la jonction, 01/12).
+local SPLIT_SOFT = {}
 local SPLIT = { Arcane = true, Folio = true, FolioDark = true, Glass = true, Ink = true, ParchDark = true, Parch = true, Starry = true,
     Sylvan = true, Veil = true, Velin = true, Whisper = true }
 -- Les autres themes en bulle : leur image Bubble<art>.png et la couleur de texte du theme.
@@ -47,7 +54,7 @@ for id, sk in pairs(DWE.BUBBLE_SKINS) do
     if sk.art then
         local cfg = DWE.THEME_STYLES[id]
         STYLES[id] = { pad = 14, color = cfg and cfg.body or { 1, 1, 1 }, shadow = cfg and cfg.shadow == 1,
-            art = "Bubble" .. sk.art, slice = 16, optFont = true, split = SPLIT[sk.art] }
+            art = "Bubble" .. sk.art, slice = 16, optFont = true, split = SPLIT[sk.art], soft = SPLIT_SOFT[sk.art] }
     end
 end
 -- Personnalise : bulle blanche en deux calques (remplissage, contour) teintes aux couleurs choisies.
@@ -71,15 +78,20 @@ bubble:Hide()
 do
     local rawSetAlpha = bubble.SetAlpha
     bubble.dweWant = 1
+    -- dweHush : 0 a 1, la bulle s'efface pendant qu'une bulle du jeu parle (voir HushFor)
     function bubble:SetAlpha(a)
         self.dweWant = a
-        rawSetAlpha(self, self.dweWaitHide and 0 or a)
+        rawSetAlpha(self, self.dweWaitHide and 0 or a * (self.dweHush or 1))
     end
     function bubble:DWEWaitHide(on)
         on = on and true or false
         if self.dweWaitHide == on then return end
         self.dweWaitHide = on
-        rawSetAlpha(self, on and 0 or (self.dweWant or 1))
+        rawSetAlpha(self, on and 0 or (self.dweWant or 1) * (self.dweHush or 1))
+    end
+    function bubble:DWEHush(v)
+        self.dweHush = v
+        rawSetAlpha(self, self.dweWaitHide and 0 or (self.dweWant or 1) * v)
     end
 end
 DWE.bubble = bubble
@@ -204,6 +216,55 @@ end
 local okDetect, found = pcall(DetectGameArt)
 gameArt = okDetect and found or "fallback"
 
+-- Bulle d'Azeroth : comme sur les bulles du jeu, le trait clair du bord s'arrete aux bords de la
+-- pointe. Mesures sur captures (01/12) : pointe centree ; son haut visible et le trait entre 3,3
+-- et 4,1 au-dessus du bas de la bulle (la pointe posee a 6 : son image a du vide en haut) ;
+-- entre ses bords clairs, son haut fait 0,28 x 2 de sa largeur. Le bord du bas est coupe la ; au-
+-- dessus du trait, l'ouverture reprend le bord lui-meme a sa place exacte (meme teinte et meme
+-- transparence ; un cache de couleur ressortait plus fonce, opacite basse).
+local gameMouth, GameMouth
+local LINE_TOP = 1.9 -- (haut du trait : 6 - 1,9 = 4,1)
+function GameMouth(on)
+    local art = bubble.art
+    local e = art and art.BottomEdge
+    if not (e and art.BottomLeftCorner and art.BottomRightCorner and e.GetTexCoord) then return end
+    if not gameMouth then
+        local function Clone()
+            local t = art:CreateTexture(nil, (e:GetDrawLayer()))
+            local atlas = e.GetAtlas and e:GetAtlas()
+            if atlas and atlas ~= "" then t:SetAtlas(atlas) else t:SetTexture(e:GetTexture()) end
+            return t
+        end
+        gameMouth = { right = Clone(), fill = Clone(), tc = { e:GetTexCoord() } }
+    end
+    local g = gameMouth
+    e:ClearAllPoints()
+    e:SetPoint("BOTTOMLEFT", art.BottomLeftCorner, "BOTTOMRIGHT")
+    local eh = art.BottomLeftCorner:GetHeight() or 0
+    local lt = (DWE.gameTailY or 6) - LINE_TOP
+    if not on or eh <= lt or lt <= 0 then
+        e:SetPoint("TOPRIGHT", art.BottomRightCorner, "TOPLEFT")
+        g.right:Hide(); g.fill:Hide()
+        return
+    end
+    local half = math.max(3, (tail:GetWidth() or 20) * 0.28)
+    local x = DWE.gameTailX or 0
+    e:SetPoint("TOPRIGHT", art, "BOTTOM", x - half, eh)
+    local tc = g.tc
+    g.right:SetTexCoord(unpack(tc))
+    g.right:ClearAllPoints()
+    g.right:SetPoint("BOTTOMLEFT", art, "BOTTOM", x + half, 0)
+    g.right:SetPoint("TOPRIGHT", art.BottomRightCorner, "TOPLEFT")
+    g.right:Show()
+    -- (de lt jusqu'en haut du bord : la meme partie de l'image que le bord a cette hauteur)
+    local k = 1 - lt / eh
+    local function L(a, b) return a + (b - a) * k end
+    g.fill:SetTexCoord(tc[1], tc[2], L(tc[1], tc[3]), L(tc[2], tc[4]), tc[5], tc[6], L(tc[5], tc[7]), L(tc[6], tc[8]))
+    g.fill:ClearAllPoints()
+    g.fill:SetPoint("BOTTOMLEFT", art, "BOTTOM", x - half, lt)
+    g.fill:SetPoint("TOPRIGHT", art, "BOTTOM", x + half, eh)
+    g.fill:Show()
+end
 local function ShowGameStyle()
     if gameArt == "nineslice" then
         bubble:SetBackdrop(nil)
@@ -221,6 +282,7 @@ local function ShowGameStyle()
             tail:ClearAllPoints()
             tail:SetPoint("TOP", bubble, "BOTTOM", DWE.gameTailX or 0, DWE.gameTailY or 6)
             tail:Show()
+            pcall(GameMouth, DWE.bubbleNoTail ~= true)
         else
             tail:Hide()
         end
@@ -294,8 +356,11 @@ for _, k in ipairs({ "tl", "t", "tr", "l", "c", "r", "bl", "bL", "m", "bR", "br"
     splitEdge[k]:Hide()
 end
 local function SplitArt(st, set, art)
-    local S, u = st.slice, st.slice / 64
-    local v = 1 - TAIL_TOP / 64
+    local N = st.size or 64
+    local S, u = st.slice, st.slice / N
+    local MOUTH = st.soft and st.soft.mouth or MOUTH
+    local TAIL_TOP = st.soft and st.soft.top or TAIL_TOP
+    local v = 1 - TAIL_TOP / N
     set = set or split
     for _, t in pairs(set) do t:SetTexture(ADDON_PATH .. (art or st.art) .. ".png"); t:ClearAllPoints() end
     local p = set
@@ -320,8 +385,13 @@ local function SplitArt(st, set, art)
     p.m:SetPoint("TOPRIGHT", bubble, "BOTTOM", MOUTH, S)
     -- (seulement le milieu de l'image, a sa taille : etire sur 12 pixels, tout le bas d'un
     -- parchemin faisait une bande plus claire au-dessus de la pointe)
-    local mw = MOUTH / 64
-    p.m:SetTexCoord(0.5 - mw, 0.5 + mw, 1 - u, v)
+    local mw = MOUTH / N
+    if st.soft and st.soft.flat then
+        -- (bas fondu : le fond plein du milieu de l'image, jusqu'en bas)
+        p.m:SetTexCoord(0.5 - mw, 0.5 + mw, 0.5 - u / 2, 0.5)
+    else
+        p.m:SetTexCoord(0.5 - mw, 0.5 + mw, 1 - u, v)
+    end
     for _, t in pairs(set) do t:Show() end
     if set == splitEdge then p.m:Hide() end -- (pas de contour dans l'ouverture)
 end
@@ -567,13 +637,17 @@ local function ShowGw2(on)
     end
 end
 
+local styleNoTail = false -- bulle sans pointe (donjons : pas de PNJ a montrer, voir InstanceLayout)
 local function ApplyStyle(name)
-    if styleName == name then return end
+    local noTail = DWE.bubbleNoTail == true
+    if styleName == name and styleNoTail == noTail then return end
     styleName = name
-    DWE.bubbleTipDX = 0
+    styleNoTail = noTail
+    DWE.bubbleTipDX, DWE.bubbleTipDY = 0, 0
     local st = STYLES[name]
     local native = DWE.Gw2Native and DWE.Gw2Native(name)
     ShowGw2(native)
+    pcall(GameMouth, false)
     if native then
         bubble:SetBackdrop(nil)
         if bubble.art then bubble.art:Hide() end
@@ -595,12 +669,15 @@ local function ApplyStyle(name)
         -- (colonne 12,5 sur 32 ; 11,5 pour la bulle d'Azeroth). La bulle se decale d'autant vers
         -- la droite pour que le bout tombe sur le PNJ (vu en jeu le 27/11 : pointe a gauche).
         DWE.bubbleTipDX = (st.art == "BubbleFantasy") and 4 or 3
+        -- (bulle enluminee : pointe plus longue, son bout entrait dans la tete en dezoom, 01/12)
+        DWE.bubbleTipDY = (st.art == "BubbleFantasy") and 8 or 0
         fantasyTail:ClearAllPoints()
-        if st.split then
+        if st.split and not noTail then
             -- pointe sans ses premieres lignes (fond deja donne par l'ouverture), posee sur le contour
-            fantasyTail:SetTexCoord(0, 1, TAIL_ROW / 32, 1)
-            fantasyTail:SetSize(32, 32 - TAIL_ROW)
-            fantasyTail:SetPoint("TOP", bubble, "BOTTOM", 0, TAIL_TOP)
+            local row, top = st.soft and st.soft.row or TAIL_ROW, st.soft and st.soft.top or TAIL_TOP
+            fantasyTail:SetTexCoord(0, 1, row / 32, 1)
+            fantasyTail:SetSize(32, 32 - row)
+            fantasyTail:SetPoint("TOP", bubble, "BOTTOM", 0, top)
             fantasy:Hide()
             SplitArt(st)
         else
@@ -610,14 +687,24 @@ local function ApplyStyle(name)
             HideSplit()
             fantasy:Show()
         end
-        fantasyTail:Show()
+        fantasyTail:SetShown(not noTail)
     else
         HideSplit()
         fantasy:Hide()
         fantasyTail:Hide()
         ShowGameStyle()
+        -- Pointe du jeu : un crochet dont le bout part a droite, 8 pixels d'ecran plus loin que
+        -- la pointe des bulles dessinees (mesure le 01/12 sur un garde du Kirin Tor, 4 themes,
+        -- rien d'autre ne bougeant). La bulle se decale d'autant a gauche.
+        DWE.bubbleTipDX = -4
+        if noTail then tail:Hide(); pcall(GameMouth, false) end
     end
-    if st.custom then
+    if st.custom and noTail then
+        -- (sans pointe : le contour entier, ferme)
+        for _, t in pairs(splitEdge) do t:Hide() end
+        customTailEdge:Hide()
+        customEdge:Show()
+    elseif st.custom then
         -- Ouverte comme les autres bulles : contour decoupe autour de la pointe, pointe posee
         -- dessus (avant : contour entier sous une pointe plus etroite, encoche ouverte).
         SplitArt(st, splitEdge, "BubbleCustomEdge")
@@ -644,6 +731,20 @@ local function ApplyStyle(name)
     bubble.fontKey = nil -- police a reappliquer
     -- (lignes deja ecrites et bord adouci : copies du texte, a remettre a sa nouvelle couleur)
     if DWE.BubbleRecolor then DWE.BubbleRecolor() end
+end
+-- Theme change pendant qu'une bulle est accrochee a un PNJ : sa pointe n'est pas au meme endroit
+-- d'un theme a l'autre, la bulle se recale tout de suite (sans attendre un zoom, vu le 01/12).
+do
+    local Apply = ApplyStyle
+    ApplyStyle = function(name)
+        local before, beforeY = DWE.bubbleTipDX, DWE.bubbleTipDY
+        Apply(name)
+        local p = bubble.dwePin
+        if p and bubble.pinned and (DWE.bubbleTipDX ~= before or DWE.bubbleTipDY ~= beforeY) then
+            bubble:ClearAllPoints()
+            bubble:SetPoint("BOTTOM", p[1], "CENTER", p[2] + (DWE.bubbleTipDX or 0), p[3] + (DWE.bubbleTipDY or 0))
+        end
+    end
 end
 
 local function Measure(fn, default)
@@ -1288,6 +1389,13 @@ local function HideSoft()
     soft.key, soft.cur = nil, nil
     if state.customShown == "soft" then state.customShown = nil end
     text:Show()
+end
+-- (tests) lignes dessinees a part encore affichees
+function DWE.BubbleExtraLinesShown()
+    local n = 0
+    for _, t in ipairs(tails) do if t:IsShown() then n = n + 1 end end
+    for _, fs in pairs(soft.lines) do if fs:IsShown() then n = n + 1 end end
+    return n
 end
 local HideBufs = HideSoft -- (ancien nom, encore appele ailleurs)
 DWE.BubbleHideBufs = HideSoft
@@ -2321,6 +2429,13 @@ end
 -- choisit la reponse de la roue, comme avant) ; "precedent" seulement s'il y a une partie avant.
 -- Manette : L1 / R1 dans la bulle, quel que soit le mode (avance manuelle : partie par partie ;
 -- machine a ecrire : passer / revenir et relire ; tout d'un coup : faire defiler).
+-- Le PNJ parle encore : texte en cours d'ecriture, ou d'autres parties a venir (option "la roue
+-- attend la fin du texte", demande de Tiradox, 01/12).
+function DWE.BubbleSpeaking()
+    if state.dots or DWE.catSaying or not bubble:IsShown() or state.phase == "idle" then return false end
+    if DWE.Bubble.Hushed and DWE.Bubble.Hushed() then return false end
+    return state.phase == "typing" or (state.phase == "reading" and (state.index or 1) < #(state.segs or {}))
+end
 function DWE.BubblePadActive()
     return not state.dots and bubble:IsShown() and state.phase ~= "idle" or false
 end
@@ -2374,6 +2489,9 @@ function DWE.Bubble.RefreshCustom()
     local bg, bd, tx = DWE.CustomColor("bg"), DWE.CustomColor("border"), DWE.CustomColor("text")
     local op = tonumber(DialogueWheelE_Opacity) or 1
     local a = (DWE.CUSTOM_FILL_ALPHA or 0.86) * op
+    -- (le jeu garde une seule transparence par image : SetAlpha apres la couleur l'ecrasait, la
+    -- pointe restait opaque quelle que soit l'opacite, vu le 01/12 avec /storytale images)
+    fantasyTail:SetAlpha(1); customTailEdge:SetAlpha(1)
     fantasy:SetVertexColor(bg[1], bg[2], bg[3], a)
     fantasyTail:SetVertexColor(bg[1], bg[2], bg[3], a)
     customEdge:SetVertexColor(bd[1], bd[2], bd[3], op)
@@ -2381,7 +2499,6 @@ function DWE.Bubble.RefreshCustom()
     -- (bulle decoupee : l'alpha est deja dans la couleur)
     for _, t in pairs(split) do t:SetAlpha(1); t:SetVertexColor(bg[1], bg[2], bg[3], a) end
     for _, t in pairs(splitEdge) do t:SetAlpha(1); t:SetVertexColor(bd[1], bd[2], bd[3], op) end
-    fantasyTail:SetAlpha(1); customTailEdge:SetAlpha(1)
     text:SetTextColor(tx[1], tx[2], tx[3])
 end
 
@@ -2414,6 +2531,8 @@ function DWE.Bubble.SetText(s)
         -- Valeur protegee par le jeu : impossible a decouper, affichee telle quelle.
         state.segs, state.phase = {}, "idle"
         bubble:DWEWaitHide(false)
+        HideTails()
+        HideSoft()
         FitTo(s)
         return
     end
@@ -2437,6 +2556,10 @@ function DWE.Bubble.SetText(s)
     if #state.segs == 0 then
         state.phase = "idle"
         bubble:DWEWaitHide(false)
+        -- Lignes deja ecrites du texte d'avant (dessinees a part) : effacees. Elles restaient par-
+        -- dessus les "..." et debordaient de la bulle (vu le 30/11 : texte de quete puis accueil vide).
+        HideTails()
+        HideSoft()
         FitTo(DWE.L.NO_TEXT)
         if hasGradient then text:SetAlphaGradient(100, 1) end
         text:SetText(DWE.L.NO_TEXT)
@@ -2526,17 +2649,35 @@ function DWE.Bubble.SetShown(show)
     bubble:Show()
 end
 
+-- Bulle sans pointe (donjons) : redessinee tout de suite si elle change.
+function DWE.Bubble.SetNoTail(on)
+    on = on and true or false
+    if (DWE.bubbleNoTail == true) == on then return end
+    DWE.bubbleNoTail = on
+    if styleName then local n = styleName; styleName = nil; pcall(ApplyStyle, n) end
+end
+-- Bulle posee a l'ecran (donjons), son bas au point (x, y) depuis le centre.
+function DWE.Bubble.PinScreen(x, y)
+    if DWE.catSaying and DWE.BubbleCatEnd then DWE.BubbleCatEnd() end
+    bubble.dwePin = nil
+    bubble:ClearAllPoints()
+    bubble:SetPoint("BOTTOM", UIParent, "CENTER", x or 0, y or 0)
+    bubble.pinned = true
+    DWE.SetGripCorner(bubble, "BOTTOM")
+end
 -- Accroche la bulle au-dessus de la plaque du PNJ (nil = position fixe).
 function DWE.Bubble.Pin(plate, x, y)
     if DWE.catSaying and DWE.BubbleCatEnd then DWE.BubbleCatEnd() end
     bubble:ClearAllPoints()
     if plate then
         local dx = DWE.bubbleTipDX or 0
-        bubble:SetPoint("BOTTOM", plate, "CENTER", (x or 0) + dx, y or 0)
+        bubble:SetPoint("BOTTOM", plate, "CENTER", (x or 0) + dx, (y or 0) + (DWE.bubbleTipDY or 0))
+        bubble.dwePin = { plate, x or 0, y or 0 }
         bubble.pinned = true
         DWE.SetGripCorner(bubble, "BOTTOM")
     else
         bubble.pinned = false
+        bubble.dwePin = nil
         if DWE.EnsureTextPlaced then DWE.EnsureTextPlaced() end
         bubble:SetPoint("BOTTOMRIGHT", textBox, "BOTTOMRIGHT", 0, 0)
         DWE.SetGripCorner(bubble, "BOTTOMRIGHT")
@@ -2626,6 +2767,56 @@ popFrame:SetScript("OnUpdate", DWE.Prof("texte progressif", function(_, elapsed)
         end
     end
 end))
+
+-- Cadre de texte et sous-titres (themes sans bulle) : la suite n'est pas affichee pendant
+-- l'ecriture. Avec l'option des points de progression, une fine barre en bas du cadre se remplit
+-- du premier au dernier mot (01/12).
+do
+    local bar = CreateFrame("Frame", nil, textBox)
+    bar:SetPoint("BOTTOM", textBox, "BOTTOM", 0, 6)
+    bar:SetSize(120, 2)
+    bar:Hide()
+    bar.back = bar:CreateTexture(nil, "BACKGROUND")
+    bar.back:SetTexture([[Interface\Buttons\WHITE8X8]])
+    bar.back:SetAllPoints()
+    bar.fill = bar:CreateTexture(nil, "ARTWORK")
+    bar.fill:SetTexture([[Interface\Buttons\WHITE8X8]])
+    bar.fill:SetPoint("TOPLEFT")
+    bar.fill:SetPoint("BOTTOMLEFT")
+    DWE.popupProgress = bar
+    function DWE.PopupProgress()
+        if pop.phase ~= "typing" or DWE.bookMode or (pop.len or 0) <= 0 then return nil end
+        return math.min(1, (pop.typed or 0) / pop.len)
+    end
+    local function Wanted()
+        return DialogueWheelE_BubbleProgress == true and textBox:IsShown() and DWE.PopupProgress() ~= nil
+    end
+    bar:SetScript("OnUpdate", function(self)
+        local part = Wanted() and DWE.PopupProgress()
+        if not part then self:Hide() return end
+        -- (sous-titres du theme Cinematique : la barre sous le texte, pas sur la ligne du nom)
+        local cine = DWE.IsCinema and DWE.IsCinema()
+        if cine ~= self.cine then
+            self.cine = cine
+            self:ClearAllPoints()
+            if cine then self:SetPoint("TOP", textBody, "BOTTOM", 0, -8)
+            else self:SetPoint("BOTTOM", textBox, "BOTTOM", 0, 6) end
+        end
+        local okW, w = pcall(textBox.GetWidth, textBox)
+        w = (okW and type(w) == "number") and math.max(60, math.min(240, w * 0.35)) or 120
+        self:SetWidth(w)
+        local r, g, b = textBody:GetTextColor()
+        self.back:SetVertexColor(r, g, b, 0.22)
+        self.fill:SetVertexColor(r, g, b, 0.85)
+        self.fill:SetWidth(math.max(0.01, w * part))
+    end)
+    local watch = CreateFrame("Frame", nil, textBox)
+    watch:SetScript("OnUpdate", function()
+        if Wanted() then
+            if not bar:IsShown() then bar:Show() end
+        elseif bar:IsShown() then bar:Hide() end
+    end)
+end
 
 textBox:HookScript("OnMouseUp", function(_, button)
     if button == "LeftButton" and pop.phase == "typing" then
@@ -2791,6 +2982,7 @@ function DWE.BubbleCatSay(anchor, phrase)
     DWE.catStarting = nil
     DWE.catSaying = true
     bubble.pinned = true
+    bubble.dwePin = nil
     bubble:SetFrameStrata("TOOLTIP")
     bubble:SetScale(0.85)
     bubble:ClearAllPoints()
@@ -2814,4 +3006,166 @@ function DWE.BubbleCatSay(anchor, phrase)
         C_Timer.After(stay, function() if catToken == mine and not DWE.catHold then DWE.BubbleCatEnd() end end)
     end
     return true
+end
+
+-- Le PNJ a qui l'on parle dit une phrase de lui-meme (bulle du jeu, ex. Arcaniste Laurain qui
+-- annonce le vaisseau) : deux bulles l'une sur l'autre. La notre s'efface le temps de la sienne,
+-- puis revient. L'ecriture continue dessous : elle suit toujours la voix de Spoken, qui n'est
+-- pas touchee. (Le jeu interdit de cacher ses bulles dans les donjons : on s'efface, nous.)
+DWE.HUSH_FADE = 0.25
+function DWE.Bubble.HushTime(msg)
+    local n = (type(msg) == "string" and not (issecretvalue and issecretvalue(msg))) and #msg or 60
+    return math.max(3, math.min(10, 2.5 + n * 0.055))
+end
+do
+    local hush = CreateFrame("Frame")
+    DWE.Bubble.hushFrame = hush
+    local untilT, startT, v = nil, nil, 1
+    hush:Hide()
+    hush:SetScript("OnUpdate", function(self, elapsed)
+        local now = GetTime and GetTime() or 0
+        if not bubble:IsShown() then untilT = nil end
+        -- (hors donjon, on voit quand la bulle du jeu a disparu : on revient sans attendre)
+        if untilT and startT and now - startT > 1 and C_ChatBubbles and C_ChatBubbles.GetAllChatBubbles then
+            local ok, list = pcall(C_ChatBubbles.GetAllChatBubbles)
+            if ok and type(list) == "table" and #list == 0 then untilT = nil end
+        end
+        local target = (untilT and now < untilT) and 0 or 1
+        local step = elapsed / DWE.HUSH_FADE
+        if v < target then v = math.min(target, v + step) elseif v > target then v = math.max(target, v - step) end
+        bubble:DWEHush(v)
+        if v == 1 and target == 1 then untilT = nil self:Hide() end
+    end)
+    function DWE.Bubble.HushFor(seconds)
+        local now = GetTime and GetTime() or 0
+        startT, untilT = now, now + seconds
+        hush:Show()
+    end
+    function DWE.Bubble.Hushed() return untilT ~= nil or v < 1 end
+    local ev = CreateFrame("Frame")
+    for _, e in ipairs({ "CHAT_MSG_MONSTER_SAY", "CHAT_MSG_MONSTER_YELL" }) do pcall(ev.RegisterEvent, ev, e) end
+    ev:SetScript("OnEvent", function(_, _, msg, sender)
+        if not bubble:IsShown() or type(sender) ~= "string" then return end
+        if issecretvalue and issecretvalue(sender) then return end
+        local okN, name = pcall(UnitName, "npc")
+        if not okN or type(name) ~= "string" or (issecretvalue and issecretvalue(name)) then return end
+        if name ~= sender then return end
+        DWE.Bubble.HushFor(DWE.Bubble.HushTime(msg))
+    end)
+end
+
+-- Ou en est-on dans la replique : un losange par morceau de texte (plein = lu, celui en cours se
+-- remplit pendant l'ecriture), au-dessus de la bulle, a gauche (le "?" du PNJ est au milieu).
+-- Plus de BUBBLE_DOTS_MAX morceaux : une barre a crans. Rien pour un seul morceau.
+-- Option (decochee par defaut) : DialogueWheelE_BubbleProgress. (Idee de Tiradox, 01/12.)
+DWE.BUBBLE_DOTS_MAX = 6
+do
+    local prog = CreateFrame("Frame", nil, bubble)
+    prog:SetPoint("BOTTOMLEFT", bubble, "TOPLEFT", 14, 7)
+    prog:SetSize(10, 10)
+    prog:Hide()
+    DWE.bubbleProgress = prog
+    local RING, FILL = "Interface\\AddOns\\Storytale\\GemRing.png", "Interface\\AddOns\\Storytale\\GemFill.png"
+    local DOT, GAP, BAR_W, BAR_H = 9, 3, 120, 3
+    local dots, cells = {}, {}
+    local function Dot(i)
+        local d = dots[i]
+        if d then return d end
+        d = CreateFrame("Frame", nil, prog)
+        d:SetSize(DOT, DOT)
+        d.back = d:CreateTexture(nil, "BACKGROUND")
+        d.back:SetTexture(RING)
+        d.back:SetAllPoints()
+        d.fill = d:CreateTexture(nil, "ARTWORK")
+        d.fill:SetTexture(FILL)
+        d.fill:SetPoint("CENTER")
+        dots[i] = d
+        return d
+    end
+    local function Cell(i)
+        local c = cells[i]
+        if c then return c end
+        c = CreateFrame("Frame", nil, prog)
+        c.back = c:CreateTexture(nil, "BACKGROUND")
+        c.back:SetTexture([[Interface\Buttons\WHITE8X8]])
+        c.back:SetAllPoints()
+        c.fill = c:CreateTexture(nil, "ARTWORK")
+        c.fill:SetTexture([[Interface\Buttons\WHITE8X8]])
+        c.fill:SetPoint("TOPLEFT")
+        c.fill:SetPoint("BOTTOMLEFT")
+        cells[i] = c
+        return c
+    end
+    -- Nombre de morceaux, morceau en cours et part deja ecrite de celui-ci (nil : rien a montrer).
+    function DWE.BubbleProgress()
+        local n = #(state.segs or {})
+        if n <= 1 or state.dots or DWE.catSaying or state.phase == "idle" then return n, nil end
+        local i = state.index or 1
+        local cur = 1
+        if state.phase == "typing" and not PageMode() then
+            local len = state.lens[i] or 0
+            cur = len > 0 and math.min(1, (state.typed or 0) / len) or 1
+        end
+        return n, i, cur
+    end
+    local function Wanted()
+        local _, i = DWE.BubbleProgress()
+        return i and DialogueWheelE_BubbleProgress == true and (scroll.max or 0) <= 0
+    end
+    local key
+    prog:SetScript("OnUpdate", function(self)
+        if not Wanted() then self:Hide() return end
+        local n, i, cur = DWE.BubbleProgress()
+        local r, g, b = text:GetTextColor()
+        local bar = n > DWE.BUBBLE_DOTS_MAX
+        local k = n .. (bar and "b" or "d")
+        if k ~= key then
+            key = k
+            for _, d in ipairs(dots) do d:Hide() end
+            for _, c in ipairs(cells) do c:Hide() end
+            if bar then
+                local w = (BAR_W - GAP * (n - 1)) / n
+                self:SetSize(BAR_W, BAR_H)
+                for j = 1, n do
+                    local c = Cell(j)
+                    c:SetSize(w, BAR_H)
+                    c:ClearAllPoints()
+                    c:SetPoint("LEFT", self, "LEFT", (j - 1) * (w + GAP), 0)
+                    c:Show()
+                end
+            else
+                self:SetSize(n * DOT + (n - 1) * GAP, DOT)
+                for j = 1, n do
+                    local d = Dot(j)
+                    d:ClearAllPoints()
+                    d:SetPoint("LEFT", self, "LEFT", (j - 1) * (DOT + GAP), 0)
+                    d:Show()
+                end
+            end
+        end
+        for j = 1, n do
+            local part = (j < i and 1) or (j == i and cur) or 0
+            if bar then
+                local c = cells[j]
+                c.back:SetVertexColor(r, g, b, 0.25)
+                c.fill:SetVertexColor(r, g, b, 0.9)
+                c.fill:SetWidth(math.max(0.01, c:GetWidth() * part))
+                c.fill:SetShown(part > 0)
+            else
+                local d = dots[j]
+                d.back:SetVertexColor(r, g, b, 0.85)
+                d.fill:SetVertexColor(r, g, b, 0.95)
+                -- l'anneau se remplit depuis le centre
+                local sz = math.max(0.01, DOT * part)
+                d.fill:SetSize(sz, sz)
+                d.fill:SetShown(part > 0)
+            end
+        end
+    end)
+    local watch = CreateFrame("Frame", nil, bubble)
+    watch:SetScript("OnUpdate", function()
+        if Wanted() then
+            if not prog:IsShown() then prog:Show() end
+        elseif prog:IsShown() then prog:Hide() end
+    end)
 end

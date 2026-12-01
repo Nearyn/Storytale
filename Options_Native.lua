@@ -665,6 +665,8 @@ end
 function DWE.OptionsPadActive()
     return Native.window and Native.window:IsShown() and Native.window.padBound or false
 end
+function DWE.OptionsWindowShown() return Native.window and Native.window:IsShown() or false end
+function DWE.CloseOptionsWindow() if Native.window then Native.window:Hide() end end
 function DWE.ToggleOptionsWindow()
     if Native.window and Native.window:IsShown() then Native.window:Hide() else DWE.OpenOptionsWindow() end
 end

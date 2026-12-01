@@ -11,6 +11,15 @@ local ADDON_PATH = "Interface\\AddOns\\Storytale\\"
 --------------------------------------------------------------------------------
 DWE.perf = { on = false, t = {}, n = {} }
 
+-- Identifiant du PNJ a qui l'on parle, ou nil. Dans un donjon le jeu peut le rendre "secret" :
+-- illisible et impossible a comparer (erreur vue le 30/11, ecran de quete en donjon).
+function DWE.NpcGUID()
+    if not UnitGUID then return nil end
+    local ok, g = pcall(UnitGUID, "npc")
+    if not ok or g == nil or (issecretvalue and issecretvalue(g)) then return nil end
+    return g
+end
+
 --------------------------------------------------------------------------------
 -- Erreurs (/storytale errors) : une erreur Lua dans un code qui tourne en continu (a chaque image)
 -- peut passer inapercue et s'accumuler (memoire, ralentissements). Les fonctions surveillees
@@ -262,6 +271,42 @@ local function MeasureWidth(fs)
     local fn = fs.GetUnboundedStringWidth or fs.GetStringWidth
     local ok, w = pcall(fn, fs)
     return (ok and type(w) == "number" and w > 0) and w or nil
+end
+
+-- Plus petite largeur qui garde le texte de `fs` sur autant de lignes qu'a la largeur `maxW`
+-- (mesuree sur un texte cache, meme police) ; nil si le jeu ne donne pas de mesure fiable.
+function DWE.FitWrapWidth(fs, maxW, minW)
+    local m = DWE.measureFS
+    if not m then
+        m = UIParent:CreateFontString(nil, "BACKGROUND")
+        m:SetAlpha(0)
+        m:SetPoint("TOPLEFT", UIParent, "TOPLEFT", -4000, 4000)
+        DWE.measureFS = m
+    end
+    local ok = pcall(function()
+        local f, sz, fl = fs:GetFont()
+        m:SetFont(f, sz, fl)
+        if fs.GetSpacing then m:SetSpacing(fs:GetSpacing() or 0) end
+        m:SetWordWrap(true)
+        m:SetText(fs:GetText() or "")
+    end)
+    if not ok then return nil end
+    local function H(w)
+        m:SetWidth(w)
+        local okH, v = pcall(m.GetStringHeight, m)
+        return okH and type(v) == "number" and v or nil
+    end
+    local h0 = H(maxW)
+    if not h0 or h0 <= 0 then return nil end
+    local lo, hi = math.max(minW or 0, maxW * 0.5), maxW
+    if lo >= hi then return nil end
+    for _ = 1, 8 do
+        local mid = (lo + hi) / 2
+        local h = H(mid)
+        if not h then return nil end
+        if h > h0 + 0.5 then lo = mid else hi = mid end
+    end
+    return math.min(maxW, math.ceil(hi) + 2)
 end
 
 local function StyleText(fs, r, g, b)
@@ -580,7 +625,9 @@ local THEME_STYLES = {
     -- Themes experimentaux.
     -- Halo d'ombre : sans cadre, une ombre douce derriere le texte pour le garder lisible.
     halo = {
-        tex = ADDON_PATH .. "ThemeHalo.png", slice = { 48, 48, 48, 48 }, pad = { 40, 30, 40, 30 },
+        -- (marges plus grandes que le fondu de 48 px de l'image : le texte reste dans la partie
+        -- sombre, sinon il debordait sur le bord flou, 01/12)
+        tex = ADDON_PATH .. "ThemeHalo.png", slice = { 48, 48, 48, 48 }, pad = { 58, 52, 58, 52 }, gripIn = 24,
         tint = { 1, 1, 1, 1 }, div = { 1, 0.85, 0.4, 0 },
         hdr = { 1, 0.84, 0.27 }, body = { 0.95, 0.93, 0.89 }, shadow = 1,
     },
@@ -1052,7 +1099,8 @@ end
 -- Habillage bulle du theme choisi, meme en mode cadre (la bulle du chat des options).
 -- Opacite du fond : celle du curseur, sauf pour les themes papier en cadre si la case "Le papier
 -- reste opaque" est cochee (les bulles suivent toujours le curseur).
-DWE.PAPER_THEMES = { parchment = true, parchment_dark = true, folio = true, folio_dark = true, velin = true,
+-- (Night Folio et Grimoire sombre n'y sont pas : ils suivent le curseur, demande de Nearyn 01/12)
+DWE.PAPER_THEMES = { parchment = true, folio = true, velin = true,
     bookpaper = true, bookpaper_dark = true, dui_brown = true, dui_dark = true, arcane = true, sylvan = true }
 function DWE.ThemeIsPaper(id)
     id = id or CurrentTheme()
@@ -1385,6 +1433,7 @@ end
 function DWE.IsCinema()
     return CurrentTheme() == "cinema"
 end
+function DWE.ThemeId() return CurrentTheme() end
 
 -- Police a utiliser : celle du theme (Encre et or, Cinematique) tant que le joueur garde la
 -- police par defaut ; sinon celle qu'il a choisie.
@@ -1404,12 +1453,18 @@ function DWE.ThemeFontId()
     return u or "friz"
 end
 
+-- Ecart entre le contenu et le coin visible du cadre d'un theme (la poignee de taille s'y pose).
+-- gripIn : partie du bord qui reste presque transparente (halo flou), la poignee la saute.
+function DWE.ThemeGripPad(cfg)
+    local pad = cfg and (cfg.pad or (cfg.bg and { 11, 11, 11, 11 }) or (cfg.inset and { 0, 0, cfg.inset[3], (cfg.cap or 0) }))
+    if not pad then return 0, 0 end
+    local gin = cfg.gripIn or 0
+    return math.max(0, pad[3] - gin), math.max(0, pad[4] - gin)
+end
 function DWE.ApplyTextTheme()
     local cfg = PaintThemeParts(textParts, textBox, textHeader, CurrentTheme())
     if not textBox.dweBook then
-        local pad = cfg and (cfg.pad or (cfg.bg and { 11, 11, 11, 11 }) or (cfg.inset and { 0, 0, cfg.inset[3], (cfg.cap or 0) }))
-        textBox.dweGripX = pad and math.max(0, pad[3]) or 0
-        textBox.dweGripY = pad and math.max(0, pad[4]) or 0
+        textBox.dweGripX, textBox.dweGripY = DWE.ThemeGripPad(cfg)
         textBox.dweGripAnchor, textBox.dweNoGrip = nil, nil
         if DWE.SetGripCorner then DWE.SetGripCorner(textBox, "BOTTOMRIGHT") end
     end
@@ -2058,7 +2113,7 @@ local function PlateStyle(mat)
         local ins = pl.mini and pl.mini.inner or pl.inner or sl
         local q = { math.floor(ins[1] / 2), math.floor(ins[2] / 2), math.floor(ins[3] / 2), math.floor(ins[4] / 2) }
         THEME_STYLES[id] = {
-            tex = ADDON_PATH .. pl.tex .. "S.png", slice = h,
+            tex = ADDON_PATH .. (pl.miniTex or (pl.tex .. "S")) .. ".png", slice = h,
             pad = { q[1] + 14, q[2] + 10, q[3] + 14, q[4] + 10 },
             tint = { 1, 1, 1, 1 }, div = pl.rule, hdr = pl.hdr, body = pl.body, shadow = 0, tile = pl.tile, mark = DWE.PLATE_MARK and DWE.PLATE_MARK[mat],
         }
@@ -2307,7 +2362,7 @@ end
 -- branchee (formes PlayStation, lettres Xbox, generique) ; sans manette : "A/Croix".
 DWE.PAD_TOKEN_KEYS = { A = "PAD1", B = "PAD2", X = "PAD3", Y = "PAD4", LB = "PADLSHOULDER",
     RB = "PADRSHOULDER", LT = "PADLTRIGGER", RT = "PADRTRIGGER", SHARE = "PADSOCIAL",
-    UP = "PADDUP", DOWN = "PADDDOWN", LEFT = "PADDLEFT", RIGHT = "PADDRIGHT" }
+    UP = "PADDUP", DOWN = "PADDDOWN", LEFT = "PADDLEFT", RIGHT = "PADDRIGHT", RS = "PADRSTICK", LS = "PADLSTICK" }
 -- Icone de la croix entiere, si le jeu en a une (sinon haut + bas).
 DWE.PAD_DPAD_ATLASES = { "Gamepad_Gen_DPad_32", "Gamepad_Gen_Dpad_32", "Gamepad_Gen_DPad_64", "Gamepad_Shp_DPad_32",
     "Gamepad_Ltr_DPad_32", "Gamepad_Gen_DPadAll_32", "Gamepad_Gen_DPad_All_32" }
@@ -2343,6 +2398,8 @@ function DWE.PadIcon(key)
 end
 local function PadFallback(token)
     if token == "SHARE" then return "Share" end
+    if token == "RS" then return "RS / R3" end
+    if token == "LS" then return "LS / L3" end
     local ps = DWE.L.PAD_PS_NAMES or ""
     -- (caracteres pleine chasse : remplaces avant de couper, ils font plusieurs octets)
     local line = (ps:match("\n(.*)$") or ""):gsub("：", ":"):gsub("，", ",")
@@ -3308,7 +3365,7 @@ local plateUI = {} -- plaques de nom parmi eux : le jeu remet leur opacite, reap
 -- Noms caches en ce moment (option "Cacher l'interface" ou Cinematique, "Noms" non coche).
 function DWE.NamesHidden()
     if not (DWE.cineBars and DWE.cineBars.want) then return false end
-    local keep = DialogueWheelE_HideKeep
+    local keep = (not DWE.camSetupActive) and DialogueWheelE_HideKeep or nil
     return not (type(keep) == "table" and keep.names)
 end
 local ignoredUI = {} -- cadres remis a suivre l'opacite de leur parent (a rendre a la fin)
@@ -3338,7 +3395,7 @@ function DWE.DaylightFade()
 end
 -- Ses zones (cles "Module.zone") a endormir, sauf ce que le joueur garde.
 function DWE.DaylightHushAreas()
-    local keep = DialogueWheelE_HideKeep
+    local keep = (not DWE.camSetupActive) and DialogueWheelE_HideKeep or nil
     if type(keep) ~= "table" or not next(keep) then return { "" } end
     local list = {}
     local function Add(...) for _, p in ipairs({ ... }) do list[#list + 1] = p end end
@@ -3427,7 +3484,7 @@ function DWE.PerfReport()
     DWE.hidePerf = nil
 end
 local function KeptByPlayer(fr)
-    local keep = DialogueWheelE_HideKeep
+    local keep = (not DWE.camSetupActive) and DialogueWheelE_HideKeep or nil
     if type(keep) ~= "table" or not next(keep) then return false end
     local ok, name = pcall(fr.GetName, fr)
     if not ok or type(name) ~= "string" then return false end
@@ -3485,7 +3542,7 @@ DWE.RestoreNames = RestoreNames
 local function HideNames()
     if type(DialogueWheelE_NameCVars) == "table" then return end
     if not (GetCVar and SetCVar) or (InCombatLockdown and InCombatLockdown()) then return end
-    if type(DialogueWheelE_HideKeep) == "table" and DialogueWheelE_HideKeep.names then return end
+    if not DWE.camSetupActive and type(DialogueWheelE_HideKeep) == "table" and DialogueWheelE_HideKeep.names then return end
     local saved = {}
     for _, k in ipairs(NAME_CVARS) do
         local ok, v = pcall(GetCVar, k)
@@ -3499,7 +3556,7 @@ end
 -- seconde : Questie en ajoute en continu.
 function DWE.HideMinimapPins()
     if InCombatLockdown and InCombatLockdown() then return end
-    local keep = DialogueWheelE_HideKeep
+    local keep = (not DWE.camSetupActive) and DialogueWheelE_HideKeep or nil
     if type(keep) == "table" and keep.minimap then return end
     local mm = rawget(_G, "Minimap")
     if type(mm) ~= "table" or not mm.GetChildren then return end
@@ -3587,7 +3644,7 @@ local function CollectUI()
     if type(mm) == "table" and not hiddenUI[mm] then
         pcall(function()
             if (mm.IsForbidden and mm:IsForbidden()) or KeptByPlayer(mm) or not mm:IsShown() then return end
-            local keep = DialogueWheelE_HideKeep
+            local keep = (not DWE.camSetupActive) and DialogueWheelE_HideKeep or nil
             if type(keep) == "table" and keep.minimap then return end
             local a = mm:GetAlpha()
             if type(a) == "number" and not (issecretvalue and issecretvalue(a)) and a > 0 then
@@ -3603,7 +3660,7 @@ local function CollectUI()
     -- quetes de Questie...), sauf celle du PNJ a qui l'on parle (Storytale s'en sert deja) et sauf
     -- si le joueur garde les noms.
     local t1 = DWE.PerfNow()
-    local keep = DialogueWheelE_HideKeep
+    local keep = (not DWE.camSetupActive) and DialogueWheelE_HideKeep or nil
     if type(keep) == "table" and keep.names then return end
     local okP, plates = pcall(function() return C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() end)
     if okP and type(plates) == "table" then
@@ -3753,9 +3810,14 @@ end
 
 -- Option "Cacher l'interface" : le meme fondu que le theme Cinematique (sans ses bandes noires),
 -- avec n'importe quel theme, pendant une conversation ou un livre. Jamais en combat.
-function DWE.HideUIOn() return DialogueWheelE_HideUI == true end
+-- (reglage de la camera de conversation : tout s'efface aussi, comme en dialogue)
+function DWE.HideUIOn() return DialogueWheelE_HideUI == true or DWE.camSetupActive == true end
+function DWE.ConvTalking()
+    return textBox:IsShown() or choiceBox:IsShown() or (DWE.bubble and DWE.bubble:IsShown() and not DWE.catSaying) or false
+end
 function DWE.UpdateCinemaBars()
-    local talking = textBox:IsShown() or choiceBox:IsShown() or (DWE.bubble and DWE.bubble:IsShown())
+    local talking = textBox:IsShown() or choiceBox:IsShown() or (DWE.bubble and DWE.bubble:IsShown()) or DWE.camSetupActive == true
+    if DWE.ConvCamUpdate then DWE.ConvCamUpdate(DWE.ConvTalking() and true or false) end
     local cinema = DWE.IsCinema() and textBox:IsShown()
     local hideUI = DWE.HideUIOn() and talking and not (InCombatLockdown and InCombatLockdown())
     local want = (cinema or hideUI) and true or false
@@ -3802,7 +3864,7 @@ do
             -- debut d'une conversation le jeu en ajoute des dizaines d'un coup (plaques amicales),
             -- et tout reparcourir pour chacune faisait ramer (vu a Hurlevent le 30/11).
             if cineBars.want and cineBars:IsShown() and not (InCombatLockdown and InCombatLockdown()) then
-                local keep = DialogueWheelE_HideKeep
+                local keep = (not DWE.camSetupActive) and DialogueWheelE_HideKeep or nil
                 if type(keep) == "table" and keep.names then return end
                 local t0 = DWE.PerfNow()
                 local okP, plate = pcall(function() return C_NamePlate.GetNamePlateForUnit(unit) end)
@@ -3943,7 +4005,10 @@ DWE.PLATES = {
     Bronze = { tex = "PlateBronze", slice = { 68, 68, 68, 66 }, body = { 0.20, 0.13, 0.03 }, hdr = { 0.14, 0.09, 0.02 }, rule = { 0.30, 0.20, 0.05, 0.45 }, engrave = { 1, 0.94, 0.75, 0.55 } },
     Silver = { tex = "PlateSilver", slice = { 48, 48, 48, 55 }, body = { 0.16, 0.17, 0.19 }, hdr = { 0.10, 0.11, 0.13 }, rule = { 0.25, 0.26, 0.30, 0.45 }, engrave = { 1, 1, 1, 0.6 } },
     -- Disque grave de Dalaran (plaques des statues des heros) : rond, il ne s'etire pas, il grandit.
-    Dalaran = { tex = "PlateDalaran", round = true, slice = { 0, 0, 0, 0 }, body = { 0.62, 0.71, 0.81 }, hdr = { 0.67, 0.76, 0.86 }, rule = { 0.02, 0.04, 0.09, 0.35 }, engrave = { 0.01, 0.02, 0.05, 0.9 }, engraveOffset = { -1, 1 },
+    -- Ses glyphes bleus d'abord (nom en grand, inscription dessous) ; "Traduire" les allume en
+    -- violet, la couleur du Kirin Tor, et ils deviennent le texte (comme la stele elfique, 01/12).
+    -- (sans les runes du bas, le texte prend plus de place sur le disque, et plus gros)
+    Dalaran = { tex = "PlateDalaranText", miniTex = "PlateDalaranS", runes = "PlateDalaranRunes", glow = "PlateDalaranRuneGlow", glowColor = { 0.74, 0.5, 1 }, sound = 254764, round = true, fontAdd = 7, textArea = { w = 0.6, h = 0.55 }, slice = { 0, 0, 0, 0 }, body = { 0.62, 0.71, 0.81 }, hdr = { 0.67, 0.76, 0.86 }, rule = { 0.02, 0.04, 0.09, 0.35 }, engrave = { 0.01, 0.02, 0.05, 0.9 }, engraveOffset = { -1, 1 },
         mini = { slice = { 124, 124, 124, 124 }, inner = { 136, 96, 136, 96 } } },
     -- Tablette elfique carree, un cercle grave au centre : le texte s'ecrit dans le cercle
     -- (cadre carre qui grandit avec le texte, comme le disque de Dalaran).
@@ -4011,6 +4076,16 @@ end
 -- s'il ne fait que repeter le titre (deja grave en haut). La signature : le dernier paragraphe
 -- s'il commence par un tiret ("- Thoras Trollbane", "- Falstad Wildhammer -" puis son titre
 -- sur la ligne suivante).
+function DWE.PlateLongTitle(title, text)
+    if type(title) ~= "string" or type(text) ~= "string" or title == "" then return nil end
+    if issecretvalue and (issecretvalue(title) or issecretvalue(text)) then return nil end
+    local first = text:gsub("\r", ""):gsub("^%s+", ""):match("^([^\n]+)\n%s*\n")
+    first = first and first:gsub("%s+$", "")
+    if not first or #first > 60 or first:find("[%.!%?]$") then return nil end
+    local t = title:gsub("^%s+", ""):gsub("%s+$", "")
+    if #first > #t and first:sub(1, #t):lower() == t:lower() and first:sub(#t + 1, #t + 1):find("%s") then return first end
+    return nil
+end
 function DWE.PlateSplit(title, text)
     local DASH = DWE.PLATE_DASH
     local Key = DWE.PlateKey
@@ -4087,7 +4162,13 @@ function DWE.TrollTablet(pageId)
             if where[map] then return where[map], "plaque" end
         end
     end
-    if entry.type == "plaque" or entry.type == "grave" then return "Stone", entry.type end
+    if entry.type == "plaque" or entry.type == "grave" then
+        -- (une plaque d'une autre matiere, reconnue a son titre : Proudmoore en bronze)
+        local t = DWE.OpenTitle and DWE.OpenTitle()
+        local ov = t and DWE.STONE_TEXTS[(t:gsub("^%s+", ""):gsub("%s+$", ""))]
+        if ov and ov ~= "Stone" and DWE.PLATES[ov] then return ov, entry.type end
+        return "Stone", entry.type
+    end
     if entry.type ~= "tablet" then return false, "book" end -- Spoken le connait : pas une tablette
     for _, z in ipairs(entry.zones or {}) do if DWE.TROLL_ZONES[z] then return "Troll" end end
     for _, d in ipairs(entry.dungeons or {}) do if DWE.TROLL_DUNGEONS[d] then return "Troll" end end
@@ -4099,8 +4180,10 @@ end
 -- pas deja une vraie matiere. (Memes supports qu'avec Spoken Readables.)
 DWE.STONE_TEXTS = {}
 for plate, names in pairs({
-    Stone = { "Archmage Khadgar of the Kirin Tor", "Erzmagier Khadgar von den Kirin Tor", "Archimago Khadgar del Kirin Tor", "Archimage Khadgar du Kirin Tor", "Arquimago Hadggar do Kirin Tor", "Верховный маг Кадгар из Кирин-Тора", "키린 토의 대마법사 카드가", "肯瑞托的大法师卡德加", "Danath Trollbane", "Danath Aterratrols", "Danath Matatroll", "Данат Троллебой", "다나스 트롤베인", "达纳斯·托尔贝恩", "General Turalyon", "Général Turalyon", "Генерал Туралион", "투랄리온 장군", "图拉扬将军", "Ranger Captain Alleria Windrunner", "Waldläufercaptain Alleria Windrunner", "Capitán guardabosques Alleria Brisaveloz", "Capitaine des forestiers Alleria Windrunner", "Capitão-patrulheira Alleria Correventos", "Капитан следопытов Аллерия Ветрокрылая", "순찰대장 알레리아 윈드러너", "游侠队长奥蕾莉亚·风行者", "Kurdran Wildhammer", "Kurdran Martillo Salvaje", "Kurdran Martelo Feroz", "Курдран Громовой Молот", "쿠르트란 와일드해머", "库德兰·蛮锤", "Archbishop Alonsus Faol", "Erzbischof Alonsus Faol", "Arzobispo Alonsus Faol", "Archevêque Alonsus Faol", "Arcebispo Alonso Faol", "Архиепископ Алонсий Фаол", "대주교 알론수스 파올", "大主教阿隆索斯·法奥", "King Llane I of the House of Wrynn", "König Llane I. aus dem Hause Wrynn", "El rey Llane I de la Casa de Wrynn", "Roi Llane Ier de la maison Wrynn", "Rei Llane I da Casa de Wrynn", "Король Ллейн I из рода Риннов", "린 가문의 국왕 레인 1세", "乌瑞恩家族的国王，莱尼一世", "Grand Admiral Daelin Proudmoore", "Großadmiral Daelin Proudmoore", "Almirante general Daelin Valiente", "Grand-amiral Daelin Proudmoore", "Grão-almirante Daelin Proudmore", "Великий адмирал Даэлин Праудмур", "댈린 프라우드무어 제독", "海军上将戴林·普罗德摩尔", "Lady Mara Fordragon", "Fürstin Mara Fordragon", "Dame Mara Fordragon", "Леди Мара Фордрагон", "여군주 마라 포드래곤", "玛拉·弗塔根" , "Eliza's Tombstone", "Elizas Grabstein", "Lápida de Eliza", "Tombe d'Eliza", "Lápide de Elisa", "Надгробный камень Элизы", "엘리자의 묘비", "伊莉莎的墓碑", "Yuriv's Tombstone", "Yurivs Grabstein", "Lápida de Yuriv", "Tombe de Yuriv", "Lápide de Yuriv", "Надгробная плита Юрива", "유리브의 묘비", "尤瑞夫的墓碑", "Decorated Headstone", "Geschmückter Grabstein", "Lápida decorada", "Pierre tombale décorée", "Lápide Decorada", "Резное надгробие", "꽃이 놓여진 묘비", "华丽的墓碑", "In Loving Memory", "In liebendem Angedenken", "En amado recuerdo", "Souvenir affectueux", "In memorian", "С вечной любовью", "사랑하는 안소니 여기 잠들다", "爱情的回忆", "Here Lies King Terenas Menethil II", "Hier ruht König Terenas Menethil II.", "Aquí yace el rey Terenas Menethil II", "Ci-gît le roi Terenas Menethil II", "Aqui Jaz o Rei Terenas Menethil II", "Здесь покоится Теренас Менетил II", "국왕 테레나스 메네실 2세 여기 잠들다", "泰瑞纳斯·米奈希尔二世在此长眠", "Uther the Lightbringer", "Uther Lightbringer", "Uther el Iluminado", "Uther, le Porteur de Lumière", "Uther, o Arauto da Luz", "Утер Светоносный", "빛의 수호자 우서", "光明使者乌瑟尔", "Monument to Grom Hellscream", "Denkmal für Grom Hellscream", "Monumento a Grom Grito Infernal", "Monument à Grom Hellscream", "Monument de Grom Hurlenfer", "Monumento para Grom Grito Infernal", "Памятник Грому Адскому Крику", "그롬 헬스크림의 기념비", "格罗姆·地狱咆哮的纪念碑", "Rock of Durotan", "Fels von Durotan", "Roca de Durotan", "Rocher de Durotan", "Rocha de Durotan", "Обелиск Дуротана", "듀로탄 바위", "杜隆坦之石", "Carved Stone", "Verzierter Stein", "Piedra tallada", "Pierre sculptée", "Pedra Entalhada", "Резной камень", "조각된 돌", "Etched Carving", "Geätzte Schnitzerei", "Talla grabada", "Sculpture gravée", "Entalhe Cinzelado", "Резьба", "새겨진 조각품", "铭刻雕像", "Altar of Reverence", "Altar der Ehrerbietung", "Autel de révérence", "Altar da Reverência", "Алтарь почтения", "경배의 제단", "崇尊祭坛", "Altar of Thorns", "Altar der Dornen", "Altar de espinas", "Autel des épines", "Алтарь шипов", "가시의 제단", "荆棘祭坛", "Shrine of the Beast", "Schrein des Tieres", "Santuario de la bestia", "Sanctuaire de la Bête", "Altar da Fera", "Святилище зверя", "야수의 제단", "野兽神龛", "Shrine of the Moon", "Schrein des Mondes", "Santuario de la luna", "Sanctuaire de la Lune", "Святилище луны", "달의 제단", "月亮神龛", "Dark Keeper Nameplate", "Dunkelbewahrer-Namensschild", "Placa de Guarda oscuro", "Nom du Gardien noir", "Placa de Identificação do Guardião Sombrio", "Табличка с именем темного хранителя", "암흑의 문지기 명판", "黑暗守护者的标示牌", "Admiral Barean Westwind", "Almirante Barean Viento Oeste", "Amiral Barean Westwind", "Almirante Barean Zefirália", "Адмирал Бареан Вествинд", "제독 바렌 웨스트윈드", "海军上将巴利·韦斯温", "Arellas Fireleaf", "Arellas Hojafuego", "Arellas Firafolha", "Ареллас Огненный Лист", "아렐라스 파이어리프", "阿雷拉斯·火叶", "Dorgar Stoenbrow", "Dorgar Stonebrow", "Dorgar Petrocejas", "Dorgar Hefastão", "Доргар Камнелоб", "도르가르 스톤브로", "多加尔·石眉", "Fellari Swiftarrow", "Fellari Flechaveloz", "Fellari Velosseta", "Феллари Быстрая Стрела", "펠라리 스위프트애로우", "菲尔拉蕾·迅箭", "Ferren Marcus", "Fernando Marco", "Феррен Маркус", "페렌 마커스", "费伦·玛库斯", "Harthal Truesight", "Harthal Vistarreal", "Hereno Justo", "Хартал Проницательный", "하르탈 트루사이트", "Holia Sunshield", "Holia Escusol", "Holia Solbroquel", "Холия Солнечный Щит", "홀리아 선쉴드", "Invar One-Arm", "Invar Unibrazo", "Invar le Manchot", "Invar Sem-braço", "Инвар Однорукий", "외팔이 이바르", "Orman of Stromgarde", "Orman von Stromgarde", "Orman de Stromgarde", "Орман из Стромгарда", "스트롬가드의 오르만", "激流堡的奥玛尔", "Valea Twinblades", "Valea Filosgemelos", "Valea Bilâmina", "Валея Два Клинка", "발리아 트윈블레이즈", "Yana Bloodspear", "Yana Lanza de Sangre", "Yana Lanssang", "Яна Кровавое Копье", "야나 블러드스피어", "亚娜·血矛" },
+    Stone = { "Archmage Khadgar of the Kirin Tor", "Erzmagier Khadgar von den Kirin Tor", "Archimago Khadgar del Kirin Tor", "Archimage Khadgar du Kirin Tor", "Arquimago Hadggar do Kirin Tor", "Верховный маг Кадгар из Кирин-Тора", "키린 토의 대마법사 카드가", "肯瑞托的大法师卡德加", "Danath Trollbane", "Danath Aterratrols", "Danath Matatroll", "Данат Троллебой", "다나스 트롤베인", "达纳斯·托尔贝恩", "General Turalyon", "Général Turalyon", "Генерал Туралион", "투랄리온 장군", "图拉扬将军", "Ranger Captain Alleria Windrunner", "Waldläufercaptain Alleria Windrunner", "Capitán guardabosques Alleria Brisaveloz", "Capitaine des forestiers Alleria Windrunner", "Capitão-patrulheira Alleria Correventos", "Капитан следопытов Аллерия Ветрокрылая", "순찰대장 알레리아 윈드러너", "游侠队长奥蕾莉亚·风行者", "Kurdran Wildhammer", "Kurdran Martillo Salvaje", "Kurdran Martelo Feroz", "Курдран Громовой Молот", "쿠르트란 와일드해머", "库德兰·蛮锤", "Archbishop Alonsus Faol", "Erzbischof Alonsus Faol", "Arzobispo Alonsus Faol", "Archevêque Alonsus Faol", "Arcebispo Alonso Faol", "Архиепископ Алонсий Фаол", "대주교 알론수스 파올", "大主教阿隆索斯·法奥", "King Llane I of the House of Wrynn", "König Llane I. aus dem Hause Wrynn", "El rey Llane I de la Casa de Wrynn", "Roi Llane Ier de la maison Wrynn", "Rei Llane I da Casa de Wrynn", "Король Ллейн I из рода Риннов", "린 가문의 국왕 레인 1세", "乌瑞恩家族的国王，莱尼一世", "Lady Mara Fordragon", "Fürstin Mara Fordragon", "Dame Mara Fordragon", "Леди Мара Фордрагон", "여군주 마라 포드래곤", "玛拉·弗塔根" , "Eliza's Tombstone", "Elizas Grabstein", "Lápida de Eliza", "Tombe d'Eliza", "Lápide de Elisa", "Надгробный камень Элизы", "엘리자의 묘비", "伊莉莎的墓碑", "Yuriv's Tombstone", "Yurivs Grabstein", "Lápida de Yuriv", "Tombe de Yuriv", "Lápide de Yuriv", "Надгробная плита Юрива", "유리브의 묘비", "尤瑞夫的墓碑", "Decorated Headstone", "Geschmückter Grabstein", "Lápida decorada", "Pierre tombale décorée", "Lápide Decorada", "Резное надгробие", "꽃이 놓여진 묘비", "华丽的墓碑", "In Loving Memory", "In liebendem Angedenken", "En amado recuerdo", "Souvenir affectueux", "In memorian", "С вечной любовью", "사랑하는 안소니 여기 잠들다", "爱情的回忆", "Here Lies King Terenas Menethil II", "Hier ruht König Terenas Menethil II.", "Aquí yace el rey Terenas Menethil II", "Ci-gît le roi Terenas Menethil II", "Aqui Jaz o Rei Terenas Menethil II", "Здесь покоится Теренас Менетил II", "국왕 테레나스 메네실 2세 여기 잠들다", "泰瑞纳斯·米奈希尔二世在此长眠", "Uther the Lightbringer", "Uther Lightbringer", "Uther el Iluminado", "Uther, le Porteur de Lumière", "Uther, o Arauto da Luz", "Утер Светоносный", "빛의 수호자 우서", "光明使者乌瑟尔", "Monument to Grom Hellscream", "Denkmal für Grom Hellscream", "Monumento a Grom Grito Infernal", "Monument à Grom Hellscream", "Monument de Grom Hurlenfer", "Monumento para Grom Grito Infernal", "Памятник Грому Адскому Крику", "그롬 헬스크림의 기념비", "格罗姆·地狱咆哮的纪念碑", "Rock of Durotan", "Fels von Durotan", "Roca de Durotan", "Rocher de Durotan", "Rocha de Durotan", "Обелиск Дуротана", "듀로탄 바위", "杜隆坦之石", "Carved Stone", "Verzierter Stein", "Piedra tallada", "Pierre sculptée", "Pedra Entalhada", "Резной камень", "조각된 돌", "Etched Carving", "Geätzte Schnitzerei", "Talla grabada", "Sculpture gravée", "Entalhe Cinzelado", "Резьба", "새겨진 조각품", "铭刻雕像", "Altar of Reverence", "Altar der Ehrerbietung", "Autel de révérence", "Altar da Reverência", "Алтарь почтения", "경배의 제단", "崇尊祭坛", "Altar of Thorns", "Altar der Dornen", "Altar de espinas", "Autel des épines", "Алтарь шипов", "가시의 제단", "荆棘祭坛", "Shrine of the Beast", "Schrein des Tieres", "Santuario de la bestia", "Sanctuaire de la Bête", "Altar da Fera", "Святилище зверя", "야수의 제단", "野兽神龛", "Shrine of the Moon", "Schrein des Mondes", "Santuario de la luna", "Sanctuaire de la Lune", "Святилище луны", "달의 제단", "月亮神龛", "Dark Keeper Nameplate", "Dunkelbewahrer-Namensschild", "Placa de Guarda oscuro", "Nom du Gardien noir", "Placa de Identificação do Guardião Sombrio", "Табличка с именем темного хранителя", "암흑의 문지기 명판", "黑暗守护者的标示牌", "Admiral Barean Westwind", "Almirante Barean Viento Oeste", "Amiral Barean Westwind", "Almirante Barean Zefirália", "Адмирал Бареан Вествинд", "제독 바렌 웨스트윈드", "海军上将巴利·韦斯温", "Arellas Fireleaf", "Arellas Hojafuego", "Arellas Firafolha", "Ареллас Огненный Лист", "아렐라스 파이어리프", "阿雷拉斯·火叶", "Dorgar Stoenbrow", "Dorgar Stonebrow", "Dorgar Petrocejas", "Dorgar Hefastão", "Доргар Камнелоб", "도르가르 스톤브로", "多加尔·石眉", "Fellari Swiftarrow", "Fellari Flechaveloz", "Fellari Velosseta", "Феллари Быстрая Стрела", "펠라리 스위프트애로우", "菲尔拉蕾·迅箭", "Ferren Marcus", "Fernando Marco", "Феррен Маркус", "페렌 마커스", "费伦·玛库斯", "Harthal Truesight", "Harthal Vistarreal", "Hereno Justo", "Хартал Проницательный", "하르탈 트루사이트", "Holia Sunshield", "Holia Escusol", "Holia Solbroquel", "Холия Солнечный Щит", "홀리아 선쉴드", "Invar One-Arm", "Invar Unibrazo", "Invar le Manchot", "Invar Sem-braço", "Инвар Однорукий", "외팔이 이바르", "Orman of Stromgarde", "Orman von Stromgarde", "Orman de Stromgarde", "Орман из Стромгарда", "스트롬가드의 오르만", "激流堡的奥玛尔", "Valea Twinblades", "Valea Filosgemelos", "Valea Bilâmina", "Валея Два Клинка", "발리아 트윈블레이즈", "Yana Bloodspear", "Yana Lanza de Sangre", "Yana Lanssang", "Яна Кровавое Копье", "야나 블러드스피어", "亚娜·血矛" },
     Tablet = { "Fossilized Egg", "Fossiles Ei", "Huevo fosilizado", "Oeuf fossilisé", "Ovo Fossilizado", "Окаменелое яйцо", "화석 알", "化石蛋", "Geru Strider", "Geruschreiter", "Zancudo Geru", "Trotteur Geru", "Pinote Geru", "Геру-Странник", "게루 타조", "格鲁陆行鸟", "Saurial Egg", "Saurier-Ei", "Huevo saurio", "Oeuf de saurien", "Ovo de Sáurio", "Яйцо завра", "사우리알의 알", "蜥蜴卵", "Pteradon Skeleton", "Pteradonskelett", "Esqueleto de pteradon", "Squelette de ptéradon", "Esqueleto de Pterodonte", "Скелет птерадона", "프테라돈 뼈", "翼手龙骨架", "Highborne Astrolabe", "Astrolabium der Hochgeborenen", "Astrolabio altonato", "Astrolabe des bien-nés", "Astrolábio do Altaneiro", "Астролябия высокорожденных", "귀족 아스트롤라베", "上层精灵星盘", "Horde Catapult", "Katapult der Horde", "Catapulta de la Horda", "Catapulte de la Horde", "Catapulta da Horda", "Катапульта Орды", "호드 투석기", "部落投石车", "Roc Talon", "Kralle eines Roc", "Garrapiedra", "Serre de Roc", "Garra de Pássaro-roca", "Коготь руха", "로크 갈퀴발톱", "大鹏爪", "Toothgnasher's Skeleton", "Knirschzahns Skelett", "Esqueleto de rechinador", "Squelette de Grincedents", "Esqueleto do Rangedente", "Скелет Щелкозуба", "이갈이산양의 골격", "The Skull of Tyrannistrasz", "Der Schädel des Tyrannistrasz", "El cráneo de Tyrannistrasz", "Le crâne de Tyrannistrasz", "O Crânio de Tyrannistrasz", "Череп Тираннистраса", "티란니스트라즈의 뼈", "塔兰尼斯塔兹的颅骨", "Uldaman Relics", "Uldamanrelikte", "Reliquias de Uldaman", "Reliques d'Uldaman", "Relíquias de Uldaman", "Ульдаманские святыни", "울다만 유적", "奥达曼遗物", "Uldaman Reliefs", "Bruchstücke aus Uldaman", "Relieves de Uldaman", "Relevés d'Uldaman", "Ульдаманские барельефы", "奥达曼浮雕" },
+    -- Plaque de bronze des heros de Hurlevent (Proudmoore : la meme plaque que les autres, 01/12).
+    Bronze = { "Grand Admiral Daelin Proudmoore", "Großadmiral Daelin Proudmoore", "Almirante general Daelin Valiente", "Grand-amiral Daelin Proudmoore", "Grão-almirante Daelin Proudmore", "Великий адмирал Даэлин Праудмур", "댈린 프라우드무어 제독", "海军上将戴林·普罗德摩尔" },
     -- Tablette elfique au cercle grave (sanctuaire de Mel'Thandris, Sombrivage).
     Elven = { "Ancient Inscription", "Uralte Inschrift", "Inscripción antigua", "Inscription ancienne", "Inscrição Ancestral", "Древняя надпись", "고대 비문", "古代碑铭" },
     Troll = { "Altar of Zanza", "Altar von Zanza", "Altar de Zanza", "Autel de Zanza", "Алтарь Занзы", "잔자의 제단", "赞扎祭坛", "The Twin Empires", "Die Zwillingsimperien", "Los Imperios Gemelos", "Les empires jumeaux", "Os Impérios Gêmeos", "Империи-близнецы", "쌍둥이 제국", "两个帝国", "Empires' Fall", "Der Falls des Imperiums", "La caída de los imperios", "La chute de l'empire", "A Queda do Império", "Падение Империи", "제국의 몰락", "帝国的陷落", "Wrath of Soulflayer", "Der Zorn des Seelenschinders", "La ira del Cazador de Almas", "La colère du fléau des âmes", "A Ira do Esfolador de Almas", "Гнев Свежевателя Душ", "영혼약탈자의 격노", "噬灵者的愤怒" },
@@ -4160,7 +4243,7 @@ function DWE.OpenTrollTabletRaw()
     -- Steles trolles : seulement la ou elles se trouvent (Strangleronce, Zul'Gurub) ; ailleurs
     -- le meme titre est un livre de bibliotheque.
     if plate == "Troll" and not DWE.InTrollLands() then plate = nil end
-    if plate then return plate, plate == "Stone" and "plaque" or nil end
+    if plate then return plate, (plate == "Stone" or plate == "Bronze") and "plaque" or nil end
     return false
 end
 function DWE.OpenTitle()
@@ -4229,7 +4312,16 @@ end
 -- reglage (DialogueUI seulement s'il est installe).
 function DWE.BookStyleNow()
     if DWE.libraryBook then return "addon" end -- (la bibliotheque rouvre toujours dans Storytale)
-    if DWE.RawPlate() then
+    -- Steles que le jeu donne pour du parchemin (tablettes trolles, stele elfique, de Dalaran) :
+    -- reconnues a leur titre des l'ouverture, avant que Storytale prenne le texte, pour suivre le
+    -- reglage des plaques et pas celui des livres (01/12).
+    -- (sans le cache : a l'ouverture, Spoken ne connait pas encore toujours la page affichee)
+    local stele = false
+    if not DWE.bookMode and ItemTextGetItem and DWE.OpenTrollTabletRaw then
+        local okT, t = pcall(ItemTextGetItem) -- (aucun texte ouvert : rien a chercher)
+        if okT and type(t) == "string" then stele = DWE.OpenTrollTabletRaw() end
+    end
+    if DWE.RawPlate() or stele then
         local ps = DialogueWheelE_PlateStyle or "addon"
         if ps == "dui" then
             local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
@@ -4649,6 +4741,17 @@ local function LayoutNote()
     NOTE.noteThumb:SetColorTexture(ruleC[1], ruleC[2], ruleC[3], 0.5)
     -- Stele gravee de runes : ses runes d'abord, le texte apres "Traduire" (ou si Spoken la lit).
     local runesShown = DWE.PlateRunesShown and DWE.PlateRunesShown()
+    -- Spoken lit la stele : ses runes s'allument et deviennent le texte d'elles-memes, une fois
+    -- (sans Spoken, c'est le bouton "Traduire").
+    if plate and not runesShown and not DWE.plateTranslated and not DWE.plateAuto
+        and DWE.PlateHasRunes and DWE.PlateHasRunes() then
+        DWE.plateAuto, DWE.plateTranslated = true, true
+        if C_Timer and C_Timer.After then
+            C_Timer.After(0, function()
+                if DWE.plateTranslated and DWE.RuneTranslateFX then DWE.RuneTranslateFX() end
+            end)
+        end
+    end
     -- (stele elfique : son en-tete, "The Shrine of Mel'Thandris", grave sur l'anneau, a la place
     -- de ses runes ; la pierre est alors sans aucune rune)
     local ringTitle, ringRest
@@ -4717,7 +4820,15 @@ local function LayoutNote()
     if ringRest then body = ringRest end
     -- Plaque : paragraphes, et signature gravee a part sous un losange (pas pour un hommage).
     local sigText
+    DWE.hdrInText = nil
     if plate and DWE.PlateSplit and not (DWE.MemorialOpen and DWE.MemorialOpen()) then
+        -- (titre du jeu plus court que la ligne de titre du texte : "Archmage Khadgar", puis
+        -- "Archmage Khadgar of the Kirin Tor" : celle du texte devient le titre, une seule fois)
+        local long = not noTitle and DWE.PlateLongTitle(plain or title, body)
+        if long then plain = long; textHeader:SetText(long) end
+        -- (la ligne de titre du texte est montree en titre : Spoken la lit, elle se surligne la)
+        local b0 = type(body) == "string" and body:gsub("\r", ""):gsub("^%s+", ""):match("^([^\n]+)\n%s*\n")
+        DWE.hdrInText = not noTitle and b0 and DWE.PlateKey(b0) == DWE.PlateKey(plain or title) or nil
         body, sigText = DWE.PlateSplit(plain or title, body)
     end
     -- Texte centre par le jeu (epitaphe en HTML align="center"), ou plaque ronde : centre ici.
@@ -4833,7 +4944,9 @@ local function LayoutNote()
         -- dessous, et le disque grandit avec le texte.
         -- (Les runes gravees en bas, la "signature", commencent a 73 % : le texte s'arrete avant.)
         local dc = plate.disc
-        local outer = dc and math.max(noteW / dc.w, h / dc.h) or math.max(noteW / 0.52, h / 0.42)
+        -- (textArea : part du disque laissee au texte quand rien n'est grave dessous)
+        local ta = plate.textArea
+        local outer = dc and math.max(noteW / dc.w, h / dc.h) or math.max(noteW / (ta and ta.w or 0.52), h / (ta and ta.h or 0.42))
         local side = (outer - noteW) / 2
         -- (tablette elfique : le texte centre dans le cercle)
         local top = dc and (outer * dc.cy - h / 2) or outer * 0.295
@@ -5153,7 +5266,7 @@ do
             local line = ""
             for word in para:gmatch("%S+") do
                 local cand = line == "" and word or (line .. " " .. word)
-                if line ~= "" and W(cand) > width + 1 then
+                if line ~= "" and W(cand) > width - 1 then
                     out[#out + 1] = line
                     line = word
                 else
@@ -5183,7 +5296,8 @@ do
         fx.driver:Hide()
         fx.runes:Hide(); fx.tint:Hide(); fx.shine:Hide(); fx.center:Hide()
         local wasActive = fx.active
-        if keep and wasActive and (fx.nlines or 0) > 0 then
+        -- (Spoken lit la stele : le vrai texte revient, pour qu'il y surligne les mots)
+        if keep and wasActive and not DWE.plateAuto and (fx.nlines or 0) > 0 then
             for i = 1, fx.nlines do
                 local L = fx.lines[i]
                 for b = 0, fx.BANDS do L.clips[b]:Hide() end
@@ -5248,6 +5362,9 @@ do
         local width = NOTE.noteText:GetWidth() or 300
         local font, size, flags = NOTE.noteText:GetFont()
         local lines, lw = Wrap(body, width)
+        -- Le vrai texte prend les memes retours a la ligne que les lignes ecrites : quand il
+        -- revient a la fin (Spoken lit), aucun mot ne change de ligne.
+        if #lines > 0 and not body:find("|", 1, true) then NOTE.noteText:SetText(table.concat(lines, "\n")) end
         local m = NOTE.measure
         if font then pcall(m.SetFont, m, font, size, flags or "") end
         m:SetWidth(0); m:SetText("A"); local h1 = TextHeight(m, 14)
@@ -5383,7 +5500,9 @@ do
             if fx.sigC then
                 local r, g, b = Mix(fx.color, fx.sigC, Ease((t - fx.SIG - 0.1) / 0.3))
                 NOTE.noteSig:SetTextColor(r, g, b)
-                NOTE.noteOrn:SetVertexColor(r, g, b, 1)
+                -- (sur une texture, l'alpha de SetVertexColor EST son alpha : 1 ici la montrait
+                -- des le debut, par-dessus les runes)
+                NOTE.noteOrn:SetVertexColor(r, g, b, s)
             end
             if t >= fx.END or not textBox:IsShown() then fx.Stop(textBox:IsShown()) end
         end)
@@ -5899,8 +6018,92 @@ end)
 DWE.bookBar = bookBar
 
 hooksecurefunc(choiceBox, "SetAlpha", function(self, a)
-    if self.dweBookHidden and a > 0 then self:SetAlpha(0) end
+    if self.dweFading then return end
+    if self.dweSpeakHidden then self.dweWantA = a end
+    if (self.dweBookHidden or self.dweSpeakHidden) and a > 0 then
+        self.dweFading = true
+        self:SetAlpha(0)
+        self.dweFading = nil
+    end
 end)
+
+-- Option "La roue attend la fin du texte" (decochee par defaut ; demande de Tiradox, 01/12) :
+-- tant que le PNJ parle (texte de la bulle en cours ou parties a venir), la roue est cachee et
+-- ne prend pas la souris ; elle revient en fondu a la fin. Un clic sur la bulle ou le raccourci
+-- "Texte : suite" finit le texte et la fait venir aussitot. Les touches 1-9 marchent toujours.
+do
+    local MouseOff, MouseOn
+    function MouseOff()
+        choiceBox.dweSpeakMouse = choiceBox.dweSpeakMouse or {}
+        local function off(fr)
+            if fr.IsMouseEnabled and fr:IsMouseEnabled() then
+                choiceBox.dweSpeakMouse[#choiceBox.dweSpeakMouse + 1] = fr
+                fr:EnableMouse(false)
+            end
+            for _, c in ipairs({ fr:GetChildren() }) do off(c) end
+        end
+        off(choiceBox)
+    end
+    function MouseOn()
+        for _, fr in ipairs(choiceBox.dweSpeakMouse or {}) do fr:EnableMouse(true) end
+        choiceBox.dweSpeakMouse = nil
+    end
+    local fade
+    local drv = CreateFrame("Frame")
+    DWE.wheelWaitDriver = drv
+    function DWE.WheelWaitWanted()
+        if not (DialogueWheelE_WheelWait == true and choiceBox:IsShown() and not DWE.bookMode) then return false end
+        -- (bulle, ou cadre de texte et sous-titres des themes sans bulle)
+        if DWE.BubbleSpeaking and DWE.BubbleSpeaking() then return true end
+        return textBox:IsShown() and DWE.PopupProgress and DWE.PopupProgress() ~= nil or false
+    end
+    local acc = 0
+    drv:SetScript("OnUpdate", function(_, el)
+        if fade then
+            fade.t = fade.t + el
+            local k = math.min(1, fade.t / 0.3)
+            choiceBox.dweFading = true
+            choiceBox:SetAlpha(fade.a * k)
+            choiceBox.dweFading = nil
+            if k >= 1 then fade = nil end
+        end
+        acc = acc + el
+        if acc < 0.05 then return end
+        acc = 0
+        local want = DWE.WheelWaitWanted()
+        if want and not choiceBox.dweSpeakHidden then
+            fade = nil
+            choiceBox.dweWantA = choiceBox:GetAlpha()
+            choiceBox.dweSpeakHidden = true
+            choiceBox.dweFading = true
+            choiceBox:SetAlpha(0)
+            choiceBox.dweFading = nil
+            MouseOff()
+        elseif want then
+            MouseOff() -- (une ligne de choix creee entre-temps)
+        elseif choiceBox.dweSpeakHidden then
+            choiceBox.dweSpeakHidden = nil
+            MouseOn()
+            local a = choiceBox.dweWantA or 1
+            choiceBox.dweWantA = nil
+            if choiceBox.dweBookHidden then return end
+            if a > 0 and choiceBox:IsShown() then
+                fade = { t = 0, a = a }
+            else
+                choiceBox:SetAlpha(a)
+            end
+        end
+    end)
+    choiceBox:HookScript("OnHide", function()
+        if choiceBox.dweSpeakHidden then
+            choiceBox.dweSpeakHidden = nil
+            MouseOn()
+            choiceBox:SetAlpha(choiceBox.dweWantA or 1)
+            choiceBox.dweWantA = nil
+        end
+        fade = nil
+    end)
+end
 
 local function SetWheelHidden(hide)
     if not hide and not choiceBox.dweBookHidden then return end
@@ -6511,13 +6714,14 @@ function DWE.UpdateTextPanelVisuals()
         local long = StringLength(textBody:GetText()) > 150
         -- Largeur max : choisie avec la poignee, sinon selon la longueur du texte. Le cadre se
         -- resserre sur un texte court (une ligne = un cadre etroit).
-        local maxW = tonumber(DialogueWheelE_TextW) or (long and 430 or 380)
+        local maxW = DWE.TextWGet() or (long and 430 or 380)
         local cine = DWE.IsCinema()
         if cine then
             local okW, uw = pcall(UIParent.GetWidth, UIParent)
             uw = (okW and type(uw) == "number") and uw or 1600
             -- Largeur choisie avec la poignee, sinon 60 % de l'ecran.
-            maxW = tonumber(DialogueWheelE_TextW) or math.max(380, math.min(900, uw * 0.6))
+            -- (sa propre largeur : celle des autres themes ne la change pas, 01/12)
+            maxW = DWE.TextWGet() or math.max(380, math.min(900, uw * 0.6))
         end
         textBox:SetWidth(maxW)
         textBox.dweW = maxW
@@ -6525,6 +6729,14 @@ function DWE.UpdateTextPanelVisuals()
         local bw = MeasureWidth(textBody)
         if hw and bw then
             textBox:SetWidth(math.max(140, math.min(maxW, math.max(hw, bw) + 4)))
+            -- (largeur choisie a la poignee : gardee telle quelle, au pixel pres, 01/12)
+            if bw + 4 > maxW and not cine and not DWE.TextWGet() and DWE.FitWrapWidth then
+                -- Texte sur plusieurs lignes : le cadre se resserre sur la plus longue ligne (sinon
+                -- une marge vide a droite, texte decentre dans le cadre, 01/12). Mesure faite sur un
+                -- texte cache (redimensionner le vrai texte plusieurs fois le coupait en jeu).
+                local fw = DWE.FitWrapWidth(textBody, maxW, math.max(140, (hw or 0) + 4))
+                if fw then textBox:SetWidth(fw) end
+            end
         end
         if not cine and not (DialogueWheelE_TextPos and DialogueWheelE_TextPos.x) and not DWE.IsFollowingNPC() then
             textBox:ClearAllPoints()
@@ -6731,8 +6943,8 @@ end
 DWE.lastNPC = { guid = nil, t = 0 }
 function DWE.RememberNPC()
     if not (UnitGUID and Check(UnitExists, "npc")) then return end
-    local ok, guid = pcall(UnitGUID, "npc")
-    if ok and guid then DWE.lastNPC.guid = guid DWE.lastNPC.t = GetTime and GetTime() or 0 end
+    local guid = DWE.NpcGUID()
+    if guid then DWE.lastNPC.guid = guid DWE.lastNPC.t = GetTime and GetTime() or 0 end
 end
 function DWE.LastNPCGUID() return DWE.lastNPC.guid end
 
@@ -6899,7 +7111,9 @@ function DWE.NearNameSize()
     z = (okZ and type(z) == "number") and z or 6
     -- (+15 % : PNJ voisin colle au joueur, cas le plus courant ; mesure sur captures proche et habituelle.)
     local size = math.max(281 / (z + 1.6) * 1.15, 26.7) * (DWE.NEAR_NAME_SIZE / 40)
-    if size < 12 then size = 12 elseif size > 110 then size = 110 end
+    -- (camera tout pres : le nom devenait enorme, 01/12 ; plafonne a la taille d'un nom proche)
+    local cap = 58 * (DWE.NEAR_NAME_SIZE / 40) -- (zoom 4 : au-dela, le nom du jeu ne grandit plus a ce point)
+    if size < 12 then size = 12 elseif size > cap then size = cap end
     return size
 end
 -- Habille un texte a nous, pose sur le nom de la plaque (cache), comme le nom habituel du PNJ :
@@ -7224,7 +7438,180 @@ local function Reveal()
     if DWE.bubble then DWE.bubble:SetAlpha(1) end
 end
 
+-- Donjons et raids : le jeu interdit aux addons les plaques des PNJ amicaux (depuis la 7.2, Classic
+-- et Forever compris) ; on ne peut pas suivre leur tete. Plutot qu'une bulle dont la pointe montre
+-- le vide, une mise en page voulue : bulle sans pointe centree, roue juste en dessous.
+-- (DWE.instanceLayout = false pour revenir a la place fixe habituelle)
+function DWE.InInstanceLayout()
+    if DWE.instanceLayout == false or not IsInInstance then return false end
+    local ok, inside = pcall(IsInInstance)
+    return ok and inside and true or false
+end
+-- Meme disposition que PNJ hors champ (bulle centree sur les choix, au-dessus des barres), avec
+-- ses propres ecarts deplacables : DialogueWheelE_InstOff (01/12, demande de Nearyn).
+function DWE.RelayLost()
+    if follow.lostLaid and not follow.plate then DWE.LostLayout(follow.layInst) end
+end
+function DWE.InstanceLayout() return DWE.LostLayout(true) end
+-- PNJ sorti du champ en pleine conversation : on ne peut pas savoir de quel cote il est (le jeu
+-- ne laisse pas lire la place de sa plaque, 01/12). Disposition neutre et rangee : bulle et choix
+-- sans pointes, centres, juste au-dessus des barres d'action (demande de Nearyn, 01/12).
+function DWE.BarsTop()
+    local top = 0
+    for _, n in ipairs({ "MainMenuBar", "MultiBarBottomLeft", "MultiBarBottomRight", "StanceBar", "PetActionBar",
+        "MainMenuBarArtFrame", "OverrideActionBar", "PossessBar", "MainActionBar" }) do
+        local f = rawget(_G, n)
+        if f and f.IsVisible and f:IsVisible() then
+            local okT, t = pcall(f.GetTop, f)
+            local okS, s1 = pcall(f.GetEffectiveScale, f)
+            if okT and type(t) == "number" then
+                t = t * ((okS and type(s1) == "number" and s1) or 1) / (UIParent:GetEffectiveScale() or 1)
+                if t > top and t < (UIParent:GetHeight() or 768) * 0.5 then top = t end
+            end
+        end
+    end
+    return top
+end
+function DWE.SetWheelNoTail(on)
+    on = on and true or nil
+    if DWE.wheelNoTail == on then return end
+    DWE.wheelNoTail = on
+    if DWE.UpdateVisuals then pcall(DWE.UpdateVisuals) end
+end
+-- (deplacable fenetres debloquees : ecarts gardes dans DialogueWheelE_LostOff = { wx, wy, bx, by } ;
+-- sans reglage du joueur, la place choisie par Nearyn, fournie avec l'addon). La bulle est toujours
+-- centree sur les choix (leur largeur change d'un dialogue a l'autre) : seul son ecart vertical
+-- "by" lui est propre ; la deplacer de cote deplace l'ensemble.
+-- La bulle suit la roue (ecarts de la bulle comptes depuis la roue, v=2). Ecarts propres a chaque
+-- groupe de themes (DWE.ThemeGroup), les bulles a part (demande de Nearyn, 01/12).
+-- Places fournies avec l'addon : celles de Nearyn (01/12). Bulles : LOST/INST ; themes en cadre,
+-- Sans cadre et Cinematique : par groupe (les memes en donjon et PNJ hors champ).
+DWE.LOST_OFF_DEFAULT = { wx = -98, wy = -45, by = -11 }
+DWE.INST_OFF_DEFAULT = { wx = -12, wy = -33, by = -10 }
+DWE.THEME_OFF_DEFAULT = setmetatable({
+    cinema = { wx = -6, wy = -34, by = 0 },
+    transparent = { wx = -15, wy = -49, by = -12 },
+    flat = { wx = -8, wy = -45, by = 6 },
+    glass = { wx = -8, wy = -45, by = 5 },
+    halo = { wx = -2, wy = -75, by = -19 },
+    inkgold = { wx = -7, wy = -59, by = -7 },
+    illum = { wx = -18, wy = -45, by = 18 },
+    folio = { wx = -16, wy = -59, by = 15 },
+    parchment = { wx = -3, wy = -55, by = 13 },
+    parchment_dark = { wx = -11, wy = -54, by = 12 },
+    dui = { wx = -16, wy = -59, by = 15 }, -- (pas regle : comme Folio, parchemin de meme forme)
+}, { __index = function() return DWE.INST_OFF_DEFAULT end })
+-- Largeur du texte fournie avec l'addon, par groupe de themes en cadre (celle de Nearyn, 01/12).
+DWE.TEXTW_DEFAULT = { flat = 408, halo = 390, illum = 401, parchment_dark = 342, folio = 389, glass = 398,
+    parchment = 505, transparent = 551, inkgold = 438, dui = 389 }
+-- Groupe de themes qui partagent une place (et, en cadre, une largeur de texte) ; nil = les bulles.
+function DWE.ThemeGroup()
+    local th = DWE.ThemeId and DWE.ThemeId()
+    if th == "cinema" or th == "transparent" then return th end
+    if DWE.IsBubbleTheme and DWE.IsBubbleTheme() then return nil end
+    -- En cadre, ne partagent une place (et une largeur) que les themes au cadre de meme forme
+    -- (demande de Nearyn, 01/12) ; les autres, chacun la sienne.
+    return DWE.FRAME_GROUP[th] or th or "frame"
+end
+DWE.FRAME_GROUP = {
+    velin = "illum", arcane = "illum", sylvan = "illum", starry = "illum", -- cadre peint, memes marges
+    folio = "folio", folio_dark = "folio",                               -- meme feuillet, version nuit
+    dui_brown = "dui", dui_dark = "dui",                                 -- parchemins de DialogueUI
+    dark = "flat", custom = "flat",                                      -- fond uni avec bordure
+}
+-- Largeur du texte choisie avec la poignee : une par groupe de themes en cadre (01/12).
+function DWE.TextWGet()
+    if type(DialogueWheelE_TextWs) ~= "table" then
+        DialogueWheelE_TextWs = {}
+        -- (ancienne largeur commune a tous les themes : gardee pour tous, sauf reglage du groupe)
+        if tonumber(DialogueWheelE_TextW) then DialogueWheelE_TextWs.all = tonumber(DialogueWheelE_TextW) end
+        if tonumber(DialogueWheelE_CineTextW) then DialogueWheelE_TextWs.cinema = tonumber(DialogueWheelE_CineTextW) end
+        DialogueWheelE_TextW, DialogueWheelE_CineTextW = nil, nil
+    end
+    local g = DWE.ThemeGroup() or "frame"
+    return tonumber(DialogueWheelE_TextWs[g]) or tonumber(DialogueWheelE_TextWs.all) or DWE.TEXTW_DEFAULT[g]
+end
+function DWE.TextWSet(w)
+    DWE.TextWGet()
+    DialogueWheelE_TextWs[DWE.ThemeGroup() or "frame"] = w
+end
+function DWE.LostOffTable(inst, create)
+    local function Copy(src) local t = {} for k, v in pairs(src) do t[k] = v end return t end
+    local name = inst and "DialogueWheelE_InstOff" or "DialogueWheelE_LostOff"
+    local def = inst and DWE.INST_OFF_DEFAULT or DWE.LOST_OFF_DEFAULT
+    local root = _G[name]
+    if type(root) ~= "table" then
+        root = nil
+        if create then root = Copy(def); root.v = 2; _G[name] = root end
+    end
+    if root and not root.v then
+        -- ancien format : la hauteur de la bulle ne suivait pas la roue
+        root.by = (tonumber(root.by) or 0) - (tonumber(root.wy) or 0)
+        root.bx, root.v = nil, 2
+    end
+    local th = DWE.ThemeGroup()
+    local tdef = th and DWE.THEME_OFF_DEFAULT[th]
+    if tdef then
+        if root and type(root[th]) == "table" then return root[th] end
+        if root and create then root[th] = Copy(tdef) return root[th] end
+        return tdef
+    end
+    return root or def
+end
+function DWE.LostLayout(inst)
+    local h = (UIParent.GetHeight and UIParent:GetHeight()) or 768
+    if type(h) ~= "number" or h <= 0 then h = 768 end
+    follow.layInst = inst and true or nil
+    local off = DWE.LostOffTable(inst)
+    local wx, wy, bx, by = tonumber(off.wx) or 0, tonumber(off.wy) or 0, tonumber(off.bx) or 0, tonumber(off.by) or 0
+    follow.instLaid = true
+    follow.lostLaid = true
+    if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(true) end
+    DWE.SetWheelNoTail(true)
+    local base = math.max(DWE.BarsTop(), h * 0.12) + 24
+    choiceBox:ClearAllPoints()
+    choiceBox:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, base)
+    DWE.SetGripCorner(choiceBox, "BOTTOM")
+    -- Tout ce qui est affiche de la roue (choix, objectifs, recompenses : certains debordent du
+    -- cadre) : on mesure l'ensemble, puis on le centre et on le pose juste au-dessus des barres.
+    local us = UIParent:GetEffectiveScale() or 1
+    local L, R, B, T
+    local function Add(r)
+        if not (r and r.IsVisible and r:IsVisible()) then return end
+        local okL, l, b, w, hh = pcall(r.GetRect, r)
+        if not (okL and type(l) == "number" and type(w) == "number" and w > 0) then return end
+        local k = (r.GetEffectiveScale and r:GetEffectiveScale() or us) / us
+        l, b, w, hh = l * k, b * k, w * k, hh * k
+        L, R = math.min(L or l, l), math.max(R or l + w, l + w)
+        B, T = math.min(B or b, b), math.max(T or b + hh, b + hh)
+    end
+    local function Walk(f, d)
+        Add(f)
+        for _, r in ipairs({ f:GetRegions() }) do Add(r) end
+        if d < 3 then for _, c in ipairs({ f:GetChildren() }) do Walk(c, d + 1) end end
+    end
+    pcall(Walk, choiceBox, 0)
+    local wh, cx0 = 120, wx
+    if L then
+        local w = UIParent:GetWidth() or 1024
+        choiceBox:ClearAllPoints()
+        local dx = w / 2 - (L + R) / 2
+        local dy = base - B
+        choiceBox:SetPoint("BOTTOM", UIParent, "BOTTOM", dx + wx, base + dy + wy)
+        wh = T - B
+        cx0 = (L + R) / 2 + dx + wx - w / 2
+    end
+    bx = cx0
+    local y = base + wh + 16 - h / 2 + wy + by
+    textBox:ClearAllPoints()
+    textBox:SetPoint("BOTTOM", UIParent, "CENTER", bx, y)
+    DWE.SetGripCorner(textBox, "BOTTOM")
+    if DWE.Bubble and DWE.Bubble.PinScreen then DWE.Bubble.PinScreen(bx, y) end
+    DWE.UpdateTextPanelVisuals()
+end
 local function RestoreFixed()
+    if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(false) end
+    DWE.SetWheelNoTail(false)
     if DWE.Bubble then DWE.Bubble.Pin(nil) end
     choiceBox:ClearAllPoints()
     DWE.RestorePosition()
@@ -7264,6 +7651,79 @@ end
 -- Hauteur de reference (boite du modele d'un humain, garde de Hurlevent ~5,5 dans les unites
 -- de la scene de modele ; mesure faite en jeu).
 local REF_HEIGHT = 5.5
+-- Tailles fournies avec l'addon (mesurees dans la partie de Nearyn) : modele -> hauteur, et PNJ
+-- -> { m = modele, h = hauteur } pour ceux dont le jeu donne mal le modele. Avec elles, la bulle
+-- est a sa place des la premiere image, sans attendre que le jeu ait charge le PNJ.
+DWE.MODEL_HEIGHTS = DWE.MODEL_HEIGHTS or {
+    [119369] = 4.031,
+    [119376] = 4.284,
+    [123961] = 9.735,
+    [878772] = 4.145,
+    [900914] = 4.258,
+    [917116] = 6.916,
+    [921844] = 10.034,
+    [949470] = 5.485,
+    [959310] = 5.756,
+    [968705] = 5.500,
+    [974343] = 10.289,
+    [986648] = 7.108,
+    [997378] = 4.975,
+    [1000764] = 5.030,
+    [1011653] = 5.550,
+    [1018060] = 6.273,
+    [1022938] = 7.779,
+}
+DWE.NPC_SEEN = DWE.NPC_SEEN or {
+    npc10118 = { m = 921844, h = 10.034 },
+    npc10176 = { m = 917116, h = 6.916 },
+    npc10666 = { m = 123961, h = 9.735 },
+    npc15076 = { m = 1022938, h = 7.779 },
+    npc15102 = { m = 921844, h = 10.034 },
+    npc15105 = { m = 917116, h = 6.916 },
+    npc1652 = { m = 959310, h = 5.756 },
+    npc1744 = { m = 959310, h = 5.756 },
+    npc1745 = { m = 959310, h = 5.756 },
+    npc1746 = { m = 959310, h = 5.756 },
+    npc2131 = { m = 959310, h = 5.756 },
+    npc214954 = { m = 119376, h = 4.284 },
+    npc227853 = { m = 119369, h = 4.031 },
+    npc246152 = { m = 997378, h = 4.975 },
+    npc2486 = { m = 119376, h = 4.284 },
+    npc2490 = { m = 119376, h = 4.284 },
+    npc2494 = { m = 1011653, h = 5.550 },
+    npc251001 = { m = 959310, h = 5.756 },
+    npc267007 = { m = 1011653, h = 5.550 },
+    npc267321 = { m = 968705, h = 5.500 },
+    npc267330 = { m = 986648, h = 7.108 },
+    npc267331 = { m = 986648, h = 7.108 },
+    npc272101 = { m = 997378, h = 4.975 },
+    npc272526 = { m = 119376, h = 4.284 },
+    npc2859 = { m = 878772, h = 4.145 },
+    npc2980 = { m = 968705, h = 5.500 },
+    npc2981 = { m = 968705, h = 5.500 },
+    npc3143 = { m = 917116, h = 6.916 },
+    npc3154 = { m = 1018060, h = 6.273 },
+    npc3157 = { m = 949470, h = 5.485 },
+    npc3523 = { m = 959310, h = 5.756 },
+    npc3549 = { m = 997378, h = 4.975 },
+    npc3666 = { m = 900914, h = 4.258 },
+    npc3707 = { m = 1022938, h = 7.779 },
+    npc3838 = { m = 974343, h = 10.289 },
+    npc3841 = { m = 921844, h = 10.034 },
+    npc4262 = { m = 921844, h = 10.034 },
+    npc4551 = { m = 959310, h = 5.756 },
+    npc4556 = { m = 959310, h = 5.756 },
+    npc4773 = { m = 997378, h = 4.975 },
+    npc4984 = { m = 974343, h = 10.289 },
+    npc5624 = { m = 123961, h = 9.735 },
+    npc5688 = { m = 997378, h = 4.975 },
+    npc5725 = { m = 959310, h = 5.756 },
+    npc5759 = { m = 997378, h = 4.975 },
+    npc5884 = { m = 1018060, h = 6.273 },
+    npc6741 = { m = 959310, h = 5.756 },
+    npc68 = { m = 1000764, h = 5.030 },
+    npc8997 = { m = 974343, h = 10.289 },
+}
 local SMALL_HEIGHT, SMALL_FACTOR = 4.3, 0.55
 local sizer = {}
 
@@ -7279,8 +7739,23 @@ local function BoxHeight(actor)
     end
 end
 
+-- Modele et taille de chaque PNJ deja mesure (le temps de la session) : en lui reparlant, son
+-- reglage s'applique des la premiere image, sans recharger son modele dans la scene invisible
+-- (jusqu'a 2 s pour certains : la bulle sautait de place, vu le 01/12).
+sizer.seen = {}
 local function StartMeasure()
-    sizer.height, sizer.wait = nil, 0
+    sizer.height, sizer.wait, sizer.model = nil, 0, nil
+    local nk = DWE.NpcKey and DWE.NpcKey()
+    local saved = nk and ((type(DialogueWheelE_NPCSeen) == "table" and DialogueWheelE_NPCSeen[nk]) or DWE.NPC_SEEN[nk])
+    if nk and not sizer.seen[nk] and type(saved) == "table" and tonumber(saved.h) then
+        sizer.seen[nk] = { model = tonumber(saved.m), height = tonumber(saved.h) }
+    end
+    local seen = nk and sizer.seen[nk]
+    if seen then
+        -- (deja mesure : modele et taille tout de suite, rien a recharger)
+        sizer.model, sizer.height = seen.model, seen.height
+        return
+    end
     if sizer.broken then return end
     if not sizer.actor then
         local ok, scene = pcall(CreateFrame, "ModelScene", nil, UIParent)
@@ -7296,18 +7771,63 @@ local function StartMeasure()
 end
 
 -- Appele a chaque image pendant le suivi : lit la hauteur des que le modele est charge.
+function sizer.Remember()
+    local nk = DWE.NpcKey and DWE.NpcKey()
+    if nk then
+        sizer.seen[nk] = { model = sizer.model, height = sizer.height }
+        -- (garde d'une session a l'autre : en lui reparlant apres un /reload, tout est en place
+        -- des la premiere image)
+        if sizer.height then
+            if type(DialogueWheelE_NPCSeen) ~= "table" then DialogueWheelE_NPCSeen = {} end
+            DialogueWheelE_NPCSeen[nk] = { m = sizer.model, h = math.floor(sizer.height * 1000 + 0.5) / 1000 }
+        end
+    end
+    -- (taille vraiment mesuree : gardee pour toujours, par modele)
+    if sizer.model and sizer.height and sizer.measured then
+        if type(DialogueWheelE_ModelHeights) ~= "table" then DialogueWheelE_ModelHeights = {} end
+        DialogueWheelE_ModelHeights[sizer.model] = math.floor(sizer.height * 1000 + 0.5) / 1000
+    end
+end
+function sizer.ReadModel()
+    local okM, fid = pcall(function() return sizer.actor:GetModelFileID() end)
+    if okM and type(fid) == "number" and not (issecretvalue and issecretvalue(fid)) and fid > 0 then
+        return fid
+    end
+end
 local function PollMeasure(elapsed)
     if sizer.height or sizer.broken or not sizer.actor then return end
     sizer.wait = (sizer.wait or 0) + elapsed
+    -- Modele deja mesure un jour (sauvegarde) : son fichier se lit souvent bien avant sa boite ;
+    -- sa taille est connue, tout est en place des maintenant.
+    local fid0 = sizer.ReadModel()
+    local known = fid0 and ((type(DialogueWheelE_ModelHeights) == "table" and tonumber(DialogueWheelE_ModelHeights[fid0]))
+        or tonumber(DWE.MODEL_HEIGHTS[fid0]))
+    if known then
+        sizer.model, sizer.height = fid0, known
+        sizer.Remember()
+        if sizer.scene then sizer.scene:Hide() end
+        return true
+    end
     local h = BoxHeight(sizer.actor)
     if h and h > 0.2 and h < 60 then
         sizer.height = h
+        -- Fichier du modele (race et sexe, ou creature) : decalage de bulle propre a ce modele.
+        sizer.model = sizer.ReadModel() or sizer.model
+        sizer.measured = true
+        sizer.Remember()
+        sizer.measured = nil
         if sizer.scene then sizer.scene:Hide() end
         return true
     end
     if sizer.wait > 2 then -- modele jamais lu : taille normale
         sizer.height = REF_HEIGHT
+        -- (son fichier se lit parfois sans sa boite : on le garde pour les reglages par modele)
+        sizer.model = sizer.ReadModel() or sizer.model
+        sizer.measured = true -- (taille normale retenue aussi : la prochaine fois, tout de suite)
+        sizer.Remember()
+        sizer.measured = nil
         if sizer.scene then sizer.scene:Hide() end
+        return true -- (reglages du modele connus : on replace)
     end
 end
 
@@ -7324,6 +7844,166 @@ local function SizeFactor()
 end
 DWE.NPCSizeFactor = SizeFactor
 function DWE.NPCHeight() return sizer.height end
+function DWE.NPCMeasured() return sizer.height ~= nil or sizer.broken == true or not sizer.actor end
+-- Cle des reglages par modele : le fichier du modele ; a defaut (modele illisible, ex. Chef
+-- Hawkwind le 01/12, dont le reglage partait dans celui de TOUS les PNJ) le PNJ lui-meme.
+function DWE.NpcKey()
+    local g = DWE.NpcGUID and DWE.NpcGUID()
+    local id = g and g:match("^%a+%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
+    return id and ("npc" .. id) or nil
+end
+function DWE.NPCModel()
+    return sizer.model or DWE.NpcKey()
+end
+-- Reglage a lire ou a modifier dans `store` : celui de ce PNJ s'il en a un (fait quand son modele
+-- n'etait pas lu), sinon celui de son modele. Avant, un reglage fait sans le modele allait sous le
+-- PNJ, puis on le cherchait sous le modele une fois lu : la bulle "revenait a gauche" (01/12).
+-- (shipped : reglages fournis avec l'addon ; un PNJ regle pour lui seul y passe aussi)
+function DWE.ModelKeyFor(store, shipped)
+    local nk = DWE.NpcKey()
+    if nk and type(store) == "table" and type(store[nk]) == "table" then return nk end
+    if nk and type(shipped) == "table" and type(shipped[nk]) == "table" then return nk end
+    return sizer.model or nk
+end
+function DWE.FollowZoom() return follow.zoomF end
+function DWE.FollowPlate() return follow.plate end
+function DWE.ModelBubblePoints(model)
+    local own = type(DialogueWheelE_ModelOffset) == "table" and DialogueWheelE_ModelOffset[model or DWE.ModelKeyFor(DialogueWheelE_ModelOffset)]
+    return type(own) == "table" and type(own.pts) == "table" and own.pts or nil
+end
+
+-- Decalage de la bulle propre a un modele : le point au-dessus du PNJ (celui du "?" de quete du
+-- jeu) n'est pas toujours au-dessus de sa tete (ex. elfe de sang masculin, 30/11). Corrige une
+-- fois au clic droit, vaut pour tous les PNJ de ce modele. En unites d'ecran (avant zoom et
+-- taille), jamais en miroir : c'est un ecart du modele, pas un choix de cote.
+-- DWE.MODEL_BUBBLE : valeurs fournies avec l'addon (fichier du modele -> { x, y }).
+-- Reglages fournis avec l'addon : modeles de l'Alliance regles par Nearyn a plusieurs zooms (01/12).
+DWE.MODEL_BUBBLE = DWE.MODEL_BUBBLE or {
+    npc246152 = { pts = { { z = 0.45, x = -2.0, y = -24.8 }, { z = 1.06, x = 2.6, y = -70.9 }, { z = 2.40, x = -4.3, y = -66.5 } } },
+    npc5725 = { pts = { { z = 0.45, x = -1.8, y = -14.7 }, { z = 1.31, x = 1.1, y = -56.9 }, { z = 2.40, x = 0.1, y = -46.0 } } },
+    [119369] = { pts = { { z = 0.45, x = 0.8, y = 0.4 }, { z = 0.70, x = 4.3, y = -49.4 }, { z = 1.01, x = 5.0, y = -59.7 }, { z = 2.40, x = 3.8, y = -73.1 } } },
+    [119376] = { pts = { { z = 0.45, x = -0.6, y = -14.4 }, { z = 0.58, x = 1.2, y = -75.1 }, { z = 1.31, x = -0.3, y = -79.3 }, { z = 2.40, x = -2.5, y = -129.2 } } },
+    [123961] = { pts = { { z = 0.45, x = 2.8, y = -19.3 }, { z = 0.75, x = 3.6, y = -66.9 }, { z = 1.01, x = 0.7, y = -61.7 }, { z = 2.40, x = -1.8, y = -31.8 } } },
+    [878772] = { pts = { { z = 0.45, x = 0.0, y = -0.2 }, { z = 1.20, x = 1.3, y = -24.5 }, { z = 2.40, x = 1.3, y = -27.1 } } },
+    [900914] = { pts = { { z = 0.45, x = -2.4, y = -35.2 }, { z = 1.10, x = 1.0, y = -75.6 }, { z = 2.40, x = -3.2, y = -101.6 } } },
+    [917116] = { pts = { { z = 0.45, x = -1.3, y = -9.5 }, { z = 0.81, x = -3.1, y = -30.8 }, { z = 2.40, x = -1.9, y = -27.3 } } },
+    [921844] = { pts = { { z = 0.45, x = 0.1, y = -1.8 }, { z = 2.40, x = 2.4, y = -23.8 } } },
+    [940356] = { pts = { { z = 0.45, x = 0.1, y = -30.5 }, { z = 0.94, x = 0.4, y = -78.3 }, { z = 1.77, x = -3.3, y = -64.1 }, { z = 2.40, x = -5.7, y = -106.7 } } },
+    [949470] = { pts = { { z = 0.45, x = -0.8, y = -1.4 }, { z = 0.88, x = 1.9, y = -17.6 }, { z = 2.40, x = -1.2, y = -17.3 } } },
+    [950080] = { pts = { { z = 0.45, x = -0.2, y = -16.5 }, { z = 0.95, x = 2.9, y = -38.2 }, { z = 2.20, x = -1.1, y = -39.7 }, { z = 2.40, x = -1.7, y = -45.1 } } },
+    [959310] = { pts = { { z = 0.45, x = -7.0, y = -15.4 }, { z = 1.01, x = -19.7, y = -51.7 }, { z = 1.80, x = -14.0, y = -38.4 }, { z = 2.40, x = -17.2, y = -62.9 } } },
+    [968705] = { pts = { { z = 0.45, x = -3.6, y = -13.9 }, { z = 0.96, x = -3.1, y = -51.9 }, { z = 2.40, x = -3.2, y = -34.1 } } },
+    [974343] = { pts = { { z = 0.45, x = 0.1, y = -3.0 }, { z = 0.86, x = -1.0, y = -26.0 }, { z = 1.15, x = -1.6, y = -27.3 }, { z = 1.81, x = -0.1, y = -22.5 }, { z = 2.40, x = -1.1, y = -22.7 } } },
+    [986648] = { pts = { { z = 0.45, x = -0.3, y = -5.6 }, { z = 0.79, x = -3.9, y = -33.8 }, { z = 1.38, x = -1.2, y = -29.2 }, { z = 2.40, x = -0.3, y = -31.4 } } },
+    [997378] = { pts = { { z = 0.45, x = -3.9, y = 25.4 }, { z = 0.78, x = -4.2, y = -17.5 }, { z = 1.12, x = -7.9, y = -25.3 }, { z = 1.79, x = -5.4, y = -25.6 }, { z = 2.40, x = -2.6, y = -29.7 } } },
+    [1000764] = { pts = { { z = 0.45, x = 0.0, y = 20.2 }, { z = 0.84, x = -0.1, y = -2.1 }, { z = 2.40, x = -0.4, y = -13.1 } } },
+    [1011653] = { pts = { { z = 0.70, x = 5.8, y = -0.9 } } },
+    [1018060] = { pts = { { z = 0.45, x = -3.4, y = -6.1 }, { z = 0.73, x = -9.0, y = -26.9 }, { z = 1.72, x = -8.0, y = -28.1 }, { z = 2.40, x = -9.7, y = -32.0 } } },
+    [1022938] = { pts = { { z = 0.45, x = 2.0, y = -26.3 }, { z = 0.62, x = 2.2, y = -42.1 }, { z = 0.88, x = 2.2, y = -47.9 }, { z = 2.40, x = 3.7, y = -48.1 } } },
+    [1100087] = { pts = { { z = 0.45, x = -5.3, y = 12.8 }, { z = 0.92, x = -8.4, y = -0.4 }, { z = 2.40, x = -8.8, y = -9.1 } } },
+    [1100258] = { pts = { { z = 0.45, x = 0.0, y = 10.4 }, { z = 0.84, x = 0.9, y = -1.6 }, { z = 2.40, x = -0.3, y = -4.6 } } },
+    [7478487] = { pts = { { z = 0.45, x = -3.9, y = 18.8 }, { z = 0.86, x = -8.1, y = -4.9 }, { z = 1.54, x = -8.5, y = -6.7 }, { z = 2.40, x = -7.4, y = -5.5 } } },
+    [7478494] = { pts = { { z = 0.45, x = -0.4, y = 11.9 }, { z = 0.62, x = -1.3, y = 2.2 }, { z = 0.91, x = -0.9, y = -5.3 }, { z = 1.64, x = -1.9, y = -6.2 }, { z = 2.00, x = -0.9, y = -5.2 } } },
+}
+-- Regle a plusieurs zooms : e.pts = { { z = facteur de zoom, x, y }, ... } ; entre deux reglages,
+-- on glisse de l'un a l'autre (le point du jeu et la tete ne sont pas a la meme profondeur : un
+-- seul ecart ne va pas a tous les zooms, 30/11). Sinon { x, y } pour tous les zooms.
+DWE.ZOOM_SAME = 0.15 -- ecart de zoom en dessous duquel un reglage remplace le precedent
+DWE.ZOOM_PTS_MAX = 5
+function DWE.ModelEntry(model)
+    local own = type(DialogueWheelE_ModelOffset) == "table" and DialogueWheelE_ModelOffset[model]
+    local e = (type(own) == "table" and own) or DWE.MODEL_BUBBLE[model]
+    return type(e) == "table" and e or nil
+end
+function DWE.ModelBubbleOffset(model, z)
+    model = model or DWE.ModelKeyFor(DialogueWheelE_ModelOffset, DWE.MODEL_BUBBLE)
+    if not model then return 0, 0 end
+    return DWE.EntryOffset(DWE.ModelEntry(model), z)
+end
+-- Ecart d'un reglage { x, y } ou { pts } au zoom z (voir plus haut).
+function DWE.EntryOffset(e, z)
+    if type(e) ~= "table" then return 0, 0 end
+    local pts = type(e.pts) == "table" and e.pts or nil
+    if not pts or #pts == 0 then return tonumber(e.x) or 0, tonumber(e.y) or 0 end
+    z = z or follow.zoomF or 1
+    local lo, hi
+    for _, p in ipairs(pts) do
+        if p.z <= z and (not lo or p.z > lo.z) then lo = p end
+        if p.z >= z and (not hi or p.z < hi.z) then hi = p end
+    end
+    lo, hi = lo or hi, hi or lo
+    if lo == hi or hi.z == lo.z then return lo.x, lo.y end
+    local t = (z - lo.z) / (hi.z - lo.z)
+    return lo.x + (hi.x - lo.x) * t, lo.y + (hi.y - lo.y) * t
+end
+-- Hauteur de la roue propre a un modele : la "taille" lue sur certains modeles est gonflee (elfe
+-- de sang, Skyborne : 9,8 pour une taille d'humain) et la roue descendait aux genoux (30/11).
+-- Hauteur et eloignement (x : vers l'exterieur, cote choisi dans les options, jamais en miroir).
+DWE.MODEL_WHEEL = DWE.MODEL_WHEEL or {
+    npc246152 = { pts = { { z = 0.45, x = -23.5, y = -24.4 }, { z = 1.06, x = 3.0, y = -36.0 }, { z = 2.40, x = -31.7, y = -29.0 } } },
+    npc5725 = { pts = { { z = 0.49, x = 2.4, y = -261.0 }, { z = 0.78, x = -21.2, y = -148.3 }, { z = 1.38, x = -28.8, y = -70.2 }, { z = 2.40, x = -41.7, y = 7.4 } } },
+    [119369] = { pts = { { z = 0.45, x = 6.3, y = -197.6 }, { z = 0.60, x = 5.4, y = -108.1 }, { z = 1.01, x = -28.3, y = -39.9 }, { z = 2.40, x = -36.0, y = -75.8 } } },
+    [119376] = { pts = { { z = 0.45, x = 31.1, y = -120.5 }, { z = 0.65, x = 7.9, y = -138.6 }, { z = 1.20, x = -16.8, y = -68.5 }, { z = 2.40, x = -25.9, y = -115.5 } } },
+    [123961] = { pts = { { z = 0.45, x = 133.6, y = -247.8 }, { z = 0.81, x = 253.0, y = -145.1 }, { z = 1.06, x = 228.5, y = -123.6 }, { z = 2.40, x = 203.9, y = -26.8 } } },
+    [878772] = { pts = { { z = 2.40, x = 17.7, y = -25.3 } } },
+    [900914] = { pts = { { z = 0.45, x = 43.3, y = -132.9 }, { z = 1.10, x = -13.7, y = -52.5 }, { z = 2.40, x = 0.0, y = -130.7 } } },
+    [917116] = { pts = { { z = 0.45, x = 15.5, y = 4.5 }, { z = 0.72, x = 16.6, y = 42.0 }, { z = 1.06, x = 5.5, y = 55.7 }, { z = 1.38, x = -7.4, y = 65.3 }, { z = 2.40, x = -14.8, y = 74.4 } } },
+    [921844] = { pts = { { z = 0.45, x = -28.4, y = 14.8 }, { z = 0.60, x = -22.7, y = -6.0 }, { z = 0.88, x = -31.1, y = -6.4 }, { z = 2.00, x = -31.0, y = 65.7 }, { z = 2.40, x = -14.1, y = 70.2 } } },
+    [940356] = { pts = { { z = 0.49, x = 4.4, y = -248.5 }, { z = 0.86, x = -0.6, y = -190.1 }, { z = 2.40, x = -17.6, y = -161.8 } } },
+    [949470] = { pts = { { z = 0.46, x = -26.8, y = 104.9 }, { z = 0.86, x = -52.3, y = 54.7 } } },
+    [950080] = { pts = { { z = 0.86, x = -16.2, y = -94.1 }, { z = 1.38, x = -26.3, y = -57.0 }, { z = 2.00, x = -34.6, y = -34.0 }, { z = 2.40, x = -30.0, y = -47.9 } } },
+    [959310] = { pts = { { z = 0.45, x = -24.8, y = -285.0 }, { z = 0.69, x = -38.3, y = -153.1 }, { z = 1.00, x = -45.2, y = -72.5 }, { z = 1.79, x = -56.7, y = 9.3 }, { z = 2.40, x = -53.6, y = -17.8 } } },
+    [968705] = { pts = { { z = 0.51, x = 81.5, y = -50.3 }, { z = 0.85, x = 39.9, y = -40.8 }, { z = 1.07, x = 45.0, y = -37.8 }, { z = 2.40, x = 28.3, y = 14.2 } } },
+    [974343] = { pts = { { z = 0.71, x = 3.0, y = 23.2 } } },
+    [986648] = { pts = { { z = 0.52, x = -8.6, y = -21.4 }, { z = 0.58, x = -6.7, y = -16.3 }, { z = 0.95, x = -25.5, y = 28.7 }, { z = 1.38, x = -42.8, y = 48.0 }, { z = 2.40, x = -50.6, y = 57.8 } } },
+    [997378] = { pts = { { z = 0.45, x = -11.2, y = -106.8 }, { z = 0.75, x = -24.7, y = -64.6 }, { z = 1.06, x = -41.8, y = -80.4 }, { z = 1.79, x = -54.5, y = 35.4 }, { z = 2.40, x = -56.0, y = -19.4 } } },
+    [1000764] = { pts = { { z = 0.45, x = -16.0, y = 58.5 }, { z = 1.90, x = -72.4, y = 8.4 }, { z = 2.40, x = -60.2, y = 27.7 } } },
+    [1011653] = { pts = { { z = 0.46, x = 4.7, y = 94.7 }, { z = 0.62, x = -12.2, y = 37.0 }, { z = 1.19, x = -25.9, y = -11.4 }, { z = 1.97, x = -26.9, y = 31.0 }, { z = 2.40, x = -10.0, y = 11.6 } } },
+    [1018060] = { pts = { { z = 0.45, x = -56.2, y = 23.1 }, { z = 0.63, x = -50.9, y = 34.5 }, { z = 0.80, x = -62.2, y = 43.7 }, { z = 1.72, x = -71.1, y = 54.7 }, { z = 2.40, x = -67.0, y = 34.7 } } },
+    [1022938] = { pts = { { z = 0.45, x = 2.4, y = 30.3 }, { z = 0.88, x = -13.0, y = 53.7 }, { z = 2.40, x = -15.9, y = 47.6 } } },
+    [1100087] = { pts = { { z = 1.02, x = 0.0, y = 80.2 }, { z = 1.38, x = -9.5, y = 83.2 }, { z = 2.32, x = -30.5, y = 100.5 } } },
+    [1100258] = { pts = { { z = 0.45, x = -45.4, y = 71.3 }, { z = 0.66, x = -46.8, y = 87.8 }, { z = 0.92, x = -54.1, y = 92.8 }, { z = 1.56, x = -62.7, y = 100.5 }, { z = 2.40, x = -57.2, y = 96.9 } } },
+    [7478487] = { pts = { { z = 0.45, x = -34.5, y = 102.7 }, { z = 0.95, x = -56.5, y = 87.1 }, { z = 1.20, x = -64.5, y = 97.0 } } },
+    [7478494] = { pts = { { z = 0.60, x = -31.7, y = 50.6 }, { z = 0.83, x = -31.7, y = 49.7 }, { z = 1.30, x = -66.2, y = 73.2 }, { z = 2.40, x = -64.4, y = 76.0 } } },
+}
+function DWE.ModelWheel(model, z)
+    model = model or DWE.ModelKeyFor(DialogueWheelE_ModelWheel, DWE.MODEL_WHEEL)
+    if not model then return 0, 0 end
+    local own = type(DialogueWheelE_ModelWheel) == "table" and DialogueWheelE_ModelWheel[model]
+    local e = (type(own) == "table" and own) or DWE.MODEL_WHEEL[model]
+    return DWE.EntryOffset(e, z)
+end
+function DWE.ModelWheelY(model, z)
+    local _, y = DWE.ModelWheel(model, z)
+    return y
+end
+function DWE.SetZoomPoint(store, model, z, x, y)
+    local e = store[model]
+    if type(e) ~= "table" or type(e.pts) ~= "table" then
+        e = { pts = {} }
+        store[model] = e
+    end
+    local near, nd
+    for _, p in ipairs(e.pts) do
+        local d = math.abs(p.z - z)
+        if not nd or d < nd then near, nd = p, d end
+    end
+    if near and (nd < DWE.ZOOM_SAME or #e.pts >= DWE.ZOOM_PTS_MAX) then
+        near.z, near.x, near.y = z, x, y
+    else
+        e.pts[#e.pts + 1] = { z = z, x = x, y = y }
+    end
+end
+-- Enregistre le reglage de la bulle pour ce modele, au zoom z.
+function DWE.SetModelBubbleOffset(model, z, x, y)
+    if type(DialogueWheelE_ModelOffset) ~= "table" then DialogueWheelE_ModelOffset = {} end
+    DWE.SetZoomPoint(DialogueWheelE_ModelOffset, model, z, x, y)
+end
+function DWE.SetModelWheel(model, z, x, y)
+    if type(DialogueWheelE_ModelWheel) ~= "table" then DialogueWheelE_ModelWheel = {} end
+    DWE.SetZoomPoint(DialogueWheelE_ModelWheel, model, z, x, y)
+end
+function DWE.SetModelWheelY(model, z, y) DWE.SetModelWheel(model, z, 0, y) end
 
 -- Echelle de l'interface pour ce PNJ : plus petite pour un petit PNJ.
 local function UIScaleFor(sf)
@@ -7348,6 +8028,11 @@ end
 -- Les ecarts sont en unites d'UIParent : multiplies par le facteur de zoom et de taille du
 -- PNJ, divises par l'echelle de chaque cadre.
 local function AnchorTo(plate)
+    if follow.instLaid then
+        follow.instLaid, follow.lostLaid = nil, nil
+        if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(false) end
+        DWE.SetWheelNoTail(false)
+    end
     local o = NPCOffset()
     local sf = SizeFactor()
     local f = ZoomFactor()
@@ -7363,13 +8048,15 @@ local function AnchorTo(plate)
 
     -- Milieu de la roue au niveau du bras ; avec la bulle, la roue reste sous la bulle si elles
     -- se touchent sur le cote (la bulle grandit vers le haut, son bas ne bouge pas).
-    local wy = o.wheelY * k
+    local mwx, mwy = DWE.ModelWheel()
+    local wheelX = o.wheelX + mwx
+    local wy = (o.wheelY + mwy) * k
     -- Ce qui a servi a placer la roue : si la liste change de hauteur (nouvelle page de dialogue
     -- du meme PNJ) ou si la bulle apparait ou disparait, le suivi replace la roue (voir plus bas).
     follow.wheelH, follow.bubbleOn = DWE.WheelAnchorKey()
     if DWE.bubble and DWE.bubble:IsShown() and DWE.BubbleMaxWidth then
         local bubbleRight = o.bubbleX * k + DWE.BubbleMaxWidth() * bs / 2
-        if bubbleRight > o.wheelX * k - 4 then
+        if bubbleRight > wheelX * k - 4 then
             local okH, wh = pcall(choiceBox.GetHeight, choiceBox)
             wh = (okH and type(wh) == "number") and wh * ws or 0
             wy = math.min(wy, o.bubbleY * k - closeDrop - 10 - wh / 2)
@@ -7382,7 +8069,7 @@ local function AnchorTo(plate)
     -- (Plafond proche de celui du nain : plus la roue est loin du PNJ, plus elle semble flotter
     -- quand on tourne autour ou qu'on s'approche, car le zoom suit la camera, pas la distance.)
     local kx = f * math.min(0.7, sf)
-    choiceBox:SetPoint(m == 1 and "LEFT" or "RIGHT", plate, "CENTER", m * o.wheelX * kx / ws, wy / ws)
+    choiceBox:SetPoint(m == 1 and "LEFT" or "RIGHT", plate, "CENTER", m * wheelX * kx / ws, wy / ws)
     DWE.SnapToPixels(choiceBox)
     if not DWE.IsCinema() then
         local tp = m == 1 and "BOTTOMRIGHT" or "BOTTOMLEFT"
@@ -7391,7 +8078,10 @@ local function AnchorTo(plate)
         DWE.SetGripCorner(textBox, tp)
     end
     DWE.SetGripCorner(choiceBox, m == 1 and "TOPLEFT" or "TOPRIGHT")
-    if DWE.Bubble then DWE.Bubble.Pin(plate, m * o.bubbleX * k / bs, (o.bubbleY * k - closeDrop) / bs) end
+    if DWE.Bubble then
+        local mx, my = DWE.ModelBubbleOffset()
+        DWE.Bubble.Pin(plate, (m * o.bubbleX + mx) * k / bs, ((o.bubbleY + my) * k - closeDrop) / bs)
+    end
 end
 
 local function Unpin()
@@ -7399,7 +8089,7 @@ local function Unpin()
     if DWE.FLog then DWE.FLog("decroche (plaque perdue, place fixe)") end
     follow.plate = nil
     SetFrameScales(1)
-    RestoreFixed()
+    if DWE.InInstanceLayout() then pcall(DWE.InstanceLayout) else pcall(DWE.LostLayout) end
 end
 
 -- A la manette, a la fermeture du gossip, le jeu enleve la cible ; la plaque du PNJ n'existait
@@ -7415,6 +8105,13 @@ function DWE.KeepNPCPlate()
     if Check(UnitIsUnit, "target", "npc") then return end
     local okT, tg = pcall(UnitGUID, "target")
     if okT and tg and tg == DWE.lastNPC.guid then return end
+    DWE.ShowNearPlates("cible enlevee par le jeu")
+end
+-- Plaques proches affichees le temps de la conversation (toujours afficher + distance courte),
+-- reglages du joueur rendus a la fin. Aussi a l'ouverture quand le jeu n'a donne aucune plaque :
+-- touche d'interaction sans cible, la plaque d'interaction disparait a l'ouverture (The Den, 01/12).
+function DWE.ShowNearPlates(why)
+    if not (GetCVar and SetCVar) or (InCombatLockdown and InCombatLockdown()) then return end
     if DWE.softSaved and DWE.softSaved.nameplateShowAll then return end
     local okA, all = pcall(GetCVar, "nameplateShowAll")
     local okD, dist = pcall(GetCVar, "nameplateMaxDistance")
@@ -7433,7 +8130,7 @@ function DWE.KeepNPCPlate()
     DialogueWheelE_PlateRestore.soft = DWE.softSaved
     local _, nowA = pcall(GetCVar, "nameplateShowAll")
     local _, nowD = pcall(GetCVar, "nameplateMaxDistance")
-    DWE.FLog("cible enlevee par le jeu : plaques proches gardees (toujours=" .. tostring(all) .. "->" .. tostring(nowA)
+    DWE.FLog(tostring(why) .. " : plaques proches gardees (toujours=" .. tostring(all) .. "->" .. tostring(nowA)
         .. ", distance=" .. tostring(dist) .. "->" .. tostring(nowD) .. ")")
 end
 
@@ -7464,10 +8161,46 @@ end
 function DWE.DragStart(which)
     if DWE.IsLocked() then return end
     DWE.dragActive = true
+    -- Disposition sans PNJ a l'ecran : on deplace la roue ou la bulle de cette disposition.
+    if not follow.plate and follow.lostLaid and not DWE.bookMode then
+        local off = DWE.LostOffTable(follow.layInst, true)
+        local cx, cy = CursorUI()
+        local w = which == "wheel"
+        dragging = { which = which, lost = true, cx = cx, cy = cy,
+            ox = tonumber(off.wx) or 0, oy = tonumber(off[w and "wy" or "by"]) or 0 }
+        return
+    end
     if follow.plate and not (DWE.bookMode and which == "text") then
         local o = NPCOffset()
         local cx, cy = CursorUI()
         dragging = { which = which, cx = cx, cy = cy, ox = o[which .. "X"], oy = o[which .. "Y"] }
+        local key
+        if which == "wheel" then key = DWE.ModelKeyFor(DialogueWheelE_ModelWheel, DWE.MODEL_WHEEL)
+        else key = DWE.ModelKeyFor(DialogueWheelE_ModelOffset, DWE.MODEL_BUBBLE) end
+        -- Maj enfoncee : pour CE PNJ seulement (monte, assis, agrandi...), pas tout son modele.
+        -- (il part du reglage de son modele, puis le garde pour lui)
+        if IsShiftKeyDown and IsShiftKeyDown() and DWE.NpcKey() then
+            local store = which == "wheel" and "DialogueWheelE_ModelWheel" or "DialogueWheelE_ModelOffset"
+            local nk = DWE.NpcKey()
+            if type(_G[store]) ~= "table" then _G[store] = {} end
+            if type(_G[store][nk]) ~= "table" then
+                local x, y
+                if which == "wheel" then x, y = DWE.ModelWheel(nil, follow.zoomF or 1)
+                else x, y = DWE.ModelBubbleOffset(nil, follow.zoomF or 1) end
+                _G[store][nk] = { pts = { { z = follow.zoomF or 1, x = x, y = y } } }
+            end
+            key = nk
+        end
+        if which == "wheel" and key then
+            -- la roue se regle pour ce modele (et ce zoom), pas pour tous
+            dragging.model, dragging.z = key, follow.zoomF or 1
+            dragging.mx, dragging.my = DWE.ModelWheel(key, dragging.z)
+        end
+        if which == "bubble" and key then
+            -- la bulle se regle pour ce modele de PNJ (race et sexe), pas pour tous, et pour ce zoom
+            dragging.model, dragging.z = key, follow.zoomF or 1
+            dragging.ox, dragging.oy = DWE.ModelBubbleOffset(key, dragging.z)
+        end
         return
     end
     local frame = (which == "wheel") and choiceBox or textBox
@@ -7493,6 +8226,16 @@ function DWE.DragStop(which)
 end
 
 local function UpdateDrag()
+    if dragging and dragging.lost then
+        local cx, cy = CursorUI()
+        local off = DWE.LostOffTable(follow.layInst)
+        local w = dragging.which == "wheel"
+        off[w and "wx" or "bx"] = math.floor(dragging.ox + cx - dragging.cx + 0.5)
+        if not w then off.wx, off.bx = off.bx, nil end
+        off[w and "wy" or "by"] = math.floor(dragging.oy + cy - dragging.cy + 0.5)
+        pcall(DWE.LostLayout, follow.layInst)
+        return
+    end
     if not (dragging and follow.plate) then dragging = nil return end
     local cx, cy = CursorUI()
     if type(DialogueWheelE_NPCOffset) ~= "table" then DialogueWheelE_NPCOffset = {} end
@@ -7502,8 +8245,20 @@ local function UpdateDrag()
     local m = DWE.WheelLeft() and -1 or 1
     -- La roue garde un ecart lateral plafonne (voir AnchorTo) : meme facteur ici.
     local kx = dragging.which == "wheel" and (follow.zoomF or 1) * math.min(0.7, follow.sizeF or 1) or k
-    o[dragging.which .. "X"] = dragging.ox + m * (cx - dragging.cx) / kx
-    o[dragging.which .. "Y"] = dragging.oy + (cy - dragging.cy) / k
+    if dragging.model and dragging.which == "bubble" then
+        DWE.SetModelBubbleOffset(dragging.model, dragging.z,
+            dragging.ox + (cx - dragging.cx) / k, dragging.oy + (cy - dragging.cy) / k)
+        pcall(AnchorTo, follow.plate)
+        return
+    end
+    if dragging.which == "wheel" and dragging.model then
+        -- (tout pour ce modele : eloignement et hauteur)
+        DWE.SetModelWheel(dragging.model, dragging.z,
+            dragging.mx + m * (cx - dragging.cx) / kx, dragging.my + (cy - dragging.cy) / k)
+    else
+        o[dragging.which .. "X"] = dragging.ox + m * (cx - dragging.cx) / kx
+        o[dragging.which .. "Y"] = dragging.oy + (cy - dragging.cy) / k
+    end
     pcall(AnchorTo, follow.plate)
 end
 
@@ -7515,13 +8270,16 @@ end
 -- Bouton des options : remet les ecarts et les tailles par defaut.
 function DWE.ResetNPCOffset()
     DialogueWheelE_NPCOffset = nil
+    -- (les calibrations des modeles et des PNJ restent : elles demandent des heures de reglage,
+    -- et ce bouton les effacait toutes, perdues le 01/12)
     DialogueWheelE_BookPos = nil
     DialogueWheelE_DUIPos = nil
     if DWE.DUIToLeft then DWE.DUIToLeft() end
     DialogueWheelE_BookScale, DialogueWheelE_NoteScale = nil, nil
     DialogueWheelE_RoundScale, DialogueWheelE_RoundPos = nil, nil
     DialogueWheelE_QuestWidth = nil
-    DialogueWheelE_TextW, DialogueWheelE_TextH = nil, nil
+    DialogueWheelE_TextW, DialogueWheelE_TextH, DialogueWheelE_CineTextW = nil, nil, nil
+    DialogueWheelE_TextWs = {}
     DialogueWheelE_WheelWidth, DialogueWheelE_BubbleWidth = nil, nil
     DWE.ApplyScale()
     if choiceBox:IsShown() then DWE.UpdateVisuals() end
@@ -7558,6 +8316,8 @@ local grips = {}
 function DWE.SetGripCorner(frame, anchorPoint)
     local g = frame.dweGrip
     if not g then return end
+    -- (sans point : celui d'avant, la poignee est seulement reposee sur son coin)
+    if anchorPoint then frame.dweGripPoint = anchorPoint else anchorPoint = frame.dweGripPoint end
     g.both = (anchorPoint == "TOP" or anchorPoint == "BOTTOM" or anchorPoint == "CENTER")
     g:ClearAllPoints()
     -- Coin visible : celui du dessin s'il depasse du cadre (marges du theme, page de la note).
@@ -7718,7 +8478,7 @@ DWE.MakeResizeGrip(textBox, {
             end
             return
         end
-        DialogueWheelE_TextW = math.floor(Clamp(w, 160, 1200))
+        DWE.TextWSet(math.floor(Clamp(w, 160, 1200)))
         DialogueWheelE_TextH = nil
         DWE.UpdateTextPanelVisuals()
     end,
@@ -7776,7 +8536,37 @@ follower:SetScript("OnUpdate", DWE.Prof("suivi du PNJ", function(_, elapsed)
         Reveal()
     else
         Unpin() -- plaque perdue (PNJ hors champ...) : retour a la place fixe
-        if follow.wait > APPEAR_DELAY then Reveal() end
+        -- Disposition sans PNJ deja posee : remesuree souvent (recompenses qui s'ajoutent, nouvelle
+        -- page) ; la liste grandit vers le haut, jamais sur les barres d'action (01/12).
+        if follow.lostLaid and not DWE.dragActive then
+            local now = GetTime and GetTime() or 0
+            if now - (follow.lostT or 0) > 0.25 then
+                follow.lostT = now
+                pcall(DWE.LostLayout, follow.layInst)
+            end
+        end
+        if DWE.InInstanceLayout() then
+            -- (pas d'attente : dans un donjon la plaque ne viendra pas)
+            if not follow.instLaid then pcall(DWE.InstanceLayout) end
+            Reveal()
+        elseif not follow.nearAsked and follow.wait > 0.12 and not Check(UnitIsUnit, "target", "npc") then
+            -- (seulement sans cible : au clic droit la plaque arrive d'elle-meme, et afficher les
+            -- plaques proches montrait en grand le nom des joueurs et PNJ voisins, 01/12)
+            -- Aucune plaque (touche d'interaction, pas de cible) : on affiche les plaques proches,
+            -- celle du PNJ arrive a l'image suivante ; delai d'attente compte a partir de la.
+            follow.nearAsked = true
+            follow.wait = 0
+            pcall(DWE.ShowNearPlates, "aucune plaque a l'ouverture")
+        elseif follow.wait > APPEAR_DELAY then
+            -- Hors donjon, mais le jeu n'a pas donne de plaque pour ce PNJ (garde de Fossoyeuse,
+            -- 01/12) : pas de pointe vers le vide (elle montrait le joueur), la mise en page sans
+            -- pointe ; si la plaque arrive ensuite, la bulle s'y accroche.
+            if not follow.instLaid then
+                if DWE.FLog then DWE.FLog("pas de plaque pour ce PNJ : bulle sans pointe") end
+                pcall(DWE.LostLayout)
+            end
+            Reveal()
+        end
     end
 end))
 
@@ -7795,6 +8585,7 @@ local function StartFollow()
     end
     if not AttachEnabled() or followBroken or follower:IsShown() then return end
     follow = {}
+    if DWE.wheelNoTail then DWE.SetWheelNoTail(false) end
     -- Invisible le temps que la plaque apparaisse (1 ou 2 images), pour ne pas sauter.
     choiceBox:SetAlpha(0)
     textBox:SetAlpha(0)
@@ -7838,7 +8629,7 @@ local function StopFollow()
     DWE.FLog("fin suivi")
     follower:Hide()
     dragging = nil
-    local wasPinned = follow.plate ~= nil
+    local wasPinned = follow.plate ~= nil or follow.instLaid
     follow = {}
     choiceBox:SetAlpha(1)
     textBox:SetAlpha(1)
@@ -8279,7 +9070,10 @@ local function PaintRow(row, opt, selected, pillWidth, index)
             row.pill:SetFrameLevel(math.max(0, row:GetFrameLevel() - 1))
             row.pill:EnableMouse(false)
         end
-        SkinPill(row.pill, pill, selected)
+        -- (sans encoche quand le PNJ n'est pas a l'ecran ; "x and false or nil" donnait toujours nil)
+        local tailArg = nil
+        if DWE.wheelNoTail then tailArg = false end
+        SkinPill(row.pill, pill, selected, tailArg)
         row.pill:ClearAllPoints()
         row.pill:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
         row.pill:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
@@ -8852,7 +9646,23 @@ function ShowRewardTooltipUnsafe(btn, tip, offscreen)
         tip:ClearAllPoints()
         tip:SetPoint("TOPLEFT", UIParent, "BOTTOMRIGHT", 200, -200)
     else
-        tip:SetOwner(btn, "ANCHOR_RIGHT")
+        -- Fiche posee pres du curseur, du cote ou il y a la place, et gardee dans l'ecran : accrochee
+        -- au bouton (qui suit la plaque du PNJ), le jeu ne pouvait pas la mesurer et elle sortait
+        -- de l'ecran quand le PNJ etait pres du bord (Meta1337, 01/12).
+        local okC, cx, cy = pcall(GetCursorPosition)
+        local sc = UIParent:GetEffectiveScale() or 1
+        local w, h = UIParent:GetWidth() or 0, UIParent:GetHeight() or 0
+        if okC and cx and cy and sc > 0 and w > 0 then
+            cx, cy = cx / sc, cy / sc
+            tip:SetOwner(UIParent, "ANCHOR_NONE")
+            tip:ClearAllPoints()
+            local right, up = cx < w / 2, cy < h / 2
+            local pt = (up and "BOTTOM" or "TOP") .. (right and "LEFT" or "RIGHT")
+            tip:SetPoint(pt, UIParent, "BOTTOMLEFT", cx + (right and 24 or -24), cy + (up and 8 or -8))
+            if tip.SetClampedToScreen then pcall(tip.SetClampedToScreen, tip, true) end
+        else
+            tip:SetOwner(btn, "ANCHOR_RIGHT")
+        end
     end
     if btn.isDarkmoonTicket then
         if tip.SetCurrencyByID then
@@ -9009,11 +9819,18 @@ function DWE.PaintWheelTheme()
     end
     wheelArea:SetPoint("BOTTOM", bottom, "BOTTOM", 0, quest and -4 or 0)
     local id = DWE.WheelThemeId()
+    local wcfg
     if id then
-        PaintThemeParts(wheelParts, wheelArea, nil, id)
+        wcfg = PaintThemeParts(wheelParts, wheelArea, nil, id)
     else
         ClearThemeParts(wheelParts)
     end
+    -- Poignee de taille : au coin du cadre dessine (choix et apercu compris), pas au coin de la
+    -- zone des choix, qui tombait au milieu du bord droit (01/12).
+    choiceBox.dweGripAnchor = wheelArea
+    if wcfg then choiceBox.dweGripX, choiceBox.dweGripY = DWE.ThemeGripPad(wcfg)
+    else choiceBox.dweGripX, choiceBox.dweGripY = nil, nil end
+    DWE.SetGripCorner(choiceBox)
     local pill = DWE.WheelPillStyle()
     -- Zone de l'apercu de quete (porte sa propre poignee de largeur).
     local qh = DWE.questHost
@@ -9197,6 +10014,8 @@ function DWE.OnThemeChanged()
             DWE.Bubble.SetShown(false)
         end
         DWE.UpdateVisuals()
+        -- disposition sans PNJ : ses ecarts dependent du theme (Cinematique, Sans cadre)
+        if DWE.RelayLost then pcall(DWE.RelayLost) end
         DWE.UpdateTextPanelVisuals()
         if DWE.Bubble and DWE.Bubble.Refit then DWE.Bubble.Refit() end
         -- (theme Cinematique choisi ou quitte : bandes noires et interface tout de suite)
@@ -9278,7 +10097,7 @@ DWE.THEME_LIST = THEME_LIST
 -- deja entendus avec Spoken (ce n'est pas un reglage).
 -- (Liste en une chaine : un gros tableau ecrit d'un coup depasse la pile du chunk en Lua 5.1.)
 DWE.OPTION_VARS = {}
-for k in ("Pos TextPos Theme Font FontSize Opacity ShowText UseBlizzKey InteractKey ToggleKey WheelScroll SpokenTheme AttachNPC NPCOffset WheelWidth TextW TextH BubbleWidth Locked WheelTheme EscClose BookStyle ThemeFrames BookLook BookPos BookScale NoteScale QuestWidth QuestAuto PlaceSkin SpokenButton SpokenSkin SpokenStyleChosen BookSkin PlateSkin ChoiceSize WheelSide PlateStyle PlateLook ReadMarks BookTipCursor BookAutoScroll BookHighlight BookTurnFX BookVoiceTurn BookStopOnClose BookVoiceOff SpokenSmart BubbleHighlight BubbleMode CustomColors HideUI HideKeep LibraryAll LibraryUnlock LibraryStyle LibraryBg LibraryOff ZoneArt ZoneArtPaper MinimapHide DefaultsV RoundScale RoundPos NumberKeys NumberVisible NumberBright NumberIntensity"):gmatch("%S+") do DWE.OPTION_VARS[#DWE.OPTION_VARS + 1] = k end
+for k in ("Pos TextPos Theme Font FontSize Opacity ShowText UseBlizzKey InteractKey ToggleKey WheelScroll SpokenTheme AttachNPC NPCOffset WheelWidth TextW TextH BubbleWidth Locked WheelTheme EscClose BookStyle ThemeFrames BookLook BookPos BookScale NoteScale QuestWidth QuestAuto PlaceSkin SpokenButton SpokenSkin SpokenStyleChosen BookSkin PlateSkin ChoiceSize WheelSide PlateStyle PlateLook ReadMarks BookTipCursor BookAutoScroll BookHighlight BookTurnFX BookVoiceTurn BookStopOnClose BookVoiceOff SpokenSmart BubbleHighlight BubbleMode CustomColors HideUI HideKeep LibraryAll LibraryUnlock LibraryStyle LibraryBg LibraryOff ZoneArt ZoneArtPaper MinimapHide DefaultsV RoundScale RoundPos NumberKeys NumberVisible NumberBright NumberIntensity BubbleProgress WheelWait ConvCam"):gmatch("%S+") do DWE.OPTION_VARS[#DWE.OPTION_VARS + 1] = k end
 function DWE.ResetAllOptions()
     for _, k in ipairs(DWE.OPTION_VARS) do _G["DialogueWheelE_" .. k] = nil end
     -- Voix des livres coupee : le reglage est remis, et aussi son etat en cours (sinon le livre
@@ -9471,7 +10290,7 @@ function DWE.SettingsChanged()
     for _, name in ipairs({ "CustomRefresh", "OnThemeChanged", "ApplyFont", "ApplyBubbleOpacity", "RefreshBindings", "ApplyLock",
         "RestorePosition", "RestoreTextPosition", "Repin", "RefreshSpoken", "ZoneArtRefresh", "MinimapButtonRefresh",
         "RefreshBookLookOptions", "RefreshPlateLookOptions", "TextInRefresh", "RefreshOptionsExtra",
-        "RefreshProfilesUI", "NativeRefresh" }) do
+        "RefreshProfilesUI", "NativeRefresh", "ConvCamFocusSync" }) do
         local f = DWE[name]
         if type(f) == "function" then pcall(f) end
     end
@@ -10106,9 +10925,17 @@ function DWE.InitOptionsPanel()
         DialogueWheelE_BubbleMode = (id == "page" or id == "manual") and id or nil
         if DWE.Bubble and DWE.Bubble.RefreshHighlight then DWE.Bubble.RefreshHighlight() end
     end, 2, 190) -- (deux par colonne : "Ecriture progressive" est long, la fenetre fait 600)
+    -- Points de progression au-dessus de la bulle (decoches par defaut).
+    AddCheck(L.BUBBLE_PROGRESS or "Show the text's progress", 16, y - 104, function() return DialogueWheelE_BubbleProgress == true end, function(self)
+        DialogueWheelE_BubbleProgress = self:GetChecked() and true or nil
+    end)
+    -- La roue attend la fin du texte (decochee par defaut).
+    AddCheck(L.WHEEL_WAIT or "Choices appear once the NPC has finished", 16, y - 130, function() return DialogueWheelE_WheelWait == true end, function(self)
+        DialogueWheelE_WheelWait = self:GetChecked() and true or nil
+    end)
 
     ---------------------------------------------------------------- Interface
-    y = y - 126
+    y = y - 170
     AddSection(L.SEC_UI or "Interface", y)
     AddCheck(L.HIDE_UI, 16, y - 32, function() return DialogueWheelE_HideUI == true end, function(self)
         DialogueWheelE_HideUI = self:GetChecked() and true or false
@@ -10138,6 +10965,52 @@ function DWE.InitOptionsPanel()
         end
     end
     DWE.RefreshHideKeepBoxes()
+    -- Camera de conversation (decochee par defaut) : cochee sans vue enregistree, le reglage
+    -- s'ouvre ; le bouton le rouvre pour changer la vue.
+    AddCheck(L.CONV_CAM or "Conversation camera", 16, y - 160, function() return DialogueWheelE_ConvCam == true end, function(self)
+        local on = self:GetChecked() and true or nil
+        if on == (DialogueWheelE_ConvCam == true or nil) then return end
+        DialogueWheelE_ConvCam = on
+        -- (pas encore de vue : celle fournie avec l'addon ; le bouton la change)
+        if on and DWE.CamApplyDefault then DWE.CamApplyDefault()
+        elseif not on and DWE.ConvCamRestore then DWE.ConvCamRestore() end
+    end)
+    local camBtn = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
+    camBtn:SetPoint("TOPLEFT", 40, y - 190)
+    camBtn:SetSize(220, 24)
+    camBtn:SetText(L.CONV_CAM_SET or "Set the conversation view")
+    camBtn:SetScript("OnClick", function() if DWE.CamSetupStart then DWE.CamSetupStart() end end)
+    -- Vues du joueur : un clic passe a la suivante (elle sert tout de suite en conversation) ;
+    -- "Supprimer" enleve celle affichee (pas la vue Storytale), apres confirmation.
+    local viewBtn = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
+    viewBtn:SetPoint("LEFT", camBtn, "RIGHT", 8, 0)
+    viewBtn:SetSize(190, 24)
+    local delBtn = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
+    delBtn:SetPoint("LEFT", viewBtn, "RIGHT", 6, 0)
+    delBtn:SetSize(90, 24)
+    delBtn:SetText(L.CAM_VIEW_DEL or "Delete")
+    local function ViewRefresh()
+        if not DWE.CamViewLabel then return end
+        if DWE.CamViewMigrate then pcall(DWE.CamViewMigrate) end
+        viewBtn:SetText(string.format(L.CAM_VIEW_BTN or "View: %s", DWE.CamViewLabel(DialogueWheelE_CamViewActive)))
+        if DWE.CamViewData(DialogueWheelE_CamViewActive) then delBtn:Enable() else delBtn:Disable() end
+    end
+    viewBtn:SetScript("OnClick", function()
+        local names, cur = DWE.CamViewNames(), DialogueWheelE_CamViewActive
+        local nextOne = names[1]
+        for i, n in ipairs(names) do if n == cur then nextOne = names[i % #names + 1] end end
+        DWE.CamViewUse(nextOne or nil)
+        ViewRefresh()
+    end)
+    delBtn:SetScript("OnClick", function()
+        local n = DialogueWheelE_CamViewActive
+        if not n then return end
+        DWE.Ask({ text = L.CAM_VIEW_DEL_CONFIRM or "Delete the camera view \"%s\"?", arg = DWE.CamViewLabel(n),
+            onAccept = function() DWE.CamViewDelete(n); ViewRefresh() end })
+    end)
+    viewBtn:SetScript("OnShow", ViewRefresh)
+    refreshers[#refreshers + 1] = ViewRefresh
+    ViewRefresh()
     -- Bouton de la mini-carte (ouvre ces options).
     AddCheck(L.MINIMAP_BTN, 16, y - 62, function() return DialogueWheelE_MinimapHide ~= true end, function(self)
         DialogueWheelE_MinimapHide = (not self:GetChecked()) and true or nil
@@ -10145,7 +11018,7 @@ function DWE.InitOptionsPanel()
     end)
 
     ---------------------------------------------------------------- Livres et lettres
-    y = y - 165
+    y = y - 235
     NewPage(L.SEC_BOOKS, y)
     AddSection(L.SEC_BOOKS, y)
     -- Livres et lettres : qui les affiche, puis leur style (seulement pour Storytale).
@@ -10913,7 +11786,7 @@ function DWE.InitOptionsPanel()
     for k, pg in ipairs(pages) do pg.search = MakeSearch(pg.panel, k == 1 and "DialogueWheelEOptionsSearch" or nil) end
     -- "Par defaut" en haut de chaque page : remet les reglages de cette page seulement.
     local PAGE_VARS = {
-        { "Theme", "Font", "FontSize", "Opacity", "ThemeFrames", "WheelTheme", "HideUI", "HideKeep", "ChoiceSize", "MinimapHide", "BubbleMode" }, -- (position du bouton gardee : "MinimapAngle" n'est jamais remis par defaut)
+        { "Theme", "Font", "FontSize", "Opacity", "ThemeFrames", "WheelTheme", "HideUI", "HideKeep", "ChoiceSize", "MinimapHide", "BubbleMode", "BubbleProgress", "WheelWait", "ConvCam" }, -- (la vue enregistree reste : voir "Vue par defaut" dans le reglage) -- (position du bouton gardee : "MinimapAngle" n'est jamais remis par defaut)
         { "BookStyle", "BookLook", "PlateStyle", "PlateLook", "ReadMarks", "BookTipCursor", "BookAutoScroll", "BookTurnFX",
             "BookVoiceTurn", "BookStopOnClose", "BookPos", "BookScale", "NoteScale", "RoundScale", "RoundPos",
             "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryOff" },
