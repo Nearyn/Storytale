@@ -28,6 +28,27 @@ local function CVarNum(name)
     return ok and tonumber(v) or nil
 end
 local function Has(name) return CVarNum(name) ~= nil end
+-- Valeur du joueur de chaque reglage du jeu que Storytale change, gardee dans la sauvegarde : un
+-- /reload au milieu d'un reglage ne la perd plus, et a la deconnexion la configuration du jeu
+-- retrouve les valeurs du joueur (sinon le jeu ouvre son avertissement "camera experimentale"
+-- a chaque chargement, vu le 01/12).
+function DWE.CamRemember(k, v)
+    if type(DialogueWheelE_CamOrig) ~= "table" then DialogueWheelE_CamOrig = {} end
+    if DialogueWheelE_CamOrig[k] ~= nil then return end
+    local cur = CVarNum(k)
+    -- (deja a notre valeur : laissee par une version d'avant ; celle du jeu par defaut)
+    if cur == v and GetCVarDefault then
+        local okD, d = pcall(GetCVarDefault, k)
+        if okD and tonumber(d) then cur = tonumber(d) end
+    end
+    DialogueWheelE_CamOrig[k] = cur
+end
+-- Tous les reglages experimentaux que Storytale a pu toucher (nettoyage unique des anciennes
+-- versions, qui les laissaient dans la configuration).
+DWE.CAM_EXPERIMENTAL = { "test_cameraOverShoulder", "test_cameraDynamicPitch", "test_cameraDynamicPitchBaseFovPad",
+    "test_cameraDynamicPitchBaseFovPadDownScale", "test_cameraDynamicPitchSmartPivotCutoffDist",
+    "test_cameraTargetFocusInteractEnable", "test_cameraTargetFocusInteractStrengthYaw",
+    "test_cameraTargetFocusInteractStrengthPitch" }
 DWE.CamCVarNum = CVarNum
 
 -- Variables de la camera du jeu voulues pour un reglage { side, focus }.
@@ -79,7 +100,7 @@ function DWE.ConvCamFocusSync(force)
     end
     for k, v in pairs(FOCUS) do
         if want and Has(k) then
-            if cam.focusSaved[k] == nil then cam.focusSaved[k] = CVarNum(k) end
+            if cam.focusSaved[k] == nil then cam.focusSaved[k] = CVarNum(k); DWE.CamRemember(k, v) end
             if CVarNum(k) ~= v then pcall(SetCVar, k, tostring(v)) end
         elseif not want and cam.focusSaved[k] ~= nil then
             -- (valeur "du joueur" qui est deja la notre : laissee par une version d'avant dans la
@@ -90,6 +111,7 @@ function DWE.ConvCamFocusSync(force)
                 if okD and tonumber(d) then back = tonumber(d) end
             end
             if CVarNum(k) ~= back then pcall(SetCVar, k, tostring(back)) end
+            if type(DialogueWheelE_CamOrig) == "table" and cam.saved[k] == nil then DialogueWheelE_CamOrig[k] = nil end
             cam.focusSaved[k] = nil
         end
     end
@@ -127,7 +149,7 @@ local function Push(c)
     -- (la marge avant d'allumer la camera dynamique : sinon le cadre saute)
     local function Set(k, v)
         if Has(k) then
-            if cam.saved[k] == nil then cam.saved[k] = CVarNum(k) end
+            if cam.saved[k] == nil then cam.saved[k] = CVarNum(k); DWE.CamRemember(k, v) end
             if CVarNum(k) ~= v then pcall(SetCVar, k, tostring(v)) end
         end
     end
@@ -138,6 +160,7 @@ local function Push(c)
         if w[k] == nil then
             if CVarNum(k) ~= old then pcall(SetCVar, k, tostring(old)) end
             cam.saved[k] = nil
+            if type(DialogueWheelE_CamOrig) == "table" and cam.focusSaved[k] == nil then DialogueWheelE_CamOrig[k] = nil end
         end
     end
 end
@@ -145,6 +168,7 @@ local function Pop()
     if SetCVar then
         for k, old in pairs(cam.saved) do
             if CVarNum(k) ~= old then pcall(SetCVar, k, tostring(old)) end
+            if type(DialogueWheelE_CamOrig) == "table" and cam.focusSaved[k] == nil then DialogueWheelE_CamOrig[k] = nil end
         end
     end
     cam.saved = {}
@@ -643,7 +667,21 @@ do
     ev:RegisterEvent("PLAYER_ENTERING_WORLD")
     ev:SetScript("OnEvent", function(_, event)
         if event == "PLAYER_LOGOUT" then
-            pcall(DWE.ConvCamFocusSync, false)
+            if not SetCVar then return end
+            -- valeurs du joueur remises dans la configuration (la sauvegarde les garde pour la suite)
+            for k, v in pairs(type(DialogueWheelE_CamOrig) == "table" and DialogueWheelE_CamOrig or {}) do
+                if CVarNum(k) ~= v then pcall(SetCVar, k, tostring(v)) end
+            end
+            -- (une fois : ce que les versions d'avant ont laisse revient aux valeurs du jeu)
+            if DialogueWheelE_CamClean ~= true and GetCVarDefault then
+                DialogueWheelE_CamClean = true
+                for _, k in ipairs(DWE.CAM_EXPERIMENTAL) do
+                    if not (type(DialogueWheelE_CamOrig) == "table" and DialogueWheelE_CamOrig[k] ~= nil) then
+                        local okD, d = pcall(GetCVarDefault, k)
+                        if okD and tonumber(d) and CVarNum(k) and CVarNum(k) ~= tonumber(d) then pcall(SetCVar, k, d) end
+                    end
+                end
+            end
             return
         end
         local function Again() Quiet(); pcall(DWE.ConvCamFocusSync) end
