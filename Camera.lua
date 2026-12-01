@@ -452,6 +452,16 @@ do
         Drive("y", MoveViewUpStart, MoveViewUpStop, MoveViewDownStart, MoveViewDownStop, y or 0)
     end
 end
+-- Fin du reglage : plus rien ne fait tourner la camera (touche ou stick tenus au moment de
+-- fermer : la camera continuait de tourner toute seule ensuite, jusqu'au /reload).
+function DWE.CamStopMoves()
+    if over then Tilt(nil) end
+    DWE.CamPadLook(0, 0)
+    for _, d in ipairs({ "Up", "Down", "Left", "Right" }) do
+        local f = _G["MoveView" .. d .. "Stop"]
+        if f then pcall(f) end
+    end
+end
 local function MakeOverlay()
     -- (sur WorldFrame : reste visible quand l'interface du jeu est effacee)
     local f = CreateFrame("Frame", "StorytaleCameraSetup", WorldFrame)
@@ -945,6 +955,7 @@ function DWE.CamSetupEnd(save, name)
     if save and not ((not name and over and over.loadedView) or DWE.CamFreeSlot()) then Full() return end
     if over and over.nameBox and over.nameBox:IsShown() then over.nameBox:ClearFocus(); over.nameBox:Hide() end
     cam.setup = nil
+    DWE.CamStopMoves()
     if place:IsShown() then
         if place.step == "pitch" and place.dir then pcall(_G["MoveView" .. place.dir .. "Stop"]) end
         place.step = nil; place:Hide()
