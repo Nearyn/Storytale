@@ -663,6 +663,20 @@ local function ApplyStyle(name)
     -- (lignes deja ecrites et bord adouci : copies du texte, a remettre a sa nouvelle couleur)
     if DWE.BubbleRecolor then DWE.BubbleRecolor() end
 end
+-- Theme change pendant qu'une bulle est accrochee a un PNJ : sa pointe n'est pas au meme endroit
+-- d'un theme a l'autre, la bulle se recale tout de suite (sans attendre un zoom, vu le 01/12).
+do
+    local Apply = ApplyStyle
+    ApplyStyle = function(name)
+        local before = DWE.bubbleTipDX
+        Apply(name)
+        local p = bubble.dwePin
+        if p and bubble.pinned and DWE.bubbleTipDX ~= before then
+            bubble:ClearAllPoints()
+            bubble:SetPoint("BOTTOM", p[1], "CENTER", p[2] + (DWE.bubbleTipDX or 0), p[3])
+        end
+    end
+end
 
 local function Measure(fn, default)
     if not fn then return default end
@@ -2567,6 +2581,7 @@ end
 -- Bulle posee a l'ecran (donjons), son bas au point (x, y) depuis le centre.
 function DWE.Bubble.PinScreen(x, y)
     if DWE.catSaying and DWE.BubbleCatEnd then DWE.BubbleCatEnd() end
+    bubble.dwePin = nil
     bubble:ClearAllPoints()
     bubble:SetPoint("BOTTOM", UIParent, "CENTER", x or 0, y or 0)
     bubble.pinned = true
@@ -2579,10 +2594,12 @@ function DWE.Bubble.Pin(plate, x, y)
     if plate then
         local dx = DWE.bubbleTipDX or 0
         bubble:SetPoint("BOTTOM", plate, "CENTER", (x or 0) + dx, y or 0)
+        bubble.dwePin = { plate, x or 0, y or 0 }
         bubble.pinned = true
         DWE.SetGripCorner(bubble, "BOTTOM")
     else
         bubble.pinned = false
+        bubble.dwePin = nil
         if DWE.EnsureTextPlaced then DWE.EnsureTextPlaced() end
         bubble:SetPoint("BOTTOMRIGHT", textBox, "BOTTOMRIGHT", 0, 0)
         DWE.SetGripCorner(bubble, "BOTTOMRIGHT")
@@ -2879,6 +2896,7 @@ function DWE.BubbleCatSay(anchor, phrase)
     DWE.catStarting = nil
     DWE.catSaying = true
     bubble.pinned = true
+    bubble.dwePin = nil
     bubble:SetFrameStrata("TOOLTIP")
     bubble:SetScale(0.85)
     bubble:ClearAllPoints()
