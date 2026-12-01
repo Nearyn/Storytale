@@ -7424,8 +7424,10 @@ function DWE.SetWheelNoTail(on)
     if DWE.UpdateVisuals then pcall(DWE.UpdateVisuals) end
 end
 -- (deplacable fenetres debloquees : ecarts gardes dans DialogueWheelE_LostOff = { wx, wy, bx, by } ;
--- sans reglage du joueur, la place choisie par Nearyn, fournie avec l'addon)
-DWE.LOST_OFF_DEFAULT = { wx = -85, wy = -45, bx = -115, by = -52 }
+-- sans reglage du joueur, la place choisie par Nearyn, fournie avec l'addon). La bulle est toujours
+-- centree sur les choix (leur largeur change d'un dialogue a l'autre) : seul son ecart vertical
+-- "by" lui est propre ; la deplacer de cote deplace l'ensemble.
+DWE.LOST_OFF_DEFAULT = { wx = -85, wy = -45, by = -52 }
 function DWE.LostLayout()
     local h = (UIParent.GetHeight and UIParent:GetHeight()) or 768
     if type(h) ~= "number" or h <= 0 then h = 768 end
@@ -7458,7 +7460,7 @@ function DWE.LostLayout()
         if d < 3 then for _, c in ipairs({ f:GetChildren() }) do Walk(c, d + 1) end end
     end
     pcall(Walk, choiceBox, 0)
-    local wh = 120
+    local wh, cx0 = 120, wx
     if L then
         local w = UIParent:GetWidth() or 1024
         choiceBox:ClearAllPoints()
@@ -7466,7 +7468,9 @@ function DWE.LostLayout()
         local dy = base - B
         choiceBox:SetPoint("BOTTOM", UIParent, "BOTTOM", dx + wx, base + dy + wy)
         wh = T - B
+        cx0 = (L + R) / 2 + dx + wx - w / 2
     end
+    bx = cx0
     local y = base + wh + 16 - h / 2 + by
     textBox:ClearAllPoints()
     textBox:SetPoint("BOTTOM", UIParent, "CENTER", bx, y)
@@ -8036,7 +8040,7 @@ function DWE.DragStart(which)
         local cx, cy = CursorUI()
         local w = which == "wheel"
         dragging = { which = which, lost = true, cx = cx, cy = cy,
-            ox = tonumber(off[w and "wx" or "bx"]) or 0, oy = tonumber(off[w and "wy" or "by"]) or 0 }
+            ox = tonumber(off.wx) or 0, oy = tonumber(off[w and "wy" or "by"]) or 0 }
         return
     end
     if follow.plate and not (DWE.bookMode and which == "text") then
@@ -8100,6 +8104,7 @@ local function UpdateDrag()
         local off = DialogueWheelE_LostOff
         local w = dragging.which == "wheel"
         off[w and "wx" or "bx"] = math.floor(dragging.ox + cx - dragging.cx + 0.5)
+        if not w then off.wx, off.bx = off.bx, nil end
         off[w and "wy" or "by"] = math.floor(dragging.oy + cy - dragging.cy + 0.5)
         pcall(DWE.LostLayout)
         return
