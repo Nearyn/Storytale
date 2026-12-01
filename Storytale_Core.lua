@@ -7441,7 +7441,8 @@ DWE.INST_OFF_DEFAULT = { wx = -85, wy = -45, by = -7 }
 -- (themes en cadre, pas en bulle : une place commune "frame")
 DWE.THEME_OFF_DEFAULT = { cinema = { wx = 0, wy = 0, by = 0 }, transparent = { wx = -85, wy = -45, by = -7 },
     frame = { wx = -85, wy = -45, by = -7 }, illum = { wx = -85, wy = -45, by = -7 },
-    haloframe = { wx = -85, wy = -45, by = -7 } }
+    haloframe = { wx = -85, wy = -45, by = -7 }, darkframe = { wx = -85, wy = -45, by = -7 },
+    glassframe = { wx = -85, wy = -45, by = -7 } }
 function DWE.LostOffTable(inst, create)
     local function Copy(src) local t = {} for k, v in pairs(src) do t[k] = v end return t end
     local name = inst and "DialogueWheelE_InstOff" or "DialogueWheelE_LostOff"
@@ -7458,9 +7459,10 @@ function DWE.LostOffTable(inst, create)
     end
     local th = DWE.ThemeId and DWE.ThemeId()
     if not DWE.THEME_OFF_DEFAULT[th] and DWE.IsBubbleTheme and not DWE.IsBubbleTheme() then
-        -- Voile d'ombre en cadre : sa propre place (demande de Nearyn, 01/12)
+        -- Halo d'ombre, Voile d'ombre et Verre fume en cadre : chacun sa place (demande de Nearyn,
+        -- 01/12 : leurs cadres n'ont pas la meme taille, une place commune ne leur va pas)
         -- Velin dore, Arcanes, Sylvain et Nuit etoilee en cadre : une place commune a eux quatre
-        if th == "halo" then th = "haloframe"
+        if th == "halo" or th == "dark" or th == "glass" then th = th .. "frame"
         elseif th == "velin" or th == "arcane" or th == "sylvan" or th == "starry" then th = "illum"
         else th = "frame" end
     end
