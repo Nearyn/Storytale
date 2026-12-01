@@ -203,7 +203,7 @@ function DWE.CamShoulderAvailable() return Has("test_cameraOverShoulder") end
 
 -- Vue de conversation fournie avec l'addon (reglee par Nearyn le 01/12) : la vue 5 du jeu est
 -- gardee dans sa configuration (cameraYawE, cameraPitchE, cameraDistanceE), qu'on peut ecrire.
-DWE.CONV_CAM_DEFAULT = { yaw = 10.46, pitch = 7.71, dist = 4.01, side = 0.95, height = 0.2, fov = 72, focus = true }
+DWE.CONV_CAM_DEFAULT = { yaw = 10.46, pitch = 7.71, dist = 6.01, side = 0.95, height = 0.2, fov = 72, focus = true }
 function DWE.CamApplyDefault()
     local d = DWE.CONV_CAM_DEFAULT
     if not (SetCVar and Has("cameraYawE") and Has("cameraPitchE") and Has("cameraDistanceE")) then
