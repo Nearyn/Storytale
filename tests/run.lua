@@ -4922,6 +4922,17 @@ do
     DWE.ForgetOpenText()
     ItemTextGetItem = function() return "The Seven Kingdoms" end
     check(DWE.OpenTrollTablet() == false, "standalone: books stay books")
+    -- Steles reconnues au titre : suivent le reglage des plaques, pas celui des livres.
+    local sB, sP, sM = DialogueWheelE_BookStyle, DialogueWheelE_PlateStyle, DWE.bookMode
+    DialogueWheelE_BookStyle, DialogueWheelE_PlateStyle, DWE.bookMode = nil, "blizzard", false
+    DWE.ForgetOpenText()
+    ItemTextGetItem = function() return "Ancient Inscription" end
+    check(DWE.BookStyleNow() == "blizzard", "elven stele follows the plaques setting (" .. tostring(DWE.BookStyleNow()) .. ")")
+    DWE.ForgetOpenText()
+    ItemTextGetItem = function() return "The Seven Kingdoms" end
+    check(DWE.BookStyleNow() == "addon", "a book still follows the books setting")
+    DialogueWheelE_BookStyle, DialogueWheelE_PlateStyle, DWE.bookMode = sB, sP, sM
+    DWE.ForgetOpenText()
     ItemTextGetItem, _G.SpokenReadables = oldGet, oldSR
 end
 -- "Par defaut" d'une page : seulement ses reglages, avec les valeurs d'une installation.

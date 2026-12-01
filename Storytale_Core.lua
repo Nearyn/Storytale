@@ -4304,7 +4304,11 @@ end
 -- reglage (DialogueUI seulement s'il est installe).
 function DWE.BookStyleNow()
     if DWE.libraryBook then return "addon" end -- (la bibliotheque rouvre toujours dans Storytale)
-    if DWE.RawPlate() then
+    -- Steles que le jeu donne pour du parchemin (tablettes trolles, stele elfique, de Dalaran) :
+    -- reconnues a leur titre des l'ouverture, avant que Storytale prenne le texte, pour suivre le
+    -- reglage des plaques et pas celui des livres (01/12).
+    local stele = not DWE.bookMode and ItemTextGetItem and DWE.OpenTrollTablet and DWE.OpenTrollTablet()
+    if DWE.RawPlate() or stele then
         local ps = DialogueWheelE_PlateStyle or "addon"
         if ps == "dui" then
             local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
