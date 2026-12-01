@@ -7515,9 +7515,11 @@ end
 -- Reglage a lire ou a modifier dans `store` : celui de ce PNJ s'il en a un (fait quand son modele
 -- n'etait pas lu), sinon celui de son modele. Avant, un reglage fait sans le modele allait sous le
 -- PNJ, puis on le cherchait sous le modele une fois lu : la bulle "revenait a gauche" (01/12).
-function DWE.ModelKeyFor(store)
+-- (shipped : reglages fournis avec l'addon ; un PNJ regle pour lui seul y passe aussi)
+function DWE.ModelKeyFor(store, shipped)
     local nk = DWE.NpcKey()
     if nk and type(store) == "table" and type(store[nk]) == "table" then return nk end
+    if nk and type(shipped) == "table" and type(shipped[nk]) == "table" then return nk end
     return sizer.model or nk
 end
 function DWE.FollowZoom() return follow.zoomF end
@@ -7566,7 +7568,7 @@ function DWE.ModelEntry(model)
     return type(e) == "table" and e or nil
 end
 function DWE.ModelBubbleOffset(model, z)
-    model = model or DWE.ModelKeyFor(DialogueWheelE_ModelOffset)
+    model = model or DWE.ModelKeyFor(DialogueWheelE_ModelOffset, DWE.MODEL_BUBBLE)
     if not model then return 0, 0 end
     return DWE.EntryOffset(DWE.ModelEntry(model), z)
 end
@@ -7609,7 +7611,7 @@ DWE.MODEL_WHEEL = DWE.MODEL_WHEEL or {
     [7478494] = { pts = { { z = 0.60, x = -31.7, y = 50.6 }, { z = 0.83, x = -31.7, y = 49.7 }, { z = 1.30, x = -66.2, y = 73.2 }, { z = 2.40, x = -64.4, y = 76.0 } } },
 }
 function DWE.ModelWheel(model, z)
-    model = model or DWE.ModelKeyFor(DialogueWheelE_ModelWheel)
+    model = model or DWE.ModelKeyFor(DialogueWheelE_ModelWheel, DWE.MODEL_WHEEL)
     if not model then return 0, 0 end
     local own = type(DialogueWheelE_ModelWheel) == "table" and DialogueWheelE_ModelWheel[model]
     local e = (type(own) == "table" and own) or DWE.MODEL_WHEEL[model]
@@ -7799,7 +7801,9 @@ function DWE.DragStart(which)
         local o = NPCOffset()
         local cx, cy = CursorUI()
         dragging = { which = which, cx = cx, cy = cy, ox = o[which .. "X"], oy = o[which .. "Y"] }
-        local key = DWE.ModelKeyFor(which == "wheel" and DialogueWheelE_ModelWheel or DialogueWheelE_ModelOffset)
+        local key
+        if which == "wheel" then key = DWE.ModelKeyFor(DialogueWheelE_ModelWheel, DWE.MODEL_WHEEL)
+        else key = DWE.ModelKeyFor(DialogueWheelE_ModelOffset, DWE.MODEL_BUBBLE) end
         -- Maj enfoncee : pour CE PNJ seulement (monte, assis, agrandi...), pas tout son modele.
         -- (il part du reglage de son modele, puis le garde pour lui)
         if IsShiftKeyDown and IsShiftKeyDown() and DWE.NpcKey() then
