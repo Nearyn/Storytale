@@ -7427,13 +7427,39 @@ function DWE.LostLayout()
     follow.instLaid = true
     if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(true) end
     DWE.SetWheelNoTail(true)
-    local base = math.max(DWE.BarsTop(), h * 0.12) + 30
+    local base = math.max(DWE.BarsTop(), h * 0.12) + 24
     choiceBox:ClearAllPoints()
     choiceBox:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, base)
     DWE.SetGripCorner(choiceBox, "BOTTOM")
-    local okH, wh = pcall(choiceBox.GetHeight, choiceBox)
-    wh = ((okH and type(wh) == "number") and wh or 120) * (choiceBox:GetScale() or 1)
-    local y = base + wh + 18 - h / 2
+    -- Tout ce qui est affiche de la roue (choix, objectifs, recompenses : certains debordent du
+    -- cadre) : on mesure l'ensemble, puis on le centre et on le pose juste au-dessus des barres.
+    local us = UIParent:GetEffectiveScale() or 1
+    local L, R, B, T
+    local function Add(r)
+        if not (r and r.IsVisible and r:IsVisible()) then return end
+        local okL, l, b, w, hh = pcall(r.GetRect, r)
+        if not (okL and type(l) == "number" and type(w) == "number" and w > 0) then return end
+        local k = (r.GetEffectiveScale and r:GetEffectiveScale() or us) / us
+        l, b, w, hh = l * k, b * k, w * k, hh * k
+        L, R = math.min(L or l, l), math.max(R or l + w, l + w)
+        B, T = math.min(B or b, b), math.max(T or b + hh, b + hh)
+    end
+    local function Walk(f, d)
+        Add(f)
+        for _, r in ipairs({ f:GetRegions() }) do Add(r) end
+        if d < 3 then for _, c in ipairs({ f:GetChildren() }) do Walk(c, d + 1) end end
+    end
+    pcall(Walk, choiceBox, 0)
+    local wh = 120
+    if L then
+        local w = UIParent:GetWidth() or 1024
+        choiceBox:ClearAllPoints()
+        local dx = w / 2 - (L + R) / 2
+        local dy = base - B
+        choiceBox:SetPoint("BOTTOM", UIParent, "BOTTOM", dx, base + dy)
+        wh = T - B
+    end
+    local y = base + wh + 16 - h / 2
     textBox:ClearAllPoints()
     textBox:SetPoint("BOTTOM", UIParent, "CENTER", 0, y)
     DWE.SetGripCorner(textBox, "BOTTOM")
@@ -8850,7 +8876,10 @@ local function PaintRow(row, opt, selected, pillWidth, index)
             row.pill:SetFrameLevel(math.max(0, row:GetFrameLevel() - 1))
             row.pill:EnableMouse(false)
         end
-        SkinPill(row.pill, pill, selected, DWE.wheelNoTail and false or nil)
+        -- (sans encoche quand le PNJ n'est pas a l'ecran ; "x and false or nil" donnait toujours nil)
+        local tailArg = nil
+        if DWE.wheelNoTail then tailArg = false end
+        SkinPill(row.pill, pill, selected, tailArg)
         row.pill:ClearAllPoints()
         row.pill:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
         row.pill:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
