@@ -7355,6 +7355,11 @@ local function PollMeasure(elapsed)
     end
     if sizer.wait > 2 then -- modele jamais lu : taille normale
         sizer.height = REF_HEIGHT
+        -- (son fichier se lit parfois sans sa boite : on le garde pour les reglages par modele)
+        local okM, fid = pcall(function() return sizer.actor:GetModelFileID() end)
+        if okM and type(fid) == "number" and not (issecretvalue and issecretvalue(fid)) and fid > 0 then
+            sizer.model = fid
+        end
         if sizer.scene then sizer.scene:Hide() end
     end
 end
@@ -7372,11 +7377,18 @@ local function SizeFactor()
 end
 DWE.NPCSizeFactor = SizeFactor
 function DWE.NPCHeight() return sizer.height end
-function DWE.NPCModel() return sizer.model end
+-- Cle des reglages par modele : le fichier du modele ; a defaut (modele illisible, ex. Chef
+-- Hawkwind le 01/12, dont le reglage partait dans celui de TOUS les PNJ) le PNJ lui-meme.
+function DWE.NPCModel()
+    if sizer.model then return sizer.model end
+    local g = DWE.NpcGUID and DWE.NpcGUID()
+    local id = g and g:match("^%a+%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
+    return id and ("npc" .. id) or nil
+end
 function DWE.FollowZoom() return follow.zoomF end
 function DWE.FollowPlate() return follow.plate end
 function DWE.ModelBubblePoints(model)
-    local own = type(DialogueWheelE_ModelOffset) == "table" and DialogueWheelE_ModelOffset[model or sizer.model]
+    local own = type(DialogueWheelE_ModelOffset) == "table" and DialogueWheelE_ModelOffset[model or DWE.NPCModel()]
     return type(own) == "table" and type(own.pts) == "table" and own.pts or nil
 end
 
@@ -7414,7 +7426,7 @@ function DWE.ModelEntry(model)
     return type(e) == "table" and e or nil
 end
 function DWE.ModelBubbleOffset(model, z)
-    model = model or sizer.model
+    model = model or DWE.NPCModel()
     if not model then return 0, 0 end
     return DWE.EntryOffset(DWE.ModelEntry(model), z)
 end
@@ -7452,7 +7464,7 @@ DWE.MODEL_WHEEL = DWE.MODEL_WHEEL or {
     [7478494] = { pts = { { z = 0.60, x = -31.7, y = 50.6 }, { z = 0.83, x = -31.7, y = 49.7 }, { z = 1.30, x = -66.2, y = 73.2 }, { z = 2.40, x = -64.4, y = 76.0 } } },
 }
 function DWE.ModelWheel(model, z)
-    model = model or sizer.model
+    model = model or DWE.NPCModel()
     if not model then return 0, 0 end
     local own = type(DialogueWheelE_ModelWheel) == "table" and DialogueWheelE_ModelWheel[model]
     local e = (type(own) == "table" and own) or DWE.MODEL_WHEEL[model]
@@ -7642,15 +7654,16 @@ function DWE.DragStart(which)
         local o = NPCOffset()
         local cx, cy = CursorUI()
         dragging = { which = which, cx = cx, cy = cy, ox = o[which .. "X"], oy = o[which .. "Y"] }
-        if which == "wheel" and sizer.model then
-            -- hauteur de la roue retenue pour ce modele (et ce zoom) ; l'ecart lateral reste commun
-            dragging.model, dragging.z = sizer.model, follow.zoomF or 1
-            dragging.mx, dragging.my = DWE.ModelWheel(sizer.model, dragging.z)
+        local key = DWE.NPCModel()
+        if which == "wheel" and key then
+            -- la roue se regle pour ce modele (et ce zoom), pas pour tous
+            dragging.model, dragging.z = key, follow.zoomF or 1
+            dragging.mx, dragging.my = DWE.ModelWheel(key, dragging.z)
         end
-        if which == "bubble" and sizer.model then
+        if which == "bubble" and key then
             -- la bulle se regle pour ce modele de PNJ (race et sexe), pas pour tous, et pour ce zoom
-            dragging.model, dragging.z = sizer.model, follow.zoomF or 1
-            dragging.ox, dragging.oy = DWE.ModelBubbleOffset(sizer.model, dragging.z)
+            dragging.model, dragging.z = key, follow.zoomF or 1
+            dragging.ox, dragging.oy = DWE.ModelBubbleOffset(key, dragging.z)
         end
         return
     end

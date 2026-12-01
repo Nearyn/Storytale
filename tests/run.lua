@@ -980,6 +980,24 @@ do
         local p4 = DWE.choiceBox._points[#DWE.choiceBox._points]
         check(p3 and p4 and p4[4] > p3[4], "model wheel gap: farther for this model only")
         DialogueWheelE_ModelWheel = nil
+        -- modele illisible : le reglage va a CE PNJ, plus a tous (Chef Hawkwind, 01/12)
+        do
+            local oG = UnitGUID
+            UnitGUID = function(u) if u == "npc" then return "Creature-0-1-2-3-4567-0000ABCD" end return oG and oG(u) end
+            talk(nil)
+            local before = DWE.NPCModel and DWE.NPCModel()
+            local o0 = type(DialogueWheelE_NPCOffset) == "table" and DialogueWheelE_NPCOffset.wheelX
+            GetCursorPosition = function() return 500, 400 end
+            DWE.DragStart("wheel")
+            GetCursorPosition = function() return 540, 430 end
+            follower._scripts.OnUpdate(follower, 0.016)
+            DWE.DragStop("wheel")
+            GetCursorPosition = oC
+            local o1 = type(DialogueWheelE_NPCOffset) == "table" and DialogueWheelE_NPCOffset.wheelX
+            check(before == "npc4567" and type(DialogueWheelE_ModelWheel) == "table" and DialogueWheelE_ModelWheel.npc4567 ~= nil and o0 == o1, "unknown model: the wheel is set for this NPC, not for every NPC (" .. tostring(before) .. ")")
+            DialogueWheelE_ModelWheel = nil
+            UnitGUID = oG
+        end
         DialogueWheelE_ModelOffset = keepMO
     end
     DWE.SetModelBubbleOffset(9990001, 1.65, -10, -2)
