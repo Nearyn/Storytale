@@ -651,6 +651,7 @@ local function MakeOverlay()
     vsT:SetPoint("BOTTOM", vs, "TOP", 0, 8)
     vsT:SetText(L.CAM_HEIGHT or "Height")
     f.heightSl = vs
+    f.axes = pad
     -- Valeurs, sous le carre.
     f.state = Text(14, 1, 0.82, 0.35, "LEFT")
     f.state:SetPoint("TOPLEFT", pad, "BOTTOMLEFT", 0, -14)
@@ -827,6 +828,8 @@ local function MakeOverlay()
         -- (haut / bas : la hauteur du cadre ; l'inclinaison reste a la souris)
         local dy = (h.up and 1 or 0) - (h.down and 1 or 0) + (self.stickDY or 0)
         local dx = (h.right and 1 or 0) - (h.left and 1 or 0) + (self.stickDX or 0)
+        -- (mode manette du jeu : decalage et hauteur ignores par le jeu, on ne les change pas)
+        if self.sideOff then dx, dy = 0, 0 end
         local df = (h.wide and 1 or 0) - (h.narrow and 1 or 0)
         if dx == 0 and df == 0 and dy == 0 then return end
         if dy ~= 0 and Has("test_cameraDynamicPitchBaseFovPad") then
@@ -945,7 +948,10 @@ function DWE.CamSetupStart(withDefault)
     table.remove(lines)
     if Has("cameraFov") then lines[#lines + 1] = L.CAM_FOV_KEYS or "Page Up / Page Down: narrower / wider view" end
     table.remove(lines, 4) -- (F : la case a cocher au centre le montre)
-    if not Has("test_cameraOverShoulder") then table.remove(lines, 2) end
+    if CVarNum("GamePadEnable") == 1 then
+        -- (mode manette du jeu : decalage et hauteur ignores, leurs touches ne sont pas proposees)
+        table.remove(lines, 3); table.remove(lines, 2)
+    elseif not Has("test_cameraOverShoulder") then table.remove(lines, 2) end
     over.keys:SetText(table.concat(lines, "\n"))
     if cam.on then Restore() end
     cam.setup = true
@@ -977,7 +983,13 @@ function DWE.CamSetupStart(withDefault)
     local gp = rawget(_G, "C_GamePad")
     local padOn = DialogueWheelE_GamePad ~= false and gp and gp.GetAllDeviceIDs and #(gp.GetAllDeviceIDs() or {}) > 0
     over.padOn = padOn and true or false
-    over.padNote:SetShown(CVarNum("GamePadEnable") == 1)
+    -- Mode manette du jeu : decalage et hauteur grises et sans effet (le jeu les ignore).
+    over.sideOff = CVarNum("GamePadEnable") == 1
+    over.padNote:SetShown(over.sideOff)
+    over.axes:SetAlpha(over.sideOff and 0.3 or 1)
+    over.heightSl:SetAlpha(over.sideOff and 0.3 or 1)
+    if over.heightSl.EnableMouse then over.heightSl:EnableMouse(not over.sideOff) end
+    if over.axes.EnableMouse then over.axes:EnableMouse(not over.sideOff) end
     over:SetPadMode(over.padOn and DWE.PadInUse and DWE.PadInUse() and true or false)
     if padOn and over.EnableGamePadStick then pcall(over.EnableGamePadStick, over, true) end
     if padOn then PadBind(true) end
