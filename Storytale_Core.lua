@@ -6723,7 +6723,8 @@ function DWE.UpdateTextPanelVisuals()
         local bw = MeasureWidth(textBody)
         if hw and bw then
             textBox:SetWidth(math.max(140, math.min(maxW, math.max(hw, bw) + 4)))
-            if bw + 4 > maxW and not cine and not DWE.textResizing and DWE.FitWrapWidth then
+            -- (largeur choisie a la poignee : gardee telle quelle, au pixel pres, 01/12)
+            if bw + 4 > maxW and not cine and not DWE.TextWGet() and DWE.FitWrapWidth then
                 -- Texte sur plusieurs lignes : le cadre se resserre sur la plus longue ligne (sinon
                 -- une marge vide a droite, texte decentre dans le cadre, 01/12). Mesure faite sur un
                 -- texte cache (redimensionner le vrai texte plusieurs fois le coupait en jeu).
@@ -8421,10 +8422,6 @@ DWE.MakeResizeGrip(textBox, {
     done = function()
         if textBox.dweBook == true or textBox.dweBook == "note" then
             DWE.bookRelayoutT = nil; DWE.UpdateTextPanelVisuals()
-        elseif DWE.textResizing then
-            -- fin du glisser : le cadre se resserre sur la plus longue ligne
-            DWE.textResizing = nil
-            DWE.UpdateTextPanelVisuals()
         end
     end,
     set = function(w)
@@ -8457,7 +8454,6 @@ DWE.MakeResizeGrip(textBox, {
             return
         end
         DWE.TextWSet(math.floor(Clamp(w, 160, 1200)))
-        DWE.textResizing = true -- (pendant le glisser : le cadre suit la poignee, sans se resserrer)
         DialogueWheelE_TextH = nil
         DWE.UpdateTextPanelVisuals()
     end,
