@@ -40,6 +40,10 @@ local STYLES = {
 }
 -- Bulles 64x64 dont la pointe (32x32) a ses bords a partir de la 10e ligne : le bas de la bulle
 -- est ouvert a l'endroit de la pointe pour que ses bords prolongent le contour (voir SplitArt).
+-- Voile d'ombre (Halo) : bulle au bas fondu et pointe pleine des sa premiere ligne ; ouverte
+-- jusqu'en bas, avec le fond plein du milieu, la pointe posee juste dessous (avant : pointe
+-- posee sur le fondu, une bande plus foncee a la jonction, 01/12).
+local SPLIT_SOFT = {}
 local SPLIT = { Arcane = true, Folio = true, FolioDark = true, Glass = true, Ink = true, ParchDark = true, Parch = true, Starry = true,
     Sylvan = true, Veil = true, Velin = true, Whisper = true }
 -- Les autres themes en bulle : leur image Bubble<art>.png et la couleur de texte du theme.
@@ -47,7 +51,7 @@ for id, sk in pairs(DWE.BUBBLE_SKINS) do
     if sk.art then
         local cfg = DWE.THEME_STYLES[id]
         STYLES[id] = { pad = 14, color = cfg and cfg.body or { 1, 1, 1 }, shadow = cfg and cfg.shadow == 1,
-            art = "Bubble" .. sk.art, slice = 16, optFont = true, split = SPLIT[sk.art] }
+            art = "Bubble" .. sk.art, slice = 16, optFont = true, split = SPLIT[sk.art], soft = SPLIT_SOFT[sk.art] }
     end
 end
 -- Personnalise : bulle blanche en deux calques (remplissage, contour) teintes aux couleurs choisies.
@@ -300,6 +304,8 @@ for _, k in ipairs({ "tl", "t", "tr", "l", "c", "r", "bl", "bL", "m", "bR", "br"
 end
 local function SplitArt(st, set, art)
     local S, u = st.slice, st.slice / 64
+    local MOUTH = st.soft and st.soft.mouth or MOUTH
+    local TAIL_TOP = st.soft and st.soft.top or TAIL_TOP
     local v = 1 - TAIL_TOP / 64
     set = set or split
     for _, t in pairs(set) do t:SetTexture(ADDON_PATH .. (art or st.art) .. ".png"); t:ClearAllPoints() end
@@ -326,7 +332,12 @@ local function SplitArt(st, set, art)
     -- (seulement le milieu de l'image, a sa taille : etire sur 12 pixels, tout le bas d'un
     -- parchemin faisait une bande plus claire au-dessus de la pointe)
     local mw = MOUTH / 64
-    p.m:SetTexCoord(0.5 - mw, 0.5 + mw, 1 - u, v)
+    if st.soft then
+        -- (bas fondu : le fond plein du milieu de l'image, jusqu'en bas)
+        p.m:SetTexCoord(0.5 - mw, 0.5 + mw, 0.5 - u / 2, 0.5)
+    else
+        p.m:SetTexCoord(0.5 - mw, 0.5 + mw, 1 - u, v)
+    end
     for _, t in pairs(set) do t:Show() end
     if set == splitEdge then p.m:Hide() end -- (pas de contour dans l'ouverture)
 end
@@ -606,9 +617,10 @@ local function ApplyStyle(name)
         fantasyTail:ClearAllPoints()
         if st.split and not noTail then
             -- pointe sans ses premieres lignes (fond deja donne par l'ouverture), posee sur le contour
-            fantasyTail:SetTexCoord(0, 1, TAIL_ROW / 32, 1)
-            fantasyTail:SetSize(32, 32 - TAIL_ROW)
-            fantasyTail:SetPoint("TOP", bubble, "BOTTOM", 0, TAIL_TOP)
+            local row, top = st.soft and st.soft.row or TAIL_ROW, st.soft and st.soft.top or TAIL_TOP
+            fantasyTail:SetTexCoord(0, 1, row / 32, 1)
+            fantasyTail:SetSize(32, 32 - row)
+            fantasyTail:SetPoint("TOP", bubble, "BOTTOM", 0, top)
             fantasy:Hide()
             SplitArt(st)
         else
@@ -2420,6 +2432,9 @@ function DWE.Bubble.RefreshCustom()
     local bg, bd, tx = DWE.CustomColor("bg"), DWE.CustomColor("border"), DWE.CustomColor("text")
     local op = tonumber(DialogueWheelE_Opacity) or 1
     local a = (DWE.CUSTOM_FILL_ALPHA or 0.86) * op
+    -- (le jeu garde une seule transparence par image : SetAlpha apres la couleur l'ecrasait, la
+    -- pointe restait opaque quelle que soit l'opacite, vu le 01/12 avec /storytale images)
+    fantasyTail:SetAlpha(1); customTailEdge:SetAlpha(1)
     fantasy:SetVertexColor(bg[1], bg[2], bg[3], a)
     fantasyTail:SetVertexColor(bg[1], bg[2], bg[3], a)
     customEdge:SetVertexColor(bd[1], bd[2], bd[3], op)
@@ -2427,7 +2442,6 @@ function DWE.Bubble.RefreshCustom()
     -- (bulle decoupee : l'alpha est deja dans la couleur)
     for _, t in pairs(split) do t:SetAlpha(1); t:SetVertexColor(bg[1], bg[2], bg[3], a) end
     for _, t in pairs(splitEdge) do t:SetAlpha(1); t:SetVertexColor(bd[1], bd[2], bd[3], op) end
-    fantasyTail:SetAlpha(1); customTailEdge:SetAlpha(1)
     text:SetTextColor(tx[1], tx[2], tx[3])
 end
 

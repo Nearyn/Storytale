@@ -97,7 +97,10 @@ function DWE.ConvCamFocusSync(force)
     if not SetCVar then return end
     local want = force
     if want == nil then
+        -- Seulement en conversation : actif en permanence, la camera se tournait vers les PNJ et
+        -- objets en marchant, personnage de travers (01/12). Hors conversation : reglages du jeu.
         want = DialogueWheelE_ConvCam == true and DialogueWheelE_ConvCamSaved == true and DialogueWheelE_ConvCamFocus == true
+            and (cam.on or cam.setup) and true or false
     end
     local need
     for k, v in pairs(FOCUS) do
@@ -309,6 +312,7 @@ local function Apply()
     pcall(SaveView, BACK)
     pcall(SetView, s)
     Push(Saved())
+    DWE.ConvCamFocusSync()
 end
 -- Retour a la camera du joueur. Une vue enregistree active coupe le suivi de la camera du jeu
 -- (le personnage parait de travers et la camera ne suit plus ses deplacements, vu le 01/12) :
