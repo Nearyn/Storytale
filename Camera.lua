@@ -767,8 +767,9 @@ local function MakeOverlay()
         if self.nameBox:HasFocus() then return end
         if key == "ESCAPE" then DWE.CamSetupEnd(false) return end
         if key == "ENTER" then DWE.CamSetupEnd(true) return end
+        -- (lu avant nos raccourcis de manette : une fois poses, le jeu ne renvoie plus que les notres)
         local okA, act = pcall(GetBindingAction, key, true)
-        local talkKey = okA and type(act) == "string" and act:find("INTERACT") ~= nil
+        local talkKey = (self.talkKeys and self.talkKeys[key]) or (okA and type(act) == "string" and act:find("INTERACT") ~= nil)
         if (key == "PRINTSCREEN" or talkKey) and self.SetPropagateKeyboardInput then
             -- (capture d'ecran, et la touche ou le bouton pour parler aux PNJ : laisses au jeu)
             pcall(self.SetPropagateKeyboardInput, self, true)
@@ -912,6 +913,7 @@ local function PadBind(on)
     end
     for k in pairs(PAD_HOLD) do if IsTalk(k) then keep[k] = true end end
     for k in pairs(PAD_PRESS) do if IsTalk(k) then keep[k] = true end end
+    over.talkKeys = keep
     for k in pairs(PAD_HOLD) do if not keep[k] then SetOverrideBindingClick(over, true, k, PadButton(k):GetName()) end end
     for k in pairs(PAD_PRESS) do if not keep[k] then SetOverrideBindingClick(over, true, k, PadButton(k):GetName()) end end
     -- (enregistrer garde un bouton si A / Croix sert a parler : Start / Options)
