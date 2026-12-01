@@ -1005,10 +1005,7 @@ function DWE.CamSetupStart(withDefault)
     table.remove(lines)
     if Has("cameraFov") then lines[#lines + 1] = L.CAM_FOV_KEYS or "Page Up / Page Down: narrower / wider view" end
     table.remove(lines, 4) -- (F : la case a cocher au centre le montre)
-    if DWE.CamPadActive() then
-        -- (mode manette du jeu : decalage et hauteur ignores, leurs touches ne sont pas proposees)
-        table.remove(lines, 3); table.remove(lines, 2)
-    elseif not Has("test_cameraOverShoulder") then table.remove(lines, 2) end
+    if not Has("test_cameraOverShoulder") then table.remove(lines, 2) end
     over.keys:SetText(table.concat(lines, "\n"))
     if cam.on then Restore() end
     cam.setup = true
@@ -1040,8 +1037,9 @@ function DWE.CamSetupStart(withDefault)
     local gp = rawget(_G, "C_GamePad")
     local padOn = DialogueWheelE_GamePad ~= false and gp and gp.GetAllDeviceIDs and #(gp.GetAllDeviceIDs() or {}) > 0
     over.padOn = padOn and true or false
-    -- Mode manette du jeu : decalage et hauteur grises et sans effet (le jeu les ignore).
-    over.sideOff = DWE.CamPadActive()
+    -- (decalage et hauteur toujours reglables : le verrou "mode manette" se declenchait sans
+    -- manette, demande de Nearyn le 01/12)
+    over.sideOff = false
     over.padNote:SetShown(over.sideOff)
     over.axes:SetAlpha(over.sideOff and 0.3 or 1)
     over.heightSl:SetAlpha(over.sideOff and 0.3 or 1)
