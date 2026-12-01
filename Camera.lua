@@ -228,11 +228,15 @@ local function Views()
         DialogueWheelE_CamViewActive = nil
     end
     if (old or next(t) == nil) and DialogueWheelE_ConvCamSaved == true and not t[VIEW] and not DialogueWheelE_CamMigrated then
-        t[VIEW] = { name = L.CAM_MY_VIEW or "My view", side = DialogueWheelE_ConvCamShoulder, height = DialogueWheelE_ConvCamHeight,
+        t[VIEW] = { name = L.CAM_DEFAULT_NAME or "Storytale", side = DialogueWheelE_ConvCamShoulder, height = DialogueWheelE_ConvCamHeight,
             fov = DialogueWheelE_ConvCamFov, focus = DialogueWheelE_ConvCamFocus }
         DialogueWheelE_CamViewActive = VIEW
     end
-    DialogueWheelE_CamMigrated = true
+    -- (vue reprise le 01/12 sous le nom "Ma vue" : c'est la vue Storytale)
+    if DialogueWheelE_CamMigrated == true and t[VIEW] and t[VIEW].name == (L.CAM_MY_VIEW or "My view") then
+        t[VIEW].name = L.CAM_DEFAULT_NAME or "Storytale"
+    end
+    DialogueWheelE_CamMigrated = 2
     if DialogueWheelE_CamViewActive and not t[DialogueWheelE_CamViewActive] then DialogueWheelE_CamViewActive = nil end
     return t
 end
@@ -306,10 +310,24 @@ local function Apply()
     pcall(SetView, s)
     Push(Saved())
 end
+-- Retour a la camera du joueur. Une vue enregistree active coupe le suivi de la camera du jeu
+-- (le personnage parait de travers et la camera ne suit plus ses deplacements, vu le 01/12) :
+-- une fois la camera revenue, l'emplacement 4 est remis a zero, le jeu reprend son suivi normal.
+local function BackToPlayer()
+    pcall(SetView, BACK)
+    cam.backT = (cam.backT or 0) + 1
+    local id = cam.backT
+    local function Free()
+        if id ~= cam.backT or cam.on or cam.setup then return end
+        if ResetView then pcall(ResetView, BACK) end
+    end
+    if C_Timer and C_Timer.After then C_Timer.After(1.2, Free) else Free() end
+end
+DWE.CamBackToPlayer = BackToPlayer
 local function Restore()
     if not cam.on then return end
     cam.on = false
-    pcall(SetView, BACK)
+    BackToPlayer()
     Pop()
     if DWE.ConvCamFocusSync then DWE.ConvCamFocusSync() end
 end
@@ -955,7 +973,7 @@ function DWE.CamSetupEnd(save, name)
     if not save and DialogueWheelE_ConvCamSaved ~= true then DialogueWheelE_ConvCam = nil end
     -- La camera du joueur reprend sa place et ses reglages d'avant (emplacement 4 repris pour le
     -- cadrage par defaut : sa distance au moins).
-    pcall(SetView, BACK)
+    BackToPlayer()
     if cam.backLost and cam.startZoom and C_Timer and C_Timer.After then
         local zTo = cam.startZoom
         C_Timer.After(0.8, function()
