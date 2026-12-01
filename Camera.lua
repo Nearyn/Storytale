@@ -837,7 +837,10 @@ function DWE.CamSetupViews()
     if not over then return end
     for _, b in ipairs(over.viewBtns) do b:Hide() end
     local cur = over.loadedView
-    for i, n in ipairs(DWE.CamViewNames()) do
+    -- Les 3 emplacements, toujours dans le meme ordre : chacun dit quelle vue du jeu il occupe,
+    -- les libres aussi (grises, rien a charger).
+    for i, n in ipairs(DWE.CAM_SLOTS) do
+        local used = DWE.CamViewData(n) ~= nil
         local b = over.viewBtns[i]
         if not b then
             b = CreateFrame("Button", nil, over)
@@ -852,12 +855,15 @@ function DWE.CamSetupViews()
         end
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", over.viewsT, "BOTTOMLEFT", 0, -6 - (i - 1) * 24)
-        local on = (n == cur)
-        b.fs:SetText((on and "• " or "   ") .. DWE.CamViewLabel(n))
+        local on = used and (n == cur)
+        local slot = string.format(L.CAM_SLOT or "game view %d", n)
+        b.fs:SetText((on and "• " or "   ") .. (used and (DWE.CamViewLabel(n) .. "  |cffa0a0a0(" .. slot .. ")|r")
+            or ("|cff8c8c8c" .. (L.CAM_SLOT_FREE or "free") .. " (" .. slot .. ")|r")))
         b.r, b.g, b.b = on and 1 or 0.92, on and 0.82 or 0.92, on and 0.35 or 0.92
         b.fs:SetTextColor(b.r, b.g, b.b)
         b:SetSize((b.fs:GetStringWidth() or 100) + 10, 22)
-        b:SetScript("OnClick", function() DWE.CamSetupLoad(n) end)
+        b:SetScript("OnClick", used and function() DWE.CamSetupLoad(n) end or nil)
+        b:SetScript("OnEnter", used and function(self) self.fs:SetTextColor(1, 0.82, 0.35) end or nil)
         b:Show()
     end
 end
@@ -881,7 +887,7 @@ place:SetScript("OnUpdate", function(self, el)
         local p0 = DWE.CAM_RESET_PITCH
         local speed = (CVarNum("cameraPitchMoveSpeed") or 90) * PITCH_RATE
         if p0 and speed > 0 and math.abs(d.pitch - p0) > 0.05 and MoveViewDownStart then
-            self.dir = d.pitch > p0 and "Down" or "Up"
+            self.dir = d.pitch > p0 and "Up" or "Down" -- (MoveViewUp releve l'inclinaison, vu en jeu le 01/12)
             self.dur = math.abs(d.pitch - p0) / speed
             pcall(_G["MoveView" .. self.dir .. "Start"], PITCH_RATE)
             self.step, self.t = "pitch", 0
