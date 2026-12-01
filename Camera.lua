@@ -507,8 +507,9 @@ function DWE.CamStopMoves()
 end
 local PAD_HOLD = { PADDLEFT = "left", PADDRIGHT = "right", PADDUP = "up", PADDDOWN = "down",
     PADLSHOULDER = "narrow", PADRSHOULDER = "wide", PADLTRIGGER = "zin", PADRTRIGGER = "zout" }
-local PAD_PRESS = { PAD1 = "save", PAD2 = "cancel", PAD3 = "reset", PAD4 = "focus", PADSOCIAL = "next", PADBACK = "next",
-    PADRSTICK = "saveas", PADLSTICK = "default" }
+-- (Carre / X : la vue par defaut, seule remise a zero ; L3 n'est plus pris)
+local PAD_PRESS = { PAD1 = "save", PAD2 = "cancel", PAD3 = "default", PAD4 = "focus", PADSOCIAL = "next", PADBACK = "next",
+    PADRSTICK = "saveas" }
 local function MakeOverlay()
     -- (sur WorldFrame : reste visible quand l'interface du jeu est effacee)
     local f = CreateFrame("Frame", "StorytaleCameraSetup", WorldFrame)
@@ -541,9 +542,9 @@ local function MakeOverlay()
     f.padHelp = Text(15, 0.95, 0.95, 0.95, "LEFT")
     f.padHelp:SetPoint("BOTTOMLEFT", f.mouse, "TOPLEFT", 0, 24)
     -- (icones des boutons de la manette branchee, comme partout ailleurs dans Storytale)
-    local padT = (L.CAM_PAD or "Gamepad\nRight stick: turn the camera\nLeft stick or {DPAD}: left / right, height\n{LT} – {RT}: closer / further\n{LB} – {RB}: narrower / wider view\n{X}: reset\n{A}: save   {B}: cancel")
+    local padT = (L.CAM_PAD or "Gamepad\nRight stick: turn the camera\nLeft stick or {DPAD}: left / right, height\n{LT} – {RT}: closer / further\n{LB} – {RB}: narrower / wider view\n{A}: save   {B}: cancel")
         .. "\n{SHARE}" .. (L.CAM_PAD_NEXT or ": next view") .. "   {RS}" .. (L.CAM_PAD_SAVEAS or ": save as a new view")
-        .. "\n{LS}" .. (L.CAM_PAD_DEFAULT or ": default view")
+        .. "\n{X}" .. (L.CAM_PAD_DEFAULT or ": default view")
     f.padT = padT
     f.padHelp:SetText(DWE.PadText and DWE.PadText(padT) or padT)
     f.padHelp:Hide()
@@ -747,7 +748,7 @@ local function MakeOverlay()
         ButtonMode(save, pad, "PAD1")
         ButtonMode(cancel, pad, "PAD2")
         ButtonMode(saveAs, pad, "PADRSTICK")
-        ButtonMode(def, pad, "PADLSTICK")
+        ButtonMode(def, pad, "PAD3")
         -- (case "tournee vers le PNJ" : sa touche, F ou le bouton Y / Triangle)
         local ft = L.CAM_FOCUS_BOX or "Turn the camera towards the NPC during conversations (F)"
         if pad then
@@ -787,10 +788,7 @@ local function MakeOverlay()
             DWE.ConvCamFocusSync(self.focus); Live(); Status() return
         end
         if key == "BACKSPACE" then DWE.CamSetupDefault() return end
-        if key == "R" then
-            self.side, self.fov, self.height = 0, nil, nil
-            Live(); Status() return
-        end
+        if key == "R" then DWE.CamSetupDefault() return end
         local dir = KEYS[key] or FOV_KEYS[key]
         if dir then self.held[dir] = true end
     end)
@@ -881,7 +879,6 @@ local function PadButton(key)
         local act = PAD_PRESS[key]
         if act == "save" then DWE.CamSetupEnd(true)
         elseif act == "cancel" then DWE.CamSetupEnd(false)
-        elseif act == "reset" then over.fromPad = true; over:GetScript("OnKeyDown")(over, "R"); over.fromPad = nil
         elseif act == "focus" then over.fromPad = true; over:GetScript("OnKeyDown")(over, "F"); over.fromPad = nil
         elseif act == "default" then DWE.CamSetupDefault()
         elseif act == "saveas" then
@@ -939,9 +936,11 @@ function DWE.CamSetupStart(withDefault)
     -- (ce que le jeu de ce client ne permet pas n'est pas propose)
     local lines = {}
     for line in (kt .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = line end
-    if Has("cameraFov") then table.insert(lines, #lines, L.CAM_FOV_KEYS or "Page Up / Page Down: narrower / wider view") end
+    -- (R : meme chose que Vue par defaut, le bouton du bas le montre)
+    table.remove(lines)
+    if Has("cameraFov") then lines[#lines + 1] = L.CAM_FOV_KEYS or "Page Up / Page Down: narrower / wider view" end
     table.remove(lines, 4) -- (F : la case a cocher au centre le montre)
-    if not Has("test_cameraOverShoulder") then table.remove(lines, #lines); table.remove(lines, 2) end
+    if not Has("test_cameraOverShoulder") then table.remove(lines, 2) end
     over.keys:SetText(table.concat(lines, "\n"))
     if cam.on then Restore() end
     cam.setup = true
@@ -1112,9 +1111,8 @@ function DWE.CamSetupDefault()
         pcall(ResetView, BACK)
         pcall(SetView, BACK)
     end
-    over.side, over.height, over.fov, over.focus = 0, nil, nil, false
-    over.focusCb:SetChecked(false)
-    DWE.ConvCamFocusSync(false)
+    -- (la case "tournee vers le PNJ" reste comme le joueur l'a mise : c'est un choix a part)
+    over.side, over.height, over.fov = 0, nil, nil
     over.loadedView = nil
     Live(); Status()
     DWE.CamSetupViews()
