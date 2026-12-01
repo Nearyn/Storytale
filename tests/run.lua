@@ -995,6 +995,10 @@ do
             GetCursorPosition = oC
             local o1 = type(DialogueWheelE_NPCOffset) == "table" and DialogueWheelE_NPCOffset.wheelX
             check(before == "npc4567" and type(DialogueWheelE_ModelWheel) == "table" and DialogueWheelE_ModelWheel.npc4567 ~= nil and o0 == o1, "unknown model: the wheel is set for this NPC, not for every NPC (" .. tostring(before) .. ")")
+            -- le meme PNJ plus tard, son modele lu cette fois : son reglage tient toujours
+            local wx = DWE.ModelWheel()
+            talk(9990001)
+            check(wx ~= 0 and DWE.ModelWheel() == wx, "the NPC's own setting still used once its model is read (it came back to the left)")
             DialogueWheelE_ModelWheel = nil
             UnitGUID = oG
         end

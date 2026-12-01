@@ -7361,6 +7361,7 @@ local function PollMeasure(elapsed)
             sizer.model = fid
         end
         if sizer.scene then sizer.scene:Hide() end
+        return true -- (reglages du modele connus : on replace)
     end
 end
 
@@ -7379,16 +7380,26 @@ DWE.NPCSizeFactor = SizeFactor
 function DWE.NPCHeight() return sizer.height end
 -- Cle des reglages par modele : le fichier du modele ; a defaut (modele illisible, ex. Chef
 -- Hawkwind le 01/12, dont le reglage partait dans celui de TOUS les PNJ) le PNJ lui-meme.
-function DWE.NPCModel()
-    if sizer.model then return sizer.model end
+function DWE.NpcKey()
     local g = DWE.NpcGUID and DWE.NpcGUID()
     local id = g and g:match("^%a+%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
     return id and ("npc" .. id) or nil
 end
+function DWE.NPCModel()
+    return sizer.model or DWE.NpcKey()
+end
+-- Reglage a lire ou a modifier dans `store` : celui de ce PNJ s'il en a un (fait quand son modele
+-- n'etait pas lu), sinon celui de son modele. Avant, un reglage fait sans le modele allait sous le
+-- PNJ, puis on le cherchait sous le modele une fois lu : la bulle "revenait a gauche" (01/12).
+function DWE.ModelKeyFor(store)
+    local nk = DWE.NpcKey()
+    if nk and type(store) == "table" and type(store[nk]) == "table" then return nk end
+    return sizer.model or nk
+end
 function DWE.FollowZoom() return follow.zoomF end
 function DWE.FollowPlate() return follow.plate end
 function DWE.ModelBubblePoints(model)
-    local own = type(DialogueWheelE_ModelOffset) == "table" and DialogueWheelE_ModelOffset[model or DWE.NPCModel()]
+    local own = type(DialogueWheelE_ModelOffset) == "table" and DialogueWheelE_ModelOffset[model or DWE.ModelKeyFor(DialogueWheelE_ModelOffset)]
     return type(own) == "table" and type(own.pts) == "table" and own.pts or nil
 end
 
@@ -7426,7 +7437,7 @@ function DWE.ModelEntry(model)
     return type(e) == "table" and e or nil
 end
 function DWE.ModelBubbleOffset(model, z)
-    model = model or DWE.NPCModel()
+    model = model or DWE.ModelKeyFor(DialogueWheelE_ModelOffset)
     if not model then return 0, 0 end
     return DWE.EntryOffset(DWE.ModelEntry(model), z)
 end
@@ -7464,7 +7475,7 @@ DWE.MODEL_WHEEL = DWE.MODEL_WHEEL or {
     [7478494] = { pts = { { z = 0.60, x = -31.7, y = 50.6 }, { z = 0.83, x = -31.7, y = 49.7 }, { z = 1.30, x = -66.2, y = 73.2 }, { z = 2.40, x = -64.4, y = 76.0 } } },
 }
 function DWE.ModelWheel(model, z)
-    model = model or DWE.NPCModel()
+    model = model or DWE.ModelKeyFor(DialogueWheelE_ModelWheel)
     if not model then return 0, 0 end
     local own = type(DialogueWheelE_ModelWheel) == "table" and DialogueWheelE_ModelWheel[model]
     local e = (type(own) == "table" and own) or DWE.MODEL_WHEEL[model]
@@ -7654,7 +7665,7 @@ function DWE.DragStart(which)
         local o = NPCOffset()
         local cx, cy = CursorUI()
         dragging = { which = which, cx = cx, cy = cy, ox = o[which .. "X"], oy = o[which .. "Y"] }
-        local key = DWE.NPCModel()
+        local key = DWE.ModelKeyFor(which == "wheel" and DialogueWheelE_ModelWheel or DialogueWheelE_ModelOffset)
         if which == "wheel" and key then
             -- la roue se regle pour ce modele (et ce zoom), pas pour tous
             dragging.model, dragging.z = key, follow.zoomF or 1
