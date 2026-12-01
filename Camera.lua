@@ -543,7 +543,7 @@ local function MakeOverlay()
     f.padHelp:SetPoint("BOTTOMLEFT", f.mouse, "TOPLEFT", 0, 24)
     -- (icones des boutons de la manette branchee, comme partout ailleurs dans Storytale ; les
     -- boutons du bas et la case montrent deja les leurs : pas repetes ici)
-    local padT = (L.CAM_PAD or "Gamepad\nRight stick: turn the camera\nLeft stick or {DPAD}: left / right, height\n{LT} – {RT}: closer / further\n{LB} – {RB}: narrower / wider view")
+    local padT = (L.CAM_PAD or "Gamepad\nRight stick: turn the camera\n{LT} – {RT}: closer / further\n{LB} – {RB}: narrower / wider view")
         .. "\n{SHARE}" .. (L.CAM_PAD_NEXT or ": next view")
     f.padT = padT
     f.padHelp:SetText(DWE.PadText and DWE.PadText(padT) or padT)
@@ -756,6 +756,11 @@ local function MakeOverlay()
             ft = ft:gsub("%s*%b()%s*$", "") .. (icon and ("  " .. icon) or "")
         end
         self.cbText:SetText(Lower(ft, -10))
+        -- (a la manette, pas de clic droit : on parle au PNJ avec son bouton habituel)
+        if not self.hintFull then
+            self.hint:SetText(pad and (L.CAM_HINT_PAD or "Talk to an NPC to frame a real conversation.")
+                or (L.CAM_HINT or "Right-click an NPC to frame a real conversation."))
+        end
         if pad and self.padT and DWE.PadText then self.padHelp:SetText(Lower(DWE.PadText(self.padT), -12)) end
     end
     def:SetPoint("BOTTOM", f, "BOTTOM", 0, 20)
@@ -962,6 +967,7 @@ function DWE.CamSetupStart(withDefault)
     over.loadedView = act
     DWE.CamSetupViews()
     over.nameBox:Hide()
+    over.hintFull = nil
     over.hint:SetText(L.CAM_HINT or "Right-click an NPC to frame a real conversation.")
     over.hint:SetTextColor(1, 0.82, 0.35)
     over.focusCb:SetChecked(over.focus)
@@ -995,6 +1001,7 @@ end
 -- Plus d'emplacement libre (3 vues) : le reglage le dit et reste ouvert.
 local function Full()
     if not (over and over.hint) then return end
+    over.hintFull = true
     over.hint:SetText(L.CAM_VIEWS_FULL or "3 views at most: delete one first, or load one and save over it.")
     over.hint:SetTextColor(1, 0.45, 0.35)
     over.hint:Show()
