@@ -627,7 +627,7 @@ local THEME_STYLES = {
     halo = {
         -- (marges plus grandes que le fondu de 48 px de l'image : le texte reste dans la partie
         -- sombre, sinon il debordait sur le bord flou, 01/12)
-        tex = ADDON_PATH .. "ThemeHalo.png", slice = { 48, 48, 48, 48 }, pad = { 58, 52, 58, 52 },
+        tex = ADDON_PATH .. "ThemeHalo.png", slice = { 48, 48, 48, 48 }, pad = { 58, 52, 58, 52 }, gripIn = 24,
         tint = { 1, 1, 1, 1 }, div = { 1, 0.85, 0.4, 0 },
         hdr = { 1, 0.84, 0.27 }, body = { 0.95, 0.93, 0.89 }, shadow = 1,
     },
@@ -1453,12 +1453,18 @@ function DWE.ThemeFontId()
     return u or "friz"
 end
 
+-- Ecart entre le contenu et le coin visible du cadre d'un theme (la poignee de taille s'y pose).
+-- gripIn : partie du bord qui reste presque transparente (halo flou), la poignee la saute.
+function DWE.ThemeGripPad(cfg)
+    local pad = cfg and (cfg.pad or (cfg.bg and { 11, 11, 11, 11 }) or (cfg.inset and { 0, 0, cfg.inset[3], (cfg.cap or 0) }))
+    if not pad then return 0, 0 end
+    local gin = cfg.gripIn or 0
+    return math.max(0, pad[3] - gin), math.max(0, pad[4] - gin)
+end
 function DWE.ApplyTextTheme()
     local cfg = PaintThemeParts(textParts, textBox, textHeader, CurrentTheme())
     if not textBox.dweBook then
-        local pad = cfg and (cfg.pad or (cfg.bg and { 11, 11, 11, 11 }) or (cfg.inset and { 0, 0, cfg.inset[3], (cfg.cap or 0) }))
-        textBox.dweGripX = pad and math.max(0, pad[3]) or 0
-        textBox.dweGripY = pad and math.max(0, pad[4]) or 0
+        textBox.dweGripX, textBox.dweGripY = DWE.ThemeGripPad(cfg)
         textBox.dweGripAnchor, textBox.dweNoGrip = nil, nil
         if DWE.SetGripCorner then DWE.SetGripCorner(textBox, "BOTTOMRIGHT") end
     end
@@ -8293,6 +8299,8 @@ local grips = {}
 function DWE.SetGripCorner(frame, anchorPoint)
     local g = frame.dweGrip
     if not g then return end
+    -- (sans point : celui d'avant, la poignee est seulement reposee sur son coin)
+    if anchorPoint then frame.dweGripPoint = anchorPoint else anchorPoint = frame.dweGripPoint end
     g.both = (anchorPoint == "TOP" or anchorPoint == "BOTTOM" or anchorPoint == "CENTER")
     g:ClearAllPoints()
     -- Coin visible : celui du dessin s'il depasse du cadre (marges du theme, page de la note).
@@ -9794,11 +9802,18 @@ function DWE.PaintWheelTheme()
     end
     wheelArea:SetPoint("BOTTOM", bottom, "BOTTOM", 0, quest and -4 or 0)
     local id = DWE.WheelThemeId()
+    local wcfg
     if id then
-        PaintThemeParts(wheelParts, wheelArea, nil, id)
+        wcfg = PaintThemeParts(wheelParts, wheelArea, nil, id)
     else
         ClearThemeParts(wheelParts)
     end
+    -- Poignee de taille : au coin du cadre dessine (choix et apercu compris), pas au coin de la
+    -- zone des choix, qui tombait au milieu du bord droit (01/12).
+    choiceBox.dweGripAnchor = wheelArea
+    if wcfg then choiceBox.dweGripX, choiceBox.dweGripY = DWE.ThemeGripPad(wcfg)
+    else choiceBox.dweGripX, choiceBox.dweGripY = nil, nil end
+    DWE.SetGripCorner(choiceBox)
     local pill = DWE.WheelPillStyle()
     -- Zone de l'apercu de quete (porte sa propre poignee de largeur).
     local qh = DWE.questHost
