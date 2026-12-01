@@ -4758,11 +4758,15 @@ local function LayoutNote()
     if ringRest then body = ringRest end
     -- Plaque : paragraphes, et signature gravee a part sous un losange (pas pour un hommage).
     local sigText
+    DWE.hdrInText = nil
     if plate and DWE.PlateSplit and not (DWE.MemorialOpen and DWE.MemorialOpen()) then
         -- (titre du jeu plus court que la ligne de titre du texte : "Archmage Khadgar", puis
         -- "Archmage Khadgar of the Kirin Tor" : celle du texte devient le titre, une seule fois)
         local long = not noTitle and DWE.PlateLongTitle(plain or title, body)
         if long then plain = long; textHeader:SetText(long) end
+        -- (la ligne de titre du texte est montree en titre : Spoken la lit, elle se surligne la)
+        local b0 = type(body) == "string" and body:gsub("\r", ""):gsub("^%s+", ""):match("^([^\n]+)\n%s*\n")
+        DWE.hdrInText = not noTitle and b0 and DWE.PlateKey(b0) == DWE.PlateKey(plain or title) or nil
         body, sigText = DWE.PlateSplit(plain or title, body)
     end
     -- Texte centre par le jeu (epitaphe en HTML align="center"), ou plaque ronde : centre ici.

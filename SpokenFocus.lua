@@ -971,7 +971,10 @@ do
         local list = {}
         local note = DWE.NOTE and DWE.NOTE.noteText
         local sig = DWE.NOTE and DWE.NOTE.noteSig
-        for _, fs in ipairs({ DWE.textBody, DWE.textBody2, note, sig }) do
+        -- (plaque dont la ligne de titre est montree en titre : elle se surligne aussi, sinon ses
+        -- mots tombaient sur les memes mots plus loin dans le texte)
+        local hdr = DWE.hdrInText and DWE.textHeader or false
+        for _, fs in ipairs({ hdr, DWE.textBody or false, DWE.textBody2 or false, note or false, sig or false }) do
             if fs and fs:IsVisible() then list[#list + 1] = fs end
         end
         return list
