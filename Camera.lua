@@ -649,12 +649,12 @@ local function MakeOverlay()
     -- Valeurs, sous le carre.
     f.state = Text(14, 1, 0.82, 0.35, "LEFT")
     f.state:SetPoint("TOPLEFT", pad, "BOTTOMLEFT", 0, -14)
-    -- Mode manette du jeu actif : il n'applique pas le decalage ni la hauteur (verifie le 01/12,
-    -- au clavier aussi) ; on le dit sous les valeurs.
+    -- Mode manette du jeu actif : il n'applique le decalage et la hauteur qu'en conversation
+    -- (verifie le 01/12 : rien hors conversation, meme par commande) ; on le dit sous les valeurs.
     f.padNote = Text(12, 1, 0.55, 0.45, "LEFT")
     f.padNote:SetPoint("TOPLEFT", f.state, "BOTTOMLEFT", 0, -8)
     f.padNote:SetWidth(300)
-    f.padNote:SetText(L.CAM_PAD_NOSIDE or "Gamepad mode is on: the game ignores left / right and height.")
+    f.padNote:SetText(L.CAM_PAD_NOSIDE or "Gamepad mode: left / right and height only show during a conversation; talk to an NPC to see them.")
     -- En bas au centre : enregistrer, annuler (cliquables aussi).
     local function KeyButton(label, fn)
         local b = CreateFrame("Button", nil, f)
