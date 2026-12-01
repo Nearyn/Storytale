@@ -3723,6 +3723,27 @@ SlashCmdList.DIALOGUEWHEELE = function(msg)
         -- "/storytale fluide" active (relancer ne coupe plus) ; "/storytale fluide off" coupe.
         DWE.fluidLog = not msg:match("off")
         Out("fluidite de la bulle : " .. (DWE.fluidLog and "mesure activee (un resume a la fin de chaque replique ecrite ; /storytale fluide off pour couper)" or "mesure coupee") .. ".")
+    elseif msg:match("^%s*pointe") then
+        -- Images de la bulle affichees : fichier, transparence propre, couleur (alpha), transparence
+        -- a l'ecran (pointe plus opaque que la bulle, 01/12).
+        local n = 0
+        local function Scan(f, depth)
+            if depth > 3 then return end
+            for _, r in ipairs({ f:GetRegions() }) do
+                if r.IsShown and r:IsShown() and r.GetTexture then
+                    local okT, tex = pcall(r.GetTexture, r)
+                    local _, _, _, va = r:GetVertexColor()
+                    local okE, ea = pcall(r.GetEffectiveAlpha, r)
+                    local w, h = r:GetSize()
+                    n = n + 1
+                    Out(string.format("%s | alpha %.2f | couleur %.2f | ecran %s | %dx%d | %s", tostring(okT and tex or "?"):match("[^\\/]+$") or "?",
+                        r:GetAlpha() or -1, va or -1, okE and ea and string.format("%.2f", ea) or "?", w or 0, h or 0, r.GetDrawLayer and (r:GetDrawLayer()) or ""))
+                end
+            end
+            for _, c in ipairs({ f:GetChildren() }) do Scan(c, depth + 1) end
+        end
+        if DWE.bubble then Scan(DWE.bubble, 0) end
+        Out(n .. " image(s), opacite du reglage " .. tostring(DialogueWheelE_Opacity))
     elseif msg:match("^%s*sync") then
         DWE.bubbleSyncDebug = not DWE.bubbleSyncDebug
         Out("suivi de la voix (bulle) : diagnostic " .. (DWE.bubbleSyncDebug and "active" or "coupe") .. ".")
