@@ -216,52 +216,21 @@ end
 local okDetect, found = pcall(DetectGameArt)
 gameArt = okDetect and found or "fallback"
 
--- Bulle d'Azeroth : le trait clair du bord du bas passait en travers du haut de la pointe (la
--- pointe commence sur ce trait, a 6 du bas ; mesure sur capture le 01/12 : haut de la pointe
--- centre, large d'environ 0,38 x 2 de sa largeur). Le bord est coupe la ; au-dessus du trait,
--- l'ouverture reprend le haut du bord lui-meme (meme teinte), la pointe ferme le reste.
-local gameMouth
+-- Bulle d'Azeroth : le trait clair du bord du bas passe en travers du haut de la pointe (la
+-- pointe commence sur ce trait, 6 au-dessus du bas ; centree ; son haut, entre ses bords clairs,
+-- fait 0,28 x 2 de sa largeur : mesures sur captures le 01/12). Un petit cache de la teinte du
+-- bord, pose sur le trait a cet endroit seulement ; rien d'autre de la bulle du jeu ne change.
+local tailMask = holder:CreateTexture(nil, "ARTWORK", nil, -1)
+tailMask:SetColorTexture(0.11, 0.10, 0.08, 1)
+tailMask:Hide()
 local function GameMouth(on)
-    local art = bubble.art
-    local e = art and art.BottomEdge
-    if not (e and art.BottomLeftCorner and art.BottomRightCorner and e.GetTexCoord) then return end
-    if not gameMouth then
-        local function Clone()
-            local t = art:CreateTexture(nil, (e:GetDrawLayer()))
-            local atlas = e.GetAtlas and e:GetAtlas()
-            if atlas and atlas ~= "" then t:SetAtlas(atlas) else t:SetTexture(e:GetTexture()) end
-            return t
-        end
-        local ulx, uly, llx, lly, urx, ury, lrx, lry = e:GetTexCoord()
-        gameMouth = { right = Clone(), fill = Clone(), tc = { ulx, uly, llx, lly, urx, ury, lrx, lry } }
-    end
-    local g = gameMouth
-    e:ClearAllPoints()
-    e:SetPoint("BOTTOMLEFT", art.BottomLeftCorner, "BOTTOMRIGHT")
-    local eh = e:GetHeight() or 0
-    local ty = DWE.gameTailY or 6
-    if not on or eh <= ty then
-        e:SetPoint("TOPRIGHT", art.BottomRightCorner, "TOPLEFT")
-        g.right:Hide(); g.fill:Hide()
-        return
-    end
-    local half = math.max(3, (tail:GetWidth() or 20) * 0.38)
-    local x = DWE.gameTailX or 0
-    e:SetPoint("TOPRIGHT", art, "BOTTOM", x - half, eh)
-    local tc = g.tc
-    g.right:SetTexCoord(tc[1], tc[2], tc[3], tc[4], tc[5], tc[6], tc[7], tc[8])
-    g.right:ClearAllPoints()
-    g.right:SetPoint("BOTTOMLEFT", art, "BOTTOM", x + half, 0)
-    g.right:SetPoint("TOPRIGHT", art.BottomRightCorner, "TOPLEFT")
-    g.right:Show()
-    -- (haut du bord seulement : du haut de l'image jusqu'au trait)
-    local k = 1 - ty / eh
-    local function L(a, b) return a + (b - a) * k end
-    g.fill:SetTexCoord(tc[1], tc[2], L(tc[1], tc[3]), L(tc[2], tc[4]), tc[5], tc[6], L(tc[5], tc[7]), L(tc[6], tc[8]))
-    g.fill:ClearAllPoints()
-    g.fill:SetPoint("BOTTOMLEFT", art, "BOTTOM", x - half, ty)
-    g.fill:SetPoint("TOPRIGHT", art, "BOTTOM", x + half, eh)
-    g.fill:Show()
+    if not on then tailMask:Hide() return end
+    local half = math.max(3, (tail:GetWidth() or 20) * 0.28)
+    local x, ty = DWE.gameTailX or 0, DWE.gameTailY or 6
+    tailMask:ClearAllPoints()
+    tailMask:SetPoint("BOTTOMLEFT", bubble, "BOTTOM", x - half, ty - 1.5)
+    tailMask:SetPoint("TOPRIGHT", bubble, "BOTTOM", x + half, ty + 1)
+    tailMask:Show()
 end
 local function ShowGameStyle()
     if gameArt == "nineslice" then
@@ -567,6 +536,7 @@ end)
 function DWE.ApplyBubbleOpacity()
     local op = tonumber(DialogueWheelE_Opacity) or 1
     for _, t in ipairs({ fantasy, fantasyTail, tail, customEdge, customTailEdge }) do t:SetAlpha(op) end
+    if tailMask then tailMask:SetAlpha(0.95 * op) end
     -- Personnalise : alpha porte par les couleurs (fond 0.86 x opacite).
     for _, t in pairs(split) do t:SetAlpha(op) end
     if styleName == "custom" and DWE.Bubble and DWE.Bubble.RefreshCustom then DWE.Bubble.RefreshCustom() end
@@ -646,6 +616,7 @@ local function ApplyStyle(name)
     local st = STYLES[name]
     local native = DWE.Gw2Native and DWE.Gw2Native(name)
     ShowGw2(native)
+    pcall(GameMouth, false)
     if native then
         bubble:SetBackdrop(nil)
         if bubble.art then bubble.art:Hide() end
@@ -654,6 +625,7 @@ local function ApplyStyle(name)
         fantasy:Hide()
         fantasyTail:Hide()
     elseif st.art then
+        pcall(GameMouth, false)
         -- bulle dessinee par l'addon (texture decoupee en 9 + pointe)
         bubble:SetBackdrop(nil)
         if bubble.art then bubble.art:Hide() end
