@@ -649,6 +649,12 @@ local function MakeOverlay()
     -- Valeurs, sous le carre.
     f.state = Text(14, 1, 0.82, 0.35, "LEFT")
     f.state:SetPoint("TOPLEFT", pad, "BOTTOMLEFT", 0, -14)
+    -- Mode manette du jeu actif : il n'applique pas le decalage ni la hauteur (verifie le 01/12,
+    -- au clavier aussi) ; on le dit sous les valeurs.
+    f.padNote = Text(12, 1, 0.55, 0.45, "LEFT")
+    f.padNote:SetPoint("TOPLEFT", f.state, "BOTTOMLEFT", 0, -8)
+    f.padNote:SetWidth(300)
+    f.padNote:SetText(L.CAM_PAD_NOSIDE or "Gamepad mode is on: the game ignores left / right and height.")
     -- En bas au centre : enregistrer, annuler (cliquables aussi).
     local function KeyButton(label, fn)
         local b = CreateFrame("Button", nil, f)
@@ -948,6 +954,7 @@ function DWE.CamSetupStart(withDefault)
     local gp = rawget(_G, "C_GamePad")
     local padOn = DialogueWheelE_GamePad ~= false and gp and gp.GetAllDeviceIDs and #(gp.GetAllDeviceIDs() or {}) > 0
     over.padOn = padOn and true or false
+    over.padNote:SetShown(CVarNum("GamePadEnable") == 1)
     over:SetPadMode(over.padOn and DWE.PadInUse and DWE.PadInUse() and true or false)
     if padOn and over.EnableGamePadStick then pcall(over.EnableGamePadStick, over, true) end
     if padOn then PadBind(true) end

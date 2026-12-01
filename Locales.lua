@@ -1938,6 +1938,16 @@ CAM_TEXTS.ruRU.CAM_PAD_DEFAULT = ": вид по умолчанию"
 CAM_TEXTS.koKR.CAM_PAD_DEFAULT = ": 기본 시점"
 CAM_TEXTS.zhCN.CAM_PAD_DEFAULT = "：默认视角"
 CAM_TEXTS.zhTW.CAM_PAD_DEFAULT = "：預設視角"
+CAM_TEXTS.enUS.CAM_PAD_NOSIDE = "Gamepad mode is on: the game ignores left / right and height."
+CAM_TEXTS.frFR.CAM_PAD_NOSIDE = "Mode manette actif : le jeu ignore gauche / droite et la hauteur."
+CAM_TEXTS.deDE.CAM_PAD_NOSIDE = "Gamepad-Modus aktiv: Das Spiel ignoriert Links / Rechts und Höhe."
+CAM_TEXTS.esES.CAM_PAD_NOSIDE = "Modo mando activo: el juego ignora izquierda / derecha y altura."
+CAM_TEXTS.itIT.CAM_PAD_NOSIDE = "Modalità controller attiva: il gioco ignora sinistra / destra e altezza."
+CAM_TEXTS.ptBR.CAM_PAD_NOSIDE = "Modo controle ativo: o jogo ignora esquerda / direita e altura."
+CAM_TEXTS.ruRU.CAM_PAD_NOSIDE = "Режим геймпада включён: игра игнорирует влево / вправо и высоту."
+CAM_TEXTS.koKR.CAM_PAD_NOSIDE = "게임패드 모드 사용 중: 게임이 좌우 이동과 높이를 무시합니다."
+CAM_TEXTS.zhCN.CAM_PAD_NOSIDE = "手柄模式已开启：游戏会忽略左右偏移和高度。"
+CAM_TEXTS.zhTW.CAM_PAD_NOSIDE = "手把模式已開啟：遊戲會忽略左右偏移和高度。"
 CAM_TEXTS.esMX = CAM_TEXTS.esES
 for loc, list in pairs(CAM_TEXTS) do
     local dest = (loc == "enUS") and enUS or T[loc]
