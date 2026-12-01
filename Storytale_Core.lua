@@ -5204,7 +5204,7 @@ do
             local line = ""
             for word in para:gmatch("%S+") do
                 local cand = line == "" and word or (line .. " " .. word)
-                if line ~= "" and W(cand) > width + 1 then
+                if line ~= "" and W(cand) > width - 1 then
                     out[#out + 1] = line
                     line = word
                 else
@@ -5300,6 +5300,9 @@ do
         local width = NOTE.noteText:GetWidth() or 300
         local font, size, flags = NOTE.noteText:GetFont()
         local lines, lw = Wrap(body, width)
+        -- Le vrai texte prend les memes retours a la ligne que les lignes ecrites : quand il
+        -- revient a la fin (Spoken lit), aucun mot ne change de ligne.
+        if #lines > 0 and not body:find("|", 1, true) then NOTE.noteText:SetText(table.concat(lines, "\n")) end
         local m = NOTE.measure
         if font then pcall(m.SetFont, m, font, size, flags or "") end
         m:SetWidth(0); m:SetText("A"); local h1 = TextHeight(m, 14)
@@ -5435,7 +5438,9 @@ do
             if fx.sigC then
                 local r, g, b = Mix(fx.color, fx.sigC, Ease((t - fx.SIG - 0.1) / 0.3))
                 NOTE.noteSig:SetTextColor(r, g, b)
-                NOTE.noteOrn:SetVertexColor(r, g, b, 1)
+                -- (sur une texture, l'alpha de SetVertexColor EST son alpha : 1 ici la montrait
+                -- des le debut, par-dessus les runes)
+                NOTE.noteOrn:SetVertexColor(r, g, b, s)
             end
             if t >= fx.END or not textBox:IsShown() then fx.Stop(textBox:IsShown()) end
         end)
