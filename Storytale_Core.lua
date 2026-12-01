@@ -7383,21 +7383,9 @@ function DWE.InInstanceLayout()
     local ok, inside = pcall(IsInInstance)
     return ok and inside and true or false
 end
-function DWE.InstanceLayout()
-    local h = (UIParent.GetHeight and UIParent:GetHeight()) or 768
-    if type(h) ~= "number" or h <= 0 then h = 768 end
-    follow.instLaid = true
-    if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(true) end
-    DWE.SetWheelNoTail(true)
-    choiceBox:ClearAllPoints()
-    choiceBox:SetPoint("TOP", UIParent, "CENTER", 0, h * 0.06)
-    DWE.SetGripCorner(choiceBox, "TOP")
-    textBox:ClearAllPoints()
-    textBox:SetPoint("BOTTOM", UIParent, "CENTER", 0, h * 0.06 + 22)
-    DWE.SetGripCorner(textBox, "BOTTOM")
-    if DWE.Bubble and DWE.Bubble.PinScreen then DWE.Bubble.PinScreen(0, h * 0.06 + 22) end
-    DWE.UpdateTextPanelVisuals()
-end
+-- Meme disposition que PNJ hors champ (bulle centree sur les choix, au-dessus des barres), avec
+-- ses propres ecarts deplacables : DialogueWheelE_InstOff (01/12, demande de Nearyn).
+function DWE.InstanceLayout() return DWE.LostLayout(true) end
 -- PNJ sorti du champ en pleine conversation : on ne peut pas savoir de quel cote il est (le jeu
 -- ne laisse pas lire la place de sa plaque, 01/12). Disposition neutre et rangee : bulle et choix
 -- sans pointes, centres, juste au-dessus des barres d'action (demande de Nearyn, 01/12).
@@ -7428,10 +7416,16 @@ end
 -- centree sur les choix (leur largeur change d'un dialogue a l'autre) : seul son ecart vertical
 -- "by" lui est propre ; la deplacer de cote deplace l'ensemble.
 DWE.LOST_OFF_DEFAULT = { wx = -85, wy = -45, by = -52 }
-function DWE.LostLayout()
+DWE.INST_OFF_DEFAULT = { wx = -85, wy = -45, by = -52 }
+function DWE.LostOffTable(inst)
+    local v = inst and DialogueWheelE_InstOff or DialogueWheelE_LostOff
+    return type(v) == "table" and v or (inst and DWE.INST_OFF_DEFAULT or DWE.LOST_OFF_DEFAULT)
+end
+function DWE.LostLayout(inst)
     local h = (UIParent.GetHeight and UIParent:GetHeight()) or 768
     if type(h) ~= "number" or h <= 0 then h = 768 end
-    local off = type(DialogueWheelE_LostOff) == "table" and DialogueWheelE_LostOff or DWE.LOST_OFF_DEFAULT
+    follow.layInst = inst and true or nil
+    local off = DWE.LostOffTable(inst)
     local wx, wy, bx, by = tonumber(off.wx) or 0, tonumber(off.wy) or 0, tonumber(off.bx) or 0, tonumber(off.by) or 0
     follow.instLaid = true
     follow.lostLaid = true
@@ -8032,11 +8026,13 @@ function DWE.DragStart(which)
     DWE.dragActive = true
     -- Disposition sans PNJ a l'ecran : on deplace la roue ou la bulle de cette disposition.
     if not follow.plate and follow.lostLaid and not DWE.bookMode then
-        if type(DialogueWheelE_LostOff) ~= "table" then
-            DialogueWheelE_LostOff = {}
-            for k, v in pairs(DWE.LOST_OFF_DEFAULT) do DialogueWheelE_LostOff[k] = v end
+        local name = follow.layInst and "DialogueWheelE_InstOff" or "DialogueWheelE_LostOff"
+        if type(_G[name]) ~= "table" then
+            local t = {}
+            for k, v in pairs(DWE.LostOffTable(follow.layInst)) do t[k] = v end
+            _G[name] = t
         end
-        local off = DialogueWheelE_LostOff
+        local off = _G[name]
         local cx, cy = CursorUI()
         local w = which == "wheel"
         dragging = { which = which, lost = true, cx = cx, cy = cy,
@@ -8101,12 +8097,12 @@ end
 local function UpdateDrag()
     if dragging and dragging.lost then
         local cx, cy = CursorUI()
-        local off = DialogueWheelE_LostOff
+        local off = DWE.LostOffTable(follow.layInst)
         local w = dragging.which == "wheel"
         off[w and "wx" or "bx"] = math.floor(dragging.ox + cx - dragging.cx + 0.5)
         if not w then off.wx, off.bx = off.bx, nil end
         off[w and "wy" or "by"] = math.floor(dragging.oy + cy - dragging.cy + 0.5)
-        pcall(DWE.LostLayout)
+        pcall(DWE.LostLayout, follow.layInst)
         return
     end
     if not (dragging and follow.plate) then dragging = nil return end
@@ -8424,7 +8420,7 @@ follower:SetScript("OnUpdate", DWE.Prof("suivi du PNJ", function(_, elapsed)
             -- pointe ; si la plaque arrive ensuite, la bulle s'y accroche.
             if not follow.instLaid then
                 if DWE.FLog then DWE.FLog("pas de plaque pour ce PNJ : bulle sans pointe") end
-                pcall(DWE.InstanceLayout)
+                pcall(DWE.LostLayout)
             end
             Reveal()
         end
