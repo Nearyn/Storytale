@@ -7421,11 +7421,13 @@ function DWE.SetWheelNoTail(on)
     DWE.wheelNoTail = on
     if DWE.UpdateVisuals then pcall(DWE.UpdateVisuals) end
 end
--- (deplacable fenetres debloquees : ecarts gardes dans DialogueWheelE_LostOff = { wx, wy, bx, by })
+-- (deplacable fenetres debloquees : ecarts gardes dans DialogueWheelE_LostOff = { wx, wy, bx, by } ;
+-- sans reglage du joueur, la place choisie par Nearyn, fournie avec l'addon)
+DWE.LOST_OFF_DEFAULT = { wx = -85, wy = -45, bx = -115, by = -52 }
 function DWE.LostLayout()
     local h = (UIParent.GetHeight and UIParent:GetHeight()) or 768
     if type(h) ~= "number" or h <= 0 then h = 768 end
-    local off = type(DialogueWheelE_LostOff) == "table" and DialogueWheelE_LostOff or {}
+    local off = type(DialogueWheelE_LostOff) == "table" and DialogueWheelE_LostOff or DWE.LOST_OFF_DEFAULT
     local wx, wy, bx, by = tonumber(off.wx) or 0, tonumber(off.wy) or 0, tonumber(off.bx) or 0, tonumber(off.by) or 0
     follow.instLaid = true
     follow.lostLaid = true
@@ -7519,18 +7521,25 @@ DWE.MODEL_HEIGHTS = DWE.MODEL_HEIGHTS or {
     [119369] = 4.031,
     [119376] = 4.284,
     [123961] = 9.735,
+    [878772] = 4.145,
     [917116] = 6.916,
+    [921844] = 10.034,
     [949470] = 5.485,
     [959310] = 5.756,
     [968705] = 5.500,
+    [974343] = 10.289,
     [986648] = 7.108,
     [997378] = 4.975,
+    [1000764] = 5.030,
+    [1011653] = 5.550,
     [1018060] = 6.273,
     [1022938] = 7.779,
 }
 DWE.NPC_SEEN = DWE.NPC_SEEN or {
     npc10176 = { m = 917116, h = 6.916 },
     npc10666 = { m = 123961, h = 9.735 },
+    npc15076 = { m = 1022938, h = 7.779 },
+    npc15102 = { m = 921844, h = 10.034 },
     npc15105 = { m = 917116, h = 6.916 },
     npc1652 = { m = 959310, h = 5.756 },
     npc1744 = { m = 959310, h = 5.756 },
@@ -7540,13 +7549,17 @@ DWE.NPC_SEEN = DWE.NPC_SEEN or {
     npc214954 = { m = 119376, h = 4.284 },
     npc227853 = { m = 119369, h = 4.031 },
     npc246152 = { m = 997378, h = 4.975 },
+    npc2486 = { m = 119376, h = 4.284 },
     npc2490 = { m = 119376, h = 4.284 },
+    npc2494 = { m = 1011653, h = 5.550 },
     npc251001 = { m = 959310, h = 5.756 },
+    npc267007 = { m = 1011653, h = 5.550 },
     npc267321 = { m = 968705, h = 5.500 },
     npc267330 = { m = 986648, h = 7.108 },
     npc267331 = { m = 986648, h = 7.108 },
     npc272101 = { m = 997378, h = 4.975 },
     npc272526 = { m = 119376, h = 4.284 },
+    npc2859 = { m = 878772, h = 4.145 },
     npc2980 = { m = 968705, h = 5.500 },
     npc2981 = { m = 968705, h = 5.500 },
     npc3143 = { m = 917116, h = 6.916 },
@@ -7558,12 +7571,15 @@ DWE.NPC_SEEN = DWE.NPC_SEEN or {
     npc4551 = { m = 959310, h = 5.756 },
     npc4556 = { m = 959310, h = 5.756 },
     npc4773 = { m = 997378, h = 4.975 },
+    npc4984 = { m = 974343, h = 10.289 },
     npc5624 = { m = 123961, h = 9.735 },
     npc5688 = { m = 997378, h = 4.975 },
     npc5725 = { m = 959310, h = 5.756 },
     npc5759 = { m = 997378, h = 4.975 },
     npc5884 = { m = 1018060, h = 6.273 },
     npc6741 = { m = 959310, h = 5.756 },
+    npc68 = { m = 1000764, h = 5.030 },
+    npc8997 = { m = 974343, h = 10.289 },
 }
 local SMALL_HEIGHT, SMALL_FACTOR = 4.3, 0.55
 local sizer = {}
@@ -7728,7 +7744,7 @@ DWE.MODEL_BUBBLE = DWE.MODEL_BUBBLE or {
     [878772] = { pts = { { z = 0.45, x = 0.0, y = -0.2 }, { z = 1.20, x = 1.3, y = -24.5 }, { z = 2.40, x = 1.3, y = -27.1 } } },
     [900914] = { pts = { { z = 0.45, x = -2.4, y = -35.2 }, { z = 1.10, x = 1.0, y = -75.6 }, { z = 2.40, x = -3.2, y = -101.6 } } },
     [917116] = { pts = { { z = 0.45, x = -1.3, y = -9.5 }, { z = 0.81, x = -3.1, y = -30.8 }, { z = 2.40, x = -1.9, y = -27.3 } } },
-    [921844] = { pts = { { z = 0.45, x = 2.7, y = 3.1 }, { z = 1.06, x = 1.5, y = -21.7 }, { z = 1.31, x = -0.5, y = -21.2 }, { z = 1.83, x = 1.2, y = -19.9 }, { z = 2.29, x = 1.5, y = -18.6 } } },
+    [921844] = { pts = { { z = 2.40, x = 2.4, y = -23.8 } } },
     [940356] = { pts = { { z = 0.45, x = 0.1, y = -30.5 }, { z = 0.94, x = 0.4, y = -78.3 }, { z = 1.77, x = -3.3, y = -64.1 }, { z = 2.40, x = -5.7, y = -106.7 } } },
     [949470] = { pts = { { z = 0.45, x = -0.8, y = -1.4 }, { z = 0.88, x = 1.9, y = -17.6 }, { z = 2.40, x = -1.2, y = -17.3 } } },
     [950080] = { pts = { { z = 0.45, x = -0.2, y = -16.5 }, { z = 0.95, x = 2.9, y = -38.2 }, { z = 2.20, x = -1.1, y = -39.7 }, { z = 2.40, x = -1.7, y = -45.1 } } },
@@ -7738,7 +7754,7 @@ DWE.MODEL_BUBBLE = DWE.MODEL_BUBBLE or {
     [986648] = { pts = { { z = 0.45, x = -0.3, y = -5.6 }, { z = 0.79, x = -3.9, y = -33.8 }, { z = 1.38, x = -1.2, y = -29.2 }, { z = 2.40, x = -0.3, y = -31.4 } } },
     [997378] = { pts = { { z = 0.45, x = -3.9, y = 25.4 }, { z = 0.78, x = -4.2, y = -17.5 }, { z = 1.12, x = -7.9, y = -25.3 }, { z = 1.79, x = -5.4, y = -25.6 }, { z = 2.40, x = -2.6, y = -29.7 } } },
     [1000764] = { pts = { { z = 0.45, x = 0.0, y = 20.2 }, { z = 0.84, x = -0.1, y = -2.1 }, { z = 2.40, x = -0.4, y = -13.1 } } },
-    [1011653] = { pts = { { z = 0.45, x = 0.3, y = 9.6 }, { z = 0.95, x = 1.8, y = -9.2 }, { z = 1.38, x = -0.0, y = -10.2 }, { z = 2.40, x = 1.7, y = -13.1 } } },
+    [1011653] = { pts = { { z = 0.70, x = 5.8, y = -0.9 } } },
     [1018060] = { pts = { { z = 0.45, x = -3.4, y = -6.1 }, { z = 0.73, x = -9.0, y = -26.9 }, { z = 1.72, x = -8.0, y = -28.1 }, { z = 2.40, x = -9.7, y = -32.0 } } },
     [1022938] = { pts = { { z = 0.45, x = 2.0, y = -26.3 }, { z = 0.62, x = 2.2, y = -42.1 }, { z = 0.88, x = 2.2, y = -47.9 }, { z = 2.40, x = 3.7, y = -48.1 } } },
     [1100087] = { pts = { { z = 0.45, x = -5.3, y = 12.8 }, { z = 0.92, x = -8.4, y = -0.4 }, { z = 2.40, x = -8.8, y = -9.1 } } },
@@ -7789,7 +7805,7 @@ DWE.MODEL_WHEEL = DWE.MODEL_WHEEL or {
     [878772] = { pts = { { z = 2.40, x = 17.7, y = -25.3 } } },
     [900914] = { pts = { { z = 0.45, x = 43.3, y = -132.9 }, { z = 1.10, x = -13.7, y = -52.5 }, { z = 2.40, x = 0.0, y = -130.7 } } },
     [917116] = { pts = { { z = 0.45, x = 15.5, y = 4.5 }, { z = 0.72, x = 16.6, y = 42.0 }, { z = 1.06, x = 5.5, y = 55.7 }, { z = 1.38, x = -7.4, y = 65.3 }, { z = 2.40, x = -14.8, y = 74.4 } } },
-    [921844] = { pts = { { z = 0.45, x = -31.8, y = 76.4 }, { z = 1.01, x = -54.8, y = 74.1 }, { z = 1.31, x = -52.6, y = 78.9 }, { z = 2.32, x = -73.1, y = 90.6 } } },
+    [921844] = { pts = { { z = 0.45, x = -28.4, y = 14.8 }, { z = 2.00, x = -31.0, y = 65.7 }, { z = 2.40, x = -14.1, y = 70.2 } } },
     [940356] = { pts = { { z = 0.49, x = 4.4, y = -248.5 }, { z = 0.86, x = -0.6, y = -190.1 }, { z = 2.40, x = -17.6, y = -161.8 } } },
     [949470] = { pts = { { z = 0.46, x = -26.8, y = 104.9 }, { z = 0.86, x = -52.3, y = 54.7 } } },
     [950080] = { pts = { { z = 0.86, x = -16.2, y = -94.1 }, { z = 1.38, x = -26.3, y = -57.0 }, { z = 2.00, x = -34.6, y = -34.0 }, { z = 2.40, x = -30.0, y = -47.9 } } },
@@ -8004,7 +8020,10 @@ function DWE.DragStart(which)
     DWE.dragActive = true
     -- Disposition sans PNJ a l'ecran : on deplace la roue ou la bulle de cette disposition.
     if not follow.plate and follow.lostLaid and not DWE.bookMode then
-        if type(DialogueWheelE_LostOff) ~= "table" then DialogueWheelE_LostOff = {} end
+        if type(DialogueWheelE_LostOff) ~= "table" then
+            DialogueWheelE_LostOff = {}
+            for k, v in pairs(DWE.LOST_OFF_DEFAULT) do DialogueWheelE_LostOff[k] = v end
+        end
         local off = DialogueWheelE_LostOff
         local cx, cy = CursorUI()
         local w = which == "wheel"
