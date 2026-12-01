@@ -6661,14 +6661,14 @@ function DWE.UpdateTextPanelVisuals()
         local long = StringLength(textBody:GetText()) > 150
         -- Largeur max : choisie avec la poignee, sinon selon la longueur du texte. Le cadre se
         -- resserre sur un texte court (une ligne = un cadre etroit).
-        local maxW = tonumber(DialogueWheelE_TextW) or (long and 430 or 380)
+        local maxW = DWE.TextWGet() or (long and 430 or 380)
         local cine = DWE.IsCinema()
         if cine then
             local okW, uw = pcall(UIParent.GetWidth, UIParent)
             uw = (okW and type(uw) == "number") and uw or 1600
             -- Largeur choisie avec la poignee, sinon 60 % de l'ecran.
             -- (sa propre largeur : celle des autres themes ne la change pas, 01/12)
-            maxW = tonumber(DialogueWheelE_CineTextW) or math.max(380, math.min(900, uw * 0.6))
+            maxW = DWE.TextWGet() or math.max(380, math.min(900, uw * 0.6))
         end
         textBox:SetWidth(maxW)
         textBox.dweW = maxW
@@ -7435,15 +7435,42 @@ end
 -- sans reglage du joueur, la place choisie par Nearyn, fournie avec l'addon). La bulle est toujours
 -- centree sur les choix (leur largeur change d'un dialogue a l'autre) : seul son ecart vertical
 -- "by" lui est propre ; la deplacer de cote deplace l'ensemble.
--- La bulle suit la roue (ecarts de la bulle comptes depuis la roue, v=2). Les themes Cinematique
--- (texte dans la bande du bas) et Sans cadre ont leurs propres ecarts (demande de Nearyn, 01/12).
+-- La bulle suit la roue (ecarts de la bulle comptes depuis la roue, v=2). Ecarts propres a chaque
+-- groupe de themes (DWE.ThemeGroup), les bulles a part (demande de Nearyn, 01/12).
 DWE.LOST_OFF_DEFAULT = { wx = -85, wy = -45, by = -7 }
 DWE.INST_OFF_DEFAULT = { wx = -85, wy = -45, by = -7 }
--- (themes en cadre, pas en bulle : une place commune "frame")
-DWE.THEME_OFF_DEFAULT = { cinema = { wx = 0, wy = 0, by = 0 }, transparent = { wx = -85, wy = -45, by = -7 },
-    frame = { wx = -85, wy = -45, by = -7 }, illum = { wx = -85, wy = -45, by = -7 },
-    haloframe = { wx = -85, wy = -45, by = -7 }, darkframe = { wx = -85, wy = -45, by = -7 },
-    glassframe = { wx = -85, wy = -45, by = -7 } }
+DWE.THEME_OFF_DEFAULT = setmetatable({ cinema = { wx = 0, wy = 0, by = 0 } },
+    { __index = function() return DWE.LOST_OFF_DEFAULT end })
+-- Groupe de themes qui partagent une place (et, en cadre, une largeur de texte) ; nil = les bulles.
+function DWE.ThemeGroup()
+    local th = DWE.ThemeId and DWE.ThemeId()
+    if th == "cinema" or th == "transparent" then return th end
+    if DWE.IsBubbleTheme and DWE.IsBubbleTheme() then return nil end
+    -- En cadre, ne partagent une place (et une largeur) que les themes au cadre de meme forme
+    -- (demande de Nearyn, 01/12) ; les autres, chacun la sienne.
+    return DWE.FRAME_GROUP[th] or th or "frame"
+end
+DWE.FRAME_GROUP = {
+    velin = "illum", arcane = "illum", sylvan = "illum", starry = "illum", -- cadre peint, memes marges
+    folio = "folio", folio_dark = "folio",                               -- meme feuillet, version nuit
+    dui_brown = "dui", dui_dark = "dui",                                 -- parchemins de DialogueUI
+    dark = "flat", custom = "flat",                                      -- fond uni avec bordure
+}
+-- Largeur du texte choisie avec la poignee : une par groupe de themes en cadre (01/12).
+function DWE.TextWGet()
+    if type(DialogueWheelE_TextWs) ~= "table" then
+        DialogueWheelE_TextWs = {}
+        -- (ancienne largeur commune : reglee en dernier dans Sans cadre, 01/12)
+        if tonumber(DialogueWheelE_TextW) then DialogueWheelE_TextWs.transparent = tonumber(DialogueWheelE_TextW) end
+        if tonumber(DialogueWheelE_CineTextW) then DialogueWheelE_TextWs.cinema = tonumber(DialogueWheelE_CineTextW) end
+        DialogueWheelE_TextW, DialogueWheelE_CineTextW = nil, nil
+    end
+    return tonumber(DialogueWheelE_TextWs[DWE.ThemeGroup() or "frame"])
+end
+function DWE.TextWSet(w)
+    DWE.TextWGet()
+    DialogueWheelE_TextWs[DWE.ThemeGroup() or "frame"] = w
+end
 function DWE.LostOffTable(inst, create)
     local function Copy(src) local t = {} for k, v in pairs(src) do t[k] = v end return t end
     local name = inst and "DialogueWheelE_InstOff" or "DialogueWheelE_LostOff"
@@ -7458,15 +7485,7 @@ function DWE.LostOffTable(inst, create)
         root.by = (tonumber(root.by) or 0) - (tonumber(root.wy) or 0)
         root.bx, root.v = nil, 2
     end
-    local th = DWE.ThemeId and DWE.ThemeId()
-    if not DWE.THEME_OFF_DEFAULT[th] and DWE.IsBubbleTheme and not DWE.IsBubbleTheme() then
-        -- Halo d'ombre, Voile d'ombre et Verre fume en cadre : chacun sa place (demande de Nearyn,
-        -- 01/12 : leurs cadres n'ont pas la meme taille, une place commune ne leur va pas)
-        -- Velin dore, Arcanes, Sylvain et Nuit etoilee en cadre : une place commune a eux quatre
-        if th == "halo" or th == "dark" or th == "glass" then th = th .. "frame"
-        elseif th == "velin" or th == "arcane" or th == "sylvan" or th == "starry" then th = "illum"
-        else th = "frame" end
-    end
+    local th = DWE.ThemeGroup()
     local tdef = th and DWE.THEME_OFF_DEFAULT[th]
     if tdef then
         if root and type(root[th]) == "table" then return root[th] end
@@ -8196,6 +8215,7 @@ function DWE.ResetNPCOffset()
     DialogueWheelE_RoundScale, DialogueWheelE_RoundPos = nil, nil
     DialogueWheelE_QuestWidth = nil
     DialogueWheelE_TextW, DialogueWheelE_TextH, DialogueWheelE_CineTextW = nil, nil, nil
+    DialogueWheelE_TextWs = {}
     DialogueWheelE_WheelWidth, DialogueWheelE_BubbleWidth = nil, nil
     DWE.ApplyScale()
     if choiceBox:IsShown() then DWE.UpdateVisuals() end
@@ -8392,8 +8412,7 @@ DWE.MakeResizeGrip(textBox, {
             end
             return
         end
-        if DWE.IsCinema() then DialogueWheelE_CineTextW = math.floor(Clamp(w, 160, 1200))
-        else DialogueWheelE_TextW = math.floor(Clamp(w, 160, 1200)) end
+        DWE.TextWSet(math.floor(Clamp(w, 160, 1200)))
         DialogueWheelE_TextH = nil
         DWE.UpdateTextPanelVisuals()
     end,
