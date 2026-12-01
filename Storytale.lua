@@ -3510,6 +3510,12 @@ local function DiagnoseNPC()
         .. (soft and (" | jeton softinteract=" .. tostring(soft.namePlateUnitToken) .. " nom=" .. Safe(UnitName, soft.namePlateUnitToken or "")) or ""))
     local plates = C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() or {}
     Out(#plates .. " plaque(s) lisible(s)")
+    -- (plaques verrouillees par le jeu : GetNamePlates ne les donne pas sans "true")
+    local all = C_NamePlate.GetNamePlates and select(2, pcall(C_NamePlate.GetNamePlates, true))
+    local locked = 0
+    if type(all) == "table" then for _, pl in ipairs(all) do if pl.IsForbidden and pl:IsForbidden() then locked = locked + 1 end end end
+    Out(locked .. " plaque(s) verrouillee(s) par le jeu | en combat=" .. tostring(InCombatLockdown and InCombatLockdown())
+        .. " | donjon=" .. tostring(IsInInstance and select(1, IsInInstance())) .. " | zone=" .. tostring(GetSubZoneText and GetSubZoneText()))
     for i, plate in ipairs(plates) do
         local token = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
         Out(("  %d. %s nom=%s =npc:%s visible=%s"):format(i, tostring(token), Safe(UnitName, token), Safe(UnitIsUnit, token, "npc"), Safe(plate.IsVisible, plate)))
