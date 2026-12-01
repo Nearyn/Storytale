@@ -206,9 +206,9 @@ function DWE.CamShoulderAvailable() return Has("test_cameraOverShoulder") end
 -- ne retient une vue qu'en la gardant dans un de ses emplacements (SaveView 2 a 5). Ce cadrage
 -- est donc pose pas a pas (voir DWE.CamPlaceDefault), puis enregistre comme une vue du joueur.
 DWE.CONV_CAM_DEFAULT = { yaw = 10.46, pitch = 7.71, dist = 6.01, side = 0.95, height = 0.2, fov = 72, focus = true }
--- Inclinaison de la camera apres ResetView(4) (mesuree en jeu ; nil : pas encore mesuree, le
+-- Inclinaison de la camera apres ResetView(4) (nil : inconnue, le
 -- cadrage par defaut garde alors l'inclinaison de depart du jeu).
-DWE.CAM_RESET_PITCH = nil
+DWE.CAM_RESET_PITCH = 30 -- (mesure le 01/12 : ResetView(4), /reload, cameraSavedPitch)
 
 -- Vues du joueur (01/12) : jusqu'a 3, une par emplacement libre du jeu (5, 3, 2 ; le 4 garde la
 -- camera d'avant la conversation). Les emplacements sont ceux des raccourcis "Enregistrer la vue"
