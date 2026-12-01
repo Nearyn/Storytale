@@ -471,6 +471,12 @@ local function MakeOverlay()
         local talking = UnitExists and UnitExists("npc")
         self.hint:SetShown(not talking)
         -- (distance : suit la molette en direct)
+        -- Maj + molette : champ de vision (la molette seule reste au jeu : la distance).
+        local shift = IsShiftKeyDown and IsShiftKeyDown() and Has("cameraFov") and true or false
+        if shift ~= self.wheelOn then
+            self.wheelOn = shift
+            if self.EnableMouseWheel then pcall(self.EnableMouseWheel, self, shift) end
+        end
         self.tick = (self.tick or 0) + el
         if self.tick > 0.1 then self.tick = 0; Status() end
         local h = self.held
@@ -519,7 +525,14 @@ local function MakeOverlay()
             elseif stick == "Movement" or stick == "Left" then self.stickL = { x = x, y = y } end
         end)
     end
+    f:SetScript("OnMouseWheel", function(self, delta)
+        if not Has("cameraFov") then return end
+        self.fov = Clamp((self.fov or cam.saved.cameraFov or CVarNum("cameraFov") or 90) - delta * 3, FOV_MIN, FOV_MAX)
+        Live(); Status()
+    end)
     f:SetScript("OnHide", function(self)
+        self.wheelOn = nil
+        if self.EnableMouseWheel then pcall(self.EnableMouseWheel, self, false) end
         self.held = {}; Tilt(nil); self.stickL, self.stickR = nil, nil; DWE.CamPadLook(0, 0)
         if self.EnableGamePadStick then pcall(self.EnableGamePadStick, self, false) end
     end)
