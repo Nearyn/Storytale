@@ -338,38 +338,33 @@ end
 -- (le personnage parait de travers et la camera ne suit plus ses deplacements, vu le 01/12) :
 -- une fois la camera revenue, l'emplacement 4 est remis a zero, le jeu reprend son suivi normal.
 local function BackToPlayer()
-    -- Manette : la camera du mode manette (suivi automatique) se battait avec le glissement de
-    -- retour, la camera partait dans tous les sens (01/12) : retour instantane, sans glissement.
-    local instant = CVarNum("GamePadEnable") == 1 and Has("cameraViewBlendStyle")
-    if instant then
-        cam.blendSaved = cam.blendSaved or CVarNum("cameraViewBlendStyle")
-        DWE.CamRemember("cameraViewBlendStyle", 2)
-        pcall(SetCVar, "cameraViewBlendStyle", "2")
-    end
-    -- (a la manette, la camera gardee au debut pouvait etre de face (01/12) : celle du jeu, derriere
-    -- le personnage, a la distance d'avant la conversation, comme la camera du mode manette)
-    if instant and ResetView then pcall(ResetView, BACK) end
+    -- Manette : la camera gardee au debut pouvait etre de face (01/12), et le retour instantane
+    -- faisait une coupure. Ici : la vue 4 remise a zero (la camera du jeu, derriere le personnage),
+    -- puis le jeu y glisse doucement ; la distance d'avant revient en douceur (zoom du jeu).
+    local pad = CVarNum("GamePadEnable") == 1
+    -- (version d'avant : glissement des vues coupe, a rendre au joueur)
+    local o = type(DialogueWheelE_CamOrig) == "table" and DialogueWheelE_CamOrig.cameraViewBlendStyle
+    if o then pcall(SetCVar, "cameraViewBlendStyle", tostring(o)); DialogueWheelE_CamOrig.cameraViewBlendStyle = nil end
+    if pad and ResetView then pcall(ResetView, BACK) end
     pcall(SetView, BACK)
-    if instant and cam.zoom0 then
-        local okZ, z = pcall(GetCameraZoom)
-        z = okZ and tonumber(z)
-        if z then
-            if cam.zoom0 > z then pcall(CameraZoomOut, cam.zoom0 - z) elseif cam.zoom0 < z then pcall(CameraZoomIn, z - cam.zoom0) end
-        end
-    end
     cam.backT = (cam.backT or 0) + 1
     local id = cam.backT
+    if pad and cam.zoom0 and C_Timer and C_Timer.After then
+        local z0 = cam.zoom0
+        C_Timer.After(0.6, function()
+            if id ~= cam.backT or cam.on or cam.setup then return end
+            local okZ, z = pcall(GetCameraZoom)
+            z = okZ and tonumber(z)
+            if not z then return end
+            if z0 > z then pcall(CameraZoomOut, z0 - z) elseif z0 < z then pcall(CameraZoomIn, z - z0) end
+        end)
+    end
     local function Free()
         if id ~= cam.backT or cam.on or cam.setup then return end
         if ResetView then pcall(ResetView, BACK) end
         TurnHold(false)
-        if cam.blendSaved then
-            pcall(SetCVar, "cameraViewBlendStyle", tostring(cam.blendSaved))
-            if type(DialogueWheelE_CamOrig) == "table" then DialogueWheelE_CamOrig.cameraViewBlendStyle = nil end
-            cam.blendSaved = nil
-        end
     end
-    if C_Timer and C_Timer.After then C_Timer.After(instant and 0.2 or 1.2, Free) else Free() end
+    if C_Timer and C_Timer.After then C_Timer.After(1.4, Free) else Free() end
 end
 DWE.CamBackToPlayer = BackToPlayer
 local function Restore()
