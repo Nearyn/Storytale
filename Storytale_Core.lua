@@ -7477,6 +7477,11 @@ end
 function sizer.Remember()
     local nk = DWE.NpcKey and DWE.NpcKey()
     if nk then sizer.seen[nk] = { model = sizer.model, height = sizer.height } end
+    -- (taille vraiment mesuree : gardee pour toujours, par modele)
+    if sizer.model and sizer.height and sizer.measured then
+        if type(DialogueWheelE_ModelHeights) ~= "table" then DialogueWheelE_ModelHeights = {} end
+        DialogueWheelE_ModelHeights[sizer.model] = math.floor(sizer.height * 1000 + 0.5) / 1000
+    end
 end
 function sizer.ReadModel()
     local okM, fid = pcall(function() return sizer.actor:GetModelFileID() end)
@@ -7487,12 +7492,24 @@ end
 local function PollMeasure(elapsed)
     if sizer.height or sizer.broken or not sizer.actor then return end
     sizer.wait = (sizer.wait or 0) + elapsed
+    -- Modele deja mesure un jour (sauvegarde) : son fichier se lit souvent bien avant sa boite ;
+    -- sa taille est connue, tout est en place des maintenant.
+    local fid0 = sizer.ReadModel()
+    local known = fid0 and type(DialogueWheelE_ModelHeights) == "table" and tonumber(DialogueWheelE_ModelHeights[fid0])
+    if known then
+        sizer.model, sizer.height = fid0, known
+        sizer.Remember()
+        if sizer.scene then sizer.scene:Hide() end
+        return true
+    end
     local h = BoxHeight(sizer.actor)
     if h and h > 0.2 and h < 60 then
         sizer.height = h
         -- Fichier du modele (race et sexe, ou creature) : decalage de bulle propre a ce modele.
         sizer.model = sizer.ReadModel() or sizer.model
+        sizer.measured = true
         sizer.Remember()
+        sizer.measured = nil
         if sizer.scene then sizer.scene:Hide() end
         return true
     end

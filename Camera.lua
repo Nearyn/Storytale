@@ -24,10 +24,24 @@ end
 -- Decalage gauche / droite : variable "experimentale" du jeu. Sans elle (client qui ne l'a pas),
 -- pas de reglette. Le jeu demande sinon une confirmation a chaque changement : on la tait.
 function DWE.CamShoulderAvailable() return CVarNum(SHOULDER) ~= nil end
+-- Le jeu ignore ce decalage tant que l'option "Garder le personnage au centre" est active
+-- (CameraKeepCharacterCentered, active par defaut) : elle est coupee le temps du decalage, puis
+-- remise comme le joueur l'avait.
+local CENTER = "CameraKeepCharacterCentered"
 local function SetShoulder(v)
     if not (SetCVar and DWE.CamShoulderAvailable()) then return end
     if UIParent and UIParent.UnregisterEvent then pcall(UIParent.UnregisterEvent, UIParent, "EXPERIMENTAL_CVAR_CONFIRMATION_NEEDED") end
-    pcall(SetCVar, SHOULDER, tostring(v or 0))
+    v = tonumber(v) or 0
+    local c = CVarNum(CENTER)
+    if v ~= 0 and c ~= nil and c ~= 0 then
+        if cam.center == nil then cam.center = c end
+        pcall(SetCVar, CENTER, "0")
+    end
+    pcall(SetCVar, SHOULDER, tostring(v))
+    if v == 0 and cam.center ~= nil then
+        pcall(SetCVar, CENTER, tostring(cam.center))
+        cam.center = nil
+    end
 end
 DWE.CamSetShoulder = SetShoulder
 
