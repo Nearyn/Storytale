@@ -7666,6 +7666,20 @@ function DWE.DragStart(which)
         local cx, cy = CursorUI()
         dragging = { which = which, cx = cx, cy = cy, ox = o[which .. "X"], oy = o[which .. "Y"] }
         local key = DWE.ModelKeyFor(which == "wheel" and DialogueWheelE_ModelWheel or DialogueWheelE_ModelOffset)
+        -- Maj enfoncee : pour CE PNJ seulement (monte, assis, agrandi...), pas tout son modele.
+        -- (il part du reglage de son modele, puis le garde pour lui)
+        if IsShiftKeyDown and IsShiftKeyDown() and DWE.NpcKey() then
+            local store = which == "wheel" and "DialogueWheelE_ModelWheel" or "DialogueWheelE_ModelOffset"
+            local nk = DWE.NpcKey()
+            if type(_G[store]) ~= "table" then _G[store] = {} end
+            if type(_G[store][nk]) ~= "table" then
+                local x, y
+                if which == "wheel" then x, y = DWE.ModelWheel(nil, follow.zoomF or 1)
+                else x, y = DWE.ModelBubbleOffset(nil, follow.zoomF or 1) end
+                _G[store][nk] = { pts = { { z = follow.zoomF or 1, x = x, y = y } } }
+            end
+            key = nk
+        end
         if which == "wheel" and key then
             -- la roue se regle pour ce modele (et ce zoom), pas pour tous
             dragging.model, dragging.z = key, follow.zoomF or 1

@@ -999,6 +999,18 @@ do
             local wx = DWE.ModelWheel()
             talk(9990001)
             check(wx ~= 0 and DWE.ModelWheel() == wx, "the NPC's own setting still used once its model is read (it came back to the left)")
+            -- Maj + glisser : pour ce PNJ seulement (garde a cheval / garde a pied, meme modele)
+            DialogueWheelE_ModelOffset = { [9990001] = { x = -3, y = 0 } }
+            local oS = IsShiftKeyDown
+            IsShiftKeyDown = function() return true end
+            GetCursorPosition = function() return 500, 400 end
+            DWE.DragStart("bubble")
+            GetCursorPosition = function() return 470, 400 end
+            follower._scripts.OnUpdate(follower, 0.016)
+            DWE.DragStop("bubble")
+            GetCursorPosition = oC
+            IsShiftKeyDown = oS
+            check(DialogueWheelE_ModelOffset[9990001].x == -3 and type(DialogueWheelE_ModelOffset.npc4567) == "table", "shift + drag: set for this NPC only, its model's setting untouched")
             DialogueWheelE_ModelWheel = nil
             UnitGUID = oG
         end
