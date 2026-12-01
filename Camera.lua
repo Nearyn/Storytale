@@ -497,7 +497,9 @@ local function MakeOverlay()
     f.mouse:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 60, 60)
     f.padHelp = Text(15, 0.95, 0.95, 0.95, "LEFT")
     f.padHelp:SetPoint("BOTTOMLEFT", f.mouse, "TOPLEFT", 0, 24)
-    f.padHelp:SetText(L.CAM_PAD or "Gamepad\nRight stick: turn the camera\nLeft stick or D-pad: left / right, height\nLT / L2 – RT / R2: closer / further\nLB / L1 – RB / R1: narrower / wider view\nY / Triangle: face the NPC   X / Square: reset\nA / Cross: save   B / Circle: cancel")
+    -- (icones des boutons de la manette branchee, comme partout ailleurs dans Storytale)
+    local padT = L.CAM_PAD or "Gamepad\nRight stick: turn the camera\nLeft stick or {DPAD}: left / right, height\n{LT} – {RT}: closer / further\n{LB} – {RB}: narrower / wider view\n{Y}: face the NPC   {X}: reset\n{A}: save   {B}: cancel"
+    if DWE.PadTextSet then DWE.PadTextSet(f.padHelp, padT) else f.padHelp:SetText(padT) end
     f.padHelp:Hide()
     f.keys = Text(15, 0.95, 0.95, 0.95, "RIGHT")
     f.keys:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -60, 60)
