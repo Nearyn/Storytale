@@ -10631,7 +10631,7 @@ function DWE.InitOptionsPanel()
     DWE.RefreshHideKeepBoxes()
     -- Camera de conversation (decochee par defaut) : cochee sans vue enregistree, le reglage
     -- s'ouvre ; le bouton le rouvre pour changer la vue.
-    AddCheck(L.CONV_CAM or "Conversation camera", 16, y - 92, function() return DialogueWheelE_ConvCam == true end, function(self)
+    AddCheck(L.CONV_CAM or "Conversation camera", 16, y - 160, function() return DialogueWheelE_ConvCam == true end, function(self)
         local on = self:GetChecked() and true or nil
         if on == (DialogueWheelE_ConvCam == true or nil) then return end
         DialogueWheelE_ConvCam = on
@@ -10640,7 +10640,7 @@ function DWE.InitOptionsPanel()
         elseif not on and DWE.ConvCamRestore then DWE.ConvCamRestore() end
     end)
     local camBtn = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
-    camBtn:SetPoint("TOPLEFT", 40, y - 122)
+    camBtn:SetPoint("TOPLEFT", 40, y - 190)
     camBtn:SetSize(220, 24)
     camBtn:SetText(L.CONV_CAM_SET or "Set the conversation view")
     camBtn:SetScript("OnClick", function() if DWE.CamSetupStart then DWE.CamSetupStart() end end)
@@ -10682,7 +10682,7 @@ function DWE.InitOptionsPanel()
     end)
 
     ---------------------------------------------------------------- Livres et lettres
-    y = y - 165
+    y = y - 235
     NewPage(L.SEC_BOOKS, y)
     AddSection(L.SEC_BOOKS, y)
     -- Livres et lettres : qui les affiche, puis leur style (seulement pour Storytale).
