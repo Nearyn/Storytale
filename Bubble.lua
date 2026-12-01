@@ -2665,16 +2665,6 @@ function DWE.Bubble.PinScreen(x, y)
     bubble.pinned = true
     DWE.SetGripCorner(bubble, "BOTTOM")
 end
--- Bulle posee au bord de l'ecran (side 1 : droite, -1 : gauche), son bas a la hauteur y du centre.
-function DWE.Bubble.PinEdge(side, margin, y)
-    if DWE.catSaying and DWE.BubbleCatEnd then DWE.BubbleCatEnd() end
-    bubble.dwePin = nil
-    bubble:ClearAllPoints()
-    local p = side == 1 and "RIGHT" or "LEFT"
-    bubble:SetPoint("BOTTOM" .. p, UIParent, p, -side * (margin or 40), y or 0)
-    bubble.pinned = true
-    DWE.SetGripCorner(bubble, "BOTTOM" .. p)
-end
 -- Accroche la bulle au-dessus de la plaque du PNJ (nil = position fixe).
 function DWE.Bubble.Pin(plate, x, y)
     if DWE.catSaying and DWE.BubbleCatEnd then DWE.BubbleCatEnd() end

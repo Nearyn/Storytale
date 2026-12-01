@@ -7386,6 +7386,7 @@ function DWE.InstanceLayout()
     if type(h) ~= "number" or h <= 0 then h = 768 end
     follow.instLaid = true
     if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(true) end
+    DWE.SetWheelNoTail(true)
     choiceBox:ClearAllPoints()
     choiceBox:SetPoint("TOP", UIParent, "CENTER", 0, h * 0.06)
     DWE.SetGripCorner(choiceBox, "TOP")
@@ -7395,38 +7396,53 @@ function DWE.InstanceLayout()
     if DWE.Bubble and DWE.Bubble.PinScreen then DWE.Bubble.PinScreen(0, h * 0.06 + 22) end
     DWE.UpdateTextPanelVisuals()
 end
--- PNJ sorti du champ en pleine conversation : bulle (sans pointe) et roue au bord de l'ecran, du
--- cote ou il se trouve, comme s'il parlait a l'oreille (demande de Nearyn, 01/12). Son cote :
--- la derniere place lue de sa plaque si le jeu le permet, sinon le sens dans lequel le joueur a
--- tourne depuis le debut de la conversation (le PNJ part du cote oppose), a droite par defaut.
-function DWE.EarSide()
-    if follow.lastX then return follow.lastX end
-    local okF, f = pcall(GetPlayerFacing)
-    if okF and type(f) == "number" and follow.facing0 then
-        local d = (f - follow.facing0 + math.pi) % (2 * math.pi) - math.pi
-        if math.abs(d) > 0.15 then return d > 0 and 1 or -1 end -- (face tournee a gauche : PNJ a droite)
+-- PNJ sorti du champ en pleine conversation : on ne peut pas savoir de quel cote il est (le jeu
+-- ne laisse pas lire la place de sa plaque, 01/12). Disposition neutre et rangee : bulle et choix
+-- sans pointes, centres, juste au-dessus des barres d'action (demande de Nearyn, 01/12).
+function DWE.BarsTop()
+    local top = 0
+    for _, n in ipairs({ "MainMenuBar", "MultiBarBottomLeft", "MultiBarBottomRight", "StanceBar", "PetActionBar",
+        "MainMenuBarArtFrame", "OverrideActionBar", "PossessBar", "MainActionBar" }) do
+        local f = rawget(_G, n)
+        if f and f.IsVisible and f:IsVisible() then
+            local okT, t = pcall(f.GetTop, f)
+            local okS, s1 = pcall(f.GetEffectiveScale, f)
+            if okT and type(t) == "number" then
+                t = t * ((okS and type(s1) == "number" and s1) or 1) / (UIParent:GetEffectiveScale() or 1)
+                if t > top and t < (UIParent:GetHeight() or 768) * 0.5 then top = t end
+            end
+        end
     end
-    return 1
+    return top
 end
-function DWE.EarLayout()
+function DWE.SetWheelNoTail(on)
+    on = on and true or nil
+    if DWE.wheelNoTail == on then return end
+    DWE.wheelNoTail = on
+    if DWE.UpdateVisuals then pcall(DWE.UpdateVisuals) end
+end
+function DWE.LostLayout()
     local h = (UIParent.GetHeight and UIParent:GetHeight()) or 768
     if type(h) ~= "number" or h <= 0 then h = 768 end
-    local side = DWE.EarSide()
-    local p = side == 1 and "RIGHT" or "LEFT"
-    local margin = 40
     follow.instLaid = true
     if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(true) end
+    DWE.SetWheelNoTail(true)
+    local base = math.max(DWE.BarsTop(), h * 0.12) + 30
     choiceBox:ClearAllPoints()
-    choiceBox:SetPoint("TOP" .. p, UIParent, p, -side * margin, h * 0.04)
-    DWE.SetGripCorner(choiceBox, "TOP" .. p)
+    choiceBox:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, base)
+    DWE.SetGripCorner(choiceBox, "BOTTOM")
+    local okH, wh = pcall(choiceBox.GetHeight, choiceBox)
+    wh = ((okH and type(wh) == "number") and wh or 120) * (choiceBox:GetScale() or 1)
+    local y = base + wh + 18 - h / 2
     textBox:ClearAllPoints()
-    textBox:SetPoint("BOTTOM" .. p, UIParent, p, -side * margin, h * 0.04 + 22)
-    DWE.SetGripCorner(textBox, "BOTTOM" .. p)
-    if DWE.Bubble and DWE.Bubble.PinEdge then DWE.Bubble.PinEdge(side, margin, h * 0.04 + 22) end
+    textBox:SetPoint("BOTTOM", UIParent, "CENTER", 0, y)
+    DWE.SetGripCorner(textBox, "BOTTOM")
+    if DWE.Bubble and DWE.Bubble.PinScreen then DWE.Bubble.PinScreen(0, y) end
     DWE.UpdateTextPanelVisuals()
 end
 local function RestoreFixed()
     if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(false) end
+    DWE.SetWheelNoTail(false)
     if DWE.Bubble then DWE.Bubble.Pin(nil) end
     choiceBox:ClearAllPoints()
     DWE.RestorePosition()
@@ -7822,33 +7838,11 @@ end
 
 -- Les ecarts sont en unites d'UIParent : multiplies par le facteur de zoom et de taille du
 -- PNJ, divises par l'echelle de chaque cadre.
--- PNJ pres du bord de l'ecran : la roue (et le texte) passent de l'autre cote, sinon elle sortait
--- de l'ecran (Meta1337, 01/12). Seulement si le jeu laisse lire la place de la plaque ; sa
--- derniere place sert aussi a savoir de quel cote il est sorti du champ (DWE.EarSide).
-function DWE.EdgeSide(plate, m)
-    local okC, px = pcall(plate.GetCenter, plate)
-    if not (okC and type(px) == "number") then return m end
-    local okS, ps = pcall(plate.GetEffectiveScale, plate)
-    local us = UIParent:GetEffectiveScale() or 1
-    px = px * ((okS and type(ps) == "number" and ps) or us) / us
-    local sw = UIParent:GetWidth() or 0
-    if sw <= 0 then return m end
-    follow.lastX = px > sw / 2 and 1 or -1
-    local okW, ww = pcall(choiceBox.GetWidth, choiceBox)
-    ww = ((okW and type(ww) == "number") and ww or 300) * (choiceBox:GetScale() or 1) + 60
-    local room = (m == 1) and (sw - px) or px
-    local back = (m == 1) and px or (sw - px)
-    if follow.flipped then
-        if room > ww + 80 then follow.flipped = nil end -- (assez de place a nouveau)
-    elseif room < ww and back > room then
-        follow.flipped = true
-    end
-    return follow.flipped and -m or m
-end
 local function AnchorTo(plate)
     if follow.instLaid then
         follow.instLaid = nil
         if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(false) end
+        DWE.SetWheelNoTail(false)
     end
     local o = NPCOffset()
     local sf = SizeFactor()
@@ -7880,8 +7874,7 @@ local function AnchorTo(plate)
         end
     end
     -- Roue a gauche : tout est en miroir (roue a gauche, texte a droite du PNJ).
-    local m = DWE.EdgeSide(plate, DWE.WheelLeft() and -1 or 1)
-    follow.side = m
+    local m = DWE.WheelLeft() and -1 or 1
     choiceBox:ClearAllPoints()
     -- Ecart sur le cote : un grand PNJ (elfe, tauren) n'eloigne plus la roue, seule la hauteur suit.
     -- (Plafond proche de celui du nain : plus la roue est loin du PNJ, plus elle semble flotter
@@ -7907,7 +7900,7 @@ local function Unpin()
     if DWE.FLog then DWE.FLog("decroche (plaque perdue, place fixe)") end
     follow.plate = nil
     SetFrameScales(1)
-    if DWE.InInstanceLayout() then pcall(DWE.InstanceLayout) else pcall(DWE.EarLayout) end
+    if DWE.InInstanceLayout() then pcall(DWE.InstanceLayout) else pcall(DWE.LostLayout) end
 end
 
 -- A la manette, a la fermeture du gossip, le jeu enleve la cible ; la plaque du PNJ n'existait
@@ -8296,12 +8289,7 @@ follower:SetScript("OnUpdate", DWE.Prof("suivi du PNJ", function(_, elapsed)
         -- Hurlevent, 12 choix puis "Au revoir" seul), ou la bulle vient d'apparaitre ou de
         -- disparaitre. La roue se replace selon la liste actuelle, pas celle du debut.
         local h, b = DWE.WheelAnchorKey()
-        if h ~= follow.wheelH or b ~= follow.bubbleOn then pcall(AnchorTo, follow.plate)
-        else
-            -- (le PNJ s'approche du bord ou s'en eloigne : la roue change de cote)
-            local okE, side = pcall(DWE.EdgeSide, follow.plate, DWE.WheelLeft() and -1 or 1)
-            if okE and side ~= follow.side then pcall(AnchorTo, follow.plate) end
-        end
+        if h ~= follow.wheelH or b ~= follow.bubbleOn then pcall(AnchorTo, follow.plate) end
     end
     -- Le jeu remet l'opacite de certaines plaques apres leur apparition : on les recache a
     -- chaque image (sinon elles se voyaient une demi-seconde a l'entree en conversation).
@@ -8377,7 +8365,7 @@ local function StartFollow()
     end
     if not AttachEnabled() or followBroken or follower:IsShown() then return end
     follow = {}
-    do local okF, f0 = pcall(GetPlayerFacing); follow.facing0 = okF and type(f0) == "number" and f0 or nil end
+    if DWE.wheelNoTail then DWE.SetWheelNoTail(false) end
     -- Invisible le temps que la plaque apparaisse (1 ou 2 images), pour ne pas sauter.
     choiceBox:SetAlpha(0)
     textBox:SetAlpha(0)
@@ -8862,7 +8850,7 @@ local function PaintRow(row, opt, selected, pillWidth, index)
             row.pill:SetFrameLevel(math.max(0, row:GetFrameLevel() - 1))
             row.pill:EnableMouse(false)
         end
-        SkinPill(row.pill, pill, selected)
+        SkinPill(row.pill, pill, selected, DWE.wheelNoTail and false or nil)
         row.pill:ClearAllPoints()
         row.pill:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
         row.pill:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
