@@ -198,33 +198,6 @@ local function AtlasExists(name)
 end
 
 local function DetectGameArt()
-    -- La bulle de discussion du jeu elle-meme (son modele : bord, fond et pointe tels que le jeu
-    -- les pose), si ce client l'a ; sa pointe remplace la notre (01/12).
-    for _, tpl in ipairs({ "ChatBubbleTemplate", "ChatBubbleFrameTemplate" }) do
-        local okT, tf = pcall(CreateFrame, "Frame", nil, bubble, tpl)
-        if okT and tf then
-            local tl = tf.Tail
-            if not tl then
-                for _, r in ipairs({ tf:GetRegions() }) do
-                    if r.GetAtlas and r:GetAtlas() == "ChatBubble-Tail" then tl = r end
-                end
-            end
-            if tl then
-                tf:ClearAllPoints()
-                tf:SetAllPoints(bubble)
-                tf:SetFrameLevel(bubble:GetFrameLevel())
-                for _, r in ipairs({ tf:GetRegions() }) do
-                    if r.GetObjectType and r:GetObjectType() == "FontString" then r:SetText(""); r:Hide() end
-                end
-                if tf.String then tf.String:Hide() end
-                tf:SetScript("OnUpdate", nil)
-                bubble.art = tf
-                bubble.blizzTail = tl
-                return "template"
-            end
-            tf:Hide()
-        end
-    end
     if NineSliceUtil and NineSliceUtil.ApplyLayoutByName and NineSliceLayouts and NineSliceLayouts.ChatBubble then
         local art = CreateFrame("Frame", nil, bubble)
         art:SetAllPoints(bubble)
@@ -244,12 +217,7 @@ local okDetect, found = pcall(DetectGameArt)
 gameArt = okDetect and found or "fallback"
 
 local function ShowGameStyle()
-    if gameArt == "template" then
-        bubble:SetBackdrop(nil)
-        bubble.art:Show()
-        tail:Hide()
-        bubble.blizzTail:Show()
-    elseif gameArt == "nineslice" then
+    if gameArt == "nineslice" then
         bubble:SetBackdrop(nil)
         bubble.art:Show()
         if AtlasExists("ChatBubble-Tail") then
@@ -677,7 +645,6 @@ local function ApplyStyle(name)
         -- rien d'autre ne bougeant). La bulle se decale d'autant a gauche.
         DWE.bubbleTipDX = -4
         if noTail then tail:Hide() end
-        if bubble.blizzTail then bubble.blizzTail:SetShown(not noTail) end
     end
     if st.custom and noTail then
         -- (sans pointe : le contour entier, ferme)
