@@ -1748,6 +1748,8 @@ do
         GetCVar = function(k) return cv[k] end
         SetCVar = function(k, v) cv[k] = v end
         DialogueWheelE_ConvCam, DialogueWheelE_ConvCamSaved, DialogueWheelE_ConvCamShoulder = true, true, 1.2
+        -- (vue enregistree avant les vues nommees, format d'avant : "Ma vue", emplacement 5)
+        DialogueWheelE_CamViews, DialogueWheelE_CamViewActive, DialogueWheelE_CamMigrated = { ["My view"] = {} }, "My view", nil
         DWE.textBox:Show()
         DWE.UpdateCinemaBars()
         check(table.concat(calls, ",") == "save4,set5" and cv.test_cameraOverShoulder == "1.2", "conversation camera: the saved view while talking (" .. table.concat(calls, ",") .. ")")
@@ -1780,9 +1782,28 @@ do
         GetBindingKey, GetBindingText = oBK, oBT
         DWE.CamSetupEnd(true)
         check(DialogueWheelE_ConvCam == true and DialogueWheelE_ConvCamSaved == true and table.concat(calls, ","):find("save5,set4$"), "camera setup: saving keeps the view, the player's camera comes back (" .. table.concat(calls, ",") .. ")")
+        check(DialogueWheelE_CamViews[5] and DialogueWheelE_CamViewActive == 5, "camera views: the view set before named views is kept in slot 5")
+        -- Enregistrer sous : emplacements libres 3 puis 2, puis plus de place (le reglage reste ouvert).
+        calls = {}
+        DWE.CamSetupStart(); DWE.CamSetupEnd(true, "Close")
+        DWE.CamSetupStart(); DWE.CamSetupEnd(true, "Wide")
+        check(DialogueWheelE_CamViews[3].name == "Close" and DialogueWheelE_CamViews[2].name == "Wide" and DialogueWheelE_CamViewActive == 2
+            and table.concat(calls, ","):find("save3", 1, true) and table.concat(calls, ","):find("save2", 1, true), "camera views: saved in the game's free slots 3 then 2 (" .. table.concat(calls, ",") .. ")")
+        DWE.CamSetupStart(); DWE.CamSetupEnd(true, "Fourth")
+        check(DWE.convCam.setup and #DWE.CamViewNames() == 3, "camera views: no fourth view, the setup stays open")
+        DWE.CamSetupEnd(false)
+        calls = {}
+        DWE.CamViewUse(3); DWE.textBox:Show(); DWE.UpdateCinemaBars()
+        check(table.concat(calls, ","):find("set3", 1, true), "camera views: the chosen view is used in conversation (" .. table.concat(calls, ",") .. ")")
+        DWE.textBox:Hide(); DWE.UpdateCinemaBars(); t = t + 1; M.RunTimers(); M.RunTimers(); M.RunTimers()
+        DWE.CamViewDelete(3)
+        check(not DialogueWheelE_CamViews[3] and DialogueWheelE_CamViewActive == 5, "camera views: deleting the active view picks another")
+        DWE.CamViewDelete(5); DWE.CamViewDelete(2)
+        check(DialogueWheelE_ConvCam == nil and #DWE.CamViewNames() == 0, "camera views: no view left, the option turns off")
         DialogueWheelE_ConvCam, DialogueWheelE_ConvCamSaved = true, nil
         DWE.CamSetupStart(); DWE.CamSetupEnd(false)
         check(DialogueWheelE_ConvCam == nil, "camera setup cancelled with no view: the option turns off")
+        DialogueWheelE_CamViews, DialogueWheelE_CamViewActive, DialogueWheelE_CamMigrated = nil, nil, nil
         SaveView, SetView, GetCVar, SetCVar, GetTime = oS, oV, oG, oC, oT
         DialogueWheelE_ConvCam, DialogueWheelE_ConvCamSaved, DialogueWheelE_ConvCamShoulder = nil, nil, nil
     end

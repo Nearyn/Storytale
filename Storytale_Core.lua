@@ -10649,7 +10649,7 @@ function DWE.InitOptionsPanel()
         if on == (DialogueWheelE_ConvCam == true or nil) then return end
         DialogueWheelE_ConvCam = on
         -- (pas encore de vue : celle fournie avec l'addon ; le bouton la change)
-        if on and DialogueWheelE_ConvCamSaved ~= true and DWE.CamApplyDefault then DWE.CamApplyDefault()
+        if on and DWE.CamApplyDefault then DWE.CamApplyDefault()
         elseif not on and DWE.ConvCamRestore then DWE.ConvCamRestore() end
     end)
     local camBtn = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
@@ -10670,10 +10670,10 @@ function DWE.InitOptionsPanel()
         if not DWE.CamViewLabel then return end
         if DWE.CamViewMigrate then pcall(DWE.CamViewMigrate) end
         viewBtn:SetText(string.format(L.CAM_VIEW_BTN or "View: %s", DWE.CamViewLabel(DialogueWheelE_CamViewActive)))
-        if DialogueWheelE_CamViewActive then delBtn:Enable() else delBtn:Disable() end
+        if DWE.CamViewData(DialogueWheelE_CamViewActive) then delBtn:Enable() else delBtn:Disable() end
     end
     viewBtn:SetScript("OnClick", function()
-        local names, cur = DWE.CamViewNames(), DialogueWheelE_CamViewActive or false
+        local names, cur = DWE.CamViewNames(), DialogueWheelE_CamViewActive
         local nextOne = names[1]
         for i, n in ipairs(names) do if n == cur then nextOne = names[i % #names + 1] end end
         DWE.CamViewUse(nextOne or nil)
@@ -10682,7 +10682,7 @@ function DWE.InitOptionsPanel()
     delBtn:SetScript("OnClick", function()
         local n = DialogueWheelE_CamViewActive
         if not n then return end
-        DWE.Ask({ text = L.CAM_VIEW_DEL_CONFIRM or "Delete the camera view \"%s\"?", arg = n,
+        DWE.Ask({ text = L.CAM_VIEW_DEL_CONFIRM or "Delete the camera view \"%s\"?", arg = DWE.CamViewLabel(n),
             onAccept = function() DWE.CamViewDelete(n); ViewRefresh() end })
     end)
     viewBtn:SetScript("OnShow", ViewRefresh)
