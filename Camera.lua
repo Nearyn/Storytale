@@ -376,7 +376,8 @@ local function MakeOverlay()
     f.dot = dot
     local padT = Text(13, 0.95, 0.95, 0.95)
     padT:SetPoint("BOTTOM", pad, "TOP", 0, 8)
-    padT:SetText(L.CAM_AXES or "Left / right  ·  Height")
+    -- (le carre porte le nom de son axe propre ; la hauteur a celui de sa reglette, a cote)
+    padT:SetText(L.CAM_SHOULDER or "Left / right")
     f.pad = pad
     local function FromCursor()
         local x, y = GetCursorPosition()
