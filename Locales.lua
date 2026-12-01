@@ -1808,6 +1808,16 @@ CAM_TEXTS.ruRU.CAM_NOTE, CAM_TEXTS.ruRU.CAM_MOUSE, CAM_TEXTS.ruRU.CAM_KEYS, CAM_
 CAM_TEXTS.koKR.CAM_NOTE, CAM_TEXTS.koKR.CAM_MOUSE, CAM_TEXTS.koKR.CAM_KEYS, CAM_TEXTS.koKR.CAM_ARROWS, CAM_TEXTS.koKR.CAM_STATE = "대화 장면을 원하는 대로 잡으세요. 시점은 캐릭터가 보는 방향을 따릅니다.", "마우스\n버튼을 누른 채 끌기: 카메라 회전\n휠: 가까이 / 멀리", "키보드\n%s: 카메라를 왼쪽 / 오른쪽으로 이동\n%s: 카메라를 위 / 아래로 기울이기\nF: NPC 쪽으로 (대화 중)\nR: 이동 없음", "방향키", "이동: %+.1f   ·   NPC 쪽으로: %s"
 CAM_TEXTS.zhCN.CAM_NOTE, CAM_TEXTS.zhCN.CAM_MOUSE, CAM_TEXTS.zhCN.CAM_KEYS, CAM_TEXTS.zhCN.CAM_ARROWS, CAM_TEXTS.zhCN.CAM_STATE = "随意构图对话画面。视角跟随角色朝向。", "鼠标\n按住按键拖动：旋转镜头\n滚轮：拉近 / 拉远", "键盘\n%s：镜头左右移动\n%s：镜头上下倾斜\nF：转向 NPC（对话时）\nR：取消偏移", "方向键", "偏移：%+.1f   ·   转向 NPC：%s"
 CAM_TEXTS.zhTW.CAM_NOTE, CAM_TEXTS.zhTW.CAM_MOUSE, CAM_TEXTS.zhTW.CAM_KEYS, CAM_TEXTS.zhTW.CAM_ARROWS, CAM_TEXTS.zhTW.CAM_STATE = "隨意構圖對話畫面。視角跟隨角色朝向。", "滑鼠\n按住按鍵拖曳：旋轉鏡頭\n滾輪：拉近 / 拉遠", "鍵盤\n%s：鏡頭左右移動\n%s：鏡頭上下傾斜\nF：轉向 NPC（對話時）\nR：取消偏移", "方向鍵", "偏移：%+.1f   ·   轉向 NPC：%s"
+CAM_TEXTS.enUS.CAM_HINT = "Right-click an NPC to frame a real conversation (F only shows then)."
+CAM_TEXTS.frFR.CAM_HINT = "Faites un clic droit sur un PNJ pour cadrer une vraie conversation (F ne se voit qu'alors)."
+CAM_TEXTS.deDE.CAM_HINT = "Rechtsklicke einen NPC, um ein echtes Gespräch einzurahmen (F wirkt nur dann)."
+CAM_TEXTS.esES.CAM_HINT = "Haz clic derecho en un PNJ para encuadrar una conversación real (F solo se ve entonces)."
+CAM_TEXTS.itIT.CAM_HINT = "Clic destro su un PNG per inquadrare una vera conversazione (F si vede solo allora)."
+CAM_TEXTS.ptBR.CAM_HINT = "Clique com o botão direito em um NPC para enquadrar uma conversa real (F só aparece então)."
+CAM_TEXTS.ruRU.CAM_HINT = "Щёлкните правой кнопкой по NPC, чтобы настроить кадр настоящего разговора (F видна только тогда)."
+CAM_TEXTS.koKR.CAM_HINT = "NPC를 오른쪽 클릭해 실제 대화 장면을 잡으세요 (F는 그때만 보입니다)."
+CAM_TEXTS.zhCN.CAM_HINT = "右键点击一个 NPC，为真实对话构图（F 仅在对话时可见）。"
+CAM_TEXTS.zhTW.CAM_HINT = "右鍵點擊一個 NPC，為真實對話構圖（F 僅在對話時可見）。"
 CAM_TEXTS.esMX = CAM_TEXTS.esES
 for loc, list in pairs(CAM_TEXTS) do
     local dest = (loc == "enUS") and enUS or T[loc]

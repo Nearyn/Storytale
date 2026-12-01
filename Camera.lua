@@ -223,6 +223,11 @@ local function MakeOverlay()
     f.mouse:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 60, 60)
     f.keys = Text(15, 0.95, 0.95, 0.95, "RIGHT")
     f.keys:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -60, 60)
+    -- Au centre en bas : pour voir le vrai cadrage, parler a un PNJ pendant le reglage (clic
+    -- droit dessus : la souris va au jeu). "Tournee vers le PNJ" ne se voit qu'en conversation.
+    f.hint = Text(15, 1, 0.82, 0.35)
+    f.hint:SetPoint("BOTTOM", f, "BOTTOM", 0, 110)
+    f.hint:SetText(L.CAM_HINT or "Right-click an NPC to frame a real conversation (F shows only then).")
     -- En haut a droite : les valeurs du moment.
     f.state = Text(13, 1, 0.82, 0.35, "RIGHT")
     f.state:SetPoint("TOPRIGHT", f, "TOPRIGHT", -60, -48)
@@ -266,6 +271,8 @@ local function MakeOverlay()
         if dir then self.held[dir] = nil end
     end)
     f:SetScript("OnUpdate", function(self, el)
+        local talking = UnitExists and UnitExists("npc")
+        self.hint:SetShown(not talking)
         local h = self.held
         local dy = (h.up and 1 or 0) - (h.down and 1 or 0)
         Tilt(dy > 0 and "up" or (dy < 0 and "down") or nil)
