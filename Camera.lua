@@ -109,10 +109,11 @@ end
 -- reglage) : le jeu decide de tourner au tout debut de l'interaction, avant que
 -- Storytale n'affiche la conversation. Le reglage reste donc actif tant que l'option et la case
 -- sont cochees (pas seulement pendant la conversation), et reprend la valeur du joueur sinon.
+-- (hauteur suivie a 100 % : a 75 %, un PNJ perche, sur une caisse ou un etage, sortait du haut de l'image, 01/12)
 -- (les options "Garder le personnage au centre" et "Reduire les mouvements de camera" du jeu
 -- bloquent cette rotation : coupees le temps que la case est cochee)
 local FOCUS = { test_cameraTargetFocusInteractEnable = 1, test_cameraTargetFocusInteractStrengthYaw = 1,
-    test_cameraTargetFocusInteractStrengthPitch = 0.75, CameraKeepCharacterCentered = 0, CameraReduceUnexpectedMovement = 0 }
+    test_cameraTargetFocusInteractStrengthPitch = 1, CameraKeepCharacterCentered = 0, CameraReduceUnexpectedMovement = 0 }
 cam.focusSaved = {}
 local Quiet -- (plus bas)
 function DWE.ConvCamFocusSync(force)
