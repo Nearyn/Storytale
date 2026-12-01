@@ -3102,6 +3102,7 @@ do
     check(Lib.ModelFor({ kind = "letter", title = "x" }) == Lib.SCROLL_OPEN[1 + (120 % #Lib.SCROLL_OPEN)] and Lib.ModelFor({ kind = "plate", title = "x" }) == Lib.MODELS.plate, "library: letters and plates get their own model")
     check(Lib.ModelFor({ kind = "book", title = "x", entry = { o = 21581 } }) == 200902, "library: a book from the world gets its own binding, closed")
     check(Lib.ModelFor({ kind = "plate", title = "Archmage Khadgar of the Kirin Tor", entry = { o = 696299, m = "Bronze" } }, "rub") == 199983, "library: a bronze plaque the table doesn't know keeps the bronze plaque model")
+    check(Lib.ModelFor({ kind = "plate", title = "Archmage Khadgar", entry = { o = 570207, m = "Dalaran" } }, "rub") == 243188, "library: Dalaran's stele shows its own disc")
     do
         local saved = DWE.OpenTrollTabletRaw
         DWE.OpenTrollTabletRaw = function() return "Dalaran", "plaque" end

@@ -572,7 +572,8 @@ local MODELS = {
 }
 Lib.MODELS = MODELS
 -- Modele d'une plaque dont l'objet n'est pas dans la table, selon sa matiere.
-Lib.MAT_MODEL = { Bronze = 199983 }
+-- (Dalaran : la plaque de la statue d'Antonidas, meme texture que la stele de Khadgar)
+Lib.MAT_MODEL = { Bronze = 199983, Dalaran = 243188 }
 -- Le vrai modele de chaque ecrit pose dans le monde : objet du jeu (entree) -> fichier du modele.
 -- Les livres du monde sont ouverts : on prend la meme reliure, fermee (meme couleur, meme
 -- forme). Plaques, steles, statues, tombes : leur propre modele. Titres anglais -> objet, pour
