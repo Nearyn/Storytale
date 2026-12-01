@@ -62,7 +62,8 @@ local function Wanted(c)
     if fov then w.cameraFov = fov end
     return w
 end
--- Camera tournee vers le PNJ : le jeu decide de tourner au tout debut de l'interaction, avant que
+-- Camera tournee vers le PNJ (verifie en jeu le 01/12 : marche aussi sur Forever, et se voit en
+-- reglage) : le jeu decide de tourner au tout debut de l'interaction, avant que
 -- Storytale n'affiche la conversation. Le reglage reste donc actif tant que l'option et la case
 -- sont cochees (pas seulement pendant la conversation), et reprend la valeur du joueur sinon.
 -- (les options "Garder le personnage au centre" et "Reduire les mouvements de camera" du jeu
