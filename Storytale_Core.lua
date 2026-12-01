@@ -11281,6 +11281,7 @@ function DWE.InitOptionsPanel()
         { id = "left", label = L.SIDE_LEFT },
     }, 300, y - 88, 26, function() return DialogueWheelE_WheelSide == "left" and "left" or "right" end, function(id)
         DialogueWheelE_WheelSide = (id == "left") and "left" or nil
+        if DWE.CamWheelSideChanged then pcall(DWE.CamWheelSideChanged) end
         if not DialogueWheelE_Pos then DWE.RestorePosition() end
         if choiceBox:IsShown() then DWE.UpdateVisuals() end
         DWE.Repin()

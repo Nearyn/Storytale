@@ -315,6 +315,8 @@ end
 -- Option cochee sans vue : le reglage s'ouvre sur le cadrage fourni avec l'addon.
 function DWE.CamApplyDefault()
     if ActiveSlot() then DWE.CamViewUse(ActiveSlot()) return end
+    -- (la vue Storytale fournie, posee pour le cote de la roue ; sinon le reglage s'ouvre)
+    if DWE.CamBuildDefault and DWE.CamBuildDefault() then return end
     if DWE.CamSetupStart then DWE.CamSetupStart() end
 end
 function DWE.ConvCamOn()
@@ -1121,12 +1123,15 @@ end
 -- qu'il faut a vitesse connue. Ensuite le joueur l'ajuste et l'enregistre.
 local place = CreateFrame("Frame")
 place:Hide()
+DWE.camPlace = place
 local PITCH_RATE = 0.1 -- (vitesse d'inclinaison, fraction de cameraPitchMoveSpeed : lent = precis)
 place:SetScript("OnUpdate", function(self, el)
     self.t = (self.t or 0) + el
     if self.step == "wait" and self.t >= 0.8 then
         local d = DWE.CONV_CAM_DEFAULT
-        if FlipCameraYaw then pcall(FlipCameraYaw, d.yaw) end
+        -- (roue a gauche : cadrage en miroir, l'angle de l'autre cote)
+        local yaw = (self.mirror and -1 or 1) * d.yaw
+        if FlipCameraYaw then pcall(FlipCameraYaw, yaw) end
         local okZ, z = pcall(GetCameraZoom)
         z = okZ and tonumber(z)
         if z then
@@ -1142,20 +1147,71 @@ place:SetScript("OnUpdate", function(self, el)
             self.step, self.t = "pitch", 0
         else
             self.step = nil; self:Hide()
+            if self.onDone then local f = self.onDone; self.onDone = nil; C_Timer.After(0.2, f) end
         end
     elseif self.step == "pitch" and self.t >= (self.dur or 0) then
         pcall(_G["MoveView" .. self.dir .. "Stop"])
         self.step = nil; self:Hide()
+        if self.onDone then local f = self.onDone; self.onDone = nil; C_Timer.After(0.2, f) end
     end
 end)
-function DWE.CamPlaceDefault()
+function DWE.CamPlaceDefault(mirror, onDone)
     if not (ResetView and SetView) then return end
     if place.step == "pitch" and place.dir then pcall(_G["MoveView" .. place.dir .. "Stop"]) end
     cam.backLost = true
     pcall(ResetView, BACK)
     pcall(SetView, BACK)
+    place.mirror, place.onDone = mirror and true or nil, onDone
     place.step, place.t = "wait", 0
     place:Show()
+end
+-- Vue "Storytale" fournie avec l'addon (01/12) : posee pas a pas puis gardee dans l'emplacement 5,
+-- cadree pour le cote de la roue (le personnage de l'autre cote : roue a gauche = cadrage miroir).
+-- Refaite si le joueur change le cote de la roue (seulement cette vue-la, pas les siennes).
+function DWE.CamWheelSideTag() return (DWE.WheelLeft and DWE.WheelLeft()) and "left" or "right" end
+function DWE.CamBuildDefault(quiet)
+    if not (SaveView and SetView and ResetView) or cam.on or cam.setup or cam.building then return false end
+    if InCombatLockdown and InCombatLockdown() then return false end
+    local t = Views()
+    if t[VIEW] and not t[VIEW].auto then
+        -- (l'emplacement 5 est pris par une vue du joueur : on en prend un autre libre, sinon rien)
+        local free = DWE.CamFreeSlot()
+        if not free then return false end
+    end
+    local slot = (t[VIEW] and not t[VIEW].auto) and DWE.CamFreeSlot() or VIEW
+    local tag = DWE.CamWheelSideTag()
+    local okZ, z0 = pcall(GetCameraZoom)
+    cam.building = true
+    DWE.CamPlaceDefault(tag == "left", function()
+        pcall(SaveView, slot)
+        local d = DWE.CONV_CAM_DEFAULT
+        Views()[slot] = { name = L.CAM_DEFAULT_NAME or "Storytale", side = d.side and math.abs(d.side) or nil,
+            height = d.height, fov = d.fov, focus = d.focus and true or nil, auto = tag }
+        DWE.CamViewUse(slot)
+        -- retour a la camera du joueur : derriere lui, a sa distance d'avant
+        pcall(ResetView, BACK)
+        pcall(SetView, BACK)
+        local okN, z = pcall(GetCameraZoom)
+        z0, z = okZ and tonumber(z0), okN and tonumber(z)
+        if z0 and z then
+            if z0 > z and CameraZoomOut then pcall(CameraZoomOut, z0 - z)
+            elseif z0 < z and CameraZoomIn then pcall(CameraZoomIn, z - z0) end
+        end
+        cam.building = nil
+        if not quiet and DEFAULT_CHAT_FRAME then
+            DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99Storytale|r: " .. (L.CAM_DEFAULT_READY or "the Storytale view is ready for your conversations."))
+        end
+    end)
+    return true
+end
+-- Cote de la roue change : la vue Storytale fournie se refait pour l'autre cote.
+function DWE.CamWheelSideChanged()
+    local auto
+    for _, s in ipairs(DWE.CAM_SLOTS) do
+        local w = Views()[s]
+        if w and w.auto then auto = w end
+    end
+    if auto and auto.auto ~= DWE.CamWheelSideTag() then DWE.CamBuildDefault() end
 end
 -- "Vue par defaut" : la camera et les reglages du jeu par defaut (Blizzard), rien de Storytale :
 -- camera remise derriere le personnage, sans decalage, hauteur ni champ de vision changes.

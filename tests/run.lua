@@ -5504,6 +5504,39 @@ do
     DialogueWheelE_AttachNPC, DialogueWheelE_Locked, DialogueWheelE_Pos, DWE.bookMode = sA, sL, sP, sBM
 end
 
+-- Vue Storytale fournie : posee pas a pas, en miroir si la roue est a gauche, refaite si le cote change.
+do
+    local calls, flips = {}, {}
+    local oS, oV, oR, oF, oZ, oW = SaveView, SetView, ResetView, FlipCameraYaw, GetCameraZoom, DialogueWheelE_WheelSide
+    SaveView = function(n) calls[#calls + 1] = "save" .. n end
+    SetView = function(n) calls[#calls + 1] = "set" .. n end
+    ResetView = function(n) calls[#calls + 1] = "reset" .. n end
+    FlipCameraYaw = function(a) flips[#flips + 1] = a end
+    GetCameraZoom = function() return 6 end
+    local sV, sA = DialogueWheelE_CamViews, DialogueWheelE_CamViewActive
+    DialogueWheelE_CamViews, DialogueWheelE_CamViewActive, DialogueWheelE_WheelSide = {}, nil, nil
+    local function Finish()
+        local p = DWE.camPlace
+        for _ = 1, 10 do if p:IsShown() then p._scripts.OnUpdate(p, 1) end end
+        M.RunTimers(); M.RunTimers()
+    end
+    check(DWE.CamBuildDefault(true) == true, "default view: built when there is none")
+    Finish()
+    local v = DialogueWheelE_CamViews[5]
+    check(v and v.auto == "right" and DialogueWheelE_CamViewActive == 5 and flips[1] == DWE.CONV_CAM_DEFAULT.yaw, "default view: framed for the wheel on the right, kept in view 5")
+    check(table.concat(calls, ","):find("save5") ~= nil, "default view: saved in the game's view 5")
+    DialogueWheelE_WheelSide = "left"
+    DWE.CamWheelSideChanged()
+    Finish()
+    check(DialogueWheelE_CamViews[5].auto == "left" and flips[2] == -DWE.CONV_CAM_DEFAULT.yaw, "default view: mirrored for the wheel on the left")
+    DialogueWheelE_CamViews[5].auto = nil -- (vue du joueur : jamais refaite)
+    DialogueWheelE_WheelSide = nil
+    DWE.CamWheelSideChanged()
+    check(#flips == 2, "default view: a player's own view is never redone")
+    SaveView, SetView, ResetView, FlipCameraYaw, GetCameraZoom, DialogueWheelE_WheelSide = oS, oV, oR, oF, oZ, oW
+    DialogueWheelE_CamViews, DialogueWheelE_CamViewActive = sV, sA
+end
+
 print(string.format("[%s DUI=%s Spoken=%s] %d checks, %d failed, %d runtime errors", locale, tostring(withDUI), tostring(withSpoken), checks, failed, #M.errors))
 for _, e in ipairs(M.errors) do print("  ERROR: " .. e) end
 os.exit((failed == 0 and #M.errors == 0) and 0 or 1)
