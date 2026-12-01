@@ -8341,7 +8341,9 @@ follower:SetScript("OnUpdate", DWE.Prof("suivi du PNJ", function(_, elapsed)
             -- (pas d'attente : dans un donjon la plaque ne viendra pas)
             if not follow.instLaid then pcall(DWE.InstanceLayout) end
             Reveal()
-        elseif not follow.nearAsked then
+        elseif not follow.nearAsked and follow.wait > 0.12 and not Check(UnitIsUnit, "target", "npc") then
+            -- (seulement sans cible : au clic droit la plaque arrive d'elle-meme, et afficher les
+            -- plaques proches montrait en grand le nom des joueurs et PNJ voisins, 01/12)
             -- Aucune plaque (touche d'interaction, pas de cible) : on affiche les plaques proches,
             -- celle du PNJ arrive a l'image suivante ; delai d'attente compte a partir de la.
             follow.nearAsked = true
