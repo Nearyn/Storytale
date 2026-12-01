@@ -148,6 +148,7 @@ local function Restore()
     cam.on = false
     pcall(SetView, BACK)
     Pop()
+    if DWE.ConvCamFocusSync then DWE.ConvCamFocusSync() end
 end
 DWE.ConvCamRestore = Restore
 
