@@ -658,7 +658,7 @@ local function MakeOverlay()
     -- (verifie le 01/12 : rien hors conversation, meme par commande) ; on le dit sous les valeurs.
     f.padNote = Text(12, 1, 0.55, 0.45, "LEFT")
     f.padNote:SetPoint("TOPLEFT", f.state, "BOTTOMLEFT", 0, -8)
-    f.padNote:SetWidth(300)
+    f.padNote:SetPoint("RIGHT", f, "RIGHT", -24, 0) -- (renvoi a la ligne avant le bord de l'ecran)
     f.padNote:SetText(L.CAM_PAD_NOSIDE or "Gamepad mode: the game only shows left / right and height in a conversation, once the view is saved.")
     -- En bas au centre : enregistrer, annuler (cliquables aussi).
     local function KeyButton(label, fn)
