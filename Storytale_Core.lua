@@ -7421,10 +7421,14 @@ function DWE.SetWheelNoTail(on)
     DWE.wheelNoTail = on
     if DWE.UpdateVisuals then pcall(DWE.UpdateVisuals) end
 end
+-- (deplacable fenetres debloquees : ecarts gardes dans DialogueWheelE_LostOff = { wx, wy, bx, by })
 function DWE.LostLayout()
     local h = (UIParent.GetHeight and UIParent:GetHeight()) or 768
     if type(h) ~= "number" or h <= 0 then h = 768 end
+    local off = type(DialogueWheelE_LostOff) == "table" and DialogueWheelE_LostOff or {}
+    local wx, wy, bx, by = tonumber(off.wx) or 0, tonumber(off.wy) or 0, tonumber(off.bx) or 0, tonumber(off.by) or 0
     follow.instLaid = true
+    follow.lostLaid = true
     if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(true) end
     DWE.SetWheelNoTail(true)
     local base = math.max(DWE.BarsTop(), h * 0.12) + 24
@@ -7456,14 +7460,14 @@ function DWE.LostLayout()
         choiceBox:ClearAllPoints()
         local dx = w / 2 - (L + R) / 2
         local dy = base - B
-        choiceBox:SetPoint("BOTTOM", UIParent, "BOTTOM", dx, base + dy)
+        choiceBox:SetPoint("BOTTOM", UIParent, "BOTTOM", dx + wx, base + dy + wy)
         wh = T - B
     end
-    local y = base + wh + 16 - h / 2
+    local y = base + wh + 16 - h / 2 + by
     textBox:ClearAllPoints()
-    textBox:SetPoint("BOTTOM", UIParent, "CENTER", 0, y)
+    textBox:SetPoint("BOTTOM", UIParent, "CENTER", bx, y)
     DWE.SetGripCorner(textBox, "BOTTOM")
-    if DWE.Bubble and DWE.Bubble.PinScreen then DWE.Bubble.PinScreen(0, y) end
+    if DWE.Bubble and DWE.Bubble.PinScreen then DWE.Bubble.PinScreen(bx, y) end
     DWE.UpdateTextPanelVisuals()
 end
 local function RestoreFixed()
@@ -7866,7 +7870,7 @@ end
 -- PNJ, divises par l'echelle de chaque cadre.
 local function AnchorTo(plate)
     if follow.instLaid then
-        follow.instLaid = nil
+        follow.instLaid, follow.lostLaid = nil, nil
         if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(false) end
         DWE.SetWheelNoTail(false)
     end
@@ -7998,6 +8002,16 @@ end
 function DWE.DragStart(which)
     if DWE.IsLocked() then return end
     DWE.dragActive = true
+    -- Disposition sans PNJ a l'ecran : on deplace la roue ou la bulle de cette disposition.
+    if not follow.plate and follow.lostLaid and not DWE.bookMode then
+        if type(DialogueWheelE_LostOff) ~= "table" then DialogueWheelE_LostOff = {} end
+        local off = DialogueWheelE_LostOff
+        local cx, cy = CursorUI()
+        local w = which == "wheel"
+        dragging = { which = which, lost = true, cx = cx, cy = cy,
+            ox = tonumber(off[w and "wx" or "bx"]) or 0, oy = tonumber(off[w and "wy" or "by"]) or 0 }
+        return
+    end
     if follow.plate and not (DWE.bookMode and which == "text") then
         local o = NPCOffset()
         local cx, cy = CursorUI()
@@ -8054,6 +8068,15 @@ function DWE.DragStop(which)
 end
 
 local function UpdateDrag()
+    if dragging and dragging.lost then
+        local cx, cy = CursorUI()
+        local off = DialogueWheelE_LostOff
+        local w = dragging.which == "wheel"
+        off[w and "wx" or "bx"] = math.floor(dragging.ox + cx - dragging.cx + 0.5)
+        off[w and "wy" or "by"] = math.floor(dragging.oy + cy - dragging.cy + 0.5)
+        pcall(DWE.LostLayout)
+        return
+    end
     if not (dragging and follow.plate) then dragging = nil return end
     local cx, cy = CursorUI()
     if type(DialogueWheelE_NPCOffset) ~= "table" then DialogueWheelE_NPCOffset = {} end
