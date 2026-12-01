@@ -858,8 +858,9 @@ function DWE.CamSetupStart(withDefault)
     cam.reopen = DWE.OptionsWindowShown and DWE.OptionsWindowShown()
     if DWE.CloseOptionsWindow then DWE.CloseOptionsWindow() end
     -- L'interface s'efface (comme Alt+Z), le cadre de la camera se voit en entier.
-    cam.uiAlpha = UIParent and UIParent:GetAlpha() or 1
-    if UIParent then UIParent:SetAlpha(0) end
+    -- (cachee pour de vrai, comme Alt+Z : transparente, elle restait cliquable, une potion bue en
+    -- cliquant dans le reglage, 01/12)
+    cam.uiHidden = UIParent and UIParent:IsShown() and pcall(UIParent.Hide, UIParent) or nil
     -- (et ce qui ne suit pas l'interface : noms, icones de la mini-carte... comme en dialogue)
     DWE.camSetupActive = true
     if DWE.UpdateCinemaBars then DWE.UpdateCinemaBars() end
@@ -1004,7 +1005,8 @@ function DWE.CamSetupEnd(save, name)
         place.step = nil; place:Hide()
     end
     if over then PadBind(false); over:Hide(); over.held = {} end
-    if UIParent then UIParent:SetAlpha(cam.uiAlpha or 1) end
+    if cam.uiHidden and UIParent then pcall(UIParent.Show, UIParent) end
+    cam.uiHidden = nil
     DWE.camSetupActive = nil
     if save then
         -- "Enregistrer" : dans la vue chargee ; "Enregistrer sous" ou rien de charge : un
@@ -1053,8 +1055,14 @@ do
     -- en quittant (et a chaque /reload), on y remet les valeurs du joueur ; on remet les notres
     -- une fois le jeu charge, en silence. La fenetre ne s'ouvre plus du tout (vu le 01/12).
     ev:RegisterEvent("PLAYER_LOGOUT")
+    ev:RegisterEvent("PLAYER_REGEN_DISABLED")
     ev:RegisterEvent("PLAYER_ENTERING_WORLD")
     ev:SetScript("OnEvent", function(_, event)
+        -- Combat pendant le reglage : on le quitte tout de suite (l'interface doit revenir).
+        if event == "PLAYER_REGEN_DISABLED" then
+            if cam.setup then DWE.CamSetupEnd(false) end
+            return
+        end
         if event == "PLAYER_LOGOUT" then
             if not SetCVar then return end
             -- valeurs du joueur remises dans la configuration (la sauvegarde les garde pour la suite)
