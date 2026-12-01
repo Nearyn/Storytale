@@ -7446,8 +7446,19 @@ local function BoxHeight(actor)
     end
 end
 
+-- Modele et taille de chaque PNJ deja mesure (le temps de la session) : en lui reparlant, son
+-- reglage s'applique des la premiere image, sans recharger son modele dans la scene invisible
+-- (jusqu'a 2 s pour certains : la bulle sautait de place, vu le 01/12).
+sizer.seen = {}
 local function StartMeasure()
     sizer.height, sizer.wait, sizer.model = nil, 0, nil
+    local nk = DWE.NpcKey and DWE.NpcKey()
+    local seen = nk and sizer.seen[nk]
+    if seen then
+        -- (deja mesure : modele et taille tout de suite, rien a recharger)
+        sizer.model, sizer.height = seen.model, seen.height
+        return
+    end
     if sizer.broken then return end
     if not sizer.actor then
         local ok, scene = pcall(CreateFrame, "ModelScene", nil, UIParent)
@@ -7463,6 +7474,16 @@ local function StartMeasure()
 end
 
 -- Appele a chaque image pendant le suivi : lit la hauteur des que le modele est charge.
+function sizer.Remember()
+    local nk = DWE.NpcKey and DWE.NpcKey()
+    if nk then sizer.seen[nk] = { model = sizer.model, height = sizer.height } end
+end
+function sizer.ReadModel()
+    local okM, fid = pcall(function() return sizer.actor:GetModelFileID() end)
+    if okM and type(fid) == "number" and not (issecretvalue and issecretvalue(fid)) and fid > 0 then
+        return fid
+    end
+end
 local function PollMeasure(elapsed)
     if sizer.height or sizer.broken or not sizer.actor then return end
     sizer.wait = (sizer.wait or 0) + elapsed
@@ -7470,20 +7491,16 @@ local function PollMeasure(elapsed)
     if h and h > 0.2 and h < 60 then
         sizer.height = h
         -- Fichier du modele (race et sexe, ou creature) : decalage de bulle propre a ce modele.
-        local okM, fid = pcall(function() return sizer.actor:GetModelFileID() end)
-        if okM and type(fid) == "number" and not (issecretvalue and issecretvalue(fid)) and fid > 0 then
-            sizer.model = fid
-        end
+        sizer.model = sizer.ReadModel() or sizer.model
+        sizer.Remember()
         if sizer.scene then sizer.scene:Hide() end
         return true
     end
     if sizer.wait > 2 then -- modele jamais lu : taille normale
         sizer.height = REF_HEIGHT
         -- (son fichier se lit parfois sans sa boite : on le garde pour les reglages par modele)
-        local okM, fid = pcall(function() return sizer.actor:GetModelFileID() end)
-        if okM and type(fid) == "number" and not (issecretvalue and issecretvalue(fid)) and fid > 0 then
-            sizer.model = fid
-        end
+        sizer.model = sizer.ReadModel() or sizer.model
+        sizer.Remember()
         if sizer.scene then sizer.scene:Hide() end
         return true -- (reglages du modele connus : on replace)
     end
