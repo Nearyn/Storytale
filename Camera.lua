@@ -134,10 +134,31 @@ end
 --------------------------------------------------------------------------------
 local SIDE_MAX, SIDE_SPEED = 3, 1.6     -- decalage de cote (unites du jeu), par seconde
 local HEIGHT_MAX, HEIGHT_SPEED = 1, 0.5 -- decalage en hauteur (0 a 1), par seconde
-local KEYS = {
-    LEFT = "left", RIGHT = "right", UP = "up", DOWN = "down",
-    A = "left", Q = "left", D = "right", W = "up", Z = "up", S = "down",
-}
+-- Touches : les fleches, et celles de deplacement du joueur (ses raccourcis, quelle que soit
+-- la disposition de son clavier : ZQSD, WASD, ou autre).
+local KEYS
+local MOVES = { up = { "MOVEFORWARD" }, down = { "MOVEBACKWARD" },
+    left = { "STRAFELEFT", "TURNLEFT" }, right = { "STRAFERIGHT", "TURNRIGHT" } }
+local function BuildKeys()
+    KEYS = { LEFT = "left", RIGHT = "right", UP = "up", DOWN = "down" }
+    local names = {}
+    for _, dir in ipairs({ "up", "left", "down", "right" }) do
+        local shown
+        for _, act in ipairs(MOVES[dir]) do
+            local keys = GetBindingKey and { GetBindingKey(act) } or {}
+            for _, k in ipairs(keys) do
+                if type(k) == "string" and not k:find("-") and not KEYS[k] then
+                    KEYS[k] = dir
+                    if not shown then
+                        shown = (GetBindingText and GetBindingText(k, "KEY_")) or k
+                    end
+                end
+            end
+        end
+        if shown then names[#names + 1] = shown end
+    end
+    return #names > 0 and table.concat(names, " ") or nil
+end
 local over
 
 local function Clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
@@ -183,7 +204,7 @@ local function MakeOverlay()
     help:SetPoint("TOP", title, "BOTTOM", 0, -10)
     help:SetWidth(520)
     help:SetSpacing(3)
-    help:SetText(L.CAM_SETUP_HELP or "Hold a mouse button and drag: turn the camera.   Mouse wheel: zoom.\nArrows or WASD: move the camera left, right, up, down.\nF: turn the camera towards the NPC.   R: reset the offsets.\nThe view follows your character's facing. Your character does not move meanwhile.")
+    f.help = help
     f.state = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     f.state:SetPoint("TOP", help, "BOTTOM", 0, -10)
     local save = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
@@ -240,6 +261,12 @@ function DWE.CamSetupStart()
         return
     end
     over = over or MakeOverlay()
+    local moveKeys = BuildKeys()
+    local txt = L.CAM_SETUP_HELP or "Hold a mouse button and drag: turn the camera.   Mouse wheel: zoom.\nArrows or %s: move the camera left, right, up, down.\nF: turn the camera towards the NPC.   R: reset the offsets.\nThe view follows your character's facing. Your character does not move meanwhile."
+    -- (sans touche de deplacement : seulement les fleches)
+    if moveKeys then txt = txt:gsub("%%s", function() return moveKeys end)
+    else txt = txt:gsub("[^\n]-%%s", function(m) return (m:gsub("%s*%S+%s*%%s$", "")) end) end
+    over.help:SetText(txt)
     if cam.on then Restore() end
     cam.setup = true
     -- (camera du joueur gardee : elle revient a la fin du reglage)
