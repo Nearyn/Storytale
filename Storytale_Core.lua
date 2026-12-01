@@ -6667,7 +6667,8 @@ function DWE.UpdateTextPanelVisuals()
             local okW, uw = pcall(UIParent.GetWidth, UIParent)
             uw = (okW and type(uw) == "number") and uw or 1600
             -- Largeur choisie avec la poignee, sinon 60 % de l'ecran.
-            maxW = tonumber(DialogueWheelE_TextW) or math.max(380, math.min(900, uw * 0.6))
+            -- (sa propre largeur : celle des autres themes ne la change pas, 01/12)
+            maxW = tonumber(DialogueWheelE_CineTextW) or math.max(380, math.min(900, uw * 0.6))
         end
         textBox:SetWidth(maxW)
         textBox.dweW = maxW
@@ -8194,7 +8195,7 @@ function DWE.ResetNPCOffset()
     DialogueWheelE_BookScale, DialogueWheelE_NoteScale = nil, nil
     DialogueWheelE_RoundScale, DialogueWheelE_RoundPos = nil, nil
     DialogueWheelE_QuestWidth = nil
-    DialogueWheelE_TextW, DialogueWheelE_TextH = nil, nil
+    DialogueWheelE_TextW, DialogueWheelE_TextH, DialogueWheelE_CineTextW = nil, nil, nil
     DialogueWheelE_WheelWidth, DialogueWheelE_BubbleWidth = nil, nil
     DWE.ApplyScale()
     if choiceBox:IsShown() then DWE.UpdateVisuals() end
@@ -8391,7 +8392,8 @@ DWE.MakeResizeGrip(textBox, {
             end
             return
         end
-        DialogueWheelE_TextW = math.floor(Clamp(w, 160, 1200))
+        if DWE.IsCinema() then DialogueWheelE_CineTextW = math.floor(Clamp(w, 160, 1200))
+        else DialogueWheelE_TextW = math.floor(Clamp(w, 160, 1200)) end
         DialogueWheelE_TextH = nil
         DWE.UpdateTextPanelVisuals()
     end,
