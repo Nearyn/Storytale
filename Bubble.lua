@@ -217,7 +217,7 @@ local okDetect, found = pcall(DetectGameArt)
 gameArt = okDetect and found or "fallback"
 
 local tailMask = holder:CreateTexture(nil, "ARTWORK", nil, 1)
-tailMask:SetColorTexture(0.05, 0.05, 0.05, 1)
+tailMask:SetColorTexture(0.09, 0.09, 0.08, 1)
 tailMask:Hide()
 local function ShowGameStyle()
     if gameArt == "nineslice" then
@@ -237,13 +237,13 @@ local function ShowGameStyle()
             tail:SetPoint("TOP", bubble, "BOTTOM", DWE.gameTailX or 0, DWE.gameTailY or 6)
             tail:Show()
             -- Le trait clair du bord passe juste au-dessus du haut de la pointe (mesure sur captures
-            -- le 01/12 : la pointe, centree, commence sous ce trait ; entre ses bords clairs, son
+            -- le 01/12 : la pointe, centree, son haut visible et le trait 3 sous son point d'attache ; entre ses bords, son
             -- haut fait 0,28 x 2 de sa largeur) : un petit cache de la teinte de la pointe le coupe la.
             local half = math.max(3, (tail:GetWidth() or 20) * 0.28)
             local x, ty = DWE.gameTailX or 0, DWE.gameTailY or 6
             tailMask:ClearAllPoints()
-            tailMask:SetPoint("BOTTOMLEFT", bubble, "BOTTOM", x - half, ty - 0.5)
-            tailMask:SetPoint("TOPRIGHT", bubble, "BOTTOM", x + half, ty + 1.5)
+            tailMask:SetPoint("BOTTOMLEFT", bubble, "BOTTOM", x - half, ty - 3)
+            tailMask:SetPoint("TOPRIGHT", bubble, "BOTTOM", x + half, ty - 1.4)
             tailMask:SetShown(DWE.bubbleNoTail ~= true)
         else
             tail:Hide()
@@ -530,7 +530,7 @@ end)
 function DWE.ApplyBubbleOpacity()
     local op = tonumber(DialogueWheelE_Opacity) or 1
     for _, t in ipairs({ fantasy, fantasyTail, tail, customEdge, customTailEdge }) do t:SetAlpha(op) end
-    if tailMask then tailMask:SetAlpha(0.95 * op) end
+    if tailMask then tailMask:SetAlpha(0.9 * op) end
     -- Personnalise : alpha porte par les couleurs (fond 0.86 x opacite).
     for _, t in pairs(split) do t:SetAlpha(op) end
     if styleName == "custom" and DWE.Bubble and DWE.Bubble.RefreshCustom then DWE.Bubble.RefreshCustom() end
