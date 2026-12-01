@@ -676,7 +676,7 @@ local function MakeOverlay()
             local icon = padKey and DWE.PadKeyText and DWE.PadKeyText(padKey)
             if icon then t = t .. "  " .. icon end
         end
-        b.fs:SetText(Lower(t, -4))
+        b.fs:SetText(Lower(t, -7))
         b:SetSize((b.fs:GetStringWidth() or 120) + 24, 32)
     end
     local save = KeyButton(L.CAM_SAVE or "Save this view (Enter)", function() DWE.CamSetupEnd(true) end)
@@ -744,8 +744,8 @@ local function MakeOverlay()
             local icon = DWE.PadKeyText and DWE.PadKeyText("PAD4")
             ft = ft:gsub("%s*%b()%s*$", "") .. (icon and ("  " .. icon) or "")
         end
-        self.cbText:SetText(Lower(ft, -4))
-        if pad and self.padT and DWE.PadText then self.padHelp:SetText(Lower(DWE.PadText(self.padT), -3)) end
+        self.cbText:SetText(Lower(ft, -7))
+        if pad and self.padT and DWE.PadText then self.padHelp:SetText(Lower(DWE.PadText(self.padT), -6)) end
     end
     def:SetPoint("BOTTOM", f, "BOTTOM", 0, 20)
     f.defBtn = def
@@ -826,6 +826,10 @@ local function MakeOverlay()
     -- Manette (si elle est activee dans le jeu) : boutons et sticks pris le temps du reglage.
     if f.EnableGamePadStick then
         f:SetScript("OnGamePadStick", function(self, stick, x, y)
+            -- (un stick pousse : on est a la manette, ses aides reviennent)
+            if math.abs(x or 0) > 0.3 or math.abs(y or 0) > 0.3 then
+                DWE.padUsed, DWE.padActive, DWE.padUsedAt = true, true, GetTime and GetTime() or 0
+            end
             if stick == "Camera" or stick == "Right" then self.stickR = { x = x, y = y }
             elseif stick == "Movement" or stick == "Left" then self.stickL = { x = x, y = y } end
         end)
