@@ -50,14 +50,31 @@ local function Wanted(c)
     -- Champ de vision (objectif plus serre ou plus large), si le jeu le permet.
     local fov = tonumber(c.fov)
     if fov then w.cameraFov = fov end
-    if c.focus then
-        -- (avec sa force : a 0 dans certains clients, la camera ne bougeait pas)
-        w.test_cameraTargetFocusInteractEnable = 1
-        w.test_cameraTargetFocusInteractStrengthYaw = 1
-        w.test_cameraTargetFocusInteractStrengthPitch = 0.75
-        w.CameraKeepCharacterCentered = 0
-    end
     return w
+end
+-- Camera tournee vers le PNJ : le jeu decide de tourner au tout debut de l'interaction, avant que
+-- Storytale n'affiche la conversation. Le reglage reste donc actif tant que l'option et la case
+-- sont cochees (pas seulement pendant la conversation), et reprend la valeur du joueur sinon.
+-- (les options "Garder le personnage au centre" et "Reduire les mouvements de camera" du jeu
+-- bloquent cette rotation : coupees le temps que la case est cochee)
+local FOCUS = { test_cameraTargetFocusInteractEnable = 1, test_cameraTargetFocusInteractStrengthYaw = 1,
+    test_cameraTargetFocusInteractStrengthPitch = 0.75, CameraKeepCharacterCentered = 0, CameraReduceUnexpectedMovement = 0 }
+cam.focusSaved = {}
+function DWE.ConvCamFocusSync(force)
+    if not SetCVar then return end
+    local want = force
+    if want == nil then
+        want = DialogueWheelE_ConvCam == true and DialogueWheelE_ConvCamSaved == true and DialogueWheelE_ConvCamFocus == true
+    end
+    for k, v in pairs(FOCUS) do
+        if want and Has(k) then
+            if cam.focusSaved[k] == nil then cam.focusSaved[k] = CVarNum(k) end
+            if CVarNum(k) ~= v then pcall(SetCVar, k, tostring(v)) end
+        elseif not want and cam.focusSaved[k] ~= nil then
+            if CVarNum(k) ~= cam.focusSaved[k] then pcall(SetCVar, k, tostring(cam.focusSaved[k])) end
+            cam.focusSaved[k] = nil
+        end
+    end
 end
 -- Le jeu affiche un avertissement ("fonctions de camera experimentales") a chaque changement :
 -- l'evenement est tu, et la fenetre fermee si elle s'ouvre quand meme (sans "Desactiver" : les
@@ -111,7 +128,7 @@ local function Pop()
     cam.saved = {}
 end
 local function Saved()
-    return { side = DialogueWheelE_ConvCamShoulder, focus = false, fov = DialogueWheelE_ConvCamFov, height = DialogueWheelE_ConvCamHeight }
+    return { side = DialogueWheelE_ConvCamShoulder, focus = DialogueWheelE_ConvCamFocus == true, fov = DialogueWheelE_ConvCamFov, height = DialogueWheelE_ConvCamHeight }
 end
 function DWE.CamShoulderAvailable() return Has("test_cameraOverShoulder") end
 
@@ -138,6 +155,7 @@ DWE.ConvCamRestore = Restore
 -- Fin de conversation : un court delai, pour ne pas faire l'aller-retour entre deux fenetres
 -- d'un meme PNJ (dialogue -> quete).
 function DWE.ConvCamUpdate(talking)
+    if not cam.setup then DWE.ConvCamFocusSync() end
     local want = talking and DWE.ConvCamOn() and not DWE.bookMode and not cam.setup
         and not (DWE.libraryBook) and true or false
     if want then
@@ -258,6 +276,7 @@ local function MakeOverlay()
     cb:SetPoint("BOTTOMLEFT", f, "BOTTOM", -w / 2, 104)
     cb:SetScript("OnClick", function(self)
         f.focus = self:GetChecked() and true or false
+        DWE.ConvCamFocusSync(f.focus)
         Live(); Status()
     end)
     f.focusCb = cb
@@ -313,6 +332,10 @@ local function MakeOverlay()
             pcall(self.SetPropagateKeyboardInput, self, true)
             if C_Timer and C_Timer.After then C_Timer.After(0, function() pcall(self.SetPropagateKeyboardInput, self, false) end) end
             return
+        end
+        if key == "F" and self.focusCb:IsShown() then
+            self.focus = not self.focus; self.focusCb:SetChecked(self.focus)
+            DWE.ConvCamFocusSync(self.focus); Live(); Status() return
         end
         if key == "R" then
             self.side, self.fov, self.height = 0, nil, 0
@@ -383,10 +406,8 @@ function DWE.CamSetupStart()
     over.heightSl:SetValue(over.height)
     over.loading = nil
     over.heightSl:SetShown(Has("test_cameraDynamicPitchBaseFovPad"))
-    -- (retiree : le client de WoW Forever accepte ce reglage mais ne tourne pas la camera, vu le
-    -- 01/12 ; la case laissait croire a un effet)
-    over.focusCb:Hide()
-    over.focus = false
+    over.focusCb:SetShown(Has("test_cameraTargetFocusInteractEnable"))
+    DWE.ConvCamFocusSync(over.focus)
     Live()
     Status()
     cam.reopen = DWE.OptionsWindowShown and DWE.OptionsWindowShown()
@@ -413,7 +434,7 @@ function DWE.CamSetupEnd(save)
         local side = over and over.side or 0
         DialogueWheelE_ConvCamShoulder = side ~= 0 and side or nil
         DialogueWheelE_ConvCamHeight = over and (over.height or 0) > 0 and over.height or nil
-        DialogueWheelE_ConvCamFocus = nil
+        DialogueWheelE_ConvCamFocus = over and over.focus and true or nil
         DialogueWheelE_ConvCamFov = over and over.fov and math.floor(over.fov + 0.5) or nil
         if DEFAULT_CHAT_FRAME then
             DEFAULT_CHAT_FRAME:AddMessage("|cffd4af37Storytale|r : " .. (L.CAM_SAVED or "conversation view saved."))
@@ -424,8 +445,16 @@ function DWE.CamSetupEnd(save)
     -- La camera du joueur reprend sa place et ses reglages d'avant.
     pcall(SetView, BACK)
     Pop()
+    DWE.ConvCamFocusSync()
     if cam.reopen and DWE.OpenOptionsWindow then DWE.OpenOptionsWindow() end
     cam.reopen = nil
     for _, r in ipairs(DWE.optionRefreshers or {}) do pcall(r) end
     if DWE.UpdateCinemaBars then DWE.UpdateCinemaBars() end
+end
+
+-- A la connexion : le reglage "tournee vers le PNJ" suit l'option (voir ConvCamFocusSync).
+do
+    local ev = CreateFrame("Frame")
+    ev:RegisterEvent("PLAYER_ENTERING_WORLD")
+    ev:SetScript("OnEvent", function() pcall(DWE.ConvCamFocusSync) end)
 end
