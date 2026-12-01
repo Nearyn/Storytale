@@ -1,5 +1,71 @@
 # Changelog / Journal des versions
 
+## 1.19.3
+
+**English**
+
+### Added
+- Conversation camera (option, off by default): set your own view in a full-screen setup mode (mouse, your own movement keys or a gamepad), with field of view and "face the NPC". Up to 3 named views, kept in the game's free view slots. "Default view" gives the game's own camera. At the end of a conversation the camera glides back to where it was.
+- Bubble and wheel placement per NPC model (race and sex) and per camera zoom: right-click and drag the bubble or the wheel to set it for every NPC of that model, Shift + right-click drag for this NPC only. Placements for many models come with the addon, so the bubble sits right from the first conversation.
+- Option "Show the text's progress": a discreet marker of how much of the line is left (a thin bar for frames and cinematic subtitles).
+- Option: the choices can wait until the NPC has finished speaking.
+- Dungeons, and NPCs out of view or without a nameplate: the game does not let addons follow friendly NPCs there, so Storytale switches to a neutral layout (bubble without a tail, centered over the choices, just above the action bars, growing upward with long texts and rewards). Both can be moved when the frames are unlocked; each family of themes keeps its own placement.
+- Rune steles: Dalaran's disc and the elven stele light up and turn into the text when translated; Dalaran's stele has its own page in the rubbings notebook.
+
+### Changed
+- Frame themes: the frame fits the text's longest line, and each frame theme keeps its own text width and placement.
+- Night Folio and Dark Grimoire follow the background opacity slider, even with "Paper stays opaque".
+- With Spoken, quests with items to hand in go in two steps like the game: Continue, then Complete Quest.
+- When the NPC says something on his own during a conversation, the bubble steps aside and comes back.
+- Plaques show the text's own full title; Proudmoore's plaque is bronze like the other Stormwind heroes.
+- Resize triangles sit on the corner of the frame or bubble.
+
+### Fixed
+- Dark Grimoire's frame was missing its image.
+- Bubble tails: custom themes follow the opacity, Shadow Halo blends into its soft edge, Illuminated and Azeroth bubbles open under their tail.
+- Reward tooltips stay on screen near the screen edge.
+- An NPC's name no longer shows huge with the camera very close.
+- Talking with the interact key: the bubble finds the NPC.
+- Quest rewards not loaded yet by the game are requested and shown when they arrive.
+- An error in some dungeons when reading the NPC.
+- A tiny bubble after a quest text followed by an empty greeting.
+- Troll tablets, the elven stele and Dalaran's stele follow the plaques setting, not the books one.
+- The game's experimental camera warning no longer opens.
+- With a gamepad, the camera no longer spins at the end of a conversation.
+
+---
+
+**Français**
+
+### Ajouts
+- Caméra de conversation (option, désactivée par défaut) : réglez votre propre vue dans un mode plein écran (souris, vos propres touches de déplacement ou manette), avec champ de vision et « tourner vers le PNJ ». Jusqu'à 3 vues nommées, gardées dans les emplacements de vue libres du jeu. « Vue par défaut » donne la caméra du jeu. À la fin d'une conversation, la caméra revient en douceur là où elle était.
+- Placement de la bulle et de la roue par modèle de PNJ (race et sexe) et par zoom de la caméra : clic droit maintenu sur la bulle ou la roue pour le régler pour tous les PNJ de ce modèle, Maj + clic droit maintenu pour ce PNJ seulement. Les placements de nombreux modèles sont fournis : la bulle est bien placée dès la première conversation.
+- Option « Afficher la progression du texte » : un repère discret de ce qu'il reste de la réplique (une fine barre pour les cadres et les sous-titres cinématiques).
+- Option : les choix peuvent attendre que le PNJ ait fini de parler.
+- Donjons, et PNJ hors champ ou sans barre de nom : le jeu ne laisse pas les addons y suivre les PNJ amicaux, Storytale passe donc à une disposition neutre (bulle sans pointe, centrée sur les choix, juste au-dessus des barres d'action, qui grandit vers le haut avec les longs textes et les récompenses). Les deux se déplacent quand les fenêtres sont débloquées ; chaque famille de thèmes garde sa place.
+- Stèles à runes : le disque de Dalaran et la stèle elfique s'illuminent et deviennent le texte une fois traduits ; la stèle de Dalaran a sa propre page dans le carnet d'estampages.
+
+### Changements
+- Thèmes en cadre : le cadre épouse la plus longue ligne du texte, et chaque thème en cadre garde sa largeur de texte et sa place.
+- Folio nocturne et Grimoire sombre suivent le curseur d'opacité du fond, même avec « Le papier reste opaque ».
+- Avec Spoken, les quêtes à objets à rendre se font en deux temps comme dans le jeu : Continuer, puis Terminer la quête.
+- Quand le PNJ dit quelque chose de lui-même pendant une conversation, la bulle s'écarte puis revient.
+- Les plaques montrent le titre complet de leur texte ; la plaque de Proudmoore est en bronze comme celles des autres héros de Hurlevent.
+- Les triangles de redimensionnement sont posés au coin du cadre ou de la bulle.
+
+### Corrections
+- Le cadre de Grimoire sombre n'avait plus son image.
+- Pointes des bulles : les thèmes personnalisés suivent l'opacité, Halo d'ombre se fond dans son bord flou, les bulles enluminée et d'Azeroth s'ouvrent sous leur pointe.
+- Les infobulles des récompenses restent à l'écran près du bord.
+- Le nom d'un PNJ ne s'affiche plus en énorme avec la caméra tout près.
+- Parler avec la touche d'interaction : la bulle trouve le PNJ.
+- Les récompenses de quête pas encore chargées par le jeu sont demandées et s'affichent à leur arrivée.
+- Une erreur dans certains donjons à la lecture du PNJ.
+- Une bulle minuscule après un texte de quête suivi d'un accueil vide.
+- Les tablettes trolles, la stèle elfique et la stèle de Dalaran suivent le réglage des plaques, plus celui des livres.
+- L'avertissement du jeu sur la caméra expérimentale ne s'ouvre plus.
+- À la manette, la caméra ne tourne plus sur elle-même à la fin d'une conversation.
+
 ## 1.19.2
 
 **English**
