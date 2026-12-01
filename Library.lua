@@ -153,6 +153,17 @@ function Lib.AddBook(title, pages, zone, mat)
         if mat and not e.m then e.m = mat end
     end
 end
+-- Stele que le jeu donne pour du parchemin (Khadgar a Dalaran, tablettes trolles...) : la
+-- matiere que Storytale lui met a l'ecran, pour qu'elle entre au carnet d'estampages.
+function Lib.FixMaterial(title)
+    -- (sans le cache du texte ouvert : on peut passer avant que Storytale ne l'ait remis a zero)
+    local m = DWE.OpenTrollTabletRaw and DWE.OpenTrollTabletRaw()
+    if type(m) ~= "string" or not (DWE.PLATES and DWE.PLATES[m]) then return end
+    for _, shared in ipairs({ false, true }) do
+        local e = Lib.Get(title, shared)
+        if e and not (e.m and DWE.PLATES[e.m]) then e.m = m end
+    end
+end
 function Lib.Get(title, shared)
     local key = DWE.BookKey and DWE.BookKey(title)
     return key and Store(shared == nil and Lib.Shared() or shared)[key] or nil
@@ -265,6 +276,7 @@ ev:SetScript("OnEvent", function(_, event)
         open = { title = title }
         local mat = ItemTextGetMaterial and Clean(ItemTextGetMaterial()) or nil
         Lib.AddBook(title, nil, Zone(), mat)
+        Lib.FixMaterial(title)
         -- D'ou vient l'ecrit : l'objet du monde (son numero, pour montrer son vrai modele en 3D)
         -- ou l'objet du sac (pour son icone).
         local obj, item = Lib.Source()
@@ -278,6 +290,7 @@ ev:SetScript("OnEvent", function(_, event)
     local text = ItemTextGetText and ItemTextGetText()
     if DWE.PlainItemText then text = DWE.PlainItemText(text) end
     Lib.AddPage(title, n, text)
+    if n == 1 then Lib.FixMaterial(title) end
     -- Livre entier depuis Spoken, des la premiere page (l'edition se reconnait a son texte).
     if n == 1 and not open.spoken then
         open.spoken = true
@@ -558,6 +571,8 @@ local MODELS = {
     plate = 201080,  -- world/goober/g_netablet.m2
 }
 Lib.MODELS = MODELS
+-- Modele d'une plaque dont l'objet n'est pas dans la table, selon sa matiere.
+Lib.MAT_MODEL = { Bronze = 199983 }
 -- Le vrai modele de chaque ecrit pose dans le monde : objet du jeu (entree) -> fichier du modele.
 -- Les livres du monde sont ouverts : on prend la meme reliure, fermee (meme couleur, meme
 -- forme). Plaques, steles, statues, tombes : leur propre modele. Titres anglais -> objet, pour
@@ -936,7 +951,15 @@ function Lib.ModelFor(row, where)
         return OBJ_MODEL[o]
     end
     if row.kind == "letter" then return Lib.SCROLL_OPEN[TitleHash(row.title) % #Lib.SCROLL_OPEN + 1] end
-    if row.kind == "plate" then return MODELS.plate end
+    if row.kind == "plate" then
+        -- (objet inconnu de la table, ajoute par le serveur : le modele de sa matiere, sinon
+        -- celui du meme titre)
+        local e = row.entry
+        if e and e.m and Lib.MAT_MODEL[e.m] then return Lib.MAT_MODEL[e.m] end
+        local t = TITLE_OBJ[row.title or ""]
+        if t and OBJ_MODEL[t] then return OBJ_MODEL[t] end
+        return MODELS.plate
+    end
     local c = Lib.Spine(row)
     local best, bd = MODELS.book[1][1], math.huge
     for _, b in ipairs(MODELS.book) do

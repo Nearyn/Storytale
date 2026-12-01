@@ -3954,7 +3954,8 @@ DWE.PLATES = {
     -- Disque grave de Dalaran (plaques des statues des heros) : rond, il ne s'etire pas, il grandit.
     -- Ses glyphes bleus d'abord (nom en grand, inscription dessous) ; "Traduire" les allume en
     -- violet, la couleur du Kirin Tor, et ils deviennent le texte (comme la stele elfique, 01/12).
-    Dalaran = { tex = "PlateDalaranText", miniTex = "PlateDalaranS", runes = "PlateDalaranRunes", glow = "PlateDalaranRuneGlow", glowColor = { 0.74, 0.5, 1 }, sound = 254764, round = true, slice = { 0, 0, 0, 0 }, body = { 0.62, 0.71, 0.81 }, hdr = { 0.67, 0.76, 0.86 }, rule = { 0.02, 0.04, 0.09, 0.35 }, engrave = { 0.01, 0.02, 0.05, 0.9 }, engraveOffset = { -1, 1 },
+    -- (sans les runes du bas, le disque a de la place : texte un peu plus gros)
+    Dalaran = { tex = "PlateDalaranText", miniTex = "PlateDalaranS", runes = "PlateDalaranRunes", glow = "PlateDalaranRuneGlow", glowColor = { 0.74, 0.5, 1 }, sound = 254764, round = true, fontAdd = 4, slice = { 0, 0, 0, 0 }, body = { 0.62, 0.71, 0.81 }, hdr = { 0.67, 0.76, 0.86 }, rule = { 0.02, 0.04, 0.09, 0.35 }, engrave = { 0.01, 0.02, 0.05, 0.9 }, engraveOffset = { -1, 1 },
         mini = { slice = { 124, 124, 124, 124 }, inner = { 136, 96, 136, 96 } } },
     -- Tablette elfique carree, un cercle grave au centre : le texte s'ecrit dans le cercle
     -- (cadre carre qui grandit avec le texte, comme le disque de Dalaran).

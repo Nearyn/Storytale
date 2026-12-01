@@ -3101,6 +3101,18 @@ do
     check(ui.cover.model and ui.cover.model.fileID and ui.cover.model:IsShown() and not ui.cover.open:IsShown(), "library: the lectern shows the closed 3D model")
     check(Lib.ModelFor({ kind = "letter", title = "x" }) == Lib.SCROLL_OPEN[1 + (120 % #Lib.SCROLL_OPEN)] and Lib.ModelFor({ kind = "plate", title = "x" }) == Lib.MODELS.plate, "library: letters and plates get their own model")
     check(Lib.ModelFor({ kind = "book", title = "x", entry = { o = 21581 } }) == 200902, "library: a book from the world gets its own binding, closed")
+    check(Lib.ModelFor({ kind = "plate", title = "Archmage Khadgar of the Kirin Tor", entry = { o = 696299, m = "Bronze" } }, "rub") == 199983, "library: a bronze plaque the table doesn't know keeps the bronze plaque model")
+    do
+        local saved = DWE.OpenTrollTabletRaw
+        DWE.OpenTrollTabletRaw = function() return "Dalaran", "plaque" end
+        local s1, s2 = DialogueWheelE_Library, DialogueWheelE_LibraryShared
+        DialogueWheelE_Library = { ["archmage khadgar"] = { t = "Archmage Khadgar", p = {}, m = "Parchment" } }
+        DialogueWheelE_LibraryShared = {}
+        Lib.FixMaterial("Archmage Khadgar")
+        check(DialogueWheelE_Library["archmage khadgar"].m == "Dalaran" and Lib.Kind(DialogueWheelE_Library["archmage khadgar"]) == "plate", "library: Dalaran's stele, given as parchment by the game, goes to the rubbings")
+        DWE.OpenTrollTabletRaw = saved
+        DialogueWheelE_Library, DialogueWheelE_LibraryShared = s1, s2
+    end
     check(Lib.ModelFor({ kind = "book", title = "Aftermath of the Second War" }) == 200902, "library: an older book finds its object by title")
     check(Lib.ModelFor({ kind = "letter", title = "x" }, "shelf") == Lib.SCROLL_SHELF[1 + (120 % #Lib.SCROLL_SHELF)], "library: letters on the shelves use Uldaman's scrolls")
     Lib.ui.close:Click()
