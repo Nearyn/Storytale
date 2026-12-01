@@ -198,6 +198,33 @@ local function AtlasExists(name)
 end
 
 local function DetectGameArt()
+    -- La bulle de discussion du jeu elle-meme (son modele : bord, fond et pointe tels que le jeu
+    -- les pose), si ce client l'a ; sa pointe remplace la notre (01/12).
+    for _, tpl in ipairs({ "ChatBubbleTemplate", "ChatBubbleFrameTemplate" }) do
+        local okT, tf = pcall(CreateFrame, "Frame", nil, bubble, tpl)
+        if okT and tf then
+            local tl = tf.Tail
+            if not tl then
+                for _, r in ipairs({ tf:GetRegions() }) do
+                    if r.GetAtlas and r:GetAtlas() == "ChatBubble-Tail" then tl = r end
+                end
+            end
+            if tl then
+                tf:ClearAllPoints()
+                tf:SetAllPoints(bubble)
+                tf:SetFrameLevel(bubble:GetFrameLevel())
+                for _, r in ipairs({ tf:GetRegions() }) do
+                    if r.GetObjectType and r:GetObjectType() == "FontString" then r:SetText(""); r:Hide() end
+                end
+                if tf.String then tf.String:Hide() end
+                tf:SetScript("OnUpdate", nil)
+                bubble.art = tf
+                bubble.blizzTail = tl
+                return "template"
+            end
+            tf:Hide()
+        end
+    end
     if NineSliceUtil and NineSliceUtil.ApplyLayoutByName and NineSliceLayouts and NineSliceLayouts.ChatBubble then
         local art = CreateFrame("Frame", nil, bubble)
         art:SetAllPoints(bubble)
@@ -216,73 +243,13 @@ end
 local okDetect, found = pcall(DetectGameArt)
 gameArt = okDetect and found or "fallback"
 
--- Bulle d'Azeroth : bord du bas ouvert sous la pointe (deux morceaux de bord, et le fond du jeu
--- dans l'ouverture jusqu'au haut de la pointe), comme les bulles de l'addon. Avant, le bord
--- traversait le haut de la pointe (01/12). on = false : bord entier (sans pointe).
-local gameMouth
-local function GameMouth(on)
-    local art = bubble.art
-    local e, c = art and art.BottomEdge, art and art.Center
-    if not (e and c and art.BottomLeftCorner and art.BottomRightCorner) then return end
-    if not gameMouth then
-        local function Clone(src)
-            local t = art:CreateTexture(nil, (src:GetDrawLayer()))
-            local atlas = src.GetAtlas and src:GetAtlas()
-            if atlas and atlas ~= "" then t:SetAtlas(atlas) else
-                t:SetTexture(src:GetTexture()); t:SetTexCoord(src:GetTexCoord())
-            end
-            return t
-        end
-        gameMouth = { right = Clone(e), fill = Clone(c) }
-    end
-    local eh = e:GetHeight() or 0
-    e:ClearAllPoints()
-    if not on or eh <= 0 then
-        e:SetPoint("BOTTOMLEFT", art.BottomLeftCorner, "BOTTOMRIGHT")
-        e:SetPoint("TOPRIGHT", art.BottomRightCorner, "TOPLEFT")
-        gameMouth.right:Hide(); gameMouth.fill:Hide()
-        return
-    end
-    local half = math.max(4, (tail:GetWidth() or 20) * 0.3)
-    local x = DWE.gameTailX or 0
-    e:SetPoint("BOTTOMLEFT", art.BottomLeftCorner, "BOTTOMRIGHT")
-    e:SetPoint("TOPRIGHT", art, "BOTTOM", x - half, eh)
-    local r = gameMouth.right
-    r:ClearAllPoints()
-    r:SetPoint("BOTTOMLEFT", art, "BOTTOM", x + half, 0)
-    r:SetPoint("TOPRIGHT", art.BottomRightCorner, "TOPLEFT")
-    r:Show()
-    -- Ouverture : le haut du bord lui-meme (meme teinte que le bord autour ; le fond du centre
-    -- etait plus clair), au-dessus du haut de la pointe ; la pointe a sa place habituelle, sans
-    -- le filet clair de son haut (vu le 01/12).
-    local ty = math.min(eh, DWE.gameTailY or 6)
-    local f = gameMouth.fill
-    local ulx, uly, llx, lly, urx, ury = e:GetTexCoord()
-    if ulx and lly and urx then
-        local atlas = e.GetAtlas and e:GetAtlas()
-        if atlas and atlas ~= "" then f:SetAtlas(atlas) else f:SetTexture(e:GetTexture()) end
-        f:SetTexCoord(ulx, urx, uly, uly + (lly - uly) * (1 - ty / eh))
-        f:ClearAllPoints()
-        f:SetPoint("BOTTOMLEFT", art, "BOTTOM", x - half, ty)
-        f:SetPoint("TOPRIGHT", art, "BOTTOM", x + half, eh)
-        f:Show()
-    else
-        f:Hide()
-    end
-    local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("ChatBubble-Tail")
-    if info and (info.height or 0) > 4 then
-        local cut = (DWE.gameTailCut or 2) / info.height
-        local t, bt = info.topTexCoord or 0, info.bottomTexCoord or 1
-        tail:SetTexCoord(info.leftTexCoord or 0, info.rightTexCoord or 1, t + (bt - t) * cut, bt)
-        local w, h = tail:GetSize()
-        tail:SetSize(w, h * (1 - cut))
-    end
-    tail:ClearAllPoints()
-    tail:SetPoint("TOP", bubble, "BOTTOM", x, ty)
-end
-DWE.BubbleGameMouth = GameMouth
 local function ShowGameStyle()
-    if gameArt == "nineslice" then
+    if gameArt == "template" then
+        bubble:SetBackdrop(nil)
+        bubble.art:Show()
+        tail:Hide()
+        bubble.blizzTail:Show()
+    elseif gameArt == "nineslice" then
         bubble:SetBackdrop(nil)
         bubble.art:Show()
         if AtlasExists("ChatBubble-Tail") then
@@ -298,10 +265,8 @@ local function ShowGameStyle()
             tail:ClearAllPoints()
             tail:SetPoint("TOP", bubble, "BOTTOM", DWE.gameTailX or 0, DWE.gameTailY or 6)
             tail:Show()
-            pcall(GameMouth, DWE.bubbleNoTail ~= true)
         else
             tail:Hide()
-            pcall(GameMouth, false)
         end
     elseif gameArt == "legacy" then
         bubble:SetBackdrop(LEGACY_BACKDROP)
@@ -711,7 +676,8 @@ local function ApplyStyle(name)
         -- la pointe des bulles dessinees (mesure le 01/12 sur un garde du Kirin Tor, 4 themes,
         -- rien d'autre ne bougeant). La bulle se decale d'autant a gauche.
         DWE.bubbleTipDX = -4
-        if noTail then tail:Hide(); pcall(GameMouth, false) end
+        if noTail then tail:Hide() end
+        if bubble.blizzTail then bubble.blizzTail:SetShown(not noTail) end
     end
     if st.custom and noTail then
         -- (sans pointe : le contour entier, ferme)
