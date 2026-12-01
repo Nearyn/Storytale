@@ -7442,7 +7442,10 @@ function DWE.LostOffTable(inst, create)
         root.bx, root.v = nil, 2
     end
     local th = DWE.ThemeId and DWE.ThemeId()
-    if not DWE.THEME_OFF_DEFAULT[th] and DWE.IsBubbleTheme and not DWE.IsBubbleTheme() then th = "frame" end
+    if not DWE.THEME_OFF_DEFAULT[th] and DWE.IsBubbleTheme and not DWE.IsBubbleTheme() then
+        -- Voile d'ombre en cadre partage la place de Sans cadre (demande de Nearyn, 01/12)
+        th = th == "halo" and "transparent" or "frame"
+    end
     local tdef = th and DWE.THEME_OFF_DEFAULT[th]
     if tdef then
         if root and type(root[th]) == "table" then return root[th] end
