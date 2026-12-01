@@ -5497,6 +5497,10 @@ do
     local p = cb._points[#cb._points]
     check(p and p[1] == "TOPLEFT" and p[4] == 210 and p[5] == 60, "fixed wheel: moved by the mouse (" .. tostring(p and p[4]) .. "," .. tostring(p and p[5]) .. ")")
     check(DialogueWheelE_Pos and DialogueWheelE_Pos.x == 210 and DialogueWheelE_Pos.y == 60, "fixed wheel: new position saved")
+    DWE.choiceBox:Hide(); DWE.choiceBox:Show()
+    local onShow = DWE.choiceBox._scripts.OnShow
+    if onShow then onShow(DWE.choiceBox) end
+    check(DWE.wheelNoTail == true and DWE.bubbleNoTail == true, "fixed wheel and bubble: no tails")
     DialogueWheelE_AttachNPC, DialogueWheelE_Locked, DialogueWheelE_Pos, DWE.bookMode = sA, sL, sP, sBM
 end
 

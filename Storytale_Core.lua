@@ -8622,7 +8622,13 @@ local function StartFollow()
         if follower:IsShown() and DWE.StopFollow then DWE.StopFollow() end
         return
     end
-    if not AttachEnabled() or followBroken or follower:IsShown() then return end
+    if not AttachEnabled() then
+        -- Roue et bulle decrochees (position fixe) : pas de pointes, elles ne montrent personne.
+        if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(true) end
+        DWE.SetWheelNoTail(true)
+        return
+    end
+    if followBroken or follower:IsShown() then return end
     follow = {}
     if DWE.wheelNoTail then DWE.SetWheelNoTail(false) end
     -- Invisible le temps que la plaque apparaisse (1 ou 2 images), pour ne pas sauter.
@@ -11253,6 +11259,9 @@ function DWE.InitOptionsPanel()
     AddCheck(L.ATTACH_NPC, 16, y - 32, function() return DialogueWheelE_AttachNPC ~= false end, function(self)
         DialogueWheelE_AttachNPC = self:GetChecked() and true or false
         if not DialogueWheelE_AttachNPC then DWE.StopFollow() end
+        -- (pointes : seulement quand elles suivent le PNJ)
+        if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(not DialogueWheelE_AttachNPC) end
+        DWE.SetWheelNoTail(not DialogueWheelE_AttachNPC)
     end)
     AddText(L.ATTACH_TIP, 42, y - 58, "GameFontDisableSmall")
     AddCheck(L.LOCK, 16, y - 76, function() return DWE.IsLocked() end, function(self)
