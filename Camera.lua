@@ -82,7 +82,14 @@ function DWE.ConvCamFocusSync(force)
             if cam.focusSaved[k] == nil then cam.focusSaved[k] = CVarNum(k) end
             if CVarNum(k) ~= v then pcall(SetCVar, k, tostring(v)) end
         elseif not want and cam.focusSaved[k] ~= nil then
-            if CVarNum(k) ~= cam.focusSaved[k] then pcall(SetCVar, k, tostring(cam.focusSaved[k])) end
+            -- (valeur "du joueur" qui est deja la notre : laissee par une version d'avant dans la
+            -- configuration du jeu ; on remet alors celle du jeu par defaut)
+            local back = cam.focusSaved[k]
+            if back == v and GetCVarDefault then
+                local okD, d = pcall(GetCVarDefault, k)
+                if okD and tonumber(d) then back = tonumber(d) end
+            end
+            if CVarNum(k) ~= back then pcall(SetCVar, k, tostring(back)) end
             cam.focusSaved[k] = nil
         end
     end
@@ -629,15 +636,17 @@ end
 -- A la connexion : le reglage "tournee vers le PNJ" suit l'option (voir ConvCamFocusSync).
 do
     local ev = CreateFrame("Frame")
-    ev:RegisterEvent("ADDON_LOADED")
-    ev:RegisterEvent("PLAYER_LOGIN")
+    -- L'avertissement du jeu vient des reglages experimentaux enregistres dans sa configuration :
+    -- en quittant (et a chaque /reload), on y remet les valeurs du joueur ; on remet les notres
+    -- une fois le jeu charge, en silence. La fenetre ne s'ouvre plus du tout (vu le 01/12).
+    ev:RegisterEvent("PLAYER_LOGOUT")
     ev:RegisterEvent("PLAYER_ENTERING_WORLD")
-    ev:SetScript("OnEvent", function()
-        -- (avertissement du jeu a la connexion : ces reglages sont ceux de Storytale, voulus)
-        if DialogueWheelE_ConvCam == true and DialogueWheelE_ConvCamFocus == true then
-            Quiet(); HidePopup()
-            if C_Timer and C_Timer.After then C_Timer.After(1, HidePopup) end
+    ev:SetScript("OnEvent", function(_, event)
+        if event == "PLAYER_LOGOUT" then
+            pcall(DWE.ConvCamFocusSync, false)
+            return
         end
-        pcall(DWE.ConvCamFocusSync)
+        local function Again() Quiet(); pcall(DWE.ConvCamFocusSync) end
+        if C_Timer and C_Timer.After then C_Timer.After(2, Again) else Again() end
     end)
 end
