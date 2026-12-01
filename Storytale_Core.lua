@@ -5995,8 +5995,10 @@ do
     local drv = CreateFrame("Frame")
     DWE.wheelWaitDriver = drv
     function DWE.WheelWaitWanted()
-        return DialogueWheelE_WheelWait == true and choiceBox:IsShown() and not DWE.bookMode
-            and DWE.BubbleSpeaking and DWE.BubbleSpeaking() or false
+        if not (DialogueWheelE_WheelWait == true and choiceBox:IsShown() and not DWE.bookMode) then return false end
+        -- (bulle, ou cadre de texte et sous-titres des themes sans bulle)
+        if DWE.BubbleSpeaking and DWE.BubbleSpeaking() then return true end
+        return textBox:IsShown() and DWE.PopupProgress and DWE.PopupProgress() ~= nil or false
     end
     local acc = 0
     drv:SetScript("OnUpdate", function(_, el)

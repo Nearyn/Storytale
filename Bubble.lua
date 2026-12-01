@@ -2723,6 +2723,14 @@ do
     bar:SetScript("OnUpdate", function(self)
         local part = Wanted() and DWE.PopupProgress()
         if not part then self:Hide() return end
+        -- (sous-titres du theme Cinematique : la barre sous le texte, pas sur la ligne du nom)
+        local cine = DWE.IsCinema and DWE.IsCinema()
+        if cine ~= self.cine then
+            self.cine = cine
+            self:ClearAllPoints()
+            if cine then self:SetPoint("TOP", textBody, "BOTTOM", 0, -8)
+            else self:SetPoint("BOTTOM", textBox, "BOTTOM", 0, 6) end
+        end
         local okW, w = pcall(textBox.GetWidth, textBox)
         w = (okW and type(w) == "number") and math.max(60, math.min(240, w * 0.35)) or 120
         self:SetWidth(w)
