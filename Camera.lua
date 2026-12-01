@@ -507,8 +507,7 @@ function DWE.CamStopMoves()
 end
 local PAD_HOLD = { PADDLEFT = "left", PADDRIGHT = "right", PADDUP = "up", PADDDOWN = "down",
     PADLSHOULDER = "narrow", PADRSHOULDER = "wide", PADLTRIGGER = "zin", PADRTRIGGER = "zout" }
--- (X / Carre n'est pas pris : c'est souvent le bouton pour parler aux PNJ, 01/12)
-local PAD_PRESS = { PAD1 = "save", PAD2 = "cancel", PAD4 = "focus", PADSOCIAL = "next", PADBACK = "next",
+local PAD_PRESS = { PAD1 = "save", PAD2 = "cancel", PAD3 = "reset", PAD4 = "focus", PADSOCIAL = "next", PADBACK = "next",
     PADRSTICK = "saveas", PADLSTICK = "default" }
 local function MakeOverlay()
     -- (sur WorldFrame : reste visible quand l'interface du jeu est effacee)
@@ -542,7 +541,7 @@ local function MakeOverlay()
     f.padHelp = Text(15, 0.95, 0.95, 0.95, "LEFT")
     f.padHelp:SetPoint("BOTTOMLEFT", f.mouse, "TOPLEFT", 0, 24)
     -- (icones des boutons de la manette branchee, comme partout ailleurs dans Storytale)
-    local padT = (L.CAM_PAD or "Gamepad\nRight stick: turn the camera\nLeft stick or {DPAD}: left / right, height\n{LT} – {RT}: closer / further\n{LB} – {RB}: narrower / wider view\n{A}: save   {B}: cancel")
+    local padT = (L.CAM_PAD or "Gamepad\nRight stick: turn the camera\nLeft stick or {DPAD}: left / right, height\n{LT} – {RT}: closer / further\n{LB} – {RB}: narrower / wider view\n{X}: reset\n{A}: save   {B}: cancel")
         .. "\n{SHARE}" .. (L.CAM_PAD_NEXT or ": next view") .. "   {RS}" .. (L.CAM_PAD_SAVEAS or ": save as a new view")
         .. "\n{LS}" .. (L.CAM_PAD_DEFAULT or ": default view")
     f.padT = padT
@@ -654,12 +653,12 @@ local function MakeOverlay()
     -- Valeurs, sous le carre.
     f.state = Text(14, 1, 0.82, 0.35, "LEFT")
     f.state:SetPoint("TOPLEFT", pad, "BOTTOMLEFT", 0, -14)
-    -- Mode manette du jeu actif : il n'applique le decalage et la hauteur qu'en conversation
-    -- (verifie le 01/12 : rien hors conversation, meme par commande) ; on le dit sous les valeurs.
+    -- Mode manette du jeu actif : il n'applique pas le decalage ni la hauteur (verifie le 01/12) ;
+    -- on le dit sous les valeurs.
     f.padNote = Text(12, 1, 0.55, 0.45, "LEFT")
     f.padNote:SetPoint("TOPLEFT", f.state, "BOTTOMLEFT", 0, -8)
     f.padNote:SetPoint("RIGHT", f, "RIGHT", -24, 0) -- (renvoi a la ligne avant le bord de l'ecran)
-    f.padNote:SetText(L.CAM_PAD_NOSIDE or "Gamepad mode: the game only shows left / right and height in a conversation, once the view is saved.")
+    f.padNote:SetText(L.CAM_PAD_NOSIDE or "Gamepad mode is on: the game ignores left / right and height.")
     -- En bas au centre : enregistrer, annuler (cliquables aussi).
     local function KeyButton(label, fn)
         local b = CreateFrame("Button", nil, f)
