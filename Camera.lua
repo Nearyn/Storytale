@@ -304,11 +304,30 @@ end
 function DWE.ConvCamOn()
     return DialogueWheelE_ConvCam == true and SetView ~= nil and ActiveSlot() ~= nil
 end
+-- Manette : le jeu tourne le personnage avec la camera (GamePadTurnWithCamera). Quand une vue
+-- enregistree tourne la camera, le personnage suivait, la vue (relative a lui) repartait : la
+-- camera tournoyait en fermant la conversation (video du 01/12). Coupe le temps de la vue et du
+-- retour, puis remis comme le joueur l'avait.
+local function TurnHold(on)
+    if not (SetCVar and Has("GamePadTurnWithCamera")) then return end
+    if on then
+        if cam.turnSaved == nil and CVarNum("GamePadEnable") == 1 then
+            cam.turnSaved = CVarNum("GamePadTurnWithCamera")
+            DWE.CamRemember("GamePadTurnWithCamera", 0)
+            pcall(SetCVar, "GamePadTurnWithCamera", "0")
+        end
+    elseif cam.turnSaved ~= nil then
+        pcall(SetCVar, "GamePadTurnWithCamera", tostring(cam.turnSaved))
+        if type(DialogueWheelE_CamOrig) == "table" then DialogueWheelE_CamOrig.GamePadTurnWithCamera = nil end
+        cam.turnSaved = nil
+    end
+end
 local function Apply()
     if cam.on then return end
     local s = ActiveSlot()
     if not s then return end
     cam.on = true
+    TurnHold(true)
     pcall(SaveView, BACK)
     pcall(SetView, s)
     Push(Saved())
@@ -324,6 +343,7 @@ local function BackToPlayer()
     local function Free()
         if id ~= cam.backT or cam.on or cam.setup then return end
         if ResetView then pcall(ResetView, BACK) end
+        TurnHold(false)
     end
     if C_Timer and C_Timer.After then C_Timer.After(1.2, Free) else Free() end
 end
@@ -824,6 +844,7 @@ function DWE.CamSetupStart(withDefault)
     over.keys:SetText(table.concat(lines, "\n"))
     if cam.on then Restore() end
     cam.setup = true
+    TurnHold(true)
     -- (camera du joueur gardee : elle revient a la fin du reglage ; sa distance aussi, au cas
     -- ou l'emplacement 4 sert a poser le cadrage par defaut)
     pcall(SaveView, BACK)
