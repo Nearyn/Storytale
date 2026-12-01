@@ -625,7 +625,9 @@ local THEME_STYLES = {
     -- Themes experimentaux.
     -- Halo d'ombre : sans cadre, une ombre douce derriere le texte pour le garder lisible.
     halo = {
-        tex = ADDON_PATH .. "ThemeHalo.png", slice = { 48, 48, 48, 48 }, pad = { 40, 30, 40, 30 },
+        -- (marges plus grandes que le fondu de 48 px de l'image : le texte reste dans la partie
+        -- sombre, sinon il debordait sur le bord flou, 01/12)
+        tex = ADDON_PATH .. "ThemeHalo.png", slice = { 48, 48, 48, 48 }, pad = { 58, 52, 58, 52 },
         tint = { 1, 1, 1, 1 }, div = { 1, 0.85, 0.4, 0 },
         hdr = { 1, 0.84, 0.27 }, body = { 0.95, 0.93, 0.89 }, shadow = 1,
     },
