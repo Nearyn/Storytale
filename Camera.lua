@@ -440,14 +440,7 @@ end
 local over
 
 local function Clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
--- Mode manette : le jeu ne relit le decalage et la hauteur qu'en entrant dans une vue (la vue
--- Storytale les montre, le reglage en direct non, 01/12). Apres un changement, la camera du
--- moment est reprise comme vue (emplacement 4, remis a zero au retour) : rien ne bouge a
--- l'ecran, mais le jeu applique les nouvelles valeurs.
-local function Live()
-    Push({ side = over.side, focus = over.focus, fov = over.fov, height = over.height })
-    if CVarNum("GamePadEnable") == 1 then over.reapplyT = (GetTime and GetTime() or 0) + 0.25 end
-end
+local function Live() Push({ side = over.side, focus = over.focus, fov = over.fov, height = over.height }) end
 local function Status()
     if not over then return end
     local lines = {}
@@ -807,12 +800,6 @@ local function MakeOverlay()
         if dir then self.held[dir] = nil end
     end)
     f:SetScript("OnUpdate", function(self, el)
-        if self.reapplyT and (GetTime and GetTime() or 0) >= self.reapplyT then
-            self.reapplyT = nil
-            cam.backLost = true
-            pcall(SaveView, BACK)
-            pcall(SetView, BACK)
-        end
         local pad = self.padOn and DWE.PadInUse and DWE.PadInUse() and true or false
         if pad ~= self.padMode then self:SetPadMode(pad) end
         local talking = UnitExists and UnitExists("npc")
