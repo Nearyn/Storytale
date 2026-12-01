@@ -10628,7 +10628,8 @@ function DWE.InitOptionsPanel()
         local on = self:GetChecked() and true or nil
         if on == (DialogueWheelE_ConvCam == true or nil) then return end
         DialogueWheelE_ConvCam = on
-        if on and DialogueWheelE_ConvCamSaved ~= true and DWE.CamSetupStart then DWE.CamSetupStart()
+        -- (pas encore de vue : celle fournie avec l'addon ; le bouton la change)
+        if on and DialogueWheelE_ConvCamSaved ~= true and DWE.CamApplyDefault then DWE.CamApplyDefault()
         elseif not on and DWE.ConvCamRestore then DWE.ConvCamRestore() end
     end)
     local camBtn = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
