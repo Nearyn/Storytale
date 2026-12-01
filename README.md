@@ -1,25 +1,29 @@
 # Storytale
 
-Immersive NPC dialogue and quests: a dialogue wheel, speech bubbles, illustrated books and engraved plaques. Works alone or with Spoken and DialogueUI.
+Immersive NPC dialogue and quests: a dialogue wheel, speech bubbles, illustrated books and other readables, a library, a conversation camera and full gamepad support. Works alone or with Spoken, DialogueUI, GW2 UI and DaylightUI.
 
 **English** · [Français](#français)
 
 Storytale (formerly DialogueWheelE) is a dialogue wheel for **WoW Forever**: talk to NPCs, accept and turn in quests, read books and letters with the **mouse wheel** and the **interact key**, without a window covering the screen. The wheel floats next to the NPC, and the text appears in a speech bubble above their head or on a parchment.
 
 ### Highlights
-- Choice wheel attached to the NPC, following the camera zoom and the NPC's size.
+- Choice wheel attached to the NPC, following the camera zoom and the NPC's size, with the bubble placed for each NPC model (race and sex) and camera zoom. Right-click and drag to adjust it, Shift for one NPC only.
+- Dungeons, and NPCs out of view: the game hides friendly NPCs from addons there, so the bubble and the choices switch to a tidy layout just above your action bars.
+- Conversation camera (option): frame conversations with your own view, set in a full-screen mode with the mouse, your movement keys or a gamepad; up to 3 views.
+- Your own library and rubbings notebook: every book, letter and engraved text you read is kept.
 - Quest preview: objectives, rewards (rarity colors), reward choice, one-click "Complete Quest".
 - Books, letters and plaques shown as an open book or a scrolling note, with a bookmark to pick up where you left off.
 - 22 themes, including 4 illuminated ones (Gilded Vellum, Arcane, Sylvan, Starlit Night) and a custom theme with your own colours, all previewed in the options.
 - Text written progressively, in sync with **Spoken**'s voice; Spoken reads the NPC you are talking to first, then the others and your books.
 - With Spoken, the word being read can be highlighted in the bubble, and the bubble can show the whole page at once instead of writing it progressively.
-- Works alone, or with **DialogueUI** and **Spoken**.
+- Works alone, or with **Spoken**, **DialogueUI**, **GW2 UI** and **DaylightUI**.
 - Available in every game language.
 
 ### Gamepad
 Storytale works with the game's gamepad mode, with any controller the game supports:
-- **Conversations and books**: D-pad up/down to pick, A to confirm, B to close; D-pad left/right turns the pages; Y opens the bookmark ribbon's menu in a book.
-- **Spoken's player**: Share (Create on PS5, View on Xbox One): tap to pause or resume, hold to skip, hold Share + Y to open the reading queue.
+- **Conversations and books**: D-pad up/down to pick, A / Cross to confirm, B / Circle to close; D-pad left/right turns the pages; Y / Triangle opens the bookmark ribbon's menu in a book.
+- **Spoken's player**: Share (Create on PS5, View on Xbox One): tap to pause or resume, double-tap for the previous line, hold to skip, hold Share + Y / Triangle to open the reading queue.
+- **Library, options and conversation camera setup** are fully usable with a gamepad, with your controller's own button icons.
 - Buttons are only taken while they are needed, and never in combat.
 
 ### Installation
@@ -40,19 +44,23 @@ Enjoying Storytale? You can support its development on [Ko-fi](https://ko-fi.com
 Storytale (anciennement DialogueWheelE) est une roue de dialogue pour **WoW Forever** : parlez aux PNJ, acceptez et rendez vos quêtes, lisez livres et lettres avec la **molette** et la **touche d'interaction**, sans fenêtre qui cache l'écran. La roue flotte à côté du PNJ, et le texte s'affiche dans une bulle au-dessus de sa tête ou dans un parchemin.
 
 ### Points forts
-- Roue de choix attachée au PNJ, qui suit le zoom de la caméra et la taille du PNJ.
+- Roue de choix attachée au PNJ, qui suit le zoom de la caméra et la taille du PNJ, avec la bulle placée pour chaque modèle de PNJ (race et sexe) et chaque zoom. Clic droit maintenu pour l'ajuster, Maj pour ce PNJ seulement.
+- Donjons, et PNJ hors champ : le jeu y cache les PNJ amicaux aux addons, la bulle et les choix passent donc à une disposition soignée juste au-dessus de vos barres d'action.
+- Caméra de conversation (option) : cadrez les dialogues avec votre propre vue, réglée en plein écran à la souris, avec vos touches de déplacement ou à la manette ; jusqu'à 3 vues.
+- Votre bibliothèque et votre carnet d'estampages : chaque livre, lettre et texte gravé que vous lisez est gardé.
 - Aperçu des quêtes : objectifs, récompenses (couleurs de rareté), choix de la récompense, « Terminer la quête » en un clic.
 - Livres, lettres et plaques affichés en livre ouvert ou en note qui défile, avec un marque-page pour reprendre là où vous en étiez.
 - 22 thèmes, dont 4 thèmes enluminés (Vélin doré, Arcanes, Sylvain, Nuit étoilée) et un thème personnalisé à vos couleurs, tous avec aperçu dans les options.
 - Écriture progressive du texte, synchronisée avec la voix de **Spoken** ; Spoken lit d'abord le PNJ à qui vous parlez, puis les autres et vos livres.
 - Avec Spoken, le mot lu peut être surligné dans la bulle, et la bulle peut afficher la page entière d'un coup au lieu de l'écrire progressivement.
-- Fonctionne seul, ou avec **DialogueUI** et **Spoken**.
+- Fonctionne seul, ou avec **Spoken**, **DialogueUI**, **GW2 UI** et **DaylightUI**.
 - Disponible dans toutes les langues du jeu.
 
 ### Manette
 Storytale fonctionne avec le mode manette du jeu, et toutes les manettes qu'il accepte :
-- **Conversations et livres** : croix haut/bas pour choisir, A pour valider, B pour fermer ; croix gauche/droite pour tourner les pages ; Y ouvre le menu du ruban dans un livre.
-- **Lecteur de Spoken** : Share (Create sur PS5, Vue sur Xbox One) : appui court pour mettre en pause ou relancer, appui long pour passer, Share maintenu + Y pour ouvrir la file de lecture.
+- **Conversations et livres** : croix haut/bas pour choisir, A / Croix pour valider, B / Rond pour fermer ; croix gauche/droite pour tourner les pages ; Y / Triangle ouvre le menu du ruban dans un livre.
+- **Lecteur de Spoken** : Share (Create sur PS5, Vue sur Xbox One) : appui court pour mettre en pause ou relancer, double appui pour la ligne précédente, appui long pour passer, Share maintenu + Y / Triangle pour ouvrir la file de lecture.
+- **Bibliothèque, options et réglage de la caméra de conversation** s'utilisent entièrement à la manette, avec les icônes des boutons de votre manette.
 - Les boutons ne sont pris que quand il le faut, et jamais en combat.
 
 ### Installation
