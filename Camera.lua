@@ -767,8 +767,12 @@ local function MakeOverlay()
         if self.nameBox:HasFocus() then return end
         if key == "ESCAPE" then DWE.CamSetupEnd(false) return end
         if key == "ENTER" then DWE.CamSetupEnd(true) return end
-        if key == "PRINTSCREEN" and self.SetPropagateKeyboardInput then
-            -- (capture d'ecran : laissee au jeu)
+        local talkKey
+        for _, a in ipairs({ "INTERACTTARGET", "INTERACTMOUSEOVER" }) do
+            for _, k in ipairs({ GetBindingKey and GetBindingKey(a) }) do if k == key then talkKey = true end end
+        end
+        if (key == "PRINTSCREEN" or talkKey) and self.SetPropagateKeyboardInput then
+            -- (capture d'ecran, et la touche ou le bouton pour parler aux PNJ : laisses au jeu)
             pcall(self.SetPropagateKeyboardInput, self, true)
             if C_Timer and C_Timer.After then C_Timer.After(0, function() pcall(self.SetPropagateKeyboardInput, self, false) end) end
             return
@@ -900,8 +904,16 @@ local function PadBind(on)
     if not over or (InCombatLockdown and InCombatLockdown()) or not SetOverrideBindingClick then return end
     ClearOverrideBindings(over)
     if not on then return end
-    for k in pairs(PAD_HOLD) do SetOverrideBindingClick(over, true, k, PadButton(k):GetName()) end
-    for k in pairs(PAD_PRESS) do SetOverrideBindingClick(over, true, k, PadButton(k):GetName()) end
+    -- (le bouton qui parle aux PNJ reste au jeu : on doit pouvoir lancer une vraie conversation
+    -- depuis le reglage, seule facon de voir le decalage et la hauteur en mode manette)
+    local keep = {}
+    for _, a in ipairs({ "INTERACTTARGET", "INTERACTMOUSEOVER" }) do
+        for _, k in ipairs({ GetBindingKey and GetBindingKey(a) }) do keep[k] = true end
+    end
+    for k in pairs(PAD_HOLD) do if not keep[k] then SetOverrideBindingClick(over, true, k, PadButton(k):GetName()) end end
+    for k in pairs(PAD_PRESS) do if not keep[k] then SetOverrideBindingClick(over, true, k, PadButton(k):GetName()) end end
+    -- (enregistrer garde un bouton si A / Croix sert a parler : Start / Options)
+    if keep.PAD1 then SetOverrideBindingClick(over, true, "PADFORWARD", PadButton("PAD1"):GetName()) end
 end
 
 function DWE.CamSetupStart(withDefault)
