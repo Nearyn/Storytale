@@ -92,12 +92,18 @@ end
 local FOCUS = { test_cameraTargetFocusInteractEnable = 1, test_cameraTargetFocusInteractStrengthYaw = 1,
     test_cameraTargetFocusInteractStrengthPitch = 0.75, CameraKeepCharacterCentered = 0, CameraReduceUnexpectedMovement = 0 }
 cam.focusSaved = {}
+local Quiet -- (plus bas)
 function DWE.ConvCamFocusSync(force)
     if not SetCVar then return end
     local want = force
     if want == nil then
         want = DialogueWheelE_ConvCam == true and DialogueWheelE_ConvCamSaved == true and DialogueWheelE_ConvCamFocus == true
     end
+    local need
+    for k, v in pairs(FOCUS) do
+        if (want and Has(k) and CVarNum(k) ~= v) or (not want and cam.focusSaved[k] ~= nil) then need = true end
+    end
+    if need then Quiet() end
     for k, v in pairs(FOCUS) do
         if want and Has(k) then
             if cam.focusSaved[k] == nil then cam.focusSaved[k] = CVarNum(k); DWE.CamRemember(k, v) end
@@ -128,8 +134,25 @@ local function HidePopup()
         if p and p:IsShown() and type(p.which) == "string" and p.which:find("EXPERIMENTAL") then pcall(p.Hide, p) end
     end
 end
-local function Quiet()
+function Quiet()
     if UIParent and UIParent.UnregisterEvent then pcall(UIParent.UnregisterEvent, UIParent, "EXPERIMENTAL_CVAR_CONFIRMATION_NEEDED") end
+    -- La fenetre s'ouvrait quand meme (puis se refermait : son bruit a chaque chargement, vu le
+    -- 01/12) : le temps que nos reglages passent, sa definition est mise de cote, le jeu n'a
+    -- alors rien a ouvrir ; elle revient une seconde apres.
+    local D = rawget(_G, "StaticPopupDialogs")
+    if type(D) == "table" then
+        cam.stash = cam.stash or {}
+        local any
+        for k, v in pairs(D) do
+            if type(k) == "string" and k:find("EXPERIMENTAL") then cam.stash[k] = v; D[k] = nil; any = true end
+        end
+        if any and C_Timer and C_Timer.After then
+            C_Timer.After(1, function()
+                for k, v in pairs(cam.stash or {}) do if D[k] == nil then D[k] = v end end
+                cam.stash = nil
+            end)
+        end
+    end
     if not cam.hooked and hooksecurefunc and StaticPopup_Show then
         cam.hooked = true
         hooksecurefunc("StaticPopup_Show", function(which)
@@ -187,6 +210,7 @@ function DWE.CamApplyDefault()
         if DWE.CamSetupStart then DWE.CamSetupStart() end -- (vue impossible a ecrire : on la regle)
         return
     end
+    Quiet()
     pcall(SetCVar, "cameraYawE", tostring(d.yaw))
     pcall(SetCVar, "cameraPitchE", tostring(d.pitch))
     pcall(SetCVar, "cameraDistanceE", tostring(d.dist))
