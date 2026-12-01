@@ -7442,9 +7442,11 @@ DWE.MODEL_HEIGHTS = DWE.MODEL_HEIGHTS or {
     [986648] = 7.108,
 }
 DWE.NPC_SEEN = DWE.NPC_SEEN or {
-    npc267321 = { m = 968705, h = 5.5 },
+    npc2981 = { m = 968705, h = 5.500 },
+    npc267330 = { m = 986648, h = 7.108 },
+    npc267321 = { m = 968705, h = 5.500 },
     npc267331 = { m = 986648, h = 7.108 },
-    npc2980 = { m = 968705, h = 5.5 },
+    npc2980 = { m = 968705, h = 5.500 },
 }
 local SMALL_HEIGHT, SMALL_FACTOR = 4.3, 0.55
 local sizer = {}
@@ -7601,6 +7603,8 @@ end
 -- DWE.MODEL_BUBBLE : valeurs fournies avec l'addon (fichier du modele -> { x, y }).
 -- Reglages fournis avec l'addon : modeles de l'Alliance regles par Nearyn a plusieurs zooms (01/12).
 DWE.MODEL_BUBBLE = DWE.MODEL_BUBBLE or {
+    [986648] = { pts = { { z = 0.45, x = -0.3, y = -5.6 }, { z = 0.79, x = -3.9, y = -33.8 }, { z = 1.38, x = -1.2, y = -29.2 }, { z = 2.40, x = -0.3, y = -31.4 } } },
+    [968705] = { pts = { { z = 0.45, x = -3.6, y = -13.9 }, { z = 0.96, x = -3.1, y = -51.9 }, { z = 2.40, x = -3.2, y = -34.1 } } },
     [917116] = { pts = { { z = 0.45, x = -1.3, y = -9.5 }, { z = 0.81, x = -3.1, y = -30.8 }, { z = 2.40, x = -1.9, y = -27.3 } } },
     [949470] = { pts = { { z = 0.45, x = -0.8, y = -1.4 }, { z = 0.88, x = 1.9, y = -17.6 }, { z = 2.40, x = -1.2, y = -17.3 } } },
     [1018060] = { pts = { { z = 0.45, x = -3.4, y = -6.1 }, { z = 0.73, x = -9.0, y = -26.9 }, { z = 1.72, x = -8.0, y = -28.1 }, { z = 2.40, x = -9.7, y = -32.0 } } },
@@ -7657,6 +7661,8 @@ end
 -- de sang, Skyborne : 9,8 pour une taille d'humain) et la roue descendait aux genoux (30/11).
 -- Hauteur et eloignement (x : vers l'exterieur, cote choisi dans les options, jamais en miroir).
 DWE.MODEL_WHEEL = DWE.MODEL_WHEEL or {
+    [986648] = { pts = { { z = 0.52, x = -8.6, y = -21.4 }, { z = 0.58, x = -6.7, y = -16.3 }, { z = 0.95, x = -25.5, y = 28.7 }, { z = 1.38, x = -42.8, y = 48.0 }, { z = 2.40, x = -50.6, y = 57.8 } } },
+    [968705] = { pts = { { z = 0.51, x = 81.5, y = -50.3 }, { z = 0.85, x = 39.9, y = -40.8 }, { z = 1.07, x = 45.0, y = -37.8 }, { z = 2.40, x = 28.3, y = 14.2 } } },
     [917116] = { pts = { { z = 0.45, x = 15.5, y = 4.5 }, { z = 0.72, x = 16.6, y = 42.0 }, { z = 1.06, x = 5.5, y = 55.7 }, { z = 1.38, x = -7.4, y = 65.3 }, { z = 2.40, x = -14.8, y = 74.4 } } },
     [949470] = { pts = { { z = 0.46, x = -26.8, y = 104.9 }, { z = 0.86, x = -52.3, y = 54.7 } } },
     [1018060] = { pts = { { z = 0.45, x = -56.2, y = 23.1 }, { z = 0.63, x = -50.9, y = 34.5 }, { z = 0.80, x = -62.2, y = 43.7 }, { z = 1.72, x = -71.1, y = 54.7 }, { z = 2.40, x = -67.0, y = 34.7 } } },
