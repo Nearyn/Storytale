@@ -4307,7 +4307,12 @@ function DWE.BookStyleNow()
     -- Steles que le jeu donne pour du parchemin (tablettes trolles, stele elfique, de Dalaran) :
     -- reconnues a leur titre des l'ouverture, avant que Storytale prenne le texte, pour suivre le
     -- reglage des plaques et pas celui des livres (01/12).
-    local stele = not DWE.bookMode and ItemTextGetItem and DWE.OpenTrollTablet and DWE.OpenTrollTablet()
+    -- (sans le cache : a l'ouverture, Spoken ne connait pas encore toujours la page affichee)
+    local stele = false
+    if not DWE.bookMode and ItemTextGetItem and DWE.OpenTrollTabletRaw then
+        local okT, t = pcall(ItemTextGetItem) -- (aucun texte ouvert : rien a chercher)
+        if okT and type(t) == "string" then stele = DWE.OpenTrollTabletRaw() end
+    end
     if DWE.RawPlate() or stele then
         local ps = DialogueWheelE_PlateStyle or "addon"
         if ps == "dui" then
