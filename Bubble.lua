@@ -624,6 +624,10 @@ local function ApplyStyle(name)
         fantasy:Hide()
         fantasyTail:Hide()
         ShowGameStyle()
+        -- Pointe du jeu : un crochet dont le bout part a droite, 8 pixels d'ecran plus loin que
+        -- la pointe des bulles dessinees (mesure le 01/12 sur un garde du Kirin Tor, 4 themes,
+        -- rien d'autre ne bougeant). La bulle se decale d'autant a gauche.
+        DWE.bubbleTipDX = -4
         if noTail then tail:Hide() end
     end
     if st.custom and noTail then
