@@ -1768,15 +1768,15 @@ do
         DialogueWheelE_ConvCamSaved = nil
         DWE.CamSetupStart()
         check(DWE.convCam.setup and _G.StorytaleCameraSetup and _G.StorytaleCameraSetup:IsShown(), "camera setup: the guide panel opens")
-        local ht = _G.StorytaleCameraSetup.help:GetText() or ""
+        local ht = _G.StorytaleCameraSetup.keys:GetText() or ""
         check(not ht:find("%%s") and ht:find("\n"), "camera setup: no movement key bound, the help names the arrows only (" .. ht:sub(1, 90) .. ")")
         DWE.CamSetupEnd(false)
         local oBK, oBT = GetBindingKey, GetBindingText
         GetBindingKey = function(a) return ({ MOVEFORWARD = "Z", MOVEBACKWARD = "S", STRAFELEFT = "Q", STRAFERIGHT = "D" })[a] end
         GetBindingText = function(k) return k end
         DWE.CamSetupStart()
-        ht = _G.StorytaleCameraSetup.help:GetText() or ""
-        check(ht:find("Z Q S D", 1, true), "camera setup: the help names the player's own movement keys (" .. ht:sub(1, 120) .. ")")
+        ht = _G.StorytaleCameraSetup.keys:GetText() or ""
+        check(ht:find("Q D", 1, true) and ht:find("Z S", 1, true), "camera setup: the help names the player's own movement keys (" .. ht:sub(1, 120) .. ")")
         GetBindingKey, GetBindingText = oBK, oBT
         DWE.CamSetupEnd(true)
         check(DialogueWheelE_ConvCam == true and DialogueWheelE_ConvCamSaved == true and table.concat(calls, ","):find("save5,set4$"), "camera setup: saving keeps the view, the player's camera comes back (" .. table.concat(calls, ",") .. ")")

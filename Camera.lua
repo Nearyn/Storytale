@@ -2,7 +2,8 @@
 -- Mode de reglage plein ecran : l'interface s'efface, le clavier n'agit plus sur le jeu (le
 -- personnage ne bouge pas), un panneau explique les commandes :
 --   clic maintenu + glisser : tourner la camera ; molette : zoom (la vraie camera du jeu) ;
---   fleches ou ZQSD / WASD : decaler la camera a gauche, a droite, en haut, en bas ;
+--   touches gauche / droite (fleches, ou celles de deplacement du joueur) : decaler la camera ;
+--   touches haut / bas : l'incliner ;
 --   F : la camera se tourne vers le PNJ ; R : decalages a zero ;
 --   Entree : enregistrer ; Echap : annuler.
 -- A chaque conversation avec un PNJ, la camera glisse jusqu'a cette vue, et revient ou elle
@@ -29,19 +30,14 @@ end
 local function Has(name) return CVarNum(name) ~= nil end
 DWE.CamCVarNum = CVarNum
 
--- Variables de la camera du jeu voulues pour un reglage { side, height, focus }.
+-- Variables de la camera du jeu voulues pour un reglage { side, focus }.
 -- (Les decalages sont ignores par le jeu tant que "Garder le personnage au centre" est active,
 -- comme par defaut : coupee le temps de la conversation.)
 local function Wanted(c)
     local w = {}
-    local side, height = tonumber(c.side) or 0, tonumber(c.height) or 0
+    local side = tonumber(c.side) or 0
     if side ~= 0 then
         w.test_cameraOverShoulder = side
-        w.CameraKeepCharacterCentered = 0
-    end
-    if height ~= 0 then
-        w.test_cameraDynamicPitch = 1
-        w.test_cameraDynamicPitchBaseFovPad = height
         w.CameraKeepCharacterCentered = 0
     end
     if c.focus then
@@ -102,7 +98,7 @@ local function Pop()
     cam.saved = {}
 end
 local function Saved()
-    return { side = DialogueWheelE_ConvCamShoulder, height = DialogueWheelE_ConvCamHeight, focus = DialogueWheelE_ConvCamFocus == true }
+    return { side = DialogueWheelE_ConvCamShoulder, focus = DialogueWheelE_ConvCamFocus == true }
 end
 function DWE.CamShoulderAvailable() return Has("test_cameraOverShoulder") end
 
@@ -154,7 +150,7 @@ end
 -- Mode de reglage plein ecran
 --------------------------------------------------------------------------------
 local SIDE_MAX, SIDE_SPEED = 3, 1.6     -- decalage de cote (unites du jeu), par seconde
-local HEIGHT_MAX, HEIGHT_SPEED = 1, 0.5 -- decalage en hauteur (0 a 1), par seconde
+local TILT_SPEED = 0.35                 -- inclinaison (vitesse de la camera du jeu)
 -- Touches : les fleches, et celles de deplacement du joueur (ses raccourcis, quelle que soit
 -- la disposition de son clavier : ZQSD, WASD, ou autre).
 local KEYS
@@ -164,32 +160,36 @@ local function BuildKeys()
     KEYS = { LEFT = "left", RIGHT = "right", UP = "up", DOWN = "down" }
     local names = {}
     for _, dir in ipairs({ "up", "left", "down", "right" }) do
-        local shown
         for _, act in ipairs(MOVES[dir]) do
             local keys = GetBindingKey and { GetBindingKey(act) } or {}
             for _, k in ipairs(keys) do
                 if type(k) == "string" and not k:find("-") and not KEYS[k] then
                     KEYS[k] = dir
-                    if not shown then
-                        shown = (GetBindingText and GetBindingText(k, "KEY_")) or k
-                    end
+                    if not names[dir] then names[dir] = (GetBindingText and GetBindingText(k, "KEY_")) or k end
                 end
             end
         end
-        if shown then names[#names + 1] = shown end
     end
-    return #names > 0 and table.concat(names, " ") or nil
+    return names
 end
 local over
 
 local function Clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
-local function Live() Push({ side = over.side, height = over.height, focus = over.focus }) end
+local function Live() Push({ side = over.side, focus = over.focus }) end
 local function Status()
     if not over then return end
-    local on = L.CAM_ON or "on"
-    local off = L.CAM_OFF or "off"
-    over.state:SetText(string.format(L.CAM_STATE or "Left / right: %+.1f   Up / down: %.2f   Turn towards the NPC: %s",
-        over.side or 0, over.height or 0, over.focus and on or off))
+    local on, off = L.CAM_ON or "on", L.CAM_OFF or "off"
+    over.state:SetText(string.format(L.CAM_STATE or "Side offset: %+.1f   ·   Faces the NPC: %s",
+        over.side or 0, over.focus and on or off))
+end
+-- Inclinaison : la camera du jeu tourne vers le haut ou le bas tant que la touche est tenue.
+local function Tilt(dir)
+    if not over or over.tilt == dir then return end
+    if over.tilt == "up" and MoveViewUpStop then pcall(MoveViewUpStop) end
+    if over.tilt == "down" and MoveViewDownStop then pcall(MoveViewDownStop) end
+    over.tilt = dir
+    if dir == "up" and MoveViewUpStart then pcall(MoveViewUpStart, TILT_SPEED) end
+    if dir == "down" and MoveViewDownStart then pcall(MoveViewDownStart, TILT_SPEED) end
 end
 
 local function MakeOverlay()
@@ -198,45 +198,51 @@ local function MakeOverlay()
     f:SetAllPoints(WorldFrame)
     f:SetFrameStrata("FULLSCREEN_DIALOG")
     f:EnableMouse(false) -- la souris va au jeu : tourner et zoomer, comme d'habitude
-    -- Sobre, comme les sous-titres de Storytale : du texte a meme l'ecran, avec son ombre ; rien
-    -- d'autre devant le decor.
+    -- Sobre, comme les sous-titres de Storytale : du texte a meme l'ecran, avec son ombre, reparti
+    -- autour de l'ecran pour laisser le centre (le PNJ) libre.
     local face = DWE.FontPath and DWE.ThemeFontId and DWE.FontPath(DWE.ThemeFontId()) or STANDARD_TEXT_FONT
-    local function Text(size, r, g, b)
+    local function Text(size, r, g, b, justify)
         local fs = f:CreateFontString(nil, "OVERLAY")
         if not pcall(fs.SetFont, fs, face, size, "") then fs:SetFont(STANDARD_TEXT_FONT, size, "") end
         fs:SetTextColor(r, g, b)
         fs:SetShadowColor(0, 0, 0, 1)
         fs:SetShadowOffset(1.5, -1.5)
-        fs:SetJustifyH("CENTER")
+        fs:SetJustifyH(justify or "CENTER")
+        fs:SetSpacing(6)
         return fs
     end
-    local title = Text(22, 1, 0.82, 0.35)
-    title:SetPoint("TOP", f, "TOP", 0, -34)
+    -- En haut au centre : le titre, et une ligne d'explication.
+    local title = Text(24, 1, 0.82, 0.35)
+    title:SetPoint("TOP", f, "TOP", 0, -40)
     title:SetText(L.CAM_SETUP_TITLE or "Conversation camera")
-    local help = Text(14, 0.95, 0.95, 0.95)
-    help:SetPoint("TOP", title, "BOTTOM", 0, -12)
-    help:SetWidth(900)
-    help:SetSpacing(5)
-    f.help = help
-    f.state = Text(13, 1, 0.82, 0.35)
-    f.state:SetPoint("TOP", help, "BOTTOM", 0, -12)
-    -- En bas : les deux touches, cliquables aussi.
+    local note = Text(14, 0.92, 0.92, 0.92)
+    note:SetPoint("TOP", title, "BOTTOM", 0, -8)
+    note:SetText(L.CAM_NOTE or "Frame the conversation as you like. The view follows your character's facing.")
+    -- En bas a gauche : la souris ; en bas a droite : le clavier.
+    f.mouse = Text(15, 0.95, 0.95, 0.95, "LEFT")
+    f.mouse:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 60, 60)
+    f.keys = Text(15, 0.95, 0.95, 0.95, "RIGHT")
+    f.keys:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -60, 60)
+    -- En haut a droite : les valeurs du moment.
+    f.state = Text(13, 1, 0.82, 0.35, "RIGHT")
+    f.state:SetPoint("TOPRIGHT", f, "TOPRIGHT", -60, -48)
+    -- En bas au centre : enregistrer, annuler (cliquables aussi).
     local function KeyButton(label, fn)
         local b = CreateFrame("Button", nil, f)
-        local fs = Text(16, 1, 1, 1)
+        local fs = Text(18, 1, 1, 1)
         fs:SetParent(b)
         fs:SetPoint("CENTER")
         fs:SetText(label)
-        b:SetSize((fs:GetStringWidth() or 120) + 24, 30)
+        b:SetSize((fs:GetStringWidth() or 120) + 24, 32)
         b:SetScript("OnEnter", function() fs:SetTextColor(1, 0.82, 0.35) end)
         b:SetScript("OnLeave", function() fs:SetTextColor(1, 1, 1) end)
         b:SetScript("OnClick", fn)
         return b
     end
     local save = KeyButton(L.CAM_SAVE or "Save this view (Enter)", function() DWE.CamSetupEnd(true) end)
-    save:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -24, 48)
+    save:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -30, 56)
     local cancel = KeyButton(L.CAM_CANCEL or "Cancel (Esc)", function() DWE.CamSetupEnd(false) end)
-    cancel:SetPoint("BOTTOMLEFT", f, "BOTTOM", 24, 48)
+    cancel:SetPoint("BOTTOMLEFT", f, "BOTTOM", 30, 56)
     -- Clavier : pris au jeu pendant le reglage (le personnage ne bouge pas).
     f.held = {}
     f:EnableKeyboard(true)
@@ -251,7 +257,7 @@ local function MakeOverlay()
             return
         end
         if key == "F" then self.focus = not self.focus; Live(); Status() return end
-        if key == "R" then self.side, self.height = 0, 0; Live(); Status() return end
+        if key == "R" then self.side = 0; Live(); Status() return end
         local dir = KEYS[key]
         if dir then self.held[dir] = true end
     end)
@@ -261,14 +267,15 @@ local function MakeOverlay()
     end)
     f:SetScript("OnUpdate", function(self, el)
         local h = self.held
-        local dx = (h.right and 1 or 0) - (h.left and 1 or 0)
         local dy = (h.up and 1 or 0) - (h.down and 1 or 0)
-        if dx == 0 and dy == 0 then return end
+        Tilt(dy > 0 and "up" or (dy < 0 and "down") or nil)
+        local dx = (h.right and 1 or 0) - (h.left and 1 or 0)
+        if dx == 0 then return end
         self.side = Clamp((self.side or 0) + dx * SIDE_SPEED * el, -SIDE_MAX, SIDE_MAX)
-        self.height = Clamp((self.height or 0) + dy * HEIGHT_SPEED * el, 0, HEIGHT_MAX)
         Live()
         Status()
     end)
+    f:SetScript("OnHide", function(self) self.held = {}; Tilt(nil) end)
     f:Hide()
     return f
 end
@@ -280,12 +287,19 @@ function DWE.CamSetupStart()
         return
     end
     over = over or MakeOverlay()
-    local moveKeys = BuildKeys()
-    local txt = L.CAM_SETUP_HELP or "Hold a mouse button and drag: turn the camera.   Mouse wheel: zoom.\nArrows or %s: move the camera left, right, up, down.\nF: turn the camera towards the NPC.   R: reset the offsets.\nThe view follows your character's facing. Your character does not move meanwhile."
-    -- (sans touche de deplacement : seulement les fleches)
-    if moveKeys then txt = txt:gsub("%%s", function() return moveKeys end)
-    else txt = txt:gsub("[^\n]-%%s", function(m) return (m:gsub("%s*%S+%s*%%s$", "")) end) end
-    over.help:SetText(txt)
+    local n = BuildKeys()
+    local function Pair(a, b) return (n[a] and n[b]) and (n[a] .. " " .. n[b]) or nil end
+    local lr, ud = Pair("left", "right"), Pair("up", "down")
+    local arrows = L.CAM_ARROWS or "arrows"
+    over.mouse:SetText(L.CAM_MOUSE or "Mouse\nHold a button and drag: turn the camera\nWheel: closer / further")
+    local kt = string.format(L.CAM_KEYS or "Keyboard\n%s: move the camera left / right\n%s: tilt the camera up / down\nF: face the NPC (during the conversation)\nR: no side offset",
+        lr and (lr .. " / " .. arrows) or arrows, ud and (ud .. " / " .. arrows) or arrows)
+    -- (ce que le jeu de ce client ne permet pas n'est pas propose)
+    local lines = {}
+    for line in (kt .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = line end
+    if not Has("test_cameraTargetFocusInteractEnable") then table.remove(lines, 4) end
+    if not Has("test_cameraOverShoulder") then table.remove(lines, 5 - (#lines < 5 and 1 or 0)); table.remove(lines, 2) end
+    over.keys:SetText(table.concat(lines, "\n"))
     if cam.on then Restore() end
     cam.setup = true
     -- (camera du joueur gardee : elle revient a la fin du reglage)
@@ -293,7 +307,7 @@ function DWE.CamSetupStart()
     -- (on part de la vue deja enregistree, s'il y en a une)
     if DialogueWheelE_ConvCamSaved == true and SetView then pcall(SetView, VIEW) end
     local c = Saved()
-    over.side, over.height, over.focus = tonumber(c.side) or 0, tonumber(c.height) or 0, c.focus and true or false
+    over.side, over.focus = tonumber(c.side) or 0, c.focus and true or false
     over.held = {}
     Live()
     Status()
@@ -318,9 +332,9 @@ function DWE.CamSetupEnd(save)
         pcall(SaveView, VIEW)
         DialogueWheelE_ConvCamSaved = true
         DialogueWheelE_ConvCam = true
-        local side, height = over and over.side or 0, over and over.height or 0
+        local side = over and over.side or 0
         DialogueWheelE_ConvCamShoulder = side ~= 0 and side or nil
-        DialogueWheelE_ConvCamHeight = height ~= 0 and height or nil
+        DialogueWheelE_ConvCamHeight = nil
         DialogueWheelE_ConvCamFocus = over and over.focus and true or nil
         if DEFAULT_CHAT_FRAME then
             DEFAULT_CHAT_FRAME:AddMessage("|cffd4af37Storytale|r : " .. (L.CAM_SAVED or "conversation view saved."))
