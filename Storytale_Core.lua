@@ -7844,6 +7844,13 @@ function DWE.KeepNPCPlate()
     if Check(UnitIsUnit, "target", "npc") then return end
     local okT, tg = pcall(UnitGUID, "target")
     if okT and tg and tg == DWE.lastNPC.guid then return end
+    DWE.ShowNearPlates("cible enlevee par le jeu")
+end
+-- Plaques proches affichees le temps de la conversation (toujours afficher + distance courte),
+-- reglages du joueur rendus a la fin. Aussi a l'ouverture quand le jeu n'a donne aucune plaque :
+-- touche d'interaction sans cible, la plaque d'interaction disparait a l'ouverture (The Den, 01/12).
+function DWE.ShowNearPlates(why)
+    if not (GetCVar and SetCVar) or (InCombatLockdown and InCombatLockdown()) then return end
     if DWE.softSaved and DWE.softSaved.nameplateShowAll then return end
     local okA, all = pcall(GetCVar, "nameplateShowAll")
     local okD, dist = pcall(GetCVar, "nameplateMaxDistance")
@@ -7862,7 +7869,7 @@ function DWE.KeepNPCPlate()
     DialogueWheelE_PlateRestore.soft = DWE.softSaved
     local _, nowA = pcall(GetCVar, "nameplateShowAll")
     local _, nowD = pcall(GetCVar, "nameplateMaxDistance")
-    DWE.FLog("cible enlevee par le jeu : plaques proches gardees (toujours=" .. tostring(all) .. "->" .. tostring(nowA)
+    DWE.FLog(tostring(why) .. " : plaques proches gardees (toujours=" .. tostring(all) .. "->" .. tostring(nowA)
         .. ", distance=" .. tostring(dist) .. "->" .. tostring(nowD) .. ")")
 end
 
@@ -8250,6 +8257,12 @@ follower:SetScript("OnUpdate", DWE.Prof("suivi du PNJ", function(_, elapsed)
             -- (pas d'attente : dans un donjon la plaque ne viendra pas)
             if not follow.instLaid then pcall(DWE.InstanceLayout) end
             Reveal()
+        elseif not follow.nearAsked then
+            -- Aucune plaque (touche d'interaction, pas de cible) : on affiche les plaques proches,
+            -- celle du PNJ arrive a l'image suivante ; delai d'attente compte a partir de la.
+            follow.nearAsked = true
+            follow.wait = 0
+            pcall(DWE.ShowNearPlates, "aucune plaque a l'ouverture")
         elseif follow.wait > APPEAR_DELAY then
             -- Hors donjon, mais le jeu n'a pas donne de plaque pour ce PNJ (garde de Fossoyeuse,
             -- 01/12) : pas de pointe vers le vide (elle montrait le joueur), la mise en page sans
