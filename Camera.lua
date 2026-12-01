@@ -774,7 +774,8 @@ local function MakeOverlay()
         -- (les boutons de la manette arrivent aussi ici, nommes PAD... : ils gardent le mode manette)
         if type(key) == "string" and key:find("^PAD") then
             DWE.padUsed, DWE.padActive, DWE.padUsedAt = true, true, GetTime and GetTime() or 0
-        elseif not self.fromPad then DWE.padUsed, DWE.padActive = false, nil end
+            self.inputPad = true
+        elseif not self.fromPad then DWE.padUsed, DWE.padActive = false, nil; self.inputPad = false end
         if self.nameBox:HasFocus() then return end
         if key == "ESCAPE" then DWE.CamSetupEnd(false) return end
         if key == "ENTER" then DWE.CamSetupEnd(true) return end
@@ -803,7 +804,17 @@ local function MakeOverlay()
         if dir then self.held[dir] = nil end
     end)
     f:SetScript("OnUpdate", function(self, el)
-        local pad = self.padOn and DWE.PadInUse and DWE.PadInUse() and true or false
+        -- Appareil du moment, suivi ici seulement (le jeu, en mode manette, rebasculait sans cesse
+        -- entre les deux et les aides clignotaient, 01/12) : touche ou clic -> clavier / souris ;
+        -- bouton ou stick franchement pousse -> manette ; souris deplacee nettement -> souris.
+        do
+            local okC, cx, cy = pcall(GetCursorPosition)
+            if okC and cx then
+                if self.curX and (math.abs(cx - self.curX) + math.abs(cy - self.curY)) > 40 then self.inputPad = false end
+                self.curX, self.curY = cx, cy
+            end
+        end
+        local pad = self.padOn and self.inputPad and true or false
         if pad ~= self.padMode then self:SetPadMode(pad) end
         local talking = UnitExists and UnitExists("npc")
         self.hint:SetShown(not talking and not self.nameBox:IsShown())
@@ -845,11 +856,21 @@ local function MakeOverlay()
         Status()
     end)
     -- Manette (si elle est activee dans le jeu) : boutons et sticks pris le temps du reglage.
+    -- (clic de souris pendant le reglage : retour aux aides clavier / souris)
+    do
+        local m = CreateFrame("Frame", nil, f)
+        pcall(m.RegisterEvent, m, "GLOBAL_MOUSE_DOWN")
+        m:SetScript("OnEvent", function() f.inputPad = false end)
+    end
     if f.EnableGamePadStick then
         f:SetScript("OnGamePadStick", function(self, stick, x, y)
             -- (un stick pousse : on est a la manette, ses aides reviennent)
-            if math.abs(x or 0) > 0.3 or math.abs(y or 0) > 0.3 then
+            -- (seulement les vrais sticks, franchement pousses : le jeu envoie aussi un stick
+            -- "curseur" qui suit la souris)
+            local real = stick == "Camera" or stick == "Right" or stick == "Movement" or stick == "Left"
+            if real and (math.abs(x or 0) > 0.5 or math.abs(y or 0) > 0.5) then
                 DWE.padUsed, DWE.padActive, DWE.padUsedAt = true, true, GetTime and GetTime() or 0
+                self.inputPad = true
             end
             if stick == "Camera" or stick == "Right" then self.stickR = { x = x, y = y }
             elseif stick == "Movement" or stick == "Left" then self.stickL = { x = x, y = y } end
@@ -881,6 +902,7 @@ local function PadButton(key)
     b:SetScript("OnClick", function(_, _, down)
         if not (cam.setup and over) then return end
         DWE.padUsed, DWE.padActive, DWE.padUsedAt = true, true, GetTime and GetTime() or 0
+        over.inputPad = true
         local hold = PAD_HOLD[key]
         if hold then over.held[hold] = down and true or nil return end
         if not down then return end
@@ -990,7 +1012,9 @@ function DWE.CamSetupStart(withDefault)
     over.heightSl:SetAlpha(over.sideOff and 0.3 or 1)
     if over.heightSl.EnableMouse then over.heightSl:EnableMouse(not over.sideOff) end
     if over.axes.EnableMouse then over.axes:EnableMouse(not over.sideOff) end
-    over:SetPadMode(over.padOn and DWE.PadInUse and DWE.PadInUse() and true or false)
+    over.inputPad = DWE.PadInUse and DWE.PadInUse() and true or false
+    over.curX = nil
+    over:SetPadMode(over.padOn and over.inputPad and true or false)
     if padOn and over.EnableGamePadStick then pcall(over.EnableGamePadStick, over, true) end
     if padOn then PadBind(true) end
     over.focusCb:SetShown(Has("test_cameraTargetFocusInteractEnable"))
