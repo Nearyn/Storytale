@@ -5482,6 +5482,24 @@ do
     _G.GetFramesRegisteredForEvent, _G.StaticPopupDialogs = oldG, oldD
 end
 
+-- Position fixe (roue decrochee) : deplacee a la souris, meme si le jeu a retire le droit de
+-- deplacer le cadre (IsMovable() = false, vu en jeu le 01/12).
+do
+    local sA, sL, sP, sBM = DialogueWheelE_AttachNPC, DialogueWheelE_Locked, DialogueWheelE_Pos, DWE.bookMode
+    DialogueWheelE_AttachNPC, DialogueWheelE_Locked, DWE.bookMode = false, false, nil
+    local cb = DWE.choiceBox
+    cb:ClearAllPoints(); cb:SetPoint("TOPLEFT", UIParent, "CENTER", 170, 80)
+    M.cursor = { 500, 400 }
+    DWE.DragStart("wheel")
+    M.cursor = { 540, 380 }
+    DWE.fixedDragDriver._scripts.OnUpdate(DWE.fixedDragDriver, 0.016)
+    DWE.DragStop("wheel")
+    local p = cb._points[#cb._points]
+    check(p and p[1] == "TOPLEFT" and p[4] == 210 and p[5] == 60, "fixed wheel: moved by the mouse (" .. tostring(p and p[4]) .. "," .. tostring(p and p[5]) .. ")")
+    check(DialogueWheelE_Pos and DialogueWheelE_Pos.x == 210 and DialogueWheelE_Pos.y == 60, "fixed wheel: new position saved")
+    DialogueWheelE_AttachNPC, DialogueWheelE_Locked, DialogueWheelE_Pos, DWE.bookMode = sA, sL, sP, sBM
+end
+
 print(string.format("[%s DUI=%s Spoken=%s] %d checks, %d failed, %d runtime errors", locale, tostring(withDUI), tostring(withSpoken), checks, failed, #M.errors))
 for _, e in ipairs(M.errors) do print("  ERROR: " .. e) end
 os.exit((failed == 0 and #M.errors == 0) and 0 or 1)

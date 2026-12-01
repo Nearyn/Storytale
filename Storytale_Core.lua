@@ -8204,8 +8204,42 @@ function DWE.DragStart(which)
         return
     end
     local frame = (which == "wheel") and choiceBox or textBox
+    -- Position fixe : deplacee par nous, d'apres la souris (le jeu peut retirer a la roue le
+    -- droit d'etre deplacee apres l'avoir vue accrochee a une plaque : IsMovable() = false,
+    -- StartMoving ne faisait plus rien, vu le 01/12).
+    local okP, point, rel, relPoint, x, y = pcall(frame.GetPoint, frame, 1)
+    if not DWE.bookMode and okP and point and rel ~= nil and rel ~= UIParent then
+        -- (accroche a un autre cadre, ex. le texte a cote de la roue : remis par rapport a l'ecran)
+        local okL, l = pcall(frame.GetLeft, frame)
+        local okB, b = pcall(frame.GetBottom, frame)
+        if okL and okB and type(l) == "number" and type(b) == "number" then
+            frame:ClearAllPoints()
+            frame:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", l, b)
+            okP, point, rel, relPoint, x, y = true, "BOTTOMLEFT", UIParent, "BOTTOMLEFT", l, b
+        end
+    end
+    if not DWE.bookMode and okP and point and (rel == nil or rel == UIParent) and type(x) == "number" then
+        local cx, cy = CursorUI()
+        DWE.fixedDrag = { frame = frame, point = point, relPoint = relPoint or point, x = x, y = y, cx = cx, cy = cy,
+            k = (frame.GetScale and frame:GetScale() or 1) }
+        frame.dweMoving = true
+        DWE.fixedDragDriver:Show()
+        return
+    end
+    pcall(frame.SetMovable, frame, true)
     frame.dweMoving = pcall(frame.StartMoving, frame)
 end
+-- Deplacement a la souris d'une position fixe (voir DragStart).
+DWE.fixedDragDriver = CreateFrame("Frame")
+DWE.fixedDragDriver:Hide()
+DWE.fixedDragDriver:SetScript("OnUpdate", function(self)
+    local d = DWE.fixedDrag
+    if not d then self:Hide() return end
+    local cx, cy = CursorUI()
+    local k = (d.k and d.k > 0) and d.k or 1
+    d.frame:ClearAllPoints()
+    d.frame:SetPoint(d.point, UIParent, d.relPoint, d.x + (cx - d.cx) / k, d.y + (cy - d.cy) / k)
+end)
 
 function DWE.DragStop(which)
     DWE.dragActive = nil
@@ -8217,7 +8251,12 @@ function DWE.DragStop(which)
     local frame = (which == "wheel") and choiceBox or textBox
     if not frame.dweMoving then return end
     frame.dweMoving = nil
-    pcall(frame.StopMovingOrSizing, frame)
+    if DWE.fixedDrag and DWE.fixedDrag.frame == frame then
+        DWE.fixedDrag = nil
+        DWE.fixedDragDriver:Hide()
+    else
+        pcall(frame.StopMovingOrSizing, frame)
+    end
     if frame == textBox and DWE.bookMode then
         -- Livre : sa propre position, separee de celle du texte des PNJ.
         local ok, point, _, relPoint, x, y = pcall(textBox.GetPoint, textBox)
