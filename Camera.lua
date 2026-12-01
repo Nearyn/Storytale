@@ -50,8 +50,28 @@ local function Wanted(c)
     end
     return w
 end
+-- Le jeu affiche un avertissement ("fonctions de camera experimentales") a chaque changement :
+-- l'evenement est tu, et la fenetre fermee si elle s'ouvre quand meme (sans "Desactiver" : les
+-- reglages restent).
+local function HidePopup()
+    for _, which in ipairs({ "EXPERIMENTAL_CVAR_WARNING", "EXPERIMENTAL_CVAR_CONFIRMATION" }) do
+        if StaticPopup_Hide then pcall(StaticPopup_Hide, which) end
+    end
+    for i = 1, (STATICPOPUP_NUMDIALOGS or 4) do
+        local p = _G["StaticPopup" .. i]
+        if p and p:IsShown() and type(p.which) == "string" and p.which:find("EXPERIMENTAL") then pcall(p.Hide, p) end
+    end
+end
 local function Quiet()
     if UIParent and UIParent.UnregisterEvent then pcall(UIParent.UnregisterEvent, UIParent, "EXPERIMENTAL_CVAR_CONFIRMATION_NEEDED") end
+    if not cam.hooked and hooksecurefunc and StaticPopup_Show then
+        cam.hooked = true
+        hooksecurefunc("StaticPopup_Show", function(which)
+            if type(which) == "string" and which:find("EXPERIMENTAL") and (cam.on or cam.setup or next(cam.saved)) then
+                if C_Timer and C_Timer.After then C_Timer.After(0, HidePopup) else HidePopup() end
+            end
+        end)
+    end
 end
 -- Met les variables voulues (la valeur du joueur est gardee la premiere fois) ; celles qui ne
 -- sont plus voulues reprennent la valeur du joueur.
@@ -65,6 +85,7 @@ local function Push(c)
             if CVarNum(k) ~= v then pcall(SetCVar, k, tostring(v)) end
         end
     end
+    HidePopup()
     for k, old in pairs(cam.saved) do
         if w[k] == nil then
             if CVarNum(k) ~= old then pcall(SetCVar, k, tostring(old)) end

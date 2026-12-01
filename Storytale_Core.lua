@@ -7361,6 +7361,9 @@ local function Reveal()
     -- Laisse passer quelques images apres l'ouverture : les polices sont pretes, la roue est
     -- remise en page (largeurs, barre de defilement) avant d'apparaitre, sans sursaut visible.
     if (follow.wait or 0) < 0.05 then return end
+    -- (et le PNJ mesure : sa bulle et sa roue apparaissent directement a leur place, sans glisser
+    -- de la place par defaut a la sienne ; au plus 2 s pour un modele que le jeu ne donne pas)
+    if DWE.NPCMeasured and not DWE.NPCMeasured() and (follow.wait or 0) < 2.1 then return end
     follow.revealed = true
     if DWE.choiceBox:IsShown() then DWE.UpdateVisuals() end
     choiceBox:SetAlpha(1)
@@ -7454,6 +7457,10 @@ sizer.seen = {}
 local function StartMeasure()
     sizer.height, sizer.wait, sizer.model = nil, 0, nil
     local nk = DWE.NpcKey and DWE.NpcKey()
+    local saved = nk and type(DialogueWheelE_NPCSeen) == "table" and DialogueWheelE_NPCSeen[nk]
+    if nk and not sizer.seen[nk] and type(saved) == "table" and tonumber(saved.h) then
+        sizer.seen[nk] = { model = tonumber(saved.m), height = tonumber(saved.h) }
+    end
     local seen = nk and sizer.seen[nk]
     if seen then
         -- (deja mesure : modele et taille tout de suite, rien a recharger)
@@ -7477,7 +7484,15 @@ end
 -- Appele a chaque image pendant le suivi : lit la hauteur des que le modele est charge.
 function sizer.Remember()
     local nk = DWE.NpcKey and DWE.NpcKey()
-    if nk then sizer.seen[nk] = { model = sizer.model, height = sizer.height } end
+    if nk then
+        sizer.seen[nk] = { model = sizer.model, height = sizer.height }
+        -- (garde d'une session a l'autre : en lui reparlant apres un /reload, tout est en place
+        -- des la premiere image)
+        if sizer.height then
+            if type(DialogueWheelE_NPCSeen) ~= "table" then DialogueWheelE_NPCSeen = {} end
+            DialogueWheelE_NPCSeen[nk] = { m = sizer.model, h = math.floor(sizer.height * 1000 + 0.5) / 1000 }
+        end
+    end
     -- (taille vraiment mesuree : gardee pour toujours, par modele)
     if sizer.model and sizer.height and sizer.measured then
         if type(DialogueWheelE_ModelHeights) ~= "table" then DialogueWheelE_ModelHeights = {} end
@@ -7537,6 +7552,7 @@ local function SizeFactor()
 end
 DWE.NPCSizeFactor = SizeFactor
 function DWE.NPCHeight() return sizer.height end
+function DWE.NPCMeasured() return sizer.height ~= nil or sizer.broken == true or not sizer.actor end
 -- Cle des reglages par modele : le fichier du modele ; a defaut (modele illisible, ex. Chef
 -- Hawkwind le 01/12, dont le reglage partait dans celui de TOUS les PNJ) le PNJ lui-meme.
 function DWE.NpcKey()
