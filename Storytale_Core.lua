@@ -7484,10 +7484,26 @@ end
 -- "by" lui est propre ; la deplacer de cote deplace l'ensemble.
 -- La bulle suit la roue (ecarts de la bulle comptes depuis la roue, v=2). Ecarts propres a chaque
 -- groupe de themes (DWE.ThemeGroup), les bulles a part (demande de Nearyn, 01/12).
-DWE.LOST_OFF_DEFAULT = { wx = -85, wy = -45, by = -7 }
-DWE.INST_OFF_DEFAULT = { wx = -85, wy = -45, by = -7 }
-DWE.THEME_OFF_DEFAULT = setmetatable({ cinema = { wx = 0, wy = 0, by = 0 } },
-    { __index = function() return DWE.LOST_OFF_DEFAULT end })
+-- Places fournies avec l'addon : celles de Nearyn (01/12). Bulles : LOST/INST ; themes en cadre,
+-- Sans cadre et Cinematique : par groupe (les memes en donjon et PNJ hors champ).
+DWE.LOST_OFF_DEFAULT = { wx = -98, wy = -45, by = -11 }
+DWE.INST_OFF_DEFAULT = { wx = -12, wy = -33, by = -10 }
+DWE.THEME_OFF_DEFAULT = setmetatable({
+    cinema = { wx = -6, wy = -34, by = 0 },
+    transparent = { wx = -15, wy = -49, by = -12 },
+    flat = { wx = -8, wy = -45, by = 6 },
+    glass = { wx = -8, wy = -45, by = 5 },
+    halo = { wx = -2, wy = -75, by = -19 },
+    inkgold = { wx = -7, wy = -59, by = -7 },
+    illum = { wx = -18, wy = -45, by = 18 },
+    folio = { wx = -16, wy = -59, by = 15 },
+    parchment = { wx = -3, wy = -55, by = 13 },
+    parchment_dark = { wx = -11, wy = -54, by = 12 },
+    dui = { wx = -16, wy = -59, by = 15 }, -- (pas regle : comme Folio, parchemin de meme forme)
+}, { __index = function() return DWE.INST_OFF_DEFAULT end })
+-- Largeur du texte fournie avec l'addon, par groupe de themes en cadre (celle de Nearyn, 01/12).
+DWE.TEXTW_DEFAULT = { flat = 408, halo = 390, illum = 401, parchment_dark = 342, folio = 389, glass = 398,
+    parchment = 505, transparent = 551, inkgold = 438, dui = 389 }
 -- Groupe de themes qui partagent une place (et, en cadre, une largeur de texte) ; nil = les bulles.
 function DWE.ThemeGroup()
     local th = DWE.ThemeId and DWE.ThemeId()
@@ -7507,12 +7523,13 @@ DWE.FRAME_GROUP = {
 function DWE.TextWGet()
     if type(DialogueWheelE_TextWs) ~= "table" then
         DialogueWheelE_TextWs = {}
-        -- (ancienne largeur commune : reglee en dernier dans Sans cadre, 01/12)
-        if tonumber(DialogueWheelE_TextW) then DialogueWheelE_TextWs.transparent = tonumber(DialogueWheelE_TextW) end
+        -- (ancienne largeur commune a tous les themes : gardee pour tous, sauf reglage du groupe)
+        if tonumber(DialogueWheelE_TextW) then DialogueWheelE_TextWs.all = tonumber(DialogueWheelE_TextW) end
         if tonumber(DialogueWheelE_CineTextW) then DialogueWheelE_TextWs.cinema = tonumber(DialogueWheelE_CineTextW) end
         DialogueWheelE_TextW, DialogueWheelE_CineTextW = nil, nil
     end
-    return tonumber(DialogueWheelE_TextWs[DWE.ThemeGroup() or "frame"])
+    local g = DWE.ThemeGroup() or "frame"
+    return tonumber(DialogueWheelE_TextWs[g]) or tonumber(DialogueWheelE_TextWs.all) or DWE.TEXTW_DEFAULT[g]
 end
 function DWE.TextWSet(w)
     DWE.TextWGet()

@@ -1273,7 +1273,7 @@ DialogueWheelE_Locked = false
 DWE.ApplyLock()
 check(wg:IsShown(), "grips back when unlocked")
 DWE.ResetNPCOffset()
-check(DialogueWheelE_WheelWidth == nil and DWE.TextWGet() == nil, "reset clears sizes")
+check(DialogueWheelE_WheelWidth == nil and next(DialogueWheelE_TextWs or {}) == nil, "reset clears sizes")
 
 -- Speech bubble theme --------------------------------------------------------
 DialogueWheelE_Theme = "bubble"
