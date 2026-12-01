@@ -216,6 +216,53 @@ end
 local okDetect, found = pcall(DetectGameArt)
 gameArt = okDetect and found or "fallback"
 
+-- Bulle d'Azeroth : le trait clair du bord du bas passait en travers du haut de la pointe (la
+-- pointe commence sur ce trait, a 6 du bas ; mesure sur capture le 01/12 : haut de la pointe
+-- centre, large d'environ 0,38 x 2 de sa largeur). Le bord est coupe la ; au-dessus du trait,
+-- l'ouverture reprend le haut du bord lui-meme (meme teinte), la pointe ferme le reste.
+local gameMouth
+local function GameMouth(on)
+    local art = bubble.art
+    local e = art and art.BottomEdge
+    if not (e and art.BottomLeftCorner and art.BottomRightCorner and e.GetTexCoord) then return end
+    if not gameMouth then
+        local function Clone()
+            local t = art:CreateTexture(nil, (e:GetDrawLayer()))
+            local atlas = e.GetAtlas and e:GetAtlas()
+            if atlas and atlas ~= "" then t:SetAtlas(atlas) else t:SetTexture(e:GetTexture()) end
+            return t
+        end
+        local ulx, uly, llx, lly, urx, ury, lrx, lry = e:GetTexCoord()
+        gameMouth = { right = Clone(), fill = Clone(), tc = { ulx, uly, llx, lly, urx, ury, lrx, lry } }
+    end
+    local g = gameMouth
+    e:ClearAllPoints()
+    e:SetPoint("BOTTOMLEFT", art.BottomLeftCorner, "BOTTOMRIGHT")
+    local eh = e:GetHeight() or 0
+    local ty = DWE.gameTailY or 6
+    if not on or eh <= ty then
+        e:SetPoint("TOPRIGHT", art.BottomRightCorner, "TOPLEFT")
+        g.right:Hide(); g.fill:Hide()
+        return
+    end
+    local half = math.max(3, (tail:GetWidth() or 20) * 0.38)
+    local x = DWE.gameTailX or 0
+    e:SetPoint("TOPRIGHT", art, "BOTTOM", x - half, eh)
+    local tc = g.tc
+    g.right:SetTexCoord(tc[1], tc[2], tc[3], tc[4], tc[5], tc[6], tc[7], tc[8])
+    g.right:ClearAllPoints()
+    g.right:SetPoint("BOTTOMLEFT", art, "BOTTOM", x + half, 0)
+    g.right:SetPoint("TOPRIGHT", art.BottomRightCorner, "TOPLEFT")
+    g.right:Show()
+    -- (haut du bord seulement : du haut de l'image jusqu'au trait)
+    local k = 1 - ty / eh
+    local function L(a, b) return a + (b - a) * k end
+    g.fill:SetTexCoord(tc[1], tc[2], L(tc[1], tc[3]), L(tc[2], tc[4]), tc[5], tc[6], L(tc[5], tc[7]), L(tc[6], tc[8]))
+    g.fill:ClearAllPoints()
+    g.fill:SetPoint("BOTTOMLEFT", art, "BOTTOM", x - half, ty)
+    g.fill:SetPoint("TOPRIGHT", art, "BOTTOM", x + half, eh)
+    g.fill:Show()
+end
 local function ShowGameStyle()
     if gameArt == "nineslice" then
         bubble:SetBackdrop(nil)
@@ -233,8 +280,10 @@ local function ShowGameStyle()
             tail:ClearAllPoints()
             tail:SetPoint("TOP", bubble, "BOTTOM", DWE.gameTailX or 0, DWE.gameTailY or 6)
             tail:Show()
+            pcall(GameMouth, DWE.bubbleNoTail ~= true)
         else
             tail:Hide()
+            pcall(GameMouth, false)
         end
     elseif gameArt == "legacy" then
         bubble:SetBackdrop(LEGACY_BACKDROP)
@@ -644,7 +693,7 @@ local function ApplyStyle(name)
         -- la pointe des bulles dessinees (mesure le 01/12 sur un garde du Kirin Tor, 4 themes,
         -- rien d'autre ne bougeant). La bulle se decale d'autant a gauche.
         DWE.bubbleTipDX = -4
-        if noTail then tail:Hide() end
+        if noTail then tail:Hide(); pcall(GameMouth, false) end
     end
     if st.custom and noTail then
         -- (sans pointe : le contour entier, ferme)
