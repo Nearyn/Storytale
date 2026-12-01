@@ -7361,9 +7361,10 @@ local function Reveal()
     -- Laisse passer quelques images apres l'ouverture : les polices sont pretes, la roue est
     -- remise en page (largeurs, barre de defilement) avant d'apparaitre, sans sursaut visible.
     if (follow.wait or 0) < 0.05 then return end
-    -- (et le PNJ mesure : sa bulle et sa roue apparaissent directement a leur place, sans glisser
-    -- de la place par defaut a la sienne ; au plus 2 s pour un modele que le jeu ne donne pas)
-    if DWE.NPCMeasured and not DWE.NPCMeasured() and (follow.wait or 0) < 2.1 then return end
+    -- (et le PNJ mesure, s'il l'est en un clin d'oeil : sa bulle et sa roue apparaissent
+    -- directement a leur place. Jamais plus de 0,3 s d'attente : un modele que le jeu donne mal
+    -- ne retarde plus la conversation, vu le 01/12 ; il est retenu pour les fois suivantes.)
+    if DWE.NPCMeasured and not DWE.NPCMeasured() and (follow.wait or 0) < 0.3 then return end
     follow.revealed = true
     if DWE.choiceBox:IsShown() then DWE.UpdateVisuals() end
     choiceBox:SetAlpha(1)
@@ -7533,7 +7534,9 @@ local function PollMeasure(elapsed)
         sizer.height = REF_HEIGHT
         -- (son fichier se lit parfois sans sa boite : on le garde pour les reglages par modele)
         sizer.model = sizer.ReadModel() or sizer.model
+        sizer.measured = true -- (taille normale retenue aussi : la prochaine fois, tout de suite)
         sizer.Remember()
+        sizer.measured = nil
         if sizer.scene then sizer.scene:Hide() end
         return true -- (reglages du modele connus : on replace)
     end
