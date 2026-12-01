@@ -2360,6 +2360,13 @@ end
 -- choisit la reponse de la roue, comme avant) ; "precedent" seulement s'il y a une partie avant.
 -- Manette : L1 / R1 dans la bulle, quel que soit le mode (avance manuelle : partie par partie ;
 -- machine a ecrire : passer / revenir et relire ; tout d'un coup : faire defiler).
+-- Le PNJ parle encore : texte en cours d'ecriture, ou d'autres parties a venir (option "la roue
+-- attend la fin du texte", demande de Tiradox, 01/12).
+function DWE.BubbleSpeaking()
+    if state.dots or DWE.catSaying or not bubble:IsShown() or state.phase == "idle" then return false end
+    if DWE.Bubble.Hushed and DWE.Bubble.Hushed() then return false end
+    return state.phase == "typing" or (state.phase == "reading" and (state.index or 1) < #(state.segs or {}))
+end
 function DWE.BubblePadActive()
     return not state.dots and bubble:IsShown() and state.phase ~= "idle" or false
 end

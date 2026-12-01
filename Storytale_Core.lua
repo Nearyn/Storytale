@@ -3763,8 +3763,12 @@ end
 -- Option "Cacher l'interface" : le meme fondu que le theme Cinematique (sans ses bandes noires),
 -- avec n'importe quel theme, pendant une conversation ou un livre. Jamais en combat.
 function DWE.HideUIOn() return DialogueWheelE_HideUI == true end
+function DWE.ConvTalking()
+    return textBox:IsShown() or choiceBox:IsShown() or (DWE.bubble and DWE.bubble:IsShown() and not DWE.catSaying) or false
+end
 function DWE.UpdateCinemaBars()
     local talking = textBox:IsShown() or choiceBox:IsShown() or (DWE.bubble and DWE.bubble:IsShown())
+    if DWE.ConvCamUpdate then DWE.ConvCamUpdate(DWE.ConvTalking() and true or false) end
     local cinema = DWE.IsCinema() and textBox:IsShown()
     local hideUI = DWE.HideUIOn() and talking and not (InCombatLockdown and InCombatLockdown())
     local want = (cinema or hideUI) and true or false
@@ -5956,8 +5960,90 @@ end)
 DWE.bookBar = bookBar
 
 hooksecurefunc(choiceBox, "SetAlpha", function(self, a)
-    if self.dweBookHidden and a > 0 then self:SetAlpha(0) end
+    if self.dweFading then return end
+    if self.dweSpeakHidden then self.dweWantA = a end
+    if (self.dweBookHidden or self.dweSpeakHidden) and a > 0 then
+        self.dweFading = true
+        self:SetAlpha(0)
+        self.dweFading = nil
+    end
 end)
+
+-- Option "La roue attend la fin du texte" (decochee par defaut ; demande de Tiradox, 01/12) :
+-- tant que le PNJ parle (texte de la bulle en cours ou parties a venir), la roue est cachee et
+-- ne prend pas la souris ; elle revient en fondu a la fin. Un clic sur la bulle ou le raccourci
+-- "Texte : suite" finit le texte et la fait venir aussitot. Les touches 1-9 marchent toujours.
+do
+    local MouseOff, MouseOn
+    function MouseOff()
+        choiceBox.dweSpeakMouse = choiceBox.dweSpeakMouse or {}
+        local function off(fr)
+            if fr.IsMouseEnabled and fr:IsMouseEnabled() then
+                choiceBox.dweSpeakMouse[#choiceBox.dweSpeakMouse + 1] = fr
+                fr:EnableMouse(false)
+            end
+            for _, c in ipairs({ fr:GetChildren() }) do off(c) end
+        end
+        off(choiceBox)
+    end
+    function MouseOn()
+        for _, fr in ipairs(choiceBox.dweSpeakMouse or {}) do fr:EnableMouse(true) end
+        choiceBox.dweSpeakMouse = nil
+    end
+    local fade
+    local drv = CreateFrame("Frame")
+    DWE.wheelWaitDriver = drv
+    function DWE.WheelWaitWanted()
+        return DialogueWheelE_WheelWait == true and choiceBox:IsShown() and not DWE.bookMode
+            and DWE.BubbleSpeaking and DWE.BubbleSpeaking() or false
+    end
+    local acc = 0
+    drv:SetScript("OnUpdate", function(_, el)
+        if fade then
+            fade.t = fade.t + el
+            local k = math.min(1, fade.t / 0.3)
+            choiceBox.dweFading = true
+            choiceBox:SetAlpha(fade.a * k)
+            choiceBox.dweFading = nil
+            if k >= 1 then fade = nil end
+        end
+        acc = acc + el
+        if acc < 0.05 then return end
+        acc = 0
+        local want = DWE.WheelWaitWanted()
+        if want and not choiceBox.dweSpeakHidden then
+            fade = nil
+            choiceBox.dweWantA = choiceBox:GetAlpha()
+            choiceBox.dweSpeakHidden = true
+            choiceBox.dweFading = true
+            choiceBox:SetAlpha(0)
+            choiceBox.dweFading = nil
+            MouseOff()
+        elseif want then
+            MouseOff() -- (une ligne de choix creee entre-temps)
+        elseif choiceBox.dweSpeakHidden then
+            choiceBox.dweSpeakHidden = nil
+            MouseOn()
+            local a = choiceBox.dweWantA or 1
+            choiceBox.dweWantA = nil
+            if choiceBox.dweBookHidden then return end
+            if a > 0 and choiceBox:IsShown() then
+                fade = { t = 0, a = a }
+            else
+                choiceBox:SetAlpha(a)
+            end
+        end
+    end)
+    choiceBox:HookScript("OnHide", function()
+        if choiceBox.dweSpeakHidden then
+            choiceBox.dweSpeakHidden = nil
+            MouseOn()
+            choiceBox:SetAlpha(choiceBox.dweWantA or 1)
+            choiceBox.dweWantA = nil
+        end
+        fade = nil
+    end)
+end
 
 local function SetWheelHidden(hide)
     if not hide and not choiceBox.dweBookHidden then return end
@@ -10390,9 +10476,13 @@ function DWE.InitOptionsPanel()
     AddCheck(L.BUBBLE_PROGRESS or "Show the text's progress", 16, y - 104, function() return DialogueWheelE_BubbleProgress == true end, function(self)
         DialogueWheelE_BubbleProgress = self:GetChecked() and true or nil
     end)
+    -- La roue attend la fin du texte (decochee par defaut).
+    AddCheck(L.WHEEL_WAIT or "Choices appear once the NPC has finished", 16, y - 130, function() return DialogueWheelE_WheelWait == true end, function(self)
+        DialogueWheelE_WheelWait = self:GetChecked() and true or nil
+    end)
 
     ---------------------------------------------------------------- Interface
-    y = y - 144
+    y = y - 170
     AddSection(L.SEC_UI or "Interface", y)
     AddCheck(L.HIDE_UI, 16, y - 32, function() return DialogueWheelE_HideUI == true end, function(self)
         DialogueWheelE_HideUI = self:GetChecked() and true or false
@@ -10422,6 +10512,20 @@ function DWE.InitOptionsPanel()
         end
     end
     DWE.RefreshHideKeepBoxes()
+    -- Camera de conversation (decochee par defaut) : cochee sans vue enregistree, le reglage
+    -- s'ouvre ; le bouton le rouvre pour changer la vue.
+    AddCheck(L.CONV_CAM or "Conversation camera", 16, y - 92, function() return DialogueWheelE_ConvCam == true end, function(self)
+        local on = self:GetChecked() and true or nil
+        if on == (DialogueWheelE_ConvCam == true or nil) then return end
+        DialogueWheelE_ConvCam = on
+        if on and DialogueWheelE_ConvCamSaved ~= true and DWE.CamSetupStart then DWE.CamSetupStart()
+        elseif not on and DWE.ConvCamRestore then DWE.ConvCamRestore() end
+    end)
+    local camBtn = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
+    camBtn:SetPoint("TOPLEFT", 40, y - 122)
+    camBtn:SetSize(220, 24)
+    camBtn:SetText(L.CONV_CAM_SET or "Set the conversation view")
+    camBtn:SetScript("OnClick", function() if DWE.CamSetupStart then DWE.CamSetupStart() end end)
     -- Bouton de la mini-carte (ouvre ces options).
     AddCheck(L.MINIMAP_BTN, 16, y - 62, function() return DialogueWheelE_MinimapHide ~= true end, function(self)
         DialogueWheelE_MinimapHide = (not self:GetChecked()) and true or nil

@@ -109,7 +109,7 @@ SlashCmdList = {}
 local chat = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) table.insert(chat, m) end }
 -- Load the addon ------------------------------------------------------------
-for _, file in ipairs({ "Locales.lua", "Storytale_Core.lua", "GeneratedTimings.lua", "Bubble.lua", "SpokenFocus.lua", "SpokenQueueUI.lua", "Storytale.lua", "SpokenNarrator.lua", "Library.lua", "Options_Native.lua", "MinimapButton.lua" }) do
+for _, file in ipairs({ "Locales.lua", "Storytale_Core.lua", "GeneratedTimings.lua", "Bubble.lua", "Camera.lua", "SpokenFocus.lua", "SpokenQueueUI.lua", "Storytale.lua", "SpokenNarrator.lua", "Library.lua", "Options_Native.lua", "MinimapButton.lua" }) do
     local chunk, err = loadfile(dir .. "/" .. file)
     check(chunk ~= nil, "compile " .. file .. ": " .. tostring(err))
     local ok, rerr = pcall(chunk, "Storytale", {})
@@ -1710,6 +1710,70 @@ do
         tick(0.05)
         local n2, i2 = DWE.BubbleProgress()
         check(n2 <= 1 and i2 == nil, "progress: nothing for a single part")
+    end
+    -- La roue attend la fin du texte (option) : cachee et sans souris pendant que le texte
+    -- s'ecrit, de retour en fondu a la fin.
+    do
+        clip = nil
+        DialogueWheelE_WheelWait = true
+        local cb = DWE.choiceBox
+        local wd = DWE.wheelWaitDriver
+        local function wt() wd._scripts.OnUpdate(wd, 0.05) end
+        cb:Show(); cb:SetAlpha(1)
+        DWE.SetDialogueText("w", "Greetings, traveler. The roads are not safe these days, and the wolves grow bolder.")
+        DWE.bubble:Show()
+        for _ = 1, 3 do now = now + 0.05; tick(0.05); wt() end
+        check(DWE.BubbleSpeaking() and cb:GetAlpha() == 0 and not cb:IsMouseEnabled(), "wheel waits: hidden and not clickable while the NPC speaks")
+        cb:SetAlpha(1)
+        check(cb:GetAlpha() == 0, "wheel waits: nothing shows it before the end")
+        for _ = 1, 200 do if not DWE.BubbleSpeaking() then break end DWE.BubbleNext(); now = now + 0.05; tick(0.05); wt() end
+        for _ = 1, 12 do now = now + 0.05; tick(0.05); wt() end
+        check(not DWE.BubbleSpeaking() and cb:GetAlpha() == 1 and cb:IsMouseEnabled(), "wheel waits: back once the text is over (" .. tostring(DWE.BubbleSpeaking() and true or false) .. " " .. tostring(cb:GetAlpha()) .. " " .. tostring(cb:IsMouseEnabled() and true or false) .. ")")
+        DialogueWheelE_WheelWait = nil
+        DWE.SetDialogueText("w", "Short line.")
+        for _ = 1, 3 do now = now + 0.05; tick(0.05); wt() end
+        check(cb:GetAlpha() == 1, "wheel waits off: the wheel stays while the NPC speaks")
+        cb:Hide()
+    end
+    -- Camera de conversation : la vue enregistree pendant le dialogue, celle d'avant ensuite.
+    do
+        local calls = {}
+        local oS, oV, oG, oC, oT = SaveView, SetView, GetCVar, SetCVar, GetTime
+        local cv = { test_cameraOverShoulder = "0" }
+        local t = 900
+        GetTime = function() return t end
+        SaveView = function(n) calls[#calls + 1] = "save" .. n end
+        SetView = function(n) calls[#calls + 1] = "set" .. n end
+        GetCVar = function(k) return cv[k] end
+        SetCVar = function(k, v) cv[k] = v end
+        DialogueWheelE_ConvCam, DialogueWheelE_ConvCamSaved, DialogueWheelE_ConvCamShoulder = true, true, 1.2
+        DWE.textBox:Show()
+        DWE.UpdateCinemaBars()
+        check(table.concat(calls, ",") == "save4,set5" and cv.test_cameraOverShoulder == "1.2", "conversation camera: the saved view while talking (" .. table.concat(calls, ",") .. ")")
+        DWE.UpdateCinemaBars()
+        check(#calls == 2, "conversation camera: applied once per conversation")
+        DWE.textBox:Hide()
+        DWE.choiceBox:Hide()
+        if DWE.bubble then DWE.bubble:Hide() end
+        DWE.UpdateCinemaBars()
+        t = t + 1
+        M.RunTimers(); M.RunTimers(); M.RunTimers()
+        check(calls[3] == "set4" and cv.test_cameraOverShoulder == "0", "conversation camera: back to the player's view afterwards (" .. table.concat(calls, ",") .. ")")
+        DialogueWheelE_ConvCam = nil
+        calls = {}
+        DWE.textBox:Show(); DWE.UpdateCinemaBars(); DWE.textBox:Hide(); DWE.UpdateCinemaBars()
+        check(#calls == 0, "conversation camera off: the camera is left alone")
+        -- Reglage : enregistrer prend la vue du moment et coche l'option.
+        DialogueWheelE_ConvCamSaved = nil
+        DWE.CamSetupStart()
+        check(DWE.convCam.setup and _G.StorytaleCameraSetup and _G.StorytaleCameraSetup:IsShown(), "camera setup: the guide panel opens")
+        DWE.CamSetupEnd(true)
+        check(DialogueWheelE_ConvCam == true and DialogueWheelE_ConvCamSaved == true and calls[#calls] == "save5", "camera setup: saving keeps the view and turns the option on")
+        DialogueWheelE_ConvCam, DialogueWheelE_ConvCamSaved = true, nil
+        DWE.CamSetupStart(); DWE.CamSetupEnd(false)
+        check(DialogueWheelE_ConvCam == nil, "camera setup cancelled with no view: the option turns off")
+        SaveView, SetView, GetCVar, SetCVar, GetTime = oS, oV, oG, oC, oT
+        DialogueWheelE_ConvCam, DialogueWheelE_ConvCamSaved, DialogueWheelE_ConvCamShoulder = nil, nil, nil
     end
     -- Le PNJ parle de lui-meme (bulle du jeu) : notre bulle s'efface le temps de la sienne
     do
