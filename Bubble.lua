@@ -252,11 +252,20 @@ local function GameMouth(on)
     r:SetPoint("BOTTOMLEFT", art, "BOTTOM", x + half, 0)
     r:SetPoint("TOPRIGHT", art.BottomRightCorner, "TOPLEFT")
     r:Show()
-    local f = gameMouth.fill
-    f:ClearAllPoints()
-    f:SetPoint("BOTTOMLEFT", art, "BOTTOM", x - half, math.min(eh, DWE.gameTailY or 6))
-    f:SetPoint("TOPRIGHT", art, "BOTTOM", x + half, eh)
-    f:Show()
+    gameMouth.fill:Hide()
+    -- La pointe du jeu a un filet clair en haut (fait pour etre cache) : on l'enleve, et la pointe
+    -- monte jusqu'au haut du bord, elle remplit l'ouverture (vu le 01/12 : rectangle plus clair et
+    -- filet en travers avec un fond pose dans l'ouverture).
+    local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("ChatBubble-Tail")
+    if info and (info.height or 0) > 4 then
+        local cut = (DWE.gameTailCut or 2) / info.height
+        local t, bt = info.topTexCoord or 0, info.bottomTexCoord or 1
+        tail:SetTexCoord(info.leftTexCoord or 0, info.rightTexCoord or 1, t + (bt - t) * cut, bt)
+        local w, h = tail:GetSize()
+        tail:SetSize(w, h * (1 - cut))
+    end
+    tail:ClearAllPoints()
+    tail:SetPoint("TOP", bubble, "BOTTOM", x, eh)
 end
 DWE.BubbleGameMouth = GameMouth
 local function ShowGameStyle()
