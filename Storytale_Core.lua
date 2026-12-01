@@ -273,6 +273,42 @@ local function MeasureWidth(fs)
     return (ok and type(w) == "number" and w > 0) and w or nil
 end
 
+-- Plus petite largeur qui garde le texte de `fs` sur autant de lignes qu'a la largeur `maxW`
+-- (mesuree sur un texte cache, meme police) ; nil si le jeu ne donne pas de mesure fiable.
+function DWE.FitWrapWidth(fs, maxW, minW)
+    local m = DWE.measureFS
+    if not m then
+        m = UIParent:CreateFontString(nil, "BACKGROUND")
+        m:SetAlpha(0)
+        m:SetPoint("TOPLEFT", UIParent, "TOPLEFT", -4000, 4000)
+        DWE.measureFS = m
+    end
+    local ok = pcall(function()
+        local f, sz, fl = fs:GetFont()
+        m:SetFont(f, sz, fl)
+        if fs.GetSpacing then m:SetSpacing(fs:GetSpacing() or 0) end
+        m:SetWordWrap(true)
+        m:SetText(fs:GetText() or "")
+    end)
+    if not ok then return nil end
+    local function H(w)
+        m:SetWidth(w)
+        local okH, v = pcall(m.GetStringHeight, m)
+        return okH and type(v) == "number" and v or nil
+    end
+    local h0 = H(maxW)
+    if not h0 or h0 <= 0 then return nil end
+    local lo, hi = math.max(minW or 0, maxW * 0.5), maxW
+    if lo >= hi then return nil end
+    for _ = 1, 8 do
+        local mid = (lo + hi) / 2
+        local h = H(mid)
+        if not h then return nil end
+        if h > h0 + 0.5 then lo = mid else hi = mid end
+    end
+    return math.min(maxW, math.ceil(hi) + 2)
+end
+
 local function StyleText(fs, r, g, b)
     fs:SetJustifyH("LEFT")
     fs:SetTextColor(r, g, b)
@@ -6676,19 +6712,12 @@ function DWE.UpdateTextPanelVisuals()
         local bw = MeasureWidth(textBody)
         if hw and bw then
             textBox:SetWidth(math.max(140, math.min(maxW, math.max(hw, bw) + 4)))
-            if bw + 4 > maxW and not cine then
+            if bw + 4 > maxW and not cine and DWE.FitWrapWidth then
                 -- Texte sur plusieurs lignes : le cadre se resserre sur la plus longue ligne (sinon
-                -- une marge vide a droite, texte decentre dans le cadre, 01/12). Plus petite largeur
-                -- qui garde le meme nombre de lignes.
-                local function H() local ok, v = pcall(textBody.GetStringHeight, textBody) return ok and v or 0 end
-                local h0 = H()
-                local lo, hi = math.max(140, (hw or 0) + 4, maxW * 0.5), maxW
-                for _ = 1, 8 do
-                    local mid = (lo + hi) / 2
-                    textBox:SetWidth(mid)
-                    if H() > h0 + 0.5 then lo = mid else hi = mid end
-                end
-                textBox:SetWidth(math.ceil(hi) + 2)
+                -- une marge vide a droite, texte decentre dans le cadre, 01/12). Mesure faite sur un
+                -- texte cache (redimensionner le vrai texte plusieurs fois le coupait en jeu).
+                local fw = DWE.FitWrapWidth(textBody, maxW, math.max(140, (hw or 0) + 4))
+                if fw then textBox:SetWidth(fw) end
             end
         end
         if not cine and not (DialogueWheelE_TextPos and DialogueWheelE_TextPos.x) and not DWE.IsFollowingNPC() then
