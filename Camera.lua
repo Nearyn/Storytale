@@ -188,8 +188,7 @@ local function Live() Push({ side = over.side, focus = over.focus, fov = over.fo
 local function Status()
     if not over then return end
     local on, off = L.CAM_ON or "on", L.CAM_OFF or "off"
-    local st = string.format(L.CAM_STATE or "Side offset: %+.1f   ·   Faces the NPC: %s",
-        over.side or 0, over.focus and on or off)
+    local st = string.format(L.CAM_STATE2 or "Side offset: %+.1f", over.side or 0)
     if over.fov then st = st .. "   ·   " .. string.format(L.CAM_FOV_STATE or "Field of view: %d°", math.floor(over.fov + 0.5)) end
     over.state:SetText(st)
 end
@@ -237,8 +236,24 @@ local function MakeOverlay()
     -- Au centre en bas : pour voir le vrai cadrage, parler a un PNJ pendant le reglage (clic
     -- droit dessus : la souris va au jeu). "Tournee vers le PNJ" ne se voit qu'en conversation.
     f.hint = Text(15, 1, 0.82, 0.35)
-    f.hint:SetPoint("BOTTOM", f, "BOTTOM", 0, 110)
-    f.hint:SetText(L.CAM_HINT or "Right-click an NPC to frame a real conversation (F shows only then).")
+    f.hint:SetPoint("BOTTOM", f, "BOTTOM", 0, 150)
+    f.hint:SetText(L.CAM_HINT or "Right-click an NPC to frame a real conversation.")
+    -- Case "tournee vers le PNJ" : son effet ne se voit qu'en conversation, alors son etat se
+    -- voit ici, coche ou non (clic, ou F).
+    local cb = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+    cb:SetSize(28, 28)
+    local cbText = Text(16, 1, 1, 1, "LEFT")
+    cbText:SetParent(cb)
+    cbText:SetPoint("LEFT", cb, "RIGHT", 4, 1)
+    cbText:SetText(L.CAM_FOCUS_BOX or "Turn the camera towards the NPC during conversations (F)")
+    if cb.Text and cb.Text ~= cbText and cb.Text.SetText then cb.Text:SetText("") end
+    local w = 28 + 4 + (cbText:GetStringWidth() or 300)
+    cb:SetPoint("BOTTOMLEFT", f, "BOTTOM", -w / 2, 104)
+    cb:SetScript("OnClick", function(self)
+        f.focus = self:GetChecked() and true or false
+        Live(); Status()
+    end)
+    f.focusCb = cb
     -- En haut a droite : les valeurs du moment.
     f.state = Text(13, 1, 0.82, 0.35, "RIGHT")
     f.state:SetPoint("TOPRIGHT", f, "TOPRIGHT", -60, -48)
@@ -272,7 +287,7 @@ local function MakeOverlay()
             if C_Timer and C_Timer.After then C_Timer.After(0, function() pcall(self.SetPropagateKeyboardInput, self, false) end) end
             return
         end
-        if key == "F" then self.focus = not self.focus; Live(); Status() return end
+        if key == "F" then self.focus = not self.focus; self.focusCb:SetChecked(self.focus); Live(); Status() return end
         if key == "R" then self.side, self.fov = 0, nil; Live(); Status() return end
         local dir = KEYS[key] or FOV_KEYS[key]
         if dir then self.held[dir] = true end
@@ -320,8 +335,8 @@ function DWE.CamSetupStart()
     local lines = {}
     for line in (kt .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = line end
     if Has("cameraFov") then table.insert(lines, #lines, L.CAM_FOV_KEYS or "Page Up / Page Down: narrower / wider view") end
-    if not Has("test_cameraTargetFocusInteractEnable") then table.remove(lines, 4) end
-    if not Has("test_cameraOverShoulder") then table.remove(lines, 5 - (#lines < 5 and 1 or 0)); table.remove(lines, 2) end
+    table.remove(lines, 4) -- (F : la case a cocher au centre le montre)
+    if not Has("test_cameraOverShoulder") then table.remove(lines, #lines); table.remove(lines, 2) end
     over.keys:SetText(table.concat(lines, "\n"))
     if cam.on then Restore() end
     cam.setup = true
@@ -332,6 +347,8 @@ function DWE.CamSetupStart()
     local c = Saved()
     over.side, over.focus, over.fov = tonumber(c.side) or 0, c.focus and true or false, tonumber(c.fov)
     over.held = {}
+    over.focusCb:SetChecked(over.focus)
+    over.focusCb:SetShown(Has("test_cameraTargetFocusInteractEnable"))
     Live()
     Status()
     cam.reopen = DWE.OptionsWindowShown and DWE.OptionsWindowShown()

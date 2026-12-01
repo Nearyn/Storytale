@@ -1828,6 +1828,16 @@ CAM_TEXTS.ruRU.CAM_FOV_KEYS, CAM_TEXTS.ruRU.CAM_FOV_STATE = "Page Up / Page Down
 CAM_TEXTS.koKR.CAM_FOV_KEYS, CAM_TEXTS.koKR.CAM_FOV_STATE = "Page Up / Page Down: 시야 좁게 / 넓게", "시야각: %d°"
 CAM_TEXTS.zhCN.CAM_FOV_KEYS, CAM_TEXTS.zhCN.CAM_FOV_STATE = "Page Up / Page Down：视野更窄 / 更宽", "视野：%d°"
 CAM_TEXTS.zhTW.CAM_FOV_KEYS, CAM_TEXTS.zhTW.CAM_FOV_STATE = "Page Up / Page Down：視野更窄 / 更寬", "視野：%d°"
+CAM_TEXTS.enUS.CAM_FOCUS_BOX, CAM_TEXTS.enUS.CAM_STATE2, CAM_TEXTS.enUS.CAM_HINT = "Turn the camera towards the NPC during conversations (F)", "Side offset: %+.1f", "Right-click an NPC to frame a real conversation."
+CAM_TEXTS.frFR.CAM_FOCUS_BOX, CAM_TEXTS.frFR.CAM_STATE2, CAM_TEXTS.frFR.CAM_HINT = "Tourner la caméra vers le PNJ pendant les conversations (F)", "Décalage : %+.1f", "Faites un clic droit sur un PNJ pour cadrer une vraie conversation."
+CAM_TEXTS.deDE.CAM_FOCUS_BOX, CAM_TEXTS.deDE.CAM_STATE2, CAM_TEXTS.deDE.CAM_HINT = "Kamera im Gespräch zum NPC drehen (F)", "Verschiebung: %+.1f", "Rechtsklicke einen NPC, um ein echtes Gespräch einzurahmen."
+CAM_TEXTS.esES.CAM_FOCUS_BOX, CAM_TEXTS.esES.CAM_STATE2, CAM_TEXTS.esES.CAM_HINT = "Girar la cámara hacia el PNJ en las conversaciones (F)", "Desplazamiento: %+.1f", "Haz clic derecho en un PNJ para encuadrar una conversación real."
+CAM_TEXTS.itIT.CAM_FOCUS_BOX, CAM_TEXTS.itIT.CAM_STATE2, CAM_TEXTS.itIT.CAM_HINT = "Girare la telecamera verso il PNG nelle conversazioni (F)", "Spostamento: %+.1f", "Clic destro su un PNG per inquadrare una vera conversazione."
+CAM_TEXTS.ptBR.CAM_FOCUS_BOX, CAM_TEXTS.ptBR.CAM_STATE2, CAM_TEXTS.ptBR.CAM_HINT = "Virar a câmera para o NPC nas conversas (F)", "Deslocamento: %+.1f", "Clique com o botão direito em um NPC para enquadrar uma conversa real."
+CAM_TEXTS.ruRU.CAM_FOCUS_BOX, CAM_TEXTS.ruRU.CAM_STATE2, CAM_TEXTS.ruRU.CAM_HINT = "Поворачивать камеру к NPC в разговоре (F)", "Сдвиг: %+.1f", "Щёлкните правой кнопкой по NPC, чтобы настроить кадр настоящего разговора."
+CAM_TEXTS.koKR.CAM_FOCUS_BOX, CAM_TEXTS.koKR.CAM_STATE2, CAM_TEXTS.koKR.CAM_HINT = "대화 중 카메라를 NPC 쪽으로 (F)", "이동: %+.1f", "NPC를 오른쪽 클릭해 실제 대화 장면을 잡으세요."
+CAM_TEXTS.zhCN.CAM_FOCUS_BOX, CAM_TEXTS.zhCN.CAM_STATE2, CAM_TEXTS.zhCN.CAM_HINT = "对话时镜头转向 NPC（F）", "偏移：%+.1f", "右键点击一个 NPC，为真实对话构图。"
+CAM_TEXTS.zhTW.CAM_FOCUS_BOX, CAM_TEXTS.zhTW.CAM_STATE2, CAM_TEXTS.zhTW.CAM_HINT = "對話時鏡頭轉向 NPC（F）", "偏移：%+.1f", "右鍵點擊一個 NPC，為真實對話構圖。"
 CAM_TEXTS.esMX = CAM_TEXTS.esES
 for loc, list in pairs(CAM_TEXTS) do
     local dest = (loc == "enUS") and enUS or T[loc]
