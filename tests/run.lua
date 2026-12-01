@@ -1752,7 +1752,7 @@ do
         DialogueWheelE_CamViews, DialogueWheelE_CamViewActive, DialogueWheelE_CamMigrated = { ["My view"] = {} }, "My view", nil
         DWE.textBox:Show()
         DWE.UpdateCinemaBars()
-        check(table.concat(calls, ",") == "save4,set5" and cv.test_cameraOverShoulder == "1.2", "conversation camera: the saved view while talking (" .. table.concat(calls, ",") .. ")")
+        check(table.concat(calls, ",") == "save4,set5" and cv.test_cameraOverShoulder == "-1.2", "conversation camera: the saved view while talking, character on the side away from the wheel (" .. table.concat(calls, ",") .. ")")
         DWE.UpdateCinemaBars()
         check(#calls == 2, "conversation camera: applied once per conversation")
         DWE.textBox:Hide()

@@ -61,6 +61,12 @@ end
 local function Wanted(c)
     local w = {}
     local side = tonumber(c.side) or 0
+    -- En conversation, le personnage passe du cote oppose a la roue : la roue ne se met plus entre
+    -- lui et le PNJ (demande de Nearyn, 01/12). Positif = personnage a droite de l'ecran. Le
+    -- reglage donne l'ecart ; le cote suit celui de la roue (pas pendant le reglage de la vue).
+    if side ~= 0 and cam.on and not cam.setup and DWE.WheelLeft then
+        side = math.abs(side) * (DWE.WheelLeft() and 1 or -1)
+    end
     if side ~= 0 then
         w.test_cameraOverShoulder = side
         w.CameraKeepCharacterCentered = 0
