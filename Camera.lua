@@ -751,7 +751,7 @@ local function MakeOverlay()
             ft = ft:gsub("%s*%b()%s*$", "") .. (icon and ("  " .. icon) or "")
         end
         self.cbText:SetText(Lower(ft, -10))
-        if pad and self.padT and DWE.PadText then self.padHelp:SetText(Lower(DWE.PadText(self.padT), -9)) end
+        if pad and self.padT and DWE.PadText then self.padHelp:SetText(Lower(DWE.PadText(self.padT), -12)) end
     end
     def:SetPoint("BOTTOM", f, "BOTTOM", 0, 20)
     f.defBtn = def
