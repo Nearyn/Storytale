@@ -643,7 +643,7 @@ local function ApplyStyle(name)
     if styleName == name and styleNoTail == noTail then return end
     styleName = name
     styleNoTail = noTail
-    DWE.bubbleTipDX = 0
+    DWE.bubbleTipDX, DWE.bubbleTipDY = 0, 0
     local st = STYLES[name]
     local native = DWE.Gw2Native and DWE.Gw2Native(name)
     ShowGw2(native)
@@ -669,6 +669,8 @@ local function ApplyStyle(name)
         -- (colonne 12,5 sur 32 ; 11,5 pour la bulle d'Azeroth). La bulle se decale d'autant vers
         -- la droite pour que le bout tombe sur le PNJ (vu en jeu le 27/11 : pointe a gauche).
         DWE.bubbleTipDX = (st.art == "BubbleFantasy") and 4 or 3
+        -- (bulle enluminee : pointe plus longue, son bout entrait dans la tete en dezoom, 01/12)
+        DWE.bubbleTipDY = (st.art == "BubbleFantasy") and 8 or 0
         fantasyTail:ClearAllPoints()
         if st.split and not noTail then
             -- pointe sans ses premieres lignes (fond deja donne par l'ouverture), posee sur le contour
@@ -735,12 +737,12 @@ end
 do
     local Apply = ApplyStyle
     ApplyStyle = function(name)
-        local before = DWE.bubbleTipDX
+        local before, beforeY = DWE.bubbleTipDX, DWE.bubbleTipDY
         Apply(name)
         local p = bubble.dwePin
-        if p and bubble.pinned and DWE.bubbleTipDX ~= before then
+        if p and bubble.pinned and (DWE.bubbleTipDX ~= before or DWE.bubbleTipDY ~= beforeY) then
             bubble:ClearAllPoints()
-            bubble:SetPoint("BOTTOM", p[1], "CENTER", p[2] + (DWE.bubbleTipDX or 0), p[3])
+            bubble:SetPoint("BOTTOM", p[1], "CENTER", p[2] + (DWE.bubbleTipDX or 0), p[3] + (DWE.bubbleTipDY or 0))
         end
     end
 end
@@ -2663,13 +2665,23 @@ function DWE.Bubble.PinScreen(x, y)
     bubble.pinned = true
     DWE.SetGripCorner(bubble, "BOTTOM")
 end
+-- Bulle posee au bord de l'ecran (side 1 : droite, -1 : gauche), son bas a la hauteur y du centre.
+function DWE.Bubble.PinEdge(side, margin, y)
+    if DWE.catSaying and DWE.BubbleCatEnd then DWE.BubbleCatEnd() end
+    bubble.dwePin = nil
+    bubble:ClearAllPoints()
+    local p = side == 1 and "RIGHT" or "LEFT"
+    bubble:SetPoint("BOTTOM" .. p, UIParent, p, -side * (margin or 40), y or 0)
+    bubble.pinned = true
+    DWE.SetGripCorner(bubble, "BOTTOM" .. p)
+end
 -- Accroche la bulle au-dessus de la plaque du PNJ (nil = position fixe).
 function DWE.Bubble.Pin(plate, x, y)
     if DWE.catSaying and DWE.BubbleCatEnd then DWE.BubbleCatEnd() end
     bubble:ClearAllPoints()
     if plate then
         local dx = DWE.bubbleTipDX or 0
-        bubble:SetPoint("BOTTOM", plate, "CENTER", (x or 0) + dx, y or 0)
+        bubble:SetPoint("BOTTOM", plate, "CENTER", (x or 0) + dx, (y or 0) + (DWE.bubbleTipDY or 0))
         bubble.dwePin = { plate, x or 0, y or 0 }
         bubble.pinned = true
         DWE.SetGripCorner(bubble, "BOTTOM")
