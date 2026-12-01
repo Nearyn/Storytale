@@ -111,7 +111,7 @@ local function Pop()
     cam.saved = {}
 end
 local function Saved()
-    return { side = DialogueWheelE_ConvCamShoulder, focus = DialogueWheelE_ConvCamFocus == true, fov = DialogueWheelE_ConvCamFov, height = DialogueWheelE_ConvCamHeight }
+    return { side = DialogueWheelE_ConvCamShoulder, focus = false, fov = DialogueWheelE_ConvCamFov, height = DialogueWheelE_ConvCamHeight }
 end
 function DWE.CamShoulderAvailable() return Has("test_cameraOverShoulder") end
 
@@ -314,7 +314,6 @@ local function MakeOverlay()
             if C_Timer and C_Timer.After then C_Timer.After(0, function() pcall(self.SetPropagateKeyboardInput, self, false) end) end
             return
         end
-        if key == "F" then self.focus = not self.focus; self.focusCb:SetChecked(self.focus); Live(); Status() return end
         if key == "R" then
             self.side, self.fov, self.height = 0, nil, 0
             self.loading = true; self.heightSl:SetValue(0); self.loading = nil
@@ -384,7 +383,10 @@ function DWE.CamSetupStart()
     over.heightSl:SetValue(over.height)
     over.loading = nil
     over.heightSl:SetShown(Has("test_cameraDynamicPitchBaseFovPad"))
-    over.focusCb:SetShown(Has("test_cameraTargetFocusInteractEnable"))
+    -- (retiree : le client de WoW Forever accepte ce reglage mais ne tourne pas la camera, vu le
+    -- 01/12 ; la case laissait croire a un effet)
+    over.focusCb:Hide()
+    over.focus = false
     Live()
     Status()
     cam.reopen = DWE.OptionsWindowShown and DWE.OptionsWindowShown()
@@ -411,7 +413,7 @@ function DWE.CamSetupEnd(save)
         local side = over and over.side or 0
         DialogueWheelE_ConvCamShoulder = side ~= 0 and side or nil
         DialogueWheelE_ConvCamHeight = over and (over.height or 0) > 0 and over.height or nil
-        DialogueWheelE_ConvCamFocus = over and over.focus and true or nil
+        DialogueWheelE_ConvCamFocus = nil
         DialogueWheelE_ConvCamFov = over and over.fov and math.floor(over.fov + 0.5) or nil
         if DEFAULT_CHAT_FRAME then
             DEFAULT_CHAT_FRAME:AddMessage("|cffd4af37Storytale|r : " .. (L.CAM_SAVED or "conversation view saved."))
