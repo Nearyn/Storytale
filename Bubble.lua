@@ -252,10 +252,23 @@ local function GameMouth(on)
     r:SetPoint("BOTTOMLEFT", art, "BOTTOM", x + half, 0)
     r:SetPoint("TOPRIGHT", art.BottomRightCorner, "TOPLEFT")
     r:Show()
-    gameMouth.fill:Hide()
-    -- La pointe du jeu a un filet clair en haut (fait pour etre cache) : on l'enleve, et la pointe
-    -- monte jusqu'au haut du bord, elle remplit l'ouverture (vu le 01/12 : rectangle plus clair et
-    -- filet en travers avec un fond pose dans l'ouverture).
+    -- Ouverture : le haut du bord lui-meme (meme teinte que le bord autour ; le fond du centre
+    -- etait plus clair), au-dessus du haut de la pointe ; la pointe a sa place habituelle, sans
+    -- le filet clair de son haut (vu le 01/12).
+    local ty = math.min(eh, DWE.gameTailY or 6)
+    local f = gameMouth.fill
+    local ulx, uly, llx, lly, urx, ury = e:GetTexCoord()
+    if ulx and lly and urx then
+        local atlas = e.GetAtlas and e:GetAtlas()
+        if atlas and atlas ~= "" then f:SetAtlas(atlas) else f:SetTexture(e:GetTexture()) end
+        f:SetTexCoord(ulx, urx, uly, uly + (lly - uly) * (1 - ty / eh))
+        f:ClearAllPoints()
+        f:SetPoint("BOTTOMLEFT", art, "BOTTOM", x - half, ty)
+        f:SetPoint("TOPRIGHT", art, "BOTTOM", x + half, eh)
+        f:Show()
+    else
+        f:Hide()
+    end
     local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("ChatBubble-Tail")
     if info and (info.height or 0) > 4 then
         local cut = (DWE.gameTailCut or 2) / info.height
@@ -265,7 +278,7 @@ local function GameMouth(on)
         tail:SetSize(w, h * (1 - cut))
     end
     tail:ClearAllPoints()
-    tail:SetPoint("TOP", bubble, "BOTTOM", x, eh)
+    tail:SetPoint("TOP", bubble, "BOTTOM", x, ty)
 end
 DWE.BubbleGameMouth = GameMouth
 local function ShowGameStyle()
