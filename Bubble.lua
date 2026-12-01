@@ -216,9 +216,55 @@ end
 local okDetect, found = pcall(DetectGameArt)
 gameArt = okDetect and found or "fallback"
 
-local tailMask = holder:CreateTexture(nil, "ARTWORK", nil, 1)
-tailMask:SetColorTexture(0.09, 0.09, 0.08, 1)
-tailMask:Hide()
+-- Bulle d'Azeroth : comme sur les bulles du jeu, le trait clair du bord s'arrete aux bords de la
+-- pointe. Mesures sur captures (01/12) : pointe centree ; son haut visible et le trait entre 3,3
+-- et 4,1 au-dessus du bas de la bulle (la pointe posee a 6 : son image a du vide en haut) ;
+-- entre ses bords clairs, son haut fait 0,28 x 2 de sa largeur. Le bord du bas est coupe la ; au-
+-- dessus du trait, l'ouverture reprend le bord lui-meme a sa place exacte (meme teinte et meme
+-- transparence ; un cache de couleur ressortait plus fonce, opacite basse).
+local gameMouth, GameMouth
+local LINE_TOP = 1.9 -- (haut du trait : 6 - 1,9 = 4,1)
+function GameMouth(on)
+    local art = bubble.art
+    local e = art and art.BottomEdge
+    if not (e and art.BottomLeftCorner and art.BottomRightCorner and e.GetTexCoord) then return end
+    if not gameMouth then
+        local function Clone()
+            local t = art:CreateTexture(nil, (e:GetDrawLayer()))
+            local atlas = e.GetAtlas and e:GetAtlas()
+            if atlas and atlas ~= "" then t:SetAtlas(atlas) else t:SetTexture(e:GetTexture()) end
+            return t
+        end
+        gameMouth = { right = Clone(), fill = Clone(), tc = { e:GetTexCoord() } }
+    end
+    local g = gameMouth
+    e:ClearAllPoints()
+    e:SetPoint("BOTTOMLEFT", art.BottomLeftCorner, "BOTTOMRIGHT")
+    local eh = art.BottomLeftCorner:GetHeight() or 0
+    local lt = (DWE.gameTailY or 6) - LINE_TOP
+    if not on or eh <= lt or lt <= 0 then
+        e:SetPoint("TOPRIGHT", art.BottomRightCorner, "TOPLEFT")
+        g.right:Hide(); g.fill:Hide()
+        return
+    end
+    local half = math.max(3, (tail:GetWidth() or 20) * 0.28)
+    local x = DWE.gameTailX or 0
+    e:SetPoint("TOPRIGHT", art, "BOTTOM", x - half, eh)
+    local tc = g.tc
+    g.right:SetTexCoord(unpack(tc))
+    g.right:ClearAllPoints()
+    g.right:SetPoint("BOTTOMLEFT", art, "BOTTOM", x + half, 0)
+    g.right:SetPoint("TOPRIGHT", art.BottomRightCorner, "TOPLEFT")
+    g.right:Show()
+    -- (de lt jusqu'en haut du bord : la meme partie de l'image que le bord a cette hauteur)
+    local k = 1 - lt / eh
+    local function L(a, b) return a + (b - a) * k end
+    g.fill:SetTexCoord(tc[1], tc[2], L(tc[1], tc[3]), L(tc[2], tc[4]), tc[5], tc[6], L(tc[5], tc[7]), L(tc[6], tc[8]))
+    g.fill:ClearAllPoints()
+    g.fill:SetPoint("BOTTOMLEFT", art, "BOTTOM", x - half, lt)
+    g.fill:SetPoint("TOPRIGHT", art, "BOTTOM", x + half, eh)
+    g.fill:Show()
+end
 local function ShowGameStyle()
     if gameArt == "nineslice" then
         bubble:SetBackdrop(nil)
@@ -236,15 +282,7 @@ local function ShowGameStyle()
             tail:ClearAllPoints()
             tail:SetPoint("TOP", bubble, "BOTTOM", DWE.gameTailX or 0, DWE.gameTailY or 6)
             tail:Show()
-            -- Le trait clair du bord passe juste au-dessus du haut de la pointe (mesure sur captures
-            -- le 01/12 : la pointe, centree, son haut visible et le trait 3 sous son point d'attache ; entre ses bords, son
-            -- haut fait 0,28 x 2 de sa largeur) : un petit cache de la teinte de la pointe le coupe la.
-            local half = math.max(3, (tail:GetWidth() or 20) * 0.28)
-            local x, ty = DWE.gameTailX or 0, DWE.gameTailY or 6
-            tailMask:ClearAllPoints()
-            tailMask:SetPoint("BOTTOMLEFT", bubble, "BOTTOM", x - half, ty - 3)
-            tailMask:SetPoint("TOPRIGHT", bubble, "BOTTOM", x + half, ty - 1.4)
-            tailMask:SetShown(DWE.bubbleNoTail ~= true)
+            pcall(GameMouth, DWE.bubbleNoTail ~= true)
         else
             tail:Hide()
         end
@@ -530,7 +568,6 @@ end)
 function DWE.ApplyBubbleOpacity()
     local op = tonumber(DialogueWheelE_Opacity) or 1
     for _, t in ipairs({ fantasy, fantasyTail, tail, customEdge, customTailEdge }) do t:SetAlpha(op) end
-    if tailMask then tailMask:SetAlpha(0.9 * op) end
     -- Personnalise : alpha porte par les couleurs (fond 0.86 x opacite).
     for _, t in pairs(split) do t:SetAlpha(op) end
     if styleName == "custom" and DWE.Bubble and DWE.Bubble.RefreshCustom then DWE.Bubble.RefreshCustom() end
@@ -610,7 +647,7 @@ local function ApplyStyle(name)
     local st = STYLES[name]
     local native = DWE.Gw2Native and DWE.Gw2Native(name)
     ShowGw2(native)
-    tailMask:Hide()
+    pcall(GameMouth, false)
     if native then
         bubble:SetBackdrop(nil)
         if bubble.art then bubble.art:Hide() end
@@ -658,7 +695,7 @@ local function ApplyStyle(name)
         -- la pointe des bulles dessinees (mesure le 01/12 sur un garde du Kirin Tor, 4 themes,
         -- rien d'autre ne bougeant). La bulle se decale d'autant a gauche.
         DWE.bubbleTipDX = -4
-        if noTail then tail:Hide(); tailMask:Hide() end
+        if noTail then tail:Hide(); pcall(GameMouth, false) end
     end
     if st.custom and noTail then
         -- (sans pointe : le contour entier, ferme)
