@@ -128,7 +128,7 @@ local function Pop()
     cam.saved = {}
 end
 local function Saved()
-    return { side = DialogueWheelE_ConvCamShoulder, focus = DialogueWheelE_ConvCamFocus == true, fov = DialogueWheelE_ConvCamFov, height = DialogueWheelE_ConvCamHeight }
+    return { side = DialogueWheelE_ConvCamShoulder, focus = DialogueWheelE_ConvCamFocus == true, fov = DialogueWheelE_ConvCamFov }
 end
 function DWE.CamShoulderAvailable() return Has("test_cameraOverShoulder") end
 
@@ -406,7 +406,10 @@ function DWE.CamSetupStart()
     over.loading = true
     over.heightSl:SetValue(over.height)
     over.loading = nil
-    over.heightSl:SetShown(Has("test_cameraDynamicPitchBaseFovPad"))
+    -- (reglette retiree : la seule variable du jeu qui s'en approche, la camera dynamique, change
+    -- aussi l'inclinaison et saute ; aucune ne monte la camera, vu le 01/12)
+    over.heightSl:Hide()
+    over.height = 0
     over.focusCb:SetShown(Has("test_cameraTargetFocusInteractEnable"))
     DWE.ConvCamFocusSync(over.focus)
     Live()
@@ -434,7 +437,7 @@ function DWE.CamSetupEnd(save)
         DialogueWheelE_ConvCam = true
         local side = over and over.side or 0
         DialogueWheelE_ConvCamShoulder = side ~= 0 and side or nil
-        DialogueWheelE_ConvCamHeight = over and (over.height or 0) > 0 and over.height or nil
+        DialogueWheelE_ConvCamHeight = nil
         DialogueWheelE_ConvCamFocus = over and over.focus and true or nil
         DialogueWheelE_ConvCamFov = over and over.fov and math.floor(over.fov + 0.5) or nil
         if DEFAULT_CHAT_FRAME then
