@@ -33,6 +33,13 @@ DWE.CamCVarNum = CVarNum
 -- Variables de la camera du jeu voulues pour un reglage { side, focus }.
 -- (Les decalages sont ignores par le jeu tant que "Garder le personnage au centre" est active,
 -- comme par defaut : coupee le temps de la conversation.)
+-- (0 et 1 exacts sont ignores par le jeu : on les evite d'un centieme)
+function DWE.CamSafePad(v)
+    v = math.max(-0.5, math.min(1.5, v))
+    if math.abs(v) < 0.01 then v = 0.01 end
+    if math.abs(v - 1) < 0.01 then v = (v < 1) and 0.99 or 1.01 end
+    return v
+end
 local function Wanted(c)
     local w = {}
     local side = tonumber(c.side) or 0
@@ -46,7 +53,7 @@ local function Wanted(c)
     -- coupure de pivot sont fixees pour que le cadre ne bouge pas avec le zoom.
     local height = tonumber(c.height)
     if height then
-        w.test_cameraDynamicPitchBaseFovPad = math.max(0.02, math.min(0.98, height))
+        w.test_cameraDynamicPitchBaseFovPad = DWE.CamSafePad(height)
         w.test_cameraDynamicPitchBaseFovPadDownScale = 0.25
         w.test_cameraDynamicPitchSmartPivotCutoffDist = 39
         w.test_cameraDynamicPitch = 1
@@ -192,7 +199,9 @@ end
 --------------------------------------------------------------------------------
 local SIDE_MAX, SIDE_SPEED = 3, 1.6     -- decalage de cote (unites du jeu), par seconde
 local TILT_SPEED = 0.35                 -- inclinaison (vitesse de la camera du jeu)
-local HEIGHT_SPEED = 0.3                -- hauteur du cadre (marge de 0 a 1), par seconde
+local HEIGHT_SPEED = 0.3                -- hauteur du cadre (marge), par seconde
+local PAD_MIN, PAD_MAX = -0.5, 1.5      -- au-dela de 0..1 : a verifier en jeu (01/12)
+local ZOOM_SPEED = 6                    -- gachettes de la manette : distance par seconde
 local FOV_MIN, FOV_MAX, FOV_SPEED = 50, 90, 20 -- champ de vision (degres), par seconde
 -- (champ de vision : touches fixes, les memes sur tous les claviers)
 local FOV_KEYS = { PAGEUP = "narrow", PAGEDOWN = "wide", NUMPADPLUS = "narrow", NUMPADMINUS = "wide" }
@@ -223,11 +232,28 @@ local function Clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
 local function Live() Push({ side = over.side, focus = over.focus, fov = over.fov, height = over.height }) end
 local function Status()
     if not over then return end
-    local on, off = L.CAM_ON or "on", L.CAM_OFF or "off"
-    local st = string.format(L.CAM_STATE2 or "Side offset: %+.1f", over.side or 0)
-    if over.height then st = st .. "   ·   " .. string.format(L.CAM_HEIGHT_STATE or "Height: %d%%", math.floor((1 - over.height) * 100 + 0.5)) end
-    if over.fov then st = st .. "   ·   " .. string.format(L.CAM_FOV_STATE or "Field of view: %d°", math.floor(over.fov + 0.5)) end
-    over.state:SetText(st)
+    local lines = {}
+    if DWE.CamShoulderAvailable() then lines[#lines + 1] = string.format(L.CAM_STATE2 or "Side offset: %+.1f", over.side or 0) end
+    local pad = over.height or cam.saved.test_cameraDynamicPitchBaseFovPad or CVarNum("test_cameraDynamicPitchBaseFovPad")
+    if pad and Has("test_cameraDynamicPitchBaseFovPad") then
+        lines[#lines + 1] = string.format(L.CAM_HEIGHT_STATE or "Height: %d%%", math.floor((1 - pad) * 100 + 0.5))
+    end
+    local okZ, z = pcall(GetCameraZoom)
+    if okZ and type(z) == "number" then lines[#lines + 1] = string.format(L.CAM_DISTANCE or "Distance: %.1f", z) end
+    local fov = over.fov or CVarNum("cameraFov")
+    if fov then lines[#lines + 1] = string.format(L.CAM_FOV_STATE or "Field of view: %d°", math.floor(fov + 0.5)) end
+    over.state:SetText(table.concat(lines, "\n"))
+    -- le point du carre et la reglette
+    local SZ = over.pad:GetWidth() or 170
+    local px = ((over.side or 0) / SIDE_MAX + 1) / 2
+    local py = pad and (PAD_MAX - pad) / (PAD_MAX - PAD_MIN) or 0.5
+    over.dot:ClearAllPoints()
+    over.dot:SetPoint("CENTER", over.pad, "BOTTOMLEFT", Clamp(px, 0, 1) * SZ, Clamp(py, 0, 1) * SZ)
+    if pad then
+        over.loading = true
+        over.heightSl:SetValue(pad)
+        over.loading = nil
+    end
 end
 -- Inclinaison : la camera du jeu tourne vers le haut ou le bas tant que la touche est tenue.
 local function Tilt(dir)
@@ -239,6 +265,25 @@ local function Tilt(dir)
     if dir == "down" and MoveViewDownStart then pcall(MoveViewDownStart, TILT_SPEED) end
 end
 
+-- Stick droit de la manette (pris pendant le reglage) : la camera tourne comme avec la souris.
+do
+    local cur = {}
+    local function Drive(axis, startA, stopA, startB, stopB, v)
+        local want = (v > 0.25 and "a") or (v < -0.25 and "b") or nil
+        local spd = math.min(1, math.abs(v)) * 0.6
+        if cur[axis] ~= want or (want and math.abs((cur[axis .. "s"] or 0) - spd) > 0.1) then
+            if cur[axis] == "a" and stopA then pcall(stopA) end
+            if cur[axis] == "b" and stopB then pcall(stopB) end
+            cur[axis], cur[axis .. "s"] = want, spd
+            if want == "a" and startA then pcall(startA, spd) end
+            if want == "b" and startB then pcall(startB, spd) end
+        end
+    end
+    function DWE.CamPadLook(x, y)
+        Drive("x", MoveViewRightStart, MoveViewRightStop, MoveViewLeftStart, MoveViewLeftStop, x or 0)
+        Drive("y", MoveViewUpStart, MoveViewUpStop, MoveViewDownStart, MoveViewDownStop, y or 0)
+    end
+end
 local function MakeOverlay()
     -- (sur WorldFrame : reste visible quand l'interface du jeu est effacee)
     local f = CreateFrame("Frame", "StorytaleCameraSetup", WorldFrame)
@@ -268,6 +313,10 @@ local function MakeOverlay()
     -- En bas a gauche : la souris ; en bas a droite : le clavier.
     f.mouse = Text(15, 0.95, 0.95, 0.95, "LEFT")
     f.mouse:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 60, 60)
+    f.padHelp = Text(15, 0.95, 0.95, 0.95, "LEFT")
+    f.padHelp:SetPoint("BOTTOMLEFT", f.mouse, "TOPLEFT", 0, 24)
+    f.padHelp:SetText(L.CAM_PAD or "Gamepad\nRight stick: turn the camera\nLeft stick or D-pad: left / right, height\nLT / L2 – RT / R2: closer / further\nLB / L1 – RB / R1: narrower / wider view\nY / Triangle: face the NPC   X / Square: reset\nA / Cross: save   B / Circle: cancel")
+    f.padHelp:Hide()
     f.keys = Text(15, 0.95, 0.95, 0.95, "RIGHT")
     f.keys:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -60, 60)
     -- Au centre en bas : pour voir le vrai cadrage, parler a un PNJ pendant le reglage (clic
@@ -292,29 +341,86 @@ local function MakeOverlay()
         Live(); Status()
     end)
     f.focusCb = cb
-    -- Hauteur : une reglette (au-dessus de la case).
-    local sl = CreateFrame("Slider", nil, f, "OptionsSliderTemplate")
-    sl:SetWidth(320)
-    sl:SetPoint("BOTTOM", f, "BOTTOM", 0, 200)
-    sl:SetMinMaxValues(0, 1)
-    sl:SetValueStep(0.05)
-    if sl.SetObeyStepOnDrag then sl:SetObeyStepOnDrag(true) end
-    local function FS(x) return type(x) == "table" and x.SetText and x or nil end
-    if FS(sl.Low) then sl.Low:SetText("") end
-    if FS(sl.High) then sl.High:SetText("") end
-    if FS(sl.Text) then sl.Text:SetText("") end
-    local slText = Text(15, 1, 1, 1)
-    slText:SetPoint("BOTTOM", sl, "TOP", 0, 6)
-    slText:SetText(L.CAM_HEIGHT or "Height")
-    sl:SetScript("OnValueChanged", function(_, v)
+    -- A droite, au milieu : les axes. Un carre (gauche / droite en largeur, hauteur du cadre en
+    -- hauteur) dont le point se deplace a la souris, une reglette verticale pour la hauteur, et
+    -- les valeurs du moment dessous (la distance suit la molette).
+    local W8 = [[Interface\Buttons\WHITE8X8]]
+    local function Line(parent, a, b, x1, y1, x2, y2, alpha)
+        local t = parent:CreateTexture(nil, "ARTWORK")
+        t:SetTexture(W8)
+        t:SetVertexColor(1, 1, 1, alpha)
+        t:SetPoint(a, parent, a, x1, y1)
+        t:SetPoint(b, parent, b, x2, y2)
+        return t
+    end
+    local SZ = 170
+    local pad = CreateFrame("Frame", nil, f)
+    pad:SetSize(SZ, SZ)
+    pad:SetPoint("RIGHT", f, "RIGHT", -110, 40)
+    pad:EnableMouse(true)
+    -- cadre et croix
+    local function Edge(a, b, w, h)
+        local t = pad:CreateTexture(nil, "ARTWORK")
+        t:SetTexture(W8); t:SetVertexColor(1, 1, 1, 0.55)
+        t:SetPoint(a); t:SetPoint(b)
+        if w then t:SetWidth(w) else t:SetHeight(h) end
+    end
+    Edge("TOPLEFT", "TOPRIGHT", nil, 1); Edge("BOTTOMLEFT", "BOTTOMRIGHT", nil, 1)
+    Edge("TOPLEFT", "BOTTOMLEFT", 1); Edge("TOPRIGHT", "BOTTOMRIGHT", 1)
+    local vx = pad:CreateTexture(nil, "ARTWORK"); vx:SetTexture(W8); vx:SetVertexColor(1, 1, 1, 0.22)
+    vx:SetPoint("TOP"); vx:SetPoint("BOTTOM"); vx:SetWidth(1)
+    f.padH = pad:CreateTexture(nil, "ARTWORK"); f.padH:SetTexture(W8); f.padH:SetVertexColor(1, 1, 1, 0.22)
+    f.padH:SetHeight(1); f.padH:SetPoint("LEFT"); f.padH:SetPoint("RIGHT")
+    local dot = pad:CreateTexture(nil, "OVERLAY")
+    dot:SetTexture(W8); dot:SetVertexColor(1, 0.82, 0.35, 1); dot:SetSize(9, 9)
+    f.dot = dot
+    local padT = Text(13, 0.95, 0.95, 0.95)
+    padT:SetPoint("BOTTOM", pad, "TOP", 0, 8)
+    padT:SetText(L.CAM_AXES or "Left / right  ·  Height")
+    f.pad = pad
+    local function FromCursor()
+        local x, y = GetCursorPosition()
+        local sc = pad:GetEffectiveScale()
+        local l, b = pad:GetLeft(), pad:GetBottom()
+        if not (l and b and sc and sc > 0) then return end
+        local px = Clamp((x / sc - l) / SZ, 0, 1)
+        local py = Clamp((y / sc - b) / SZ, 0, 1)
+        if DWE.CamShoulderAvailable() then f.side = math.floor(((px * 2 - 1) * SIDE_MAX) * 10 + 0.5) / 10 end
+        if Has("test_cameraDynamicPitchBaseFovPad") then
+            f.height = DWE.CamSafePad(PAD_MAX - py * (PAD_MAX - PAD_MIN))
+        end
+        Live(); Status()
+    end
+    pad:SetScript("OnMouseDown", function(self, b) if b == "LeftButton" then self.dragging = true; FromCursor() end end)
+    pad:SetScript("OnMouseUp", function(self) self.dragging = nil end)
+    pad:SetScript("OnUpdate", function(self) if self.dragging then FromCursor() end end)
+    -- Reglette verticale de la hauteur, a droite du carre (en haut : le personnage monte).
+    local vs = CreateFrame("Slider", nil, f)
+    vs:SetOrientation("VERTICAL")
+    vs:SetSize(24, SZ)
+    vs:SetPoint("LEFT", pad, "RIGHT", 26, 0)
+    vs:SetMinMaxValues(PAD_MIN, PAD_MAX)
+    vs:SetValueStep(0.01)
+    if vs.SetObeyStepOnDrag then vs:SetObeyStepOnDrag(true) end
+    local track = vs:CreateTexture(nil, "BACKGROUND")
+    track:SetTexture(W8); track:SetVertexColor(1, 1, 1, 0.55)
+    track:SetPoint("TOP"); track:SetPoint("BOTTOM"); track:SetWidth(2)
+    local thumb = vs:CreateTexture(nil, "OVERLAY")
+    thumb:SetTexture(W8); thumb:SetVertexColor(1, 0.82, 0.35, 1); thumb:SetSize(16, 6)
+    vs:SetThumbTexture(thumb)
+    vs:EnableMouse(true)
+    vs:SetScript("OnValueChanged", function(_, v)
         if f.loading then return end
-        f.height = math.floor(v * 100 + 0.5) / 100
-        Live()
+        f.height = DWE.CamSafePad(v)
+        Live(); Status()
     end)
-    f.heightSl = sl
-    -- En haut a droite : les valeurs du moment.
-    f.state = Text(13, 1, 0.82, 0.35, "RIGHT")
-    f.state:SetPoint("TOPRIGHT", f, "TOPRIGHT", -60, -48)
+    local vsT = Text(13, 0.95, 0.95, 0.95)
+    vsT:SetPoint("BOTTOM", vs, "TOP", 0, 8)
+    vsT:SetText(L.CAM_HEIGHT or "Height")
+    f.heightSl = vs
+    -- Valeurs, sous le carre.
+    f.state = Text(14, 1, 0.82, 0.35, "LEFT")
+    f.state:SetPoint("TOPLEFT", pad, "BOTTOMLEFT", 0, -14)
     -- En bas au centre : enregistrer, annuler (cliquables aussi).
     local function KeyButton(label, fn)
         local b = CreateFrame("Button", nil, f)
@@ -363,16 +469,27 @@ local function MakeOverlay()
     f:SetScript("OnUpdate", function(self, el)
         local talking = UnitExists and UnitExists("npc")
         self.hint:SetShown(not talking)
+        -- (distance : suit la molette en direct)
+        self.tick = (self.tick or 0) + el
+        if self.tick > 0.1 then self.tick = 0; Status() end
         local h = self.held
+        -- Manette : gachettes = distance, stick gauche = comme les fleches, stick droit = tourner.
+        if h.zin and CameraZoomIn then pcall(CameraZoomIn, ZOOM_SPEED * el) end
+        if h.zout and CameraZoomOut then pcall(CameraZoomOut, ZOOM_SPEED * el) end
+        local ls, rs = self.stickL or {}, self.stickR or {}
+        local sx = (math.abs(ls.x or 0) > 0.3) and ls.x or 0
+        local sy = (math.abs(ls.y or 0) > 0.3) and ls.y or 0
+        self.stickDX, self.stickDY = sx, sy
+        DWE.CamPadLook(rs.x or 0, rs.y or 0)
         -- (haut / bas : la hauteur du cadre ; l'inclinaison reste a la souris)
-        local dy = (h.up and 1 or 0) - (h.down and 1 or 0)
-        local dx = (h.right and 1 or 0) - (h.left and 1 or 0)
+        local dy = (h.up and 1 or 0) - (h.down and 1 or 0) + (self.stickDY or 0)
+        local dx = (h.right and 1 or 0) - (h.left and 1 or 0) + (self.stickDX or 0)
         local df = (h.wide and 1 or 0) - (h.narrow and 1 or 0)
         if dx == 0 and df == 0 and dy == 0 then return end
         if dy ~= 0 and Has("test_cameraDynamicPitchBaseFovPad") then
             -- (le personnage monte a l'ecran quand la marge baisse)
             local base = self.height or cam.saved.test_cameraDynamicPitchBaseFovPad or CVarNum("test_cameraDynamicPitchBaseFovPad") or 0.4
-            self.height = Clamp(base - dy * HEIGHT_SPEED * el, 0.02, 0.98)
+            self.height = Clamp(base - dy * HEIGHT_SPEED * el, PAD_MIN, PAD_MAX)
         end
         self.side = Clamp((self.side or 0) + dx * SIDE_SPEED * el, -SIDE_MAX, SIDE_MAX)
         if df ~= 0 and Has("cameraFov") then
@@ -381,7 +498,30 @@ local function MakeOverlay()
         Live()
         Status()
     end)
-    f:SetScript("OnHide", function(self) self.held = {}; Tilt(nil) end)
+    -- Manette (si elle est activee dans le jeu) : boutons et sticks pris le temps du reglage.
+    local PAD = { PADDLEFT = "left", PADDRIGHT = "right", PADDUP = "up", PADDDOWN = "down",
+        PADLSHOULDER = "narrow", PADRSHOULDER = "wide", PADLTRIGGER = "zin", PADRTRIGGER = "zout" }
+    if f.EnableGamePadButton then
+        pcall(f.EnableGamePadButton, f, true)
+        f:SetScript("OnGamePadButtonDown", function(self, b)
+            if b == "PAD1" then DWE.CamSetupEnd(true) return end
+            if b == "PAD2" then DWE.CamSetupEnd(false) return end
+            if b == "PAD3" then self:GetScript("OnKeyDown")(self, "R") return end
+            if b == "PAD4" then self:GetScript("OnKeyDown")(self, "F") return end
+            if PAD[b] then self.held[PAD[b]] = true end
+        end)
+        f:SetScript("OnGamePadButtonUp", function(self, b) if PAD[b] then self.held[PAD[b]] = nil end end)
+    end
+    if f.EnableGamePadStick then
+        f:SetScript("OnGamePadStick", function(self, stick, x, y)
+            if stick == "Camera" or stick == "Right" then self.stickR = { x = x, y = y }
+            elseif stick == "Movement" or stick == "Left" then self.stickL = { x = x, y = y } end
+        end)
+    end
+    f:SetScript("OnHide", function(self)
+        self.held = {}; Tilt(nil); self.stickL, self.stickR = nil, nil; DWE.CamPadLook(0, 0)
+        if self.EnableGamePadStick then pcall(self.EnableGamePadStick, self, false) end
+    end)
     f:Hide()
     return f
 end
@@ -418,7 +558,12 @@ function DWE.CamSetupStart()
     over.held = {}
     over.focusCb:SetChecked(over.focus)
     over.height = tonumber(c.height)
-    over.heightSl:Hide() -- (la hauteur se regle avec haut / bas)
+    over.heightSl:SetShown(Has("test_cameraDynamicPitchBaseFovPad"))
+    -- Manette branchee et activee : ses commandes, au-dessus de celles de la souris.
+    local gp = rawget(_G, "C_GamePad")
+    local padOn = DialogueWheelE_GamePad ~= false and gp and gp.GetAllDeviceIDs and #(gp.GetAllDeviceIDs() or {}) > 0
+    over.padHelp:SetShown(padOn and true or false)
+    if padOn and over.EnableGamePadStick then pcall(over.EnableGamePadStick, over, true) end
     over.focusCb:SetShown(Has("test_cameraTargetFocusInteractEnable"))
     DWE.ConvCamFocusSync(over.focus)
     Live()
