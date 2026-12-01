@@ -682,7 +682,7 @@ local function MakeOverlay()
             local icon = padKey and DWE.PadKeyText and DWE.PadKeyText(padKey)
             if icon then t = t .. "  " .. icon end
         end
-        b.fs:SetText(Lower(t, -7))
+        b.fs:SetText(Lower(t, -10))
         b:SetSize((b.fs:GetStringWidth() or 120) + 24, 32)
     end
     local save = KeyButton(L.CAM_SAVE or "Save this view (Enter)", function() DWE.CamSetupEnd(true) end)
@@ -750,8 +750,8 @@ local function MakeOverlay()
             local icon = DWE.PadKeyText and DWE.PadKeyText("PAD4")
             ft = ft:gsub("%s*%b()%s*$", "") .. (icon and ("  " .. icon) or "")
         end
-        self.cbText:SetText(Lower(ft, -7))
-        if pad and self.padT and DWE.PadText then self.padHelp:SetText(Lower(DWE.PadText(self.padT), -6)) end
+        self.cbText:SetText(Lower(ft, -10))
+        if pad and self.padT and DWE.PadText then self.padHelp:SetText(Lower(DWE.PadText(self.padT), -9)) end
     end
     def:SetPoint("BOTTOM", f, "BOTTOM", 0, 20)
     f.defBtn = def
