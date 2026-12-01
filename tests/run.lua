@@ -1202,7 +1202,7 @@ do
     for _ = 1, 3 do follower._scripts.OnUpdate(follower, 0.05) end
     check(DWE.bubbleNoTail == true, "dungeon: bubble without its tail")
     local p1, rel, p2 = DWE.choiceBox:GetPoint(1)
-    check(p1 == "TOP" and rel == UIParent and p2 == "CENTER", "dungeon: wheel centered on screen (" .. tostring(p1) .. " " .. tostring(p2) .. ")")
+    check(p1 == "BOTTOM" and rel == UIParent and p2 == "BOTTOM", "dungeon: wheel laid above the bars (" .. tostring(p1) .. " " .. tostring(p2) .. ")")
     local b1, brel, b2 = DWE.bubble:GetPoint(1)
     check(b1 == "BOTTOM" and brel == UIParent and b2 == "CENTER", "dungeon: bubble centered above the wheel")
     check(DWE.choiceBox:GetAlpha() == 1, "dungeon: shown at once, no waiting for a plate")
