@@ -35,10 +35,7 @@ DWE.CamCVarNum = CVarNum
 -- comme par defaut : coupee le temps de la conversation.)
 -- (0 et 1 exacts sont ignores par le jeu : on les evite d'un centieme)
 function DWE.CamSafePad(v)
-    v = math.max(-0.5, math.min(1.5, v))
-    if math.abs(v) < 0.01 then v = 0.01 end
-    if math.abs(v - 1) < 0.01 then v = (v < 1) and 0.99 or 1.01 end
-    return v
+    return math.max(0.01, math.min(0.67, v))
 end
 local function Wanted(c)
     local w = {}
@@ -200,7 +197,10 @@ end
 local SIDE_MAX, SIDE_SPEED = 3, 1.6     -- decalage de cote (unites du jeu), par seconde
 local TILT_SPEED = 0.35                 -- inclinaison (vitesse de la camera du jeu)
 local HEIGHT_SPEED = 0.3                -- hauteur du cadre (marge), par seconde
-local PAD_MIN, PAD_MAX = -0.5, 1.5      -- au-dela de 0..1 : a verifier en jeu (01/12)
+-- Plage utile, mesuree en jeu le 01/12 : au-dela, le cadre ne bouge plus (0 exact est ignore
+-- par le jeu). Affichee de 0 % (le plus bas) a 100 % (le plus haut).
+local PAD_MIN, PAD_MAX = 0.01, 0.67
+local function HeightPct(pad) return math.floor((PAD_MAX - pad) / (PAD_MAX - PAD_MIN) * 100 + 0.5) end
 local ZOOM_SPEED = 6                    -- gachettes de la manette : distance par seconde
 local FOV_MIN, FOV_MAX, FOV_SPEED = 50, 90, 20 -- champ de vision (degres), par seconde
 -- (champ de vision : touches fixes, les memes sur tous les claviers)
@@ -236,7 +236,7 @@ local function Status()
     if DWE.CamShoulderAvailable() then lines[#lines + 1] = string.format(L.CAM_STATE2 or "Side offset: %+.1f", over.side or 0) end
     local pad = over.height or cam.saved.test_cameraDynamicPitchBaseFovPad or CVarNum("test_cameraDynamicPitchBaseFovPad")
     if pad and Has("test_cameraDynamicPitchBaseFovPad") then
-        lines[#lines + 1] = string.format(L.CAM_HEIGHT_STATE or "Height: %d%%", math.floor((1 - pad) * 100 + 0.5))
+        lines[#lines + 1] = string.format(L.CAM_HEIGHT_STATE or "Height: %d%%", HeightPct(DWE.CamSafePad(pad)))
     end
     local okZ, z = pcall(GetCameraZoom)
     if okZ and type(z) == "number" then lines[#lines + 1] = string.format(L.CAM_DISTANCE or "Distance: %.1f", z) end
