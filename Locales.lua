@@ -1838,6 +1838,16 @@ CAM_TEXTS.ruRU.CAM_FOCUS_BOX, CAM_TEXTS.ruRU.CAM_STATE2, CAM_TEXTS.ruRU.CAM_HINT
 CAM_TEXTS.koKR.CAM_FOCUS_BOX, CAM_TEXTS.koKR.CAM_STATE2, CAM_TEXTS.koKR.CAM_HINT = "대화 중 카메라를 NPC 쪽으로 (F)", "이동: %+.1f", "NPC를 오른쪽 클릭해 실제 대화 장면을 잡으세요."
 CAM_TEXTS.zhCN.CAM_FOCUS_BOX, CAM_TEXTS.zhCN.CAM_STATE2, CAM_TEXTS.zhCN.CAM_HINT = "对话时镜头转向 NPC（F）", "偏移：%+.1f", "右键点击一个 NPC，为真实对话构图。"
 CAM_TEXTS.zhTW.CAM_FOCUS_BOX, CAM_TEXTS.zhTW.CAM_STATE2, CAM_TEXTS.zhTW.CAM_HINT = "對話時鏡頭轉向 NPC（F）", "偏移：%+.1f", "右鍵點擊一個 NPC，為真實對話構圖。"
+CAM_TEXTS.enUS.CAM_HEIGHT = "Height"
+CAM_TEXTS.frFR.CAM_HEIGHT = "Hauteur"
+CAM_TEXTS.deDE.CAM_HEIGHT = "Höhe"
+CAM_TEXTS.esES.CAM_HEIGHT = "Altura"
+CAM_TEXTS.itIT.CAM_HEIGHT = "Altezza"
+CAM_TEXTS.ptBR.CAM_HEIGHT = "Altura"
+CAM_TEXTS.ruRU.CAM_HEIGHT = "Высота"
+CAM_TEXTS.koKR.CAM_HEIGHT = "높이"
+CAM_TEXTS.zhCN.CAM_HEIGHT = "高度"
+CAM_TEXTS.zhTW.CAM_HEIGHT = "高度"
 CAM_TEXTS.esMX = CAM_TEXTS.esES
 for loc, list in pairs(CAM_TEXTS) do
     local dest = (loc == "enUS") and enUS or T[loc]
