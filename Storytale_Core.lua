@@ -11262,6 +11262,8 @@ function DWE.InitOptionsPanel()
         -- (pointes : seulement quand elles suivent le PNJ)
         if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(not DialogueWheelE_AttachNPC) end
         DWE.SetWheelNoTail(not DialogueWheelE_AttachNPC)
+        -- Recochee pendant une conversation : la roue s'accroche tout de suite, sans /reload.
+        if DialogueWheelE_AttachNPC and DWE.EnsureFollow then pcall(DWE.EnsureFollow) end
     end)
     AddText(L.ATTACH_TIP, 42, y - 58, "GameFontDisableSmall")
     AddCheck(L.LOCK, 16, y - 76, function() return DWE.IsLocked() end, function(self)
