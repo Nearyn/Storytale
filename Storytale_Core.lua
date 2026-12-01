@@ -8251,6 +8251,13 @@ follower:SetScript("OnUpdate", DWE.Prof("suivi du PNJ", function(_, elapsed)
             if not follow.instLaid then pcall(DWE.InstanceLayout) end
             Reveal()
         elseif follow.wait > APPEAR_DELAY then
+            -- Hors donjon, mais le jeu n'a pas donne de plaque pour ce PNJ (garde de Fossoyeuse,
+            -- 01/12) : pas de pointe vers le vide (elle montrait le joueur), la mise en page sans
+            -- pointe ; si la plaque arrive ensuite, la bulle s'y accroche.
+            if not follow.instLaid then
+                if DWE.FLog then DWE.FLog("pas de plaque pour ce PNJ : bulle sans pointe") end
+                pcall(DWE.InstanceLayout)
+            end
             Reveal()
         end
     end
