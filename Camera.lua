@@ -41,11 +41,17 @@ local function Wanted(c)
         w.CameraKeepCharacterCentered = 0
     end
     -- Hauteur du cadre (variable de la camera dynamique du jeu, comme la reglette du debut).
-    local height = tonumber(c.height) or 0
-    if height > 0 then
+    -- Hauteur du cadre : la "marge" de la camera dynamique du jeu. Le jeu ignore 0 et 1 exacts
+    -- (le cadre revient a sa place par defaut, d'ou les sauts du 01/12) ; sa reduction et sa
+    -- coupure de pivot sont fixees pour que le cadre ne bouge pas avec le zoom.
+    local height = tonumber(c.height)
+    if height then
+        w.test_cameraDynamicPitchBaseFovPad = math.max(0.02, math.min(0.98, height))
+        w.test_cameraDynamicPitchBaseFovPadDownScale = 0.25
+        w.test_cameraDynamicPitchSmartPivotCutoffDist = 39
         w.test_cameraDynamicPitch = 1
-        w.test_cameraDynamicPitchBaseFovPad = height
         w.CameraKeepCharacterCentered = 0
+        w.CameraReduceUnexpectedMovement = 0
     end
     -- Champ de vision (objectif plus serre ou plus large), si le jeu le permet.
     local fov = tonumber(c.fov)
@@ -105,12 +111,15 @@ local function Push(c)
     if not SetCVar then return end
     Quiet()
     local w = Wanted(c)
-    for k, v in pairs(w) do
+    -- (la marge avant d'allumer la camera dynamique : sinon le cadre saute)
+    local function Set(k, v)
         if Has(k) then
             if cam.saved[k] == nil then cam.saved[k] = CVarNum(k) end
             if CVarNum(k) ~= v then pcall(SetCVar, k, tostring(v)) end
         end
     end
+    for k, v in pairs(w) do if k ~= "test_cameraDynamicPitch" then Set(k, v) end end
+    if w.test_cameraDynamicPitch then Set("test_cameraDynamicPitch", w.test_cameraDynamicPitch) end
     HidePopup()
     for k, old in pairs(cam.saved) do
         if w[k] == nil then
@@ -128,7 +137,7 @@ local function Pop()
     cam.saved = {}
 end
 local function Saved()
-    return { side = DialogueWheelE_ConvCamShoulder, focus = DialogueWheelE_ConvCamFocus == true, fov = DialogueWheelE_ConvCamFov }
+    return { side = DialogueWheelE_ConvCamShoulder, focus = DialogueWheelE_ConvCamFocus == true, fov = DialogueWheelE_ConvCamFov, height = DialogueWheelE_ConvCamHeight }
 end
 function DWE.CamShoulderAvailable() return Has("test_cameraOverShoulder") end
 
@@ -183,6 +192,7 @@ end
 --------------------------------------------------------------------------------
 local SIDE_MAX, SIDE_SPEED = 3, 1.6     -- decalage de cote (unites du jeu), par seconde
 local TILT_SPEED = 0.35                 -- inclinaison (vitesse de la camera du jeu)
+local HEIGHT_SPEED = 0.3                -- hauteur du cadre (marge de 0 a 1), par seconde
 local FOV_MIN, FOV_MAX, FOV_SPEED = 50, 90, 20 -- champ de vision (degres), par seconde
 -- (champ de vision : touches fixes, les memes sur tous les claviers)
 local FOV_KEYS = { PAGEUP = "narrow", PAGEDOWN = "wide", NUMPADPLUS = "narrow", NUMPADMINUS = "wide" }
@@ -215,6 +225,7 @@ local function Status()
     if not over then return end
     local on, off = L.CAM_ON or "on", L.CAM_OFF or "off"
     local st = string.format(L.CAM_STATE2 or "Side offset: %+.1f", over.side or 0)
+    if over.height then st = st .. "   ·   " .. string.format(L.CAM_HEIGHT_STATE or "Height: %d%%", math.floor((1 - over.height) * 100 + 0.5)) end
     if over.fov then st = st .. "   ·   " .. string.format(L.CAM_FOV_STATE or "Field of view: %d°", math.floor(over.fov + 0.5)) end
     over.state:SetText(st)
 end
@@ -339,8 +350,7 @@ local function MakeOverlay()
             DWE.ConvCamFocusSync(self.focus); Live(); Status() return
         end
         if key == "R" then
-            self.side, self.fov, self.height = 0, nil, 0
-            self.loading = true; self.heightSl:SetValue(0); self.loading = nil
+            self.side, self.fov, self.height = 0, nil, nil
             Live(); Status() return
         end
         local dir = KEYS[key] or FOV_KEYS[key]
@@ -354,11 +364,16 @@ local function MakeOverlay()
         local talking = UnitExists and UnitExists("npc")
         self.hint:SetShown(not talking)
         local h = self.held
+        -- (haut / bas : la hauteur du cadre ; l'inclinaison reste a la souris)
         local dy = (h.up and 1 or 0) - (h.down and 1 or 0)
-        Tilt(dy > 0 and "up" or (dy < 0 and "down") or nil)
         local dx = (h.right and 1 or 0) - (h.left and 1 or 0)
         local df = (h.wide and 1 or 0) - (h.narrow and 1 or 0)
-        if dx == 0 and df == 0 then return end
+        if dx == 0 and df == 0 and dy == 0 then return end
+        if dy ~= 0 and Has("test_cameraDynamicPitchBaseFovPad") then
+            -- (le personnage monte a l'ecran quand la marge baisse)
+            local base = self.height or cam.saved.test_cameraDynamicPitchBaseFovPad or CVarNum("test_cameraDynamicPitchBaseFovPad") or 0.4
+            self.height = Clamp(base - dy * HEIGHT_SPEED * el, 0.02, 0.98)
+        end
         self.side = Clamp((self.side or 0) + dx * SIDE_SPEED * el, -SIDE_MAX, SIDE_MAX)
         if df ~= 0 and Has("cameraFov") then
             self.fov = Clamp((self.fov or cam.saved.cameraFov or CVarNum("cameraFov") or 90) + df * FOV_SPEED * el, FOV_MIN, FOV_MAX)
@@ -402,14 +417,8 @@ function DWE.CamSetupStart()
     over.side, over.focus, over.fov = tonumber(c.side) or 0, c.focus and true or false, tonumber(c.fov)
     over.held = {}
     over.focusCb:SetChecked(over.focus)
-    over.height = tonumber(c.height) or 0
-    over.loading = true
-    over.heightSl:SetValue(over.height)
-    over.loading = nil
-    -- (reglette retiree : la seule variable du jeu qui s'en approche, la camera dynamique, change
-    -- aussi l'inclinaison et saute ; aucune ne monte la camera, vu le 01/12)
-    over.heightSl:Hide()
-    over.height = 0
+    over.height = tonumber(c.height)
+    over.heightSl:Hide() -- (la hauteur se regle avec haut / bas)
     over.focusCb:SetShown(Has("test_cameraTargetFocusInteractEnable"))
     DWE.ConvCamFocusSync(over.focus)
     Live()
@@ -437,7 +446,7 @@ function DWE.CamSetupEnd(save)
         DialogueWheelE_ConvCam = true
         local side = over and over.side or 0
         DialogueWheelE_ConvCamShoulder = side ~= 0 and side or nil
-        DialogueWheelE_ConvCamHeight = nil
+        DialogueWheelE_ConvCamHeight = over and over.height and math.floor(over.height * 100 + 0.5) / 100 or nil
         DialogueWheelE_ConvCamFocus = over and over.focus and true or nil
         DialogueWheelE_ConvCamFov = over and over.fov and math.floor(over.fov + 0.5) or nil
         if DEFAULT_CHAT_FRAME then
