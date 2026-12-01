@@ -2946,7 +2946,7 @@ do
     end)
 end
 
--- Ou en est-on dans la replique : un anneau par morceau de texte (plein = lu, celui en cours se
+-- Ou en est-on dans la replique : un losange par morceau de texte (plein = lu, celui en cours se
 -- remplit pendant l'ecriture), au-dessus de la bulle, a gauche (le "?" du PNJ est au milieu).
 -- Plus de BUBBLE_DOTS_MAX morceaux : une barre a crans. Rien pour un seul morceau.
 -- Option (decochee par defaut) : DialogueWheelE_BubbleProgress. (Idee de Tiradox, 01/12.)
@@ -2957,8 +2957,8 @@ do
     prog:SetSize(10, 10)
     prog:Hide()
     DWE.bubbleProgress = prog
-    local RING, FILL = "Interface\\AddOns\\Storytale\\DotRing.png", "Interface\\AddOns\\Storytale\\DotFill.png"
-    local DOT, GAP, BAR_W, BAR_H = 7, 4, 120, 3
+    local RING, FILL = "Interface\\AddOns\\Storytale\\GemRing.png", "Interface\\AddOns\\Storytale\\GemFill.png"
+    local DOT, GAP, BAR_W, BAR_H = 9, 3, 120, 3
     local dots, cells = {}, {}
     local function Dot(i)
         local d = dots[i]
