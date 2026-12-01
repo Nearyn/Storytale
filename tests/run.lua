@@ -5466,6 +5466,22 @@ do
     GetBindingAction, SetBinding, SaveBindings, GetCurrentBindingSet = oG, oS, oSv, oC
 end
 for t in pairs(M.missingTextures) do check(false, "missing texture file: " .. t) end
+-- Avertissement "camera experimentale" : le cadre du jeu qui l'ecoute est mis en sourdine, sa
+-- definition n'est plus retiree (sinon : erreur « Dialog EXPERIMENTAL_CVAR_WARNING does not exist »).
+do
+    local calls = {}
+    local fake = { UnregisterEvent = function(_, e) calls[#calls + 1] = "un:" .. e end,
+        RegisterEvent = function(_, e) calls[#calls + 1] = "re:" .. e end }
+    local oldG, oldD = rawget(_G, "GetFramesRegisteredForEvent"), rawget(_G, "StaticPopupDialogs")
+    _G.GetFramesRegisteredForEvent = function() return fake end
+    _G.StaticPopupDialogs = { EXPERIMENTAL_CVAR_WARNING = { text = "x" } }
+    pcall(DWE.CamQuiet)
+    check(calls[1] == "un:EXPERIMENTAL_CVAR_CONFIRMATION_NEEDED", "camera warning: the game's listener is muted")
+    check(StaticPopupDialogs.EXPERIMENTAL_CVAR_WARNING ~= nil, "camera warning: its dialog definition stays")
+    _G.GetFramesRegisteredForEvent, _G.StaticPopupDialogs = oldG, oldD
+end
+
 print(string.format("[%s DUI=%s Spoken=%s] %d checks, %d failed, %d runtime errors", locale, tostring(withDUI), tostring(withSpoken), checks, failed, #M.errors))
 for _, e in ipairs(M.errors) do print("  ERROR: " .. e) end
 os.exit((failed == 0 and #M.errors == 0) and 0 or 1)
+

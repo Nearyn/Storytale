@@ -140,20 +140,29 @@ end
 function Quiet()
     if UIParent and UIParent.UnregisterEvent then pcall(UIParent.UnregisterEvent, UIParent, "EXPERIMENTAL_CVAR_CONFIRMATION_NEEDED") end
     -- La fenetre s'ouvrait quand meme (puis se refermait : son bruit a chaque chargement, vu le
-    -- 01/12) : le temps que nos reglages passent, sa definition est mise de cote, le jeu n'a
-    -- alors rien a ouvrir ; elle revient une seconde apres.
-    local D = rawget(_G, "StaticPopupDialogs")
-    if type(D) == "table" then
-        cam.stash = cam.stash or {}
-        local any
-        for k, v in pairs(D) do
-            if type(k) == "string" and k:find("EXPERIMENTAL") then cam.stash[k] = v; D[k] = nil; any = true end
+    -- 01/12) : c'est le cadre d'evenements du jeu (EventRouting) qui la demande. Le temps que nos
+    -- reglages passent, ce cadre n'ecoute plus l'evenement, il le reprend une seconde apres. (Avant :
+    -- sa definition etait retiree, et le jeu levait une erreur « Dialog ... does not exist ».)
+    local ev = "EXPERIMENTAL_CVAR_CONFIRMATION_NEEDED"
+    if GetFramesRegisteredForEvent then
+        if not cam.muted then
+            local list = {}
+            local okF, frames = pcall(function() return { GetFramesRegisteredForEvent(ev) } end)
+            for _, f in ipairs(okF and frames or {}) do
+                if type(f) == "table" and f.UnregisterEvent and pcall(f.UnregisterEvent, f, ev) then list[#list + 1] = f end
+            end
+            if #list > 0 then cam.muted = list end
         end
-        if any and C_Timer and C_Timer.After then
-            C_Timer.After(1, function()
-                for k, v in pairs(cam.stash or {}) do if D[k] == nil then D[k] = v end end
-                cam.stash = nil
-            end)
+        if cam.muted then
+            -- (chaque nouveau reglage repousse la reprise d'une seconde)
+            cam.muteGen = (cam.muteGen or 0) + 1
+            local gen = cam.muteGen
+            local function Back()
+                if cam.muteGen ~= gen then return end
+                for _, f in ipairs(cam.muted or {}) do pcall(f.RegisterEvent, f, ev) end
+                cam.muted = nil
+            end
+            if C_Timer and C_Timer.After then C_Timer.After(1, Back) else Back() end
         end
     end
     if not cam.hooked and hooksecurefunc and StaticPopup_Show then
@@ -168,6 +177,7 @@ function Quiet()
 end
 -- Met les variables voulues (la valeur du joueur est gardee la premiere fois) ; celles qui ne
 -- sont plus voulues reprennent la valeur du joueur.
+DWE.CamQuiet = function() return Quiet() end
 local function Push(c)
     if not SetCVar then return end
     Quiet()
