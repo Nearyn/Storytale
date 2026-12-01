@@ -1769,7 +1769,7 @@ do
         DWE.CamSetupStart()
         check(DWE.convCam.setup and _G.StorytaleCameraSetup and _G.StorytaleCameraSetup:IsShown(), "camera setup: the guide panel opens")
         DWE.CamSetupEnd(true)
-        check(DialogueWheelE_ConvCam == true and DialogueWheelE_ConvCamSaved == true and calls[#calls] == "save5", "camera setup: saving keeps the view and turns the option on")
+        check(DialogueWheelE_ConvCam == true and DialogueWheelE_ConvCamSaved == true and table.concat(calls, ","):find("save5,set4$"), "camera setup: saving keeps the view, the player's camera comes back (" .. table.concat(calls, ",") .. ")")
         DialogueWheelE_ConvCam, DialogueWheelE_ConvCamSaved = true, nil
         DWE.CamSetupStart(); DWE.CamSetupEnd(false)
         check(DialogueWheelE_ConvCam == nil, "camera setup cancelled with no view: the option turns off")
