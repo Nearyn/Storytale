@@ -6675,6 +6675,20 @@ function DWE.UpdateTextPanelVisuals()
         local bw = MeasureWidth(textBody)
         if hw and bw then
             textBox:SetWidth(math.max(140, math.min(maxW, math.max(hw, bw) + 4)))
+            if bw + 4 > maxW and not cine then
+                -- Texte sur plusieurs lignes : le cadre se resserre sur la plus longue ligne (sinon
+                -- une marge vide a droite, texte decentre dans le cadre, 01/12). Plus petite largeur
+                -- qui garde le meme nombre de lignes.
+                local function H() local ok, v = pcall(textBody.GetStringHeight, textBody) return ok and v or 0 end
+                local h0 = H()
+                local lo, hi = math.max(140, (hw or 0) + 4, maxW * 0.5), maxW
+                for _ = 1, 8 do
+                    local mid = (lo + hi) / 2
+                    textBox:SetWidth(mid)
+                    if H() > h0 + 0.5 then lo = mid else hi = mid end
+                end
+                textBox:SetWidth(math.ceil(hi) + 2)
+            end
         end
         if not cine and not (DialogueWheelE_TextPos and DialogueWheelE_TextPos.x) and not DWE.IsFollowingNPC() then
             textBox:ClearAllPoints()
@@ -7426,7 +7440,8 @@ DWE.LOST_OFF_DEFAULT = { wx = -85, wy = -45, by = -7 }
 DWE.INST_OFF_DEFAULT = { wx = -85, wy = -45, by = -7 }
 -- (themes en cadre, pas en bulle : une place commune "frame")
 DWE.THEME_OFF_DEFAULT = { cinema = { wx = 0, wy = 0, by = 0 }, transparent = { wx = -85, wy = -45, by = -7 },
-    frame = { wx = -85, wy = -45, by = -7 }, illum = { wx = -85, wy = -45, by = -7 } }
+    frame = { wx = -85, wy = -45, by = -7 }, illum = { wx = -85, wy = -45, by = -7 },
+    haloframe = { wx = -85, wy = -45, by = -7 } }
 function DWE.LostOffTable(inst, create)
     local function Copy(src) local t = {} for k, v in pairs(src) do t[k] = v end return t end
     local name = inst and "DialogueWheelE_InstOff" or "DialogueWheelE_LostOff"
@@ -7443,9 +7458,9 @@ function DWE.LostOffTable(inst, create)
     end
     local th = DWE.ThemeId and DWE.ThemeId()
     if not DWE.THEME_OFF_DEFAULT[th] and DWE.IsBubbleTheme and not DWE.IsBubbleTheme() then
-        -- Voile d'ombre en cadre partage la place de Sans cadre (demande de Nearyn, 01/12)
+        -- Voile d'ombre en cadre : sa propre place (demande de Nearyn, 01/12)
         -- Velin dore, Arcanes, Sylvain et Nuit etoilee en cadre : une place commune a eux quatre
-        if th == "halo" then th = "transparent"
+        if th == "halo" then th = "haloframe"
         elseif th == "velin" or th == "arcane" or th == "sylvan" or th == "starry" then th = "illum"
         else th = "frame" end
     end

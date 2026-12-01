@@ -1259,7 +1259,7 @@ check(DialogueWheelE_TextW == w0 + 40 and DialogueWheelE_TextH == nil, "popup ma
 DWE.SetDialogueText("Falfindel", "How may I help you?")
 check(DWE.textBox:GetWidth() < DialogueWheelE_TextW and DWE.textBox:GetHeight() <= 64, "short text: frame shrinks to it (" .. DWE.textBox:GetWidth() .. "x" .. DWE.textBox:GetHeight() .. ")")
 DWE.SetDialogueText("Falfindel", string.rep("A long sentence about the war. ", 12))
-check(DWE.textBox:GetWidth() == DialogueWheelE_TextW, "long text: frame at max width")
+check(DWE.textBox:GetWidth() <= DialogueWheelE_TextW + 2 and DWE.textBox:GetWidth() >= DialogueWheelE_TextW * 0.5, "long text: frame fits the longest line, within the max width")
 check(DWE.textBox:GetScale() == 1, "popup not zoomed")
 local fpath, fsize = DWE.textBody:GetFont()
 check(fsize == (tonumber(DialogueWheelE_FontSize) or 13), "font size unchanged by resizing")
