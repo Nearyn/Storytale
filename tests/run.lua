@@ -1019,7 +1019,8 @@ do
     DWE.SetModelBubbleOffset(9990001, 1.65, -10, -2)
     check(#DialogueWheelE_ModelOffset[9990001].pts == 2 and DWE.ModelBubbleOffset(9990001, 1.65) == -10, "model offset per zoom: set again at about the same zoom, replaced")
     DWE.ResetNPCOffset()
-    check(DialogueWheelE_ModelOffset == nil, "reset positions also clears the model offsets")
+    check(DialogueWheelE_ModelOffset and DialogueWheelE_ModelOffset[9990001], "reset positions keeps the model calibrations")
+    DialogueWheelE_ModelOffset = nil
     talk(nil)
     check(math.abs(bubbleX() - base) < 0.5, "unknown model: no offset")
 end

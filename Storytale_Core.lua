@@ -7873,8 +7873,8 @@ end
 -- Bouton des options : remet les ecarts et les tailles par defaut.
 function DWE.ResetNPCOffset()
     DialogueWheelE_NPCOffset = nil
-    DialogueWheelE_ModelOffset = nil
-    DialogueWheelE_ModelWheel = nil
+    -- (les calibrations des modeles et des PNJ restent : elles demandent des heures de reglage,
+    -- et ce bouton les effacait toutes, perdues le 01/12)
     DialogueWheelE_BookPos = nil
     DialogueWheelE_DUIPos = nil
     if DWE.DUIToLeft then DWE.DUIToLeft() end
