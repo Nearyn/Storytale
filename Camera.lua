@@ -28,6 +28,22 @@ local function CVarNum(name)
     return ok and tonumber(v) or nil
 end
 local function Has(name) return CVarNum(name) ~= nil end
+-- Manette vraiment en service : le reglage du jeu ET une manette reconnue. (Le reglage seul,
+-- reste a 1 sans manette branchee, verrouillait le decalage et la hauteur, vu le 01/12.)
+function DWE.CamPadActive()
+    if CVarNum("GamePadEnable") ~= 1 then return false end
+    local G = rawget(_G, "C_GamePad")
+    if not G then return true end
+    if G.GetActiveDeviceID then
+        local ok, id = pcall(G.GetActiveDeviceID)
+        if ok and id ~= nil then return true end
+    end
+    if G.GetAllDeviceIDs then
+        local ok, ids = pcall(G.GetAllDeviceIDs)
+        if ok and type(ids) == "table" then return #ids > 0 end
+    end
+    return false
+end
 -- Valeur du joueur de chaque reglage du jeu que Storytale change, gardee dans la sauvegarde : un
 -- /reload au milieu d'un reglage ne la perd plus, et a la deconnexion la configuration du jeu
 -- retrouve les valeurs du joueur (sinon le jeu ouvre son avertissement "camera experimentale"
@@ -989,7 +1005,7 @@ function DWE.CamSetupStart(withDefault)
     table.remove(lines)
     if Has("cameraFov") then lines[#lines + 1] = L.CAM_FOV_KEYS or "Page Up / Page Down: narrower / wider view" end
     table.remove(lines, 4) -- (F : la case a cocher au centre le montre)
-    if CVarNum("GamePadEnable") == 1 then
+    if DWE.CamPadActive() then
         -- (mode manette du jeu : decalage et hauteur ignores, leurs touches ne sont pas proposees)
         table.remove(lines, 3); table.remove(lines, 2)
     elseif not Has("test_cameraOverShoulder") then table.remove(lines, 2) end
@@ -1025,7 +1041,7 @@ function DWE.CamSetupStart(withDefault)
     local padOn = DialogueWheelE_GamePad ~= false and gp and gp.GetAllDeviceIDs and #(gp.GetAllDeviceIDs() or {}) > 0
     over.padOn = padOn and true or false
     -- Mode manette du jeu : decalage et hauteur grises et sans effet (le jeu les ignore).
-    over.sideOff = CVarNum("GamePadEnable") == 1
+    over.sideOff = DWE.CamPadActive()
     over.padNote:SetShown(over.sideOff)
     over.axes:SetAlpha(over.sideOff and 0.3 or 1)
     over.heightSl:SetAlpha(over.sideOff and 0.3 or 1)
