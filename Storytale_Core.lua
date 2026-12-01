@@ -1394,6 +1394,7 @@ end
 function DWE.IsCinema()
     return CurrentTheme() == "cinema"
 end
+function DWE.ThemeId() return CurrentTheme() end
 
 -- Police a utiliser : celle du theme (Encre et or, Cinematique) tant que le joueur garde la
 -- police par defaut ; sinon celle qu'il a choisie.
@@ -7385,6 +7386,9 @@ function DWE.InInstanceLayout()
 end
 -- Meme disposition que PNJ hors champ (bulle centree sur les choix, au-dessus des barres), avec
 -- ses propres ecarts deplacables : DialogueWheelE_InstOff (01/12, demande de Nearyn).
+function DWE.RelayLost()
+    if follow.lostLaid and not follow.plate then DWE.LostLayout(follow.layInst) end
+end
 function DWE.InstanceLayout() return DWE.LostLayout(true) end
 -- PNJ sorti du champ en pleine conversation : on ne peut pas savoir de quel cote il est (le jeu
 -- ne laisse pas lire la place de sa plaque, 01/12). Disposition neutre et rangee : bulle et choix
@@ -7415,11 +7419,33 @@ end
 -- sans reglage du joueur, la place choisie par Nearyn, fournie avec l'addon). La bulle est toujours
 -- centree sur les choix (leur largeur change d'un dialogue a l'autre) : seul son ecart vertical
 -- "by" lui est propre ; la deplacer de cote deplace l'ensemble.
-DWE.LOST_OFF_DEFAULT = { wx = -85, wy = -45, by = -52 }
-DWE.INST_OFF_DEFAULT = { wx = -85, wy = -45, by = -52 }
-function DWE.LostOffTable(inst)
-    local v = inst and DialogueWheelE_InstOff or DialogueWheelE_LostOff
-    return type(v) == "table" and v or (inst and DWE.INST_OFF_DEFAULT or DWE.LOST_OFF_DEFAULT)
+-- La bulle suit la roue (ecarts de la bulle comptes depuis la roue, v=2). Les themes Cinematique
+-- (texte dans la bande du bas) et Sans cadre ont leurs propres ecarts (demande de Nearyn, 01/12).
+DWE.LOST_OFF_DEFAULT = { wx = -85, wy = -45, by = -7 }
+DWE.INST_OFF_DEFAULT = { wx = -85, wy = -45, by = -7 }
+DWE.THEME_OFF_DEFAULT = { cinema = { wx = 0, wy = 0, by = 0 }, transparent = { wx = -85, wy = -45, by = -7 } }
+function DWE.LostOffTable(inst, create)
+    local function Copy(src) local t = {} for k, v in pairs(src) do t[k] = v end return t end
+    local name = inst and "DialogueWheelE_InstOff" or "DialogueWheelE_LostOff"
+    local def = inst and DWE.INST_OFF_DEFAULT or DWE.LOST_OFF_DEFAULT
+    local root = _G[name]
+    if type(root) ~= "table" then
+        root = nil
+        if create then root = Copy(def); root.v = 2; _G[name] = root end
+    end
+    if root and not root.v then
+        -- ancien format : la hauteur de la bulle ne suivait pas la roue
+        root.by = (tonumber(root.by) or 0) - (tonumber(root.wy) or 0)
+        root.bx, root.v = nil, 2
+    end
+    local th = DWE.ThemeId and DWE.ThemeId()
+    local tdef = th and DWE.THEME_OFF_DEFAULT[th]
+    if tdef then
+        if root and type(root[th]) == "table" then return root[th] end
+        if root and create then root[th] = Copy(tdef) return root[th] end
+        return tdef
+    end
+    return root or def
 end
 function DWE.LostLayout(inst)
     local h = (UIParent.GetHeight and UIParent:GetHeight()) or 768
@@ -7465,7 +7491,7 @@ function DWE.LostLayout(inst)
         cx0 = (L + R) / 2 + dx + wx - w / 2
     end
     bx = cx0
-    local y = base + wh + 16 - h / 2 + by
+    local y = base + wh + 16 - h / 2 + wy + by
     textBox:ClearAllPoints()
     textBox:SetPoint("BOTTOM", UIParent, "CENTER", bx, y)
     DWE.SetGripCorner(textBox, "BOTTOM")
@@ -8026,13 +8052,7 @@ function DWE.DragStart(which)
     DWE.dragActive = true
     -- Disposition sans PNJ a l'ecran : on deplace la roue ou la bulle de cette disposition.
     if not follow.plate and follow.lostLaid and not DWE.bookMode then
-        local name = follow.layInst and "DialogueWheelE_InstOff" or "DialogueWheelE_LostOff"
-        if type(_G[name]) ~= "table" then
-            local t = {}
-            for k, v in pairs(DWE.LostOffTable(follow.layInst)) do t[k] = v end
-            _G[name] = t
-        end
-        local off = _G[name]
+        local off = DWE.LostOffTable(follow.layInst, true)
         local cx, cy = CursorUI()
         local w = which == "wheel"
         dragging = { which = which, lost = true, cx = cx, cy = cy,
@@ -9864,6 +9884,8 @@ function DWE.OnThemeChanged()
             DWE.Bubble.SetShown(false)
         end
         DWE.UpdateVisuals()
+        -- disposition sans PNJ : ses ecarts dependent du theme (Cinematique, Sans cadre)
+        if DWE.RelayLost then pcall(DWE.RelayLost) end
         DWE.UpdateTextPanelVisuals()
         if DWE.Bubble and DWE.Bubble.Refit then DWE.Bubble.Refit() end
         -- (theme Cinematique choisi ou quitte : bandes noires et interface tout de suite)
