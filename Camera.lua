@@ -337,6 +337,14 @@ end
 -- (le personnage parait de travers et la camera ne suit plus ses deplacements, vu le 01/12) :
 -- une fois la camera revenue, l'emplacement 4 est remis a zero, le jeu reprend son suivi normal.
 local function BackToPlayer()
+    -- Manette : la camera du mode manette (suivi automatique) se battait avec le glissement de
+    -- retour, la camera partait dans tous les sens (01/12) : retour instantane, sans glissement.
+    local instant = CVarNum("GamePadEnable") == 1 and Has("cameraViewBlendStyle")
+    if instant then
+        cam.blendSaved = cam.blendSaved or CVarNum("cameraViewBlendStyle")
+        DWE.CamRemember("cameraViewBlendStyle", 2)
+        pcall(SetCVar, "cameraViewBlendStyle", "2")
+    end
     pcall(SetView, BACK)
     cam.backT = (cam.backT or 0) + 1
     local id = cam.backT
@@ -344,8 +352,13 @@ local function BackToPlayer()
         if id ~= cam.backT or cam.on or cam.setup then return end
         if ResetView then pcall(ResetView, BACK) end
         TurnHold(false)
+        if cam.blendSaved then
+            pcall(SetCVar, "cameraViewBlendStyle", tostring(cam.blendSaved))
+            if type(DialogueWheelE_CamOrig) == "table" then DialogueWheelE_CamOrig.cameraViewBlendStyle = nil end
+            cam.blendSaved = nil
+        end
     end
-    if C_Timer and C_Timer.After then C_Timer.After(1.2, Free) else Free() end
+    if C_Timer and C_Timer.After then C_Timer.After(instant and 0.2 or 1.2, Free) else Free() end
 end
 DWE.CamBackToPlayer = BackToPlayer
 local function Restore()
@@ -519,7 +532,7 @@ local function MakeOverlay()
     f.padHelp:SetPoint("BOTTOMLEFT", f.mouse, "TOPLEFT", 0, 24)
     -- (icones des boutons de la manette branchee, comme partout ailleurs dans Storytale)
     local padT = (L.CAM_PAD or "Gamepad\nRight stick: turn the camera\nLeft stick or {DPAD}: left / right, height\n{LT} – {RT}: closer / further\n{LB} – {RB}: narrower / wider view\n{Y}: face the NPC   {X}: reset\n{A}: save   {B}: cancel")
-        .. "\n{SHARE}" .. (L.CAM_PAD_NEXT or ": next view")
+        .. "\n{SHARE}" .. (L.CAM_PAD_NEXT or ": next view") .. "   {RS}" .. (L.CAM_PAD_SAVEAS or ": save as a new view")
     if DWE.PadTextSet then DWE.PadTextSet(f.padHelp, padT) else f.padHelp:SetText(padT) end
     f.padHelp:Hide()
     f.keys = Text(15, 0.95, 0.95, 0.95, "RIGHT")
@@ -638,7 +651,19 @@ local function MakeOverlay()
         b:SetScript("OnEnter", function() fs:SetTextColor(1, 0.82, 0.35) end)
         b:SetScript("OnLeave", function() fs:SetTextColor(1, 1, 1) end)
         b:SetScript("OnClick", fn)
+        b.fs, b.kb = fs, label
         return b
+    end
+    -- Texte d'un bouton : avec la touche clavier, ou avec l'icone du bouton de la manette.
+    local function ButtonMode(b, pad, padKey)
+        local t = b.kb
+        if pad then
+            t = t:gsub("%s*%b()%s*$", "")
+            local icon = padKey and DWE.PadKeyText and DWE.PadKeyText(padKey)
+            if icon then t = t .. "  " .. icon end
+        end
+        b.fs:SetText(t)
+        b:SetSize((b.fs:GetStringWidth() or 120) + 24, 32)
     end
     local save = KeyButton(L.CAM_SAVE or "Save this view (Enter)", function() DWE.CamSetupEnd(true) end)
     save:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -30, 56)
@@ -688,6 +713,18 @@ local function MakeOverlay()
     f.nameBox = eb
     -- Revenir a la vue fournie avec l'addon (volontairement, ici : on la voit, Echap l'annule).
     local def = KeyButton(L.CAM_DEFAULT or "Default view", function() DWE.CamSetupDefault() end)
+    -- Aides et boutons selon l'appareil utilise en dernier (comme le reste de Storytale) : a la
+    -- manette, ses aides et ses icones ; au clavier ou a la souris, les leurs.
+    function f.SetPadMode(self, pad)
+        self.padMode = pad
+        self.padHelp:SetShown(pad)
+        self.mouse:SetShown(not pad)
+        self.keys:SetShown(not pad)
+        ButtonMode(save, pad, "PAD1")
+        ButtonMode(cancel, pad, "PAD2")
+        ButtonMode(saveAs, pad, "PADRSTICK")
+        ButtonMode(def, pad, nil)
+    end
     def:SetPoint("BOTTOM", f, "BOTTOM", 0, 20)
     f.defBtn = def
     -- Clavier : pris au jeu pendant le reglage (le personnage ne bouge pas).
@@ -695,6 +732,7 @@ local function MakeOverlay()
     f:EnableKeyboard(true)
     if f.SetPropagateKeyboardInput then pcall(f.SetPropagateKeyboardInput, f, false) end
     f:SetScript("OnKeyDown", function(self, key)
+        if not self.fromPad then DWE.padUsed, DWE.padActive = false, nil end
         if self.nameBox:HasFocus() then return end
         if key == "ESCAPE" then DWE.CamSetupEnd(false) return end
         if key == "ENTER" then DWE.CamSetupEnd(true) return end
@@ -721,6 +759,8 @@ local function MakeOverlay()
         if dir then self.held[dir] = nil end
     end)
     f:SetScript("OnUpdate", function(self, el)
+        local pad = self.padOn and DWE.PadInUse and DWE.PadInUse() and true or false
+        if pad ~= self.padMode then self:SetPadMode(pad) end
         local talking = UnitExists and UnitExists("npc")
         self.hint:SetShown(not talking and not self.nameBox:IsShown())
         -- (distance : suit la molette en direct)
@@ -785,7 +825,8 @@ end
 -- manette, vu le 01/12). Tenus : appui et relachement ; Share / Vue : vue suivante.
 local PAD_HOLD = { PADDLEFT = "left", PADDRIGHT = "right", PADDUP = "up", PADDDOWN = "down",
     PADLSHOULDER = "narrow", PADRSHOULDER = "wide", PADLTRIGGER = "zin", PADRTRIGGER = "zout" }
-local PAD_PRESS = { PAD1 = "save", PAD2 = "cancel", PAD3 = "reset", PAD4 = "focus", PADSOCIAL = "next", PADBACK = "next" }
+local PAD_PRESS = { PAD1 = "save", PAD2 = "cancel", PAD3 = "reset", PAD4 = "focus", PADSOCIAL = "next", PADBACK = "next",
+    PADRSTICK = "saveas" }
 local padBtns = {}
 local function PadButton(key)
     if padBtns[key] then return padBtns[key] end
@@ -793,14 +834,20 @@ local function PadButton(key)
     b:RegisterForClicks("AnyDown", "AnyUp")
     b:SetScript("OnClick", function(_, _, down)
         if not (cam.setup and over) then return end
+        DWE.padUsed, DWE.padActive, DWE.padUsedAt = true, true, GetTime and GetTime() or 0
         local hold = PAD_HOLD[key]
         if hold then over.held[hold] = down and true or nil return end
         if not down then return end
         local act = PAD_PRESS[key]
         if act == "save" then DWE.CamSetupEnd(true)
         elseif act == "cancel" then DWE.CamSetupEnd(false)
-        elseif act == "reset" then over:GetScript("OnKeyDown")(over, "R")
-        elseif act == "focus" then over:GetScript("OnKeyDown")(over, "F")
+        elseif act == "reset" then over.fromPad = true; over:GetScript("OnKeyDown")(over, "R"); over.fromPad = nil
+        elseif act == "focus" then over.fromPad = true; over:GetScript("OnKeyDown")(over, "F"); over.fromPad = nil
+        elseif act == "saveas" then
+            -- (a la manette, pas de nom a taper : "Vue 3", renommable plus tard au clavier)
+            local slot = DWE.CamFreeSlot()
+            if slot then DWE.CamSetupEnd(true, string.format(L.CAM_AUTO_NAME or "View %d", slot))
+            else DWE.CamSetupEnd(true, "") end
         elseif act == "next" then
             local list = DWE.CamViewNames()
             if #list > 0 then
@@ -869,7 +916,8 @@ function DWE.CamSetupStart(withDefault)
     -- Manette branchee et activee : ses commandes, au-dessus de celles de la souris.
     local gp = rawget(_G, "C_GamePad")
     local padOn = DialogueWheelE_GamePad ~= false and gp and gp.GetAllDeviceIDs and #(gp.GetAllDeviceIDs() or {}) > 0
-    over.padHelp:SetShown(padOn and true or false)
+    over.padOn = padOn and true or false
+    over:SetPadMode(over.padOn and DWE.PadInUse and DWE.PadInUse() and true or false)
     if padOn and over.EnableGamePadStick then pcall(over.EnableGamePadStick, over, true) end
     if padOn then PadBind(true) end
     over.focusCb:SetShown(Has("test_cameraTargetFocusInteractEnable"))
