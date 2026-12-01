@@ -2067,7 +2067,7 @@ local function PlateStyle(mat)
         local ins = pl.mini and pl.mini.inner or pl.inner or sl
         local q = { math.floor(ins[1] / 2), math.floor(ins[2] / 2), math.floor(ins[3] / 2), math.floor(ins[4] / 2) }
         THEME_STYLES[id] = {
-            tex = ADDON_PATH .. pl.tex .. "S.png", slice = h,
+            tex = ADDON_PATH .. (pl.miniTex or (pl.tex .. "S")) .. ".png", slice = h,
             pad = { q[1] + 14, q[2] + 10, q[3] + 14, q[4] + 10 },
             tint = { 1, 1, 1, 1 }, div = pl.rule, hdr = pl.hdr, body = pl.body, shadow = 0, tile = pl.tile, mark = DWE.PLATE_MARK and DWE.PLATE_MARK[mat],
         }
@@ -3952,7 +3952,9 @@ DWE.PLATES = {
     Bronze = { tex = "PlateBronze", slice = { 68, 68, 68, 66 }, body = { 0.20, 0.13, 0.03 }, hdr = { 0.14, 0.09, 0.02 }, rule = { 0.30, 0.20, 0.05, 0.45 }, engrave = { 1, 0.94, 0.75, 0.55 } },
     Silver = { tex = "PlateSilver", slice = { 48, 48, 48, 55 }, body = { 0.16, 0.17, 0.19 }, hdr = { 0.10, 0.11, 0.13 }, rule = { 0.25, 0.26, 0.30, 0.45 }, engrave = { 1, 1, 1, 0.6 } },
     -- Disque grave de Dalaran (plaques des statues des heros) : rond, il ne s'etire pas, il grandit.
-    Dalaran = { tex = "PlateDalaran", round = true, slice = { 0, 0, 0, 0 }, body = { 0.62, 0.71, 0.81 }, hdr = { 0.67, 0.76, 0.86 }, rule = { 0.02, 0.04, 0.09, 0.35 }, engrave = { 0.01, 0.02, 0.05, 0.9 }, engraveOffset = { -1, 1 },
+    -- Ses glyphes bleus d'abord (nom en grand, inscription dessous) ; "Traduire" les allume en
+    -- violet, la couleur du Kirin Tor, et ils deviennent le texte (comme la stele elfique, 01/12).
+    Dalaran = { tex = "PlateDalaranText", miniTex = "PlateDalaranS", runes = "PlateDalaranRunes", glow = "PlateDalaranRuneGlow", glowColor = { 0.74, 0.5, 1 }, sound = 254764, round = true, slice = { 0, 0, 0, 0 }, body = { 0.62, 0.71, 0.81 }, hdr = { 0.67, 0.76, 0.86 }, rule = { 0.02, 0.04, 0.09, 0.35 }, engrave = { 0.01, 0.02, 0.05, 0.9 }, engraveOffset = { -1, 1 },
         mini = { slice = { 124, 124, 124, 124 }, inner = { 136, 96, 136, 96 } } },
     -- Tablette elfique carree, un cercle grave au centre : le texte s'ecrit dans le cercle
     -- (cadre carre qui grandit avec le texte, comme le disque de Dalaran).

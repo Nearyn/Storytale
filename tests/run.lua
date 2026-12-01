@@ -4503,7 +4503,7 @@ do
     _G.ItemTextGetMaterial, DWE.bookMode = oldMat, oldMode
     _G.SpokenReadables, _G.SpokenReadablesPlaces = oldSR, oldPl
     DWE.lastPlate = nil
-    check(M.addonDir == nil or io.open(M.addonDir .. "/PlateTroll.png", "rb") ~= nil and io.open(M.addonDir .. "/PlateTrollS.png", "rb") ~= nil and io.open(M.addonDir .. "/PlateTablet.png", "rb") ~= nil and io.open(M.addonDir .. "/PlateDalaran.png", "rb") ~= nil and io.open(M.addonDir .. "/PlateDalaranS.png", "rb") ~= nil and io.open(M.addonDir .. "/PlateDalaranGlow.png", "rb") ~= nil, "troll stele textures shipped")
+    check(M.addonDir == nil or io.open(M.addonDir .. "/PlateTroll.png", "rb") ~= nil and io.open(M.addonDir .. "/PlateTrollS.png", "rb") ~= nil and io.open(M.addonDir .. "/PlateTablet.png", "rb") ~= nil and io.open(M.addonDir .. "/PlateDalaranText.png", "rb") ~= nil and io.open(M.addonDir .. "/PlateDalaranRunes.png", "rb") ~= nil and io.open(M.addonDir .. "/PlateDalaranRuneGlow.png", "rb") ~= nil and io.open(M.addonDir .. "/PlateDalaranS.png", "rb") ~= nil and io.open(M.addonDir .. "/PlateDalaranGlow.png", "rb") ~= nil, "troll stele textures shipped")
 end
 -- Stele a runes (elfique) : ses runes d'abord, "Traduire" montre le texte, "Original" revient.
 do
