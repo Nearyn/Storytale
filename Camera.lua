@@ -103,7 +103,8 @@ local function Quiet()
     if not cam.hooked and hooksecurefunc and StaticPopup_Show then
         cam.hooked = true
         hooksecurefunc("StaticPopup_Show", function(which)
-            if type(which) == "string" and which:find("EXPERIMENTAL") and (cam.on or cam.setup or next(cam.saved)) then
+            if type(which) == "string" and which:find("EXPERIMENTAL") and (cam.on or cam.setup or next(cam.saved) or next(cam.focusSaved or {})
+                or (DialogueWheelE_ConvCam == true and DialogueWheelE_ConvCamFocus == true)) then
                 if C_Timer and C_Timer.After then C_Timer.After(0, HidePopup) else HidePopup() end
             end
         end)
@@ -627,6 +628,15 @@ end
 -- A la connexion : le reglage "tournee vers le PNJ" suit l'option (voir ConvCamFocusSync).
 do
     local ev = CreateFrame("Frame")
+    ev:RegisterEvent("ADDON_LOADED")
+    ev:RegisterEvent("PLAYER_LOGIN")
     ev:RegisterEvent("PLAYER_ENTERING_WORLD")
-    ev:SetScript("OnEvent", function() pcall(DWE.ConvCamFocusSync) end)
+    ev:SetScript("OnEvent", function()
+        -- (avertissement du jeu a la connexion : ces reglages sont ceux de Storytale, voulus)
+        if DialogueWheelE_ConvCam == true and DialogueWheelE_ConvCamFocus == true then
+            Quiet(); HidePopup()
+            if C_Timer and C_Timer.After then C_Timer.After(1, HidePopup) end
+        end
+        pcall(DWE.ConvCamFocusSync)
+    end)
 end
