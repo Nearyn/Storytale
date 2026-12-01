@@ -8425,6 +8425,15 @@ follower:SetScript("OnUpdate", DWE.Prof("suivi du PNJ", function(_, elapsed)
         Reveal()
     else
         Unpin() -- plaque perdue (PNJ hors champ...) : retour a la place fixe
+        -- Disposition sans PNJ deja posee : remesuree souvent (recompenses qui s'ajoutent, nouvelle
+        -- page) ; la liste grandit vers le haut, jamais sur les barres d'action (01/12).
+        if follow.lostLaid and not DWE.dragActive then
+            local now = GetTime and GetTime() or 0
+            if now - (follow.lostT or 0) > 0.25 then
+                follow.lostT = now
+                pcall(DWE.LostLayout, follow.layInst)
+            end
+        end
         if DWE.InInstanceLayout() then
             -- (pas d'attente : dans un donjon la plaque ne viendra pas)
             if not follow.instLaid then pcall(DWE.InstanceLayout) end
