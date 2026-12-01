@@ -3317,7 +3317,7 @@ local plateUI = {} -- plaques de nom parmi eux : le jeu remet leur opacite, reap
 -- Noms caches en ce moment (option "Cacher l'interface" ou Cinematique, "Noms" non coche).
 function DWE.NamesHidden()
     if not (DWE.cineBars and DWE.cineBars.want) then return false end
-    local keep = DialogueWheelE_HideKeep
+    local keep = (not DWE.camSetupActive) and DialogueWheelE_HideKeep or nil
     return not (type(keep) == "table" and keep.names)
 end
 local ignoredUI = {} -- cadres remis a suivre l'opacite de leur parent (a rendre a la fin)
@@ -3347,7 +3347,7 @@ function DWE.DaylightFade()
 end
 -- Ses zones (cles "Module.zone") a endormir, sauf ce que le joueur garde.
 function DWE.DaylightHushAreas()
-    local keep = DialogueWheelE_HideKeep
+    local keep = (not DWE.camSetupActive) and DialogueWheelE_HideKeep or nil
     if type(keep) ~= "table" or not next(keep) then return { "" } end
     local list = {}
     local function Add(...) for _, p in ipairs({ ... }) do list[#list + 1] = p end end
@@ -3436,7 +3436,7 @@ function DWE.PerfReport()
     DWE.hidePerf = nil
 end
 local function KeptByPlayer(fr)
-    local keep = DialogueWheelE_HideKeep
+    local keep = (not DWE.camSetupActive) and DialogueWheelE_HideKeep or nil
     if type(keep) ~= "table" or not next(keep) then return false end
     local ok, name = pcall(fr.GetName, fr)
     if not ok or type(name) ~= "string" then return false end
@@ -3494,7 +3494,7 @@ DWE.RestoreNames = RestoreNames
 local function HideNames()
     if type(DialogueWheelE_NameCVars) == "table" then return end
     if not (GetCVar and SetCVar) or (InCombatLockdown and InCombatLockdown()) then return end
-    if type(DialogueWheelE_HideKeep) == "table" and DialogueWheelE_HideKeep.names then return end
+    if not DWE.camSetupActive and type(DialogueWheelE_HideKeep) == "table" and DialogueWheelE_HideKeep.names then return end
     local saved = {}
     for _, k in ipairs(NAME_CVARS) do
         local ok, v = pcall(GetCVar, k)
@@ -3508,7 +3508,7 @@ end
 -- seconde : Questie en ajoute en continu.
 function DWE.HideMinimapPins()
     if InCombatLockdown and InCombatLockdown() then return end
-    local keep = DialogueWheelE_HideKeep
+    local keep = (not DWE.camSetupActive) and DialogueWheelE_HideKeep or nil
     if type(keep) == "table" and keep.minimap then return end
     local mm = rawget(_G, "Minimap")
     if type(mm) ~= "table" or not mm.GetChildren then return end
@@ -3596,7 +3596,7 @@ local function CollectUI()
     if type(mm) == "table" and not hiddenUI[mm] then
         pcall(function()
             if (mm.IsForbidden and mm:IsForbidden()) or KeptByPlayer(mm) or not mm:IsShown() then return end
-            local keep = DialogueWheelE_HideKeep
+            local keep = (not DWE.camSetupActive) and DialogueWheelE_HideKeep or nil
             if type(keep) == "table" and keep.minimap then return end
             local a = mm:GetAlpha()
             if type(a) == "number" and not (issecretvalue and issecretvalue(a)) and a > 0 then
@@ -3612,7 +3612,7 @@ local function CollectUI()
     -- quetes de Questie...), sauf celle du PNJ a qui l'on parle (Storytale s'en sert deja) et sauf
     -- si le joueur garde les noms.
     local t1 = DWE.PerfNow()
-    local keep = DialogueWheelE_HideKeep
+    local keep = (not DWE.camSetupActive) and DialogueWheelE_HideKeep or nil
     if type(keep) == "table" and keep.names then return end
     local okP, plates = pcall(function() return C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates() end)
     if okP and type(plates) == "table" then
@@ -3762,12 +3762,13 @@ end
 
 -- Option "Cacher l'interface" : le meme fondu que le theme Cinematique (sans ses bandes noires),
 -- avec n'importe quel theme, pendant une conversation ou un livre. Jamais en combat.
-function DWE.HideUIOn() return DialogueWheelE_HideUI == true end
+-- (reglage de la camera de conversation : tout s'efface aussi, comme en dialogue)
+function DWE.HideUIOn() return DialogueWheelE_HideUI == true or DWE.camSetupActive == true end
 function DWE.ConvTalking()
     return textBox:IsShown() or choiceBox:IsShown() or (DWE.bubble and DWE.bubble:IsShown() and not DWE.catSaying) or false
 end
 function DWE.UpdateCinemaBars()
-    local talking = textBox:IsShown() or choiceBox:IsShown() or (DWE.bubble and DWE.bubble:IsShown())
+    local talking = textBox:IsShown() or choiceBox:IsShown() or (DWE.bubble and DWE.bubble:IsShown()) or DWE.camSetupActive == true
     if DWE.ConvCamUpdate then DWE.ConvCamUpdate(DWE.ConvTalking() and true or false) end
     local cinema = DWE.IsCinema() and textBox:IsShown()
     local hideUI = DWE.HideUIOn() and talking and not (InCombatLockdown and InCombatLockdown())
@@ -3815,7 +3816,7 @@ do
             -- debut d'une conversation le jeu en ajoute des dizaines d'un coup (plaques amicales),
             -- et tout reparcourir pour chacune faisait ramer (vu a Hurlevent le 30/11).
             if cineBars.want and cineBars:IsShown() and not (InCombatLockdown and InCombatLockdown()) then
-                local keep = DialogueWheelE_HideKeep
+                local keep = (not DWE.camSetupActive) and DialogueWheelE_HideKeep or nil
                 if type(keep) == "table" and keep.names then return end
                 local t0 = DWE.PerfNow()
                 local okP, plate = pcall(function() return C_NamePlate.GetNamePlateForUnit(unit) end)

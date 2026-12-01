@@ -281,6 +281,9 @@ function DWE.CamSetupStart()
     -- L'interface s'efface (comme Alt+Z), le cadre de la camera se voit en entier.
     cam.uiAlpha = UIParent and UIParent:GetAlpha() or 1
     if UIParent then UIParent:SetAlpha(0) end
+    -- (et ce qui ne suit pas l'interface : noms, icones de la mini-carte... comme en dialogue)
+    DWE.camSetupActive = true
+    if DWE.UpdateCinemaBars then DWE.UpdateCinemaBars() end
     over:Show()
 end
 
@@ -289,6 +292,7 @@ function DWE.CamSetupEnd(save)
     cam.setup = nil
     if over then over:Hide(); over.held = {} end
     if UIParent then UIParent:SetAlpha(cam.uiAlpha or 1) end
+    DWE.camSetupActive = nil
     if save then
         pcall(SaveView, VIEW)
         DialogueWheelE_ConvCamSaved = true
