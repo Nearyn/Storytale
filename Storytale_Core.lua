@@ -7045,7 +7045,9 @@ function DWE.NearNameSize()
     z = (okZ and type(z) == "number") and z or 6
     -- (+15 % : PNJ voisin colle au joueur, cas le plus courant ; mesure sur captures proche et habituelle.)
     local size = math.max(281 / (z + 1.6) * 1.15, 26.7) * (DWE.NEAR_NAME_SIZE / 40)
-    if size < 12 then size = 12 elseif size > 110 then size = 110 end
+    -- (camera tout pres : le nom devenait enorme, 01/12 ; plafonne a la taille d'un nom proche)
+    local cap = 58 * (DWE.NEAR_NAME_SIZE / 40) -- (zoom 4 : au-dela, le nom du jeu ne grandit plus a ce point)
+    if size < 12 then size = 12 elseif size > cap then size = cap end
     return size
 end
 -- Habille un texte a nous, pose sur le nom de la plaque (cache), comme le nom habituel du PNJ :
@@ -9371,7 +9373,23 @@ function ShowRewardTooltipUnsafe(btn, tip, offscreen)
         tip:ClearAllPoints()
         tip:SetPoint("TOPLEFT", UIParent, "BOTTOMRIGHT", 200, -200)
     else
-        tip:SetOwner(btn, "ANCHOR_RIGHT")
+        -- Fiche posee pres du curseur, du cote ou il y a la place, et gardee dans l'ecran : accrochee
+        -- au bouton (qui suit la plaque du PNJ), le jeu ne pouvait pas la mesurer et elle sortait
+        -- de l'ecran quand le PNJ etait pres du bord (Meta1337, 01/12).
+        local okC, cx, cy = pcall(GetCursorPosition)
+        local sc = UIParent:GetEffectiveScale() or 1
+        local w, h = UIParent:GetWidth() or 0, UIParent:GetHeight() or 0
+        if okC and cx and cy and sc > 0 and w > 0 then
+            cx, cy = cx / sc, cy / sc
+            tip:SetOwner(UIParent, "ANCHOR_NONE")
+            tip:ClearAllPoints()
+            local right, up = cx < w / 2, cy < h / 2
+            local pt = (up and "BOTTOM" or "TOP") .. (right and "LEFT" or "RIGHT")
+            tip:SetPoint(pt, UIParent, "BOTTOMLEFT", cx + (right and 24 or -24), cy + (up and 8 or -8))
+            if tip.SetClampedToScreen then pcall(tip.SetClampedToScreen, tip, true) end
+        else
+            tip:SetOwner(btn, "ANCHOR_RIGHT")
+        end
     end
     if btn.isDarkmoonTicket then
         if tip.SetCurrencyByID then
