@@ -328,6 +328,7 @@ local function Apply()
     if not s then return end
     cam.on = true
     TurnHold(true)
+    do local okZ, z = pcall(GetCameraZoom); cam.zoom0 = okZ and tonumber(z) or nil end
     pcall(SaveView, BACK)
     pcall(SetView, s)
     Push(Saved())
@@ -345,7 +346,17 @@ local function BackToPlayer()
         DWE.CamRemember("cameraViewBlendStyle", 2)
         pcall(SetCVar, "cameraViewBlendStyle", "2")
     end
+    -- (a la manette, la camera gardee au debut pouvait etre de face (01/12) : celle du jeu, derriere
+    -- le personnage, a la distance d'avant la conversation, comme la camera du mode manette)
+    if instant and ResetView then pcall(ResetView, BACK) end
     pcall(SetView, BACK)
+    if instant and cam.zoom0 then
+        local okZ, z = pcall(GetCameraZoom)
+        z = okZ and tonumber(z)
+        if z then
+            if cam.zoom0 > z then pcall(CameraZoomOut, cam.zoom0 - z) elseif cam.zoom0 < z then pcall(CameraZoomIn, z - cam.zoom0) end
+        end
+    end
     cam.backT = (cam.backT or 0) + 1
     local id = cam.backT
     local function Free()
