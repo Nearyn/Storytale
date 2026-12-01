@@ -4583,6 +4583,9 @@ do
         if DWE.UpdateTextPanelVisuals then DWE.UpdateTextPanelVisuals() end
         M.RunTimers()
         check(DWE.plateAuto and DWE.plateTranslated and DWE.runeFX.active, "read by Spoken: the runes light up and become the text on their own")
+        local fx = DWE.runeFX
+        for _ = 1, 140 do if fx.driver:GetScript("OnUpdate") then fx.driver:GetScript("OnUpdate")(fx.driver, 0.05) end end
+        check(not fx.kept and DWE.noteText:GetAlpha() == 1, "read by Spoken: the real text comes back after the animation, for the highlight")
         DWE.PlateRunesShown = saved
         DWE.CloseAllDialogue()
         M.FlushPending()

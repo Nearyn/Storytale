@@ -3954,8 +3954,8 @@ DWE.PLATES = {
     -- Disque grave de Dalaran (plaques des statues des heros) : rond, il ne s'etire pas, il grandit.
     -- Ses glyphes bleus d'abord (nom en grand, inscription dessous) ; "Traduire" les allume en
     -- violet, la couleur du Kirin Tor, et ils deviennent le texte (comme la stele elfique, 01/12).
-    -- (sans les runes du bas, le disque a de la place : texte un peu plus gros)
-    Dalaran = { tex = "PlateDalaranText", miniTex = "PlateDalaranS", runes = "PlateDalaranRunes", glow = "PlateDalaranRuneGlow", glowColor = { 0.74, 0.5, 1 }, sound = 254764, round = true, fontAdd = 4, slice = { 0, 0, 0, 0 }, body = { 0.62, 0.71, 0.81 }, hdr = { 0.67, 0.76, 0.86 }, rule = { 0.02, 0.04, 0.09, 0.35 }, engrave = { 0.01, 0.02, 0.05, 0.9 }, engraveOffset = { -1, 1 },
+    -- (sans les runes du bas, le texte prend plus de place sur le disque, et plus gros)
+    Dalaran = { tex = "PlateDalaranText", miniTex = "PlateDalaranS", runes = "PlateDalaranRunes", glow = "PlateDalaranRuneGlow", glowColor = { 0.74, 0.5, 1 }, sound = 254764, round = true, fontAdd = 4, textArea = { w = 0.6, h = 0.52 }, slice = { 0, 0, 0, 0 }, body = { 0.62, 0.71, 0.81 }, hdr = { 0.67, 0.76, 0.86 }, rule = { 0.02, 0.04, 0.09, 0.35 }, engrave = { 0.01, 0.02, 0.05, 0.9 }, engraveOffset = { -1, 1 },
         mini = { slice = { 124, 124, 124, 124 }, inner = { 136, 96, 136, 96 } } },
     -- Tablette elfique carree, un cercle grave au centre : le texte s'ecrit dans le cercle
     -- (cadre carre qui grandit avec le texte, comme le disque de Dalaran).
@@ -4864,7 +4864,9 @@ local function LayoutNote()
         -- dessous, et le disque grandit avec le texte.
         -- (Les runes gravees en bas, la "signature", commencent a 73 % : le texte s'arrete avant.)
         local dc = plate.disc
-        local outer = dc and math.max(noteW / dc.w, h / dc.h) or math.max(noteW / 0.52, h / 0.42)
+        -- (textArea : part du disque laissee au texte quand rien n'est grave dessous)
+        local ta = plate.textArea
+        local outer = dc and math.max(noteW / dc.w, h / dc.h) or math.max(noteW / (ta and ta.w or 0.52), h / (ta and ta.h or 0.42))
         local side = (outer - noteW) / 2
         -- (tablette elfique : le texte centre dans le cercle)
         local top = dc and (outer * dc.cy - h / 2) or outer * 0.295
@@ -5214,7 +5216,8 @@ do
         fx.driver:Hide()
         fx.runes:Hide(); fx.tint:Hide(); fx.shine:Hide(); fx.center:Hide()
         local wasActive = fx.active
-        if keep and wasActive and (fx.nlines or 0) > 0 then
+        -- (Spoken lit la stele : le vrai texte revient, pour qu'il y surligne les mots)
+        if keep and wasActive and not DWE.plateAuto and (fx.nlines or 0) > 0 then
             for i = 1, fx.nlines do
                 local L = fx.lines[i]
                 for b = 0, fx.BANDS do L.clips[b]:Hide() end
