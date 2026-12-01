@@ -540,7 +540,8 @@ local function MakeOverlay()
     local padT = (L.CAM_PAD or "Gamepad\nRight stick: turn the camera\nLeft stick or {DPAD}: left / right, height\n{LT} – {RT}: closer / further\n{LB} – {RB}: narrower / wider view\n{Y}: face the NPC   {X}: reset\n{A}: save   {B}: cancel")
         .. "\n{SHARE}" .. (L.CAM_PAD_NEXT or ": next view") .. "   {RS}" .. (L.CAM_PAD_SAVEAS or ": save as a new view")
         .. "\n{LS}" .. (L.CAM_PAD_DEFAULT or ": default view")
-    if DWE.PadTextSet then DWE.PadTextSet(f.padHelp, padT) else f.padHelp:SetText(padT) end
+    f.padT = padT
+    f.padHelp:SetText(DWE.PadText and DWE.PadText(padT) or padT)
     f.padHelp:Hide()
     f.keys = Text(15, 0.95, 0.95, 0.95, "RIGHT")
     f.keys:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -60, 60)
@@ -662,6 +663,11 @@ local function MakeOverlay()
         b.fs, b.kb = fs, label
         return b
     end
+    -- Icones de la manette au niveau du texte (le jeu les pose plus haut que la ligne, 01/12).
+    local function Lower(t, dy)
+        return (t:gsub("|A:([^:|]+):(%d+):(%d+)|a", "|A:%1:%2:%3:0:" .. dy .. "|a"))
+    end
+    DWE.CamIconLower = Lower
     -- Texte d'un bouton : avec la touche clavier, ou avec l'icone du bouton de la manette.
     local function ButtonMode(b, pad, padKey)
         local t = b.kb
@@ -670,7 +676,7 @@ local function MakeOverlay()
             local icon = padKey and DWE.PadKeyText and DWE.PadKeyText(padKey)
             if icon then t = t .. "  " .. icon end
         end
-        b.fs:SetText(t)
+        b.fs:SetText(Lower(t, -4))
         b:SetSize((b.fs:GetStringWidth() or 120) + 24, 32)
     end
     local save = KeyButton(L.CAM_SAVE or "Save this view (Enter)", function() DWE.CamSetupEnd(true) end)
@@ -738,7 +744,8 @@ local function MakeOverlay()
             local icon = DWE.PadKeyText and DWE.PadKeyText("PAD4")
             ft = ft:gsub("%s*%b()%s*$", "") .. (icon and ("  " .. icon) or "")
         end
-        self.cbText:SetText(ft)
+        self.cbText:SetText(Lower(ft, -4))
+        if pad and self.padT and DWE.PadText then self.padHelp:SetText(Lower(DWE.PadText(self.padT), -3)) end
     end
     def:SetPoint("BOTTOM", f, "BOTTOM", 0, 20)
     f.defBtn = def
@@ -747,7 +754,10 @@ local function MakeOverlay()
     f:EnableKeyboard(true)
     if f.SetPropagateKeyboardInput then pcall(f.SetPropagateKeyboardInput, f, false) end
     f:SetScript("OnKeyDown", function(self, key)
-        if not self.fromPad then DWE.padUsed, DWE.padActive = false, nil end
+        -- (les boutons de la manette arrivent aussi ici, nommes PAD... : ils gardent le mode manette)
+        if type(key) == "string" and key:find("^PAD") then
+            DWE.padUsed, DWE.padActive, DWE.padUsedAt = true, true, GetTime and GetTime() or 0
+        elseif not self.fromPad then DWE.padUsed, DWE.padActive = false, nil end
         if self.nameBox:HasFocus() then return end
         if key == "ESCAPE" then DWE.CamSetupEnd(false) return end
         if key == "ENTER" then DWE.CamSetupEnd(true) return end
