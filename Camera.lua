@@ -505,6 +505,11 @@ function DWE.CamStopMoves()
         if f then pcall(f) end
     end
 end
+local PAD_HOLD = { PADDLEFT = "left", PADDRIGHT = "right", PADDUP = "up", PADDDOWN = "down",
+    PADLSHOULDER = "narrow", PADRSHOULDER = "wide", PADLTRIGGER = "zin", PADRTRIGGER = "zout" }
+-- (X / Carre n'est pas pris : c'est souvent le bouton pour parler aux PNJ, 01/12)
+local PAD_PRESS = { PAD1 = "save", PAD2 = "cancel", PAD4 = "focus", PADSOCIAL = "next", PADBACK = "next",
+    PADRSTICK = "saveas", PADLSTICK = "default" }
 local function MakeOverlay()
     -- (sur WorldFrame : reste visible quand l'interface du jeu est effacee)
     local f = CreateFrame("Frame", "StorytaleCameraSetup", WorldFrame)
@@ -537,7 +542,7 @@ local function MakeOverlay()
     f.padHelp = Text(15, 0.95, 0.95, 0.95, "LEFT")
     f.padHelp:SetPoint("BOTTOMLEFT", f.mouse, "TOPLEFT", 0, 24)
     -- (icones des boutons de la manette branchee, comme partout ailleurs dans Storytale)
-    local padT = (L.CAM_PAD or "Gamepad\nRight stick: turn the camera\nLeft stick or {DPAD}: left / right, height\n{LT} – {RT}: closer / further\n{LB} – {RB}: narrower / wider view\n{X}: reset\n{A}: save   {B}: cancel")
+    local padT = (L.CAM_PAD or "Gamepad\nRight stick: turn the camera\nLeft stick or {DPAD}: left / right, height\n{LT} – {RT}: closer / further\n{LB} – {RB}: narrower / wider view\n{A}: save   {B}: cancel")
         .. "\n{SHARE}" .. (L.CAM_PAD_NEXT or ": next view") .. "   {RS}" .. (L.CAM_PAD_SAVEAS or ": save as a new view")
         .. "\n{LS}" .. (L.CAM_PAD_DEFAULT or ": default view")
     f.padT = padT
@@ -770,6 +775,8 @@ local function MakeOverlay()
         -- (lu avant nos raccourcis de manette : une fois poses, le jeu ne renvoie plus que les notres)
         local okA, act = pcall(GetBindingAction, key, true)
         local talkKey = (self.talkKeys and self.talkKeys[key]) or (okA and type(act) == "string" and act:find("INTERACT") ~= nil)
+            -- (boutons de manette dont le reglage ne se sert pas : laisses au jeu)
+            or (type(key) == "string" and key:find("^PAD") and not PAD_HOLD[key] and not PAD_PRESS[key])
         if (key == "PRINTSCREEN" or talkKey) and self.SetPropagateKeyboardInput then
             -- (capture d'ecran, et la touche ou le bouton pour parler aux PNJ : laisses au jeu)
             pcall(self.SetPropagateKeyboardInput, self, true)
@@ -861,10 +868,6 @@ end
 -- Boutons de la manette pendant le reglage : par des raccourcis prioritaires (comme la roue en
 -- conversation), un cadre seul ne recevait pas la croix (gauche / droite et hauteur sans effet a la
 -- manette, vu le 01/12). Tenus : appui et relachement ; Share / Vue : vue suivante.
-local PAD_HOLD = { PADDLEFT = "left", PADDRIGHT = "right", PADDUP = "up", PADDDOWN = "down",
-    PADLSHOULDER = "narrow", PADRSHOULDER = "wide", PADLTRIGGER = "zin", PADRTRIGGER = "zout" }
-local PAD_PRESS = { PAD1 = "save", PAD2 = "cancel", PAD3 = "reset", PAD4 = "focus", PADSOCIAL = "next", PADBACK = "next",
-    PADRSTICK = "saveas", PADLSTICK = "default" }
 local padBtns = {}
 local function PadButton(key)
     if padBtns[key] then return padBtns[key] end
