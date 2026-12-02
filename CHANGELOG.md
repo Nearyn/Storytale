@@ -16,6 +16,7 @@
 - Camera setup: side offset and height can always be adjusted, greyed only while a gamepad is in use.
 - Ticking "Attach to the NPC" during a conversation attaches the wheel right away.
 - Wheel and bubble not attached to the NPC: no tails.
+- Conversation camera: it settles on the NPC in a single move, instead of reframing a moment later.
 
 ### Fixed
 - Rubbings notebook: a text too long for the page no longer spills out of the notebook; only its beginning is copied.
@@ -38,6 +39,7 @@
 - Réglage de la caméra : le décalage sur le côté et la hauteur se règlent toujours, grisés seulement quand une manette est utilisée.
 - Cocher « Attacher au PNJ » pendant une conversation attache la roue tout de suite.
 - Roue et bulle non attachées au PNJ : sans pointe.
+- Caméra de conversation : elle se pose sur le PNJ en un seul mouvement, au lieu de se recadrer un instant plus tard.
 
 ### Corrections
 - Carnet d'estampages : un texte trop long pour la page ne déborde plus du carnet ; seul son début est recopié.
