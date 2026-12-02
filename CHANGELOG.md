@@ -1,5 +1,49 @@
 # Changelog / Journal des versions
 
+## 1.19.4
+
+**English**
+
+### Added
+- Conversation camera: a "Storytale" view now comes with the addon, built automatically and framed for the side of your wheel (mirrored when the wheel is on the left). Your character steps to the side away from the wheel.
+- Conversation camera: an NPC standing higher or lower than you (on a crate, a balcony, down some steps) stays in frame, outdoors. This uses two small data addons: Storytale Heights (ground levels, included in this download) and Storytale Data.
+- Conversation camera: the wheel, the text and the bubble have their own placement while the camera is on (right-click and drag).
+- Storytale Data, a separate addon (installed automatically by the CurseForge app): the game's readables for the complete library, and NPC positions.
+
+### Changed
+- The readables database moved out of Storytale into Storytale Data.
+- Books of several pages with a metal cover (the Manual of Engineering Disciplines, the librams) go on the library's shelves, not in the rubbings notebook.
+- Camera setup: side offset and height can always be adjusted, greyed only while a gamepad is in use.
+- Ticking "Attach to the NPC" during a conversation attaches the wheel right away.
+- Wheel and bubble not attached to the NPC: no tails.
+
+### Fixed
+- Rubbings notebook: a text too long for the page no longer spills out of the notebook; only its beginning is copied.
+- The fixed wheel and text could stay impossible to move after following an NPC.
+- A "Dialog does not exist" error with the conversation camera.
+
+---
+
+**Français**
+
+### Ajouts
+- Caméra de conversation : une vue « Storytale » est maintenant fournie, construite automatiquement et cadrée selon le côté de votre roue (en miroir quand la roue est à gauche). Votre personnage se place du côté opposé à la roue.
+- Caméra de conversation : un PNJ plus haut ou plus bas que vous (sur une caisse, un balcon, en bas de quelques marches) reste dans le cadre, en extérieur. Elle s'appuie sur deux petits addons de données : Storytale Heights (niveau du sol, inclus dans ce téléchargement) et Storytale Data.
+- Caméra de conversation : la roue, le texte et la bulle ont leur propre place quand la caméra est active (clic droit maintenu).
+- Storytale Data, un addon à part (installé automatiquement par l'application CurseForge) : les écrits du jeu pour la bibliothèque complète, et la position des PNJ.
+
+### Changements
+- La base des écrits quitte Storytale pour Storytale Data.
+- Les livres de plusieurs pages à couverture de métal (le Manuel d'ingénierie, les librams) vont sur les étagères de la bibliothèque, plus dans le carnet d'estampages.
+- Réglage de la caméra : le décalage sur le côté et la hauteur se règlent toujours, grisés seulement quand une manette est utilisée.
+- Cocher « Attacher au PNJ » pendant une conversation attache la roue tout de suite.
+- Roue et bulle non attachées au PNJ : sans pointe.
+
+### Corrections
+- Carnet d'estampages : un texte trop long pour la page ne déborde plus du carnet ; seul son début est recopié.
+- La roue et le texte fixes pouvaient rester impossibles à déplacer après avoir suivi un PNJ.
+- Une erreur « Dialog does not exist » avec la caméra de conversation.
+
 ## 1.19.3
 
 **English**

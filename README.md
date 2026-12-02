@@ -9,7 +9,7 @@ Storytale (formerly DialogueWheelE) is a dialogue wheel for **WoW Forever**: tal
 ### Highlights
 - Choice wheel attached to the NPC, following the camera zoom and the NPC's size, with the bubble placed for each NPC model (race and sex) and camera zoom. Right-click and drag to adjust it, Shift for one NPC only.
 - Dungeons, and NPCs out of view: the game hides friendly NPCs from addons there, so the bubble and the choices switch to a tidy layout just above your action bars.
-- Conversation camera (option): frame conversations with your own view, set in a full-screen mode with the mouse, your movement keys or a gamepad; up to 3 views.
+- Conversation camera (option): a ready-made Storytale view, or your own, set in a full-screen mode with the mouse, your movement keys or a gamepad; up to 3 views. It frames NPCs standing higher or lower than you.
 - Your own library and rubbings notebook: every book, letter and engraved text you read is kept.
 - Quest preview: objectives, rewards (rarity colors), reward choice, one-click "Complete Quest".
 - Books, letters and plaques shown as an open book or a scrolling note, with a bookmark to pick up where you left off.
@@ -27,8 +27,10 @@ Storytale works with the game's gamepad mode, with any controller the game suppo
 - Buttons are only taken while they are needed, and never in combat.
 
 ### Installation
-1. Download `Storytale.zip` from the latest [release](https://github.com/Nearyn/Storytale/releases/latest).
-2. Unzip it in `World of Warcraft\_forever_\Interface\AddOns`, then restart the game.
+1. Download `Storytale.zip` from the latest [release](https://github.com/Nearyn/Storytale/releases/latest), and `StorytaleData.zip` from the latest [Storytale Data release](https://github.com/Nearyn/StorytaleData/releases/latest) (the CurseForge app installs it for you).
+2. Unzip both in `World of Warcraft\_forever_\Interface\AddOns`, then restart the game. You should see three folders: `Storytale`, `StorytaleHeights` and `StorytaleData`.
+
+Storytale Data holds the game's readables (for the complete library) and the NPC positions; Storytale Heights holds the ground levels. Together they let the conversation camera frame an NPC standing higher or lower than you.
 
 **Coming from DialogueWheelE?** Delete the old `DialogueWheelE` folder in `Interface\AddOns`. To keep your settings, rename `DialogueWheelE.lua` to `Storytale.lua` in `World of Warcraft\_forever_\WTF\Account\<your account>\SavedVariables` (game closed).
 
@@ -46,7 +48,7 @@ Storytale (anciennement DialogueWheelE) est une roue de dialogue pour **WoW Fore
 ### Points forts
 - Roue de choix attachée au PNJ, qui suit le zoom de la caméra et la taille du PNJ, avec la bulle placée pour chaque modèle de PNJ (race et sexe) et chaque zoom. Clic droit maintenu pour l'ajuster, Maj pour ce PNJ seulement.
 - Donjons, et PNJ hors champ : le jeu y cache les PNJ amicaux aux addons, la bulle et les choix passent donc à une disposition soignée juste au-dessus de vos barres d'action.
-- Caméra de conversation (option) : cadrez les dialogues avec votre propre vue, réglée en plein écran à la souris, avec vos touches de déplacement ou à la manette ; jusqu'à 3 vues.
+- Caméra de conversation (option) : une vue Storytale toute prête, ou la vôtre, réglée en plein écran à la souris, avec vos touches de déplacement ou à la manette ; jusqu'à 3 vues. Elle cadre les PNJ plus hauts ou plus bas que vous.
 - Votre bibliothèque et votre carnet d'estampages : chaque livre, lettre et texte gravé que vous lisez est gardé.
 - Aperçu des quêtes : objectifs, récompenses (couleurs de rareté), choix de la récompense, « Terminer la quête » en un clic.
 - Livres, lettres et plaques affichés en livre ouvert ou en note qui défile, avec un marque-page pour reprendre là où vous en étiez.
@@ -64,8 +66,10 @@ Storytale fonctionne avec le mode manette du jeu, et toutes les manettes qu'il a
 - Les boutons ne sont pris que quand il le faut, et jamais en combat.
 
 ### Installation
-1. Téléchargez `Storytale.zip` depuis la dernière [release](https://github.com/Nearyn/Storytale/releases/latest).
-2. Décompressez-le dans `World of Warcraft\_forever_\Interface\AddOns`, puis relancez le jeu.
+1. Téléchargez `Storytale.zip` depuis la dernière [release](https://github.com/Nearyn/Storytale/releases/latest), et `StorytaleData.zip` depuis la dernière [release de Storytale Data](https://github.com/Nearyn/StorytaleData/releases/latest) (l'application CurseForge l'installe pour vous).
+2. Décompressez les deux dans `World of Warcraft\_forever_\Interface\AddOns`, puis relancez le jeu. Vous devez voir trois dossiers : `Storytale`, `StorytaleHeights` et `StorytaleData`.
+
+Storytale Data contient les écrits du jeu (pour la bibliothèque complète) et la position des PNJ ; Storytale Heights contient le niveau du sol. Ensemble, ils permettent à la caméra de conversation de cadrer un PNJ plus haut ou plus bas que vous.
 
 **Vous aviez DialogueWheelE ?** Supprimez l'ancien dossier `DialogueWheelE` dans `Interface\AddOns`. Pour garder vos réglages, renommez `DialogueWheelE.lua` en `Storytale.lua` dans `World of Warcraft\_forever_\WTF\Account\<votre compte>\SavedVariables` (jeu fermé).
 
