@@ -3149,6 +3149,8 @@ do
         DialogueWheelE_LibraryUnlock = nil
         SpokenReadablesData = saved
         check(Lib.Kind({ t = "Glyphic Tablet", i = 9575, p = {} }) == "plate", "rubbings: a carried tablet is an engraving")
+        check(Lib.Kind({ t = "Manual of Engineering Disciplines", m = "Bronze", p = { 1, 2, 3 } }) == "book"
+            and Lib.Kind({ t = "Alliance Military Ranks", m = "Bronze", p = { 1 } }) == "plate", "library: a metal-bound book of several pages goes on the shelves, a one-page plaque to the rubbings")
     end
     -- Base Storytale des ecrits (sans Spoken) : chargee depuis Data\, traduite dans la langue du jeu
     if M.addonDir then

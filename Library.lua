@@ -326,13 +326,15 @@ local function Engraved(item, title)
     return (item and Lib.ENGRAVED_ITEMS[item] ~= nil) or (title and Lib.ENGRAVED_TITLES[title]) or false
 end
 local function Kind(e)
-    if e.m and DWE.PLATES and DWE.PLATES[e.m] then return "plate" end
+    local n = 0
+    for _ in pairs(e.p or {}) do n = n + 1 end
+    -- (une matiere de plaque sur un texte de plusieurs pages, c'est un livre relie de metal,
+    -- comme le manuel d'ingenierie de Forgefer ou les librams : sur les etageres, pas au carnet)
+    if e.m and DWE.PLATES and DWE.PLATES[e.m] and n <= 1 then return "plate" end
     if Engraved(e.i, e.t) then return "plate" end
     -- Objet du monde connu : plaque, stele, statue, tombe... ou affiche, ou livre.
     local k = OBJ_KIND_OF and OBJ_KIND_OF(e.o, e.t)
     if k then return k end
-    local n = 0
-    for _ in pairs(e.p or {}) do n = n + 1 end
     if n <= 1 then return "letter" end
     return "book"
 end
@@ -371,7 +373,7 @@ function Lib.List(filter, search, sort)
             -- les met sur les etageres, lisibles)
             if not seen[k] and not (b.n and foundN[b.n]) and DialogueWheelE_LibraryUnlock == true then
                 local obj = d and d.objOf and b.n and d.objOf[b.n]
-                local kind = (b.m and "plate") or (obj and Lib.OBJ_KIND and Lib.OBJ_KIND[obj]) or OBJ_KIND_OF(nil, b.title)
+                local kind = (b.m and #b.pages <= 1 and "plate") or (obj and Lib.OBJ_KIND and Lib.OBJ_KIND[obj]) or OBJ_KIND_OF(nil, b.title)
                     or (Engraved(nil, b.title) and "plate") or (#b.pages > 1 and "book" or "letter")
                 rows[#rows + 1] = { key = k, title = b.title, kind = kind, n = b.n, locked = DialogueWheelE_LibraryUnlock ~= true }
                 if DialogueWheelE_LibraryUnlock == true then rows[#rows].spoken = b end
