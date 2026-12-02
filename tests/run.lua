@@ -3435,6 +3435,17 @@ do
         check(Lib.rui.title:GetText() ~= nil and Lib.rui.text:GetFont() ~= nil, "rubbings: titled, text has a font")
         check(Lib.Inscription("Archmage Khadgar", "Archmage Khadgar Former apprentice. Presumed deceased. We wish you well. - Antonidas - Archmage of Dalaran")
             == "Archmage Khadgar\n\nFormer apprentice.\nPresumed deceased.\nWe wish you well.\n\n\226\128\148 Antonidas \226\128\148\nArchmage of Dalaran", "rubbings: inscription laid out like an engraving")
+        -- Texte trop long pour la page (un manuel entier) : seul le debut est estampe, rien ne deborde
+        do
+            local long = string.rep("Gnomes and goblins protect their knowledge from each other. ", 200)
+            local fs = Lib.rui.text
+            local _, shown = Lib.FitRubText(fs, long, Lib.rui.textW, Lib.rui.textH)
+            check(shown and #shown < #long and shown:sub(-4) == " ..." and fs:GetStringHeight() <= Lib.rui.textH,
+                "rubbings: a text too long for the page is cut at a word, nothing spills out of the notebook")
+            local short = "Here lies a brave soldier."
+            local _, kept = Lib.FitRubText(fs, short, Lib.rui.textW, Lib.rui.textH)
+            check(kept == short, "rubbings: a short engraving is kept whole")
+        end
         -- Plaque : paragraphes repris de la base, titre repete retire, signature a part
         local pb, ps = DWE.PlateSplit("Title", "Title\n\nFirst part.\n\nSecond part.\n\n- Lord Someone, of Somewhere")
         check(pb == "First part.\n\nSecond part." and ps == "\226\128\148 Lord Someone, of Somewhere", "plaque: signature engraved apart, repeated title dropped")

@@ -2861,15 +2861,28 @@ Lib.RubRows = RubRows
 
 -- Texte grave : ajuste a la zone de fusain (police reduite jusqu'a ce qu'il tienne).
 local function FitText(fs, text, maxW, maxH)
-    for size = 17, 9, -1 do
+    for size = 17, 11, -1 do
         Font(fs, size, { 0.90, 0.87, 0.80 })
         fs:SetWidth(maxW)
         fs:SetText(text)
         local h = fs:GetStringHeight() or 0
-        if h <= maxH then return size end
+        if h <= maxH then return size, text end
     end
-    return 9
+    -- (texte trop long pour la page, comme un manuel entier : on n'estampe que le debut, coupe
+    -- a la fin d'un mot, suivi de points de suspension ; sinon il debordait hors du carnet)
+    local lo, hi, best = 1, #text, nil
+    while lo <= hi do
+        local mid = math.floor((lo + hi) / 2)
+        local cut = text:sub(1, mid):gsub("[\128-\255]+$", "")
+        cut = cut:match("^(.*%S)%s+%S*$") or cut
+        fs:SetText(cut .. " ...")
+        if (fs:GetStringHeight() or 0) <= maxH then best = cut; lo = mid + 1 else hi = mid - 1 end
+    end
+    local shown = (best or "") .. " ..."
+    fs:SetText(shown)
+    return 11, shown
 end
+Lib.FitRubText = FitText
 
 -- Page de gauche : modele 3D, nom, lieu et date.
 local function RubDrawLeft(row, w)
@@ -2912,7 +2925,8 @@ local function RubDrawRight(row, w)
     local pages = Lib.Pages(row)
     local text = DWE.PlainItemText and DWE.PlainItemText(table.concat(pages, "\n\n")) or table.concat(pages, "\n\n")
     text = Lib.Inscription(row.title, text)
-    FitText(w.text, text, rui.textW, rui.textH)
+    local _, shown = FitText(w.text, text, rui.textW, rui.textH)
+    text = shown or text
     -- (un texte court, un petit frottis : on ne frotte que la ou c'est grave)
     do
         local fs = w.text
