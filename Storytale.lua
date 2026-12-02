@@ -3703,6 +3703,10 @@ SlashCmdList.DIALOGUEWHEELE = function(msg)
         end
         Out(("pointe : hauteur %s, taille %s, decalage %s (/storytale pointe 6 1.3 0)"):format(
             tostring(DWE.gameTailY or 6), tostring(DWE.gameTailScale or 1.3), tostring(DWE.gameTailX or 0)))
+    elseif msg:match("^%s*recul") then
+        local v = tonumber((string.gsub(msg:match("^%s*recul%s+([%d%.,]+)") or "", ",", ".")))
+        if v then DWE.heightZoomDelay = math.max(0, math.min(3, v)) end
+        Out(("camera : recul pour la hauteur apres %.1f s (/storytale recul 0 : avec la vue)."):format(DWE.heightZoomDelay or 0))
     elseif msg:match("^%s*hauteur") then
         DWE.heightDebug = not DWE.heightDebug
         Out("camera : calcul de la hauteur du PNJ " .. (DWE.heightDebug and "affiche a chaque conversation." or "masque."))

@@ -365,18 +365,25 @@ local function Apply()
     cam.on = true
     TurnHold(true)
     do local okZ, z = pcall(GetCameraZoom); cam.zoom0 = okZ and tonumber(z) or nil end
-    pcall(SaveView, BACK)
-    pcall(SetView, s)
     -- (PNJ plus haut ou plus bas que le joueur, voir HeightCam.lua)
     local hc = DWE.HeightCompensation and DWE.HeightCompensation()
+    pcall(SaveView, BACK)
+    -- Reglages (cote, hauteur, champ, suivi du PNJ) poses AVANT de passer a la vue : la camera
+    -- arrive d'un coup au cadrage final, au lieu de couper vers la vue puis de se recaler vers le
+    -- PNJ un instant plus tard (vu le 02/12, PNJ perche sur une caisse).
     local c = Saved()
     if hc and hc.fov then
         c.fov = math.min(FOV_LIMIT, (tonumber(c.fov) or CVarNum("cameraFov") or 72) + hc.fov)
     end
     Push(c)
     DWE.ConvCamFocusSync()
-    if hc and hc.zoom and CameraZoomOut and C_Timer and C_Timer.After then
-        C_Timer.After(DWE.heightZoomDelay or 0.8, function()
+    pcall(SetView, s)
+    -- Recul pour la hauteur donne dans le meme mouvement que la vue (avant : 0,8 s plus tard).
+    -- /storytale recul <s> pour essayer un delai en jeu.
+    local delay = DWE.heightZoomDelay or 0
+    if hc and hc.zoom and CameraZoomOut and delay <= 0 then pcall(CameraZoomOut, hc.zoom) end
+    if hc and hc.zoom and CameraZoomOut and delay > 0 and C_Timer and C_Timer.After then
+        C_Timer.After(delay, function()
             if cam.on then pcall(CameraZoomOut, hc.zoom) end
         end)
     end
