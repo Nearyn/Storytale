@@ -7499,6 +7499,7 @@ DWE.THEME_OFF_DEFAULT = setmetatable({
     folio = { wx = -16, wy = -59, by = 15 },
     parchment = { wx = -3, wy = -55, by = 13 },
     parchment_dark = { wx = -11, wy = -54, by = 12 },
+    frame = { wx = 1, wy = -48, by = 3 },
     dui = { wx = -16, wy = -59, by = 15 }, -- (pas regle : comme Folio, parchemin de meme forme)
 }, { __index = function() return DWE.INST_OFF_DEFAULT end })
 -- Largeur du texte fournie avec l'addon, par groupe de themes en cadre (celle de Nearyn, 01/12).
@@ -7957,7 +7958,7 @@ DWE.MODEL_WHEEL = DWE.MODEL_WHEEL or {
     [974343] = { pts = { { z = 0.71, x = 3.0, y = 23.2 } } },
     [986648] = { pts = { { z = 0.52, x = -8.6, y = -21.4 }, { z = 0.58, x = -6.7, y = -16.3 }, { z = 0.95, x = -25.5, y = 28.7 }, { z = 1.38, x = -42.8, y = 48.0 }, { z = 2.40, x = -50.6, y = 57.8 } } },
     [997378] = { pts = { { z = 0.45, x = -11.2, y = -106.8 }, { z = 0.75, x = -24.7, y = -64.6 }, { z = 1.06, x = -41.8, y = -80.4 }, { z = 1.79, x = -54.5, y = 35.4 }, { z = 2.40, x = -56.0, y = -19.4 } } },
-    [1000764] = { pts = { { z = 0.45, x = -16.0, y = 58.5 }, { z = 1.90, x = -72.4, y = 8.4 }, { z = 2.40, x = -60.2, y = 27.7 } } },
+    [1000764] = { pts = { { z = 1.38, x = -10.2, y = -68.0 } } }, -- (garde de Stormwind, repris de Nearyn le 02/12)
     [1011653] = { pts = { { z = 0.46, x = 4.7, y = 94.7 }, { z = 0.62, x = -12.2, y = 37.0 }, { z = 1.19, x = -25.9, y = -11.4 }, { z = 1.97, x = -26.9, y = 31.0 }, { z = 2.40, x = -10.0, y = 11.6 } } },
     [1018060] = { pts = { { z = 0.45, x = -56.2, y = 23.1 }, { z = 0.63, x = -50.9, y = 34.5 }, { z = 0.80, x = -62.2, y = 43.7 }, { z = 1.72, x = -71.1, y = 54.7 }, { z = 2.40, x = -67.0, y = 34.7 } } },
     [1022938] = { pts = { { z = 0.45, x = 2.4, y = 30.3 }, { z = 0.88, x = -13.0, y = 53.7 }, { z = 2.40, x = -15.9, y = 47.6 } } },
@@ -8027,6 +8028,23 @@ end
 
 -- Les ecarts sont en unites d'UIParent : multiplies par le facteur de zoom et de taille du
 -- PNJ, divises par l'echelle de chaque cadre.
+-- Camera de conversation : ecarts de la roue, du texte et de la bulle propres a ce mode, ajoutes a
+-- la place habituelle (en unites d'ecran, la roue vers l'exterieur comme son cote). Reglables au
+-- clic droit pendant que la camera est en place, sans toucher au reste (demande de Nearyn, 01/12).
+-- (fournis avec l'addon : la roue de Nearyn, 02/12)
+DWE.CAM_OFF_DEFAULT = { wx = 55, wy = -108, tx = 0, ty = 0, bx = 0, by = 0 }
+function DWE.CamOffTable(create)
+    if type(DialogueWheelE_CamOff) ~= "table" then
+        if not create then return DWE.CAM_OFF_DEFAULT end
+        DialogueWheelE_CamOff = {}
+    end
+    local t = DialogueWheelE_CamOff
+    for _, k in ipairs({ "wx", "wy", "tx", "ty", "bx", "by" }) do
+        if type(t[k]) ~= "number" then t[k] = DWE.CAM_OFF_DEFAULT[k] end
+    end
+    return t
+end
+function DWE.CamOffOn() return (DWE.CamConvActive and DWE.CamConvActive()) and true or false end
 local function AnchorTo(plate)
     if follow.instLaid then
         follow.instLaid, follow.lostLaid = nil, nil
@@ -8037,6 +8055,8 @@ local function AnchorTo(plate)
     local sf = SizeFactor()
     local f = ZoomFactor()
     follow.zoomF, follow.sizeF = f, sf
+    follow.camOn = DWE.CamOffOn()
+    local co = follow.camOn and DWE.CamOffTable() or nil
     local k = f * sf
     -- Bulle un tout petit peu plus bas que la plaque (ecart fixe a l'ecran, pas multiplie par
     -- le zoom : camera proche, elle ne descend pas sur le visage), et un peu plus en dezoomant,
@@ -8069,18 +8089,21 @@ local function AnchorTo(plate)
     -- (Plafond proche de celui du nain : plus la roue est loin du PNJ, plus elle semble flotter
     -- quand on tourne autour ou qu'on s'approche, car le zoom suit la camera, pas la distance.)
     local kx = f * math.min(0.7, sf)
-    choiceBox:SetPoint(m == 1 and "LEFT" or "RIGHT", plate, "CENTER", m * wheelX * kx / ws, wy / ws)
+    local cwx, cwy = co and co.wx or 0, co and co.wy or 0
+    choiceBox:SetPoint(m == 1 and "LEFT" or "RIGHT", plate, "CENTER", m * (wheelX * kx + cwx) / ws, (wy + cwy) / ws)
     DWE.SnapToPixels(choiceBox)
     if not DWE.IsCinema() then
         local tp = m == 1 and "BOTTOMRIGHT" or "BOTTOMLEFT"
         textBox:ClearAllPoints()
-        textBox:SetPoint(tp, plate, "CENTER", m * o.textX * k / ts, (o.textY * k - closeDrop) / ts)
+        textBox:SetPoint(tp, plate, "CENTER", m * (o.textX * k + (co and co.tx or 0)) / ts,
+            (o.textY * k - closeDrop + (co and co.ty or 0)) / ts)
         DWE.SetGripCorner(textBox, tp)
     end
     DWE.SetGripCorner(choiceBox, m == 1 and "TOPLEFT" or "TOPRIGHT")
     if DWE.Bubble then
         local mx, my = DWE.ModelBubbleOffset()
-        DWE.Bubble.Pin(plate, (m * o.bubbleX + mx) * k / bs, ((o.bubbleY + my) * k - closeDrop) / bs)
+        DWE.Bubble.Pin(plate, ((m * o.bubbleX + mx) * k + (co and co.bx or 0)) / bs,
+            ((o.bubbleY + my) * k - closeDrop + (co and co.by or 0)) / bs)
     end
 end
 
@@ -8170,6 +8193,14 @@ function DWE.DragStart(which)
             ox = tonumber(off.wx) or 0, oy = tonumber(off[w and "wy" or "by"]) or 0 }
         return
     end
+    if follow.plate and not (DWE.bookMode and which == "text") and DWE.CamOffOn() then
+        -- Camera de conversation : son propre ecart, rien d'autre ne bouge.
+        local co = DWE.CamOffTable(true)
+        local cx, cy = CursorUI()
+        local p = which == "wheel" and "w" or which == "text" and "t" or "b"
+        dragging = { which = which, cam = p, cx = cx, cy = cy, ox = co[p .. "x"], oy = co[p .. "y"] }
+        return
+    end
     if follow.plate and not (DWE.bookMode and which == "text") then
         local o = NPCOffset()
         local cx, cy = CursorUI()
@@ -8204,8 +8235,42 @@ function DWE.DragStart(which)
         return
     end
     local frame = (which == "wheel") and choiceBox or textBox
+    -- Position fixe : deplacee par nous, d'apres la souris (le jeu peut retirer a la roue le
+    -- droit d'etre deplacee apres l'avoir vue accrochee a une plaque : IsMovable() = false,
+    -- StartMoving ne faisait plus rien, vu le 01/12).
+    local okP, point, rel, relPoint, x, y = pcall(frame.GetPoint, frame, 1)
+    if not DWE.bookMode and okP and point and rel ~= nil and rel ~= UIParent then
+        -- (accroche a un autre cadre, ex. le texte a cote de la roue : remis par rapport a l'ecran)
+        local okL, l = pcall(frame.GetLeft, frame)
+        local okB, b = pcall(frame.GetBottom, frame)
+        if okL and okB and type(l) == "number" and type(b) == "number" then
+            frame:ClearAllPoints()
+            frame:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", l, b)
+            okP, point, rel, relPoint, x, y = true, "BOTTOMLEFT", UIParent, "BOTTOMLEFT", l, b
+        end
+    end
+    if not DWE.bookMode and okP and point and (rel == nil or rel == UIParent) and type(x) == "number" then
+        local cx, cy = CursorUI()
+        DWE.fixedDrag = { frame = frame, point = point, relPoint = relPoint or point, x = x, y = y, cx = cx, cy = cy,
+            k = (frame.GetScale and frame:GetScale() or 1) }
+        frame.dweMoving = true
+        DWE.fixedDragDriver:Show()
+        return
+    end
+    pcall(frame.SetMovable, frame, true)
     frame.dweMoving = pcall(frame.StartMoving, frame)
 end
+-- Deplacement a la souris d'une position fixe (voir DragStart).
+DWE.fixedDragDriver = CreateFrame("Frame")
+DWE.fixedDragDriver:Hide()
+DWE.fixedDragDriver:SetScript("OnUpdate", function(self)
+    local d = DWE.fixedDrag
+    if not d then self:Hide() return end
+    local cx, cy = CursorUI()
+    local k = (d.k and d.k > 0) and d.k or 1
+    d.frame:ClearAllPoints()
+    d.frame:SetPoint(d.point, UIParent, d.relPoint, d.x + (cx - d.cx) / k, d.y + (cy - d.cy) / k)
+end)
 
 function DWE.DragStop(which)
     DWE.dragActive = nil
@@ -8217,7 +8282,12 @@ function DWE.DragStop(which)
     local frame = (which == "wheel") and choiceBox or textBox
     if not frame.dweMoving then return end
     frame.dweMoving = nil
-    pcall(frame.StopMovingOrSizing, frame)
+    if DWE.fixedDrag and DWE.fixedDrag.frame == frame then
+        DWE.fixedDrag = nil
+        DWE.fixedDragDriver:Hide()
+    else
+        pcall(frame.StopMovingOrSizing, frame)
+    end
     if frame == textBox and DWE.bookMode then
         -- Livre : sa propre position, separee de celle du texte des PNJ.
         local ok, point, _, relPoint, x, y = pcall(textBox.GetPoint, textBox)
@@ -8237,6 +8307,16 @@ local function UpdateDrag()
         return
     end
     if not (dragging and follow.plate) then dragging = nil return end
+    if dragging.cam then
+        local cx, cy = CursorUI()
+        local co = DWE.CamOffTable(true)
+        -- (la roue et le texte vont vers l'exterieur, comme leur cote : en miroir roue a gauche)
+        local mm = (dragging.cam ~= "b" and DWE.WheelLeft()) and -1 or 1
+        co[dragging.cam .. "x"] = math.floor(dragging.ox + mm * (cx - dragging.cx) + 0.5)
+        co[dragging.cam .. "y"] = math.floor(dragging.oy + (cy - dragging.cy) + 0.5)
+        pcall(AnchorTo, follow.plate)
+        return
+    end
     local cx, cy = CursorUI()
     if type(DialogueWheelE_NPCOffset) ~= "table" then DialogueWheelE_NPCOffset = {} end
     local o = DialogueWheelE_NPCOffset
@@ -8493,7 +8573,8 @@ follower:SetScript("OnUpdate", DWE.Prof("suivi du PNJ", function(_, elapsed)
     local measured = PollMeasure(elapsed)
     if dragging then
         UpdateDrag()
-    elseif follow.plate and (measured or math.abs(ZoomFactor() - (follow.zoomF or 1)) > 0.003) then
+    elseif follow.plate and (measured or math.abs(ZoomFactor() - (follow.zoomF or 1)) > 0.003
+        or DWE.CamOffOn() ~= (follow.camOn or false)) then
         pcall(AnchorTo, follow.plate) -- zoom en cours ou taille du PNJ connue : on suit
     elseif follow.plate then
         -- Meme PNJ, page de dialogue suivante : la liste n'a plus la meme hauteur (ex. garde de
@@ -8583,7 +8664,13 @@ local function StartFollow()
         if follower:IsShown() and DWE.StopFollow then DWE.StopFollow() end
         return
     end
-    if not AttachEnabled() or followBroken or follower:IsShown() then return end
+    if not AttachEnabled() then
+        -- Roue et bulle decrochees (position fixe) : pas de pointes, elles ne montrent personne.
+        if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(true) end
+        DWE.SetWheelNoTail(true)
+        return
+    end
+    if followBroken or follower:IsShown() then return end
     follow = {}
     if DWE.wheelNoTail then DWE.SetWheelNoTail(false) end
     -- Invisible le temps que la plaque apparaisse (1 ou 2 images), pour ne pas sauter.
@@ -11214,6 +11301,11 @@ function DWE.InitOptionsPanel()
     AddCheck(L.ATTACH_NPC, 16, y - 32, function() return DialogueWheelE_AttachNPC ~= false end, function(self)
         DialogueWheelE_AttachNPC = self:GetChecked() and true or false
         if not DialogueWheelE_AttachNPC then DWE.StopFollow() end
+        -- (pointes : seulement quand elles suivent le PNJ)
+        if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(not DialogueWheelE_AttachNPC) end
+        DWE.SetWheelNoTail(not DialogueWheelE_AttachNPC)
+        -- Recochee pendant une conversation : la roue s'accroche tout de suite, sans /reload.
+        if DialogueWheelE_AttachNPC and DWE.EnsureFollow then pcall(DWE.EnsureFollow) end
     end)
     AddText(L.ATTACH_TIP, 42, y - 58, "GameFontDisableSmall")
     AddCheck(L.LOCK, 16, y - 76, function() return DWE.IsLocked() end, function(self)
@@ -11231,6 +11323,7 @@ function DWE.InitOptionsPanel()
         { id = "left", label = L.SIDE_LEFT },
     }, 300, y - 88, 26, function() return DialogueWheelE_WheelSide == "left" and "left" or "right" end, function(id)
         DialogueWheelE_WheelSide = (id == "left") and "left" or nil
+        if DWE.CamWheelSideChanged then pcall(DWE.CamWheelSideChanged) end
         if not DialogueWheelE_Pos then DWE.RestorePosition() end
         if choiceBox:IsShown() then DWE.UpdateVisuals() end
         DWE.Repin()

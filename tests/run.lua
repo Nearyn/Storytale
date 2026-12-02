@@ -109,7 +109,7 @@ SlashCmdList = {}
 local chat = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) table.insert(chat, m) end }
 -- Load the addon ------------------------------------------------------------
-for _, file in ipairs({ "Locales.lua", "Storytale_Core.lua", "GeneratedTimings.lua", "Bubble.lua", "Camera.lua", "SpokenFocus.lua", "SpokenQueueUI.lua", "Storytale.lua", "SpokenNarrator.lua", "Library.lua", "Options_Native.lua", "MinimapButton.lua" }) do
+for _, file in ipairs({ "Locales.lua", "Storytale_Core.lua", "GeneratedTimings.lua", "Bubble.lua", "Camera.lua", "HeightCam.lua", "SpokenFocus.lua", "SpokenQueueUI.lua", "Storytale.lua", "SpokenNarrator.lua", "Library.lua", "Options_Native.lua", "MinimapButton.lua" }) do
     local chunk, err = loadfile(dir .. "/" .. file)
     check(chunk ~= nil, "compile " .. file .. ": " .. tostring(err))
     local ok, rerr = pcall(chunk, "Storytale", {})
@@ -980,6 +980,43 @@ do
         local p4 = DWE.choiceBox._points[#DWE.choiceBox._points]
         check(p3 and p4 and p4[4] > p3[4], "model wheel gap: farther for this model only")
         DialogueWheelE_ModelWheel = nil
+        -- hauteur du PNJ (Storytale Heights / Data absents) : rien ne change, rien n'est ecrit
+        do
+            local printed, oP = false, print
+            print = function() printed = true end
+            local r = DWE.HeightCompensation and DWE.HeightCompensation()
+            print = oP
+            check(DWE.HeightCompensation and r == nil and not printed and DWE.heightDebug ~= true,
+                "camera height: without the data addons nothing changes, and nothing is written in the chat")
+        end
+        -- camera de conversation : son propre ecart, rien d'autre ne bouge (01/12)
+        do
+            local oA = DWE.CamConvActive
+            DialogueWheelE_CamOff = nil
+            DWE.CamConvActive = function() return false end
+            talk(9990001)
+            local qOff = DWE.choiceBox._points[#DWE.choiceBox._points]
+            DWE.CamConvActive = function() return true end
+            talk(9990001)
+            local q0 = DWE.choiceBox._points[#DWE.choiceBox._points]
+            check(math.abs((q0[5] - qOff[5]) - DWE.CAM_OFF_DEFAULT.wy) < 0.5 and q0[4] ~= qOff[4], "camera mode: the wheel starts at the place shipped with the addon")
+            GetCursorPosition = function() return 500, 400 end
+            DWE.DragStart("wheel")
+            GetCursorPosition = function() return 530, 420 end
+            follower._scripts.OnUpdate(follower, 0.016)
+            DWE.DragStop("wheel")
+            GetCursorPosition = oC
+            local q1 = DWE.choiceBox._points[#DWE.choiceBox._points]
+            check(DialogueWheelE_CamOff and DialogueWheelE_CamOff.wx == DWE.CAM_OFF_DEFAULT.wx + 30 and DialogueWheelE_CamOff.wy == DWE.CAM_OFF_DEFAULT.wy + 20
+                and DialogueWheelE_ModelWheel == nil and q1[4] > q0[4] and q1[5] > q0[5],
+                "camera mode: dragging the wheel sets its own camera offset, model settings untouched")
+            DWE.CamConvActive = function() return false end
+            talk(9990001)
+            local q2 = DWE.choiceBox._points[#DWE.choiceBox._points]
+            check(math.abs(q2[4] - qOff[4]) < 0.5 and math.abs(q2[5] - qOff[5]) < 0.5, "camera mode off: the usual place")
+            DWE.CamConvActive = oA
+            DialogueWheelE_CamOff = nil
+        end
         -- modele illisible : le reglage va a CE PNJ, plus a tous (Chef Hawkwind, 01/12)
         do
             local oG = UnitGUID
@@ -1752,7 +1789,7 @@ do
         DialogueWheelE_CamViews, DialogueWheelE_CamViewActive, DialogueWheelE_CamMigrated = { ["My view"] = {} }, "My view", nil
         DWE.textBox:Show()
         DWE.UpdateCinemaBars()
-        check(table.concat(calls, ",") == "save4,set5" and cv.test_cameraOverShoulder == "1.2", "conversation camera: the saved view while talking (" .. table.concat(calls, ",") .. ")")
+        check(table.concat(calls, ",") == "save4,set5" and cv.test_cameraOverShoulder == "-1.2", "conversation camera: the saved view while talking, character on the side away from the wheel (" .. table.concat(calls, ",") .. ")")
         DWE.UpdateCinemaBars()
         check(#calls == 2, "conversation camera: applied once per conversation")
         DWE.textBox:Hide()
@@ -1966,7 +2003,8 @@ do
     check(asked == 555, "rewards not loaded yet: the game is asked for them")
     check(DWE.currentOptions[2 + OFF].disabled ~= true, "no choices known yet: Complete not greyed")
     loaded = true
-    M.FireEvent("QUEST_DATA_LOAD_RESULT", 555, true)
+    -- (Classic n'a pas cet evenement : les recompenses arrivent avec les infos d'objets)
+    M.FireEvent(M.flavor and "GET_ITEM_INFO_RECEIVED" or "QUEST_DATA_LOAD_RESULT", 555, true)
     local n = 0
     for i = 1, 12 do local b = DWE.GetRewardButton(i) if b:IsShown() and b.canChoose then n = n + 1 end end
     check(n == 3, "rewards loaded: the choices appear (" .. n .. ")")
@@ -3124,13 +3162,18 @@ do
         DialogueWheelE_LibraryUnlock = nil
         SpokenReadablesData = saved
         check(Lib.Kind({ t = "Glyphic Tablet", i = 9575, p = {} }) == "plate", "rubbings: a carried tablet is an engraving")
+        check(Lib.Kind({ t = "Manual of Engineering Disciplines", m = "Bronze", p = { 1, 2, 3 } }) == "book"
+            and Lib.Kind({ t = "Alliance Military Ranks", m = "Bronze", p = { 1 } }) == "plate", "library: a metal-bound book of several pages goes on the shelves, a one-page plaque to the rubbings")
     end
     -- Base Storytale des ecrits (sans Spoken) : chargee depuis Data\, traduite dans la langue du jeu
     if M.addonDir then
         local savedR, savedL, savedS, savedGL, savedU = StorytaleReadables, StorytaleReadablesLocale, SpokenReadablesData, GetLocale, DialogueWheelE_LibraryUnlock
         SpokenReadablesData = nil
-        local function load(f) local c = loadfile(M.addonDir .. "/Data/" .. f); if c then c() end return c ~= nil end
+        local dataDir = os.getenv("STORYTALE_DATA") or (M.addonDir .. "/../storytale_data")
+        local function load(f) local c = loadfile(dataDir .. "/" .. f); if c then c() end return c ~= nil end
         check(load("Readables.lua") and type(StorytaleReadables) == "table", "readables database loads")
+        check(load("Readables_Storytale.lua") and StorytaleReadables.books[10001] and StorytaleReadables.items[272124] == 10001,
+            "readables: Storytale's own survey adds what the database lacks (Translated Tale of I'lalai)")
         local nb = 0 for _ in pairs(StorytaleReadables.books) do nb = nb + 1 end
         check(nb > 350, "readables database: every book of the game (" .. nb .. ")")
         DialogueWheelE_LibraryUnlock = true
@@ -3409,6 +3452,17 @@ do
         check(Lib.rui.title:GetText() ~= nil and Lib.rui.text:GetFont() ~= nil, "rubbings: titled, text has a font")
         check(Lib.Inscription("Archmage Khadgar", "Archmage Khadgar Former apprentice. Presumed deceased. We wish you well. - Antonidas - Archmage of Dalaran")
             == "Archmage Khadgar\n\nFormer apprentice.\nPresumed deceased.\nWe wish you well.\n\n\226\128\148 Antonidas \226\128\148\nArchmage of Dalaran", "rubbings: inscription laid out like an engraving")
+        -- Texte trop long pour la page (un manuel entier) : seul le debut est estampe, rien ne deborde
+        do
+            local long = string.rep("Gnomes and goblins protect their knowledge from each other. ", 200)
+            local fs = Lib.rui.text
+            local _, shown = Lib.FitRubText(fs, long, Lib.rui.textW, Lib.rui.textH)
+            check(shown and #shown < #long and shown:sub(-4) == " ..." and fs:GetStringHeight() <= Lib.rui.textH,
+                "rubbings: a text too long for the page is cut at a word, nothing spills out of the notebook")
+            local short = "Here lies a brave soldier."
+            local _, kept = Lib.FitRubText(fs, short, Lib.rui.textW, Lib.rui.textH)
+            check(kept == short, "rubbings: a short engraving is kept whole")
+        end
         -- Plaque : paragraphes repris de la base, titre repete retire, signature a part
         local pb, ps = DWE.PlateSplit("Title", "Title\n\nFirst part.\n\nSecond part.\n\n- Lord Someone, of Somewhere")
         check(pb == "First part.\n\nSecond part." and ps == "\226\128\148 Lord Someone, of Somewhere", "plaque: signature engraved apart, repeated title dropped")
@@ -5466,6 +5520,77 @@ do
     GetBindingAction, SetBinding, SaveBindings, GetCurrentBindingSet = oG, oS, oSv, oC
 end
 for t in pairs(M.missingTextures) do check(false, "missing texture file: " .. t) end
+-- Avertissement "camera experimentale" : le cadre du jeu qui l'ecoute est mis en sourdine, sa
+-- definition n'est plus retiree (sinon : erreur « Dialog EXPERIMENTAL_CVAR_WARNING does not exist »).
+do
+    local calls = {}
+    local fake = { UnregisterEvent = function(_, e) calls[#calls + 1] = "un:" .. e end,
+        RegisterEvent = function(_, e) calls[#calls + 1] = "re:" .. e end }
+    local oldG, oldD = rawget(_G, "GetFramesRegisteredForEvent"), rawget(_G, "StaticPopupDialogs")
+    _G.GetFramesRegisteredForEvent = function() return fake end
+    _G.StaticPopupDialogs = { EXPERIMENTAL_CVAR_WARNING = { text = "x" } }
+    pcall(DWE.CamQuiet)
+    check(calls[1] == "un:EXPERIMENTAL_CVAR_CONFIRMATION_NEEDED", "camera warning: the game's listener is muted")
+    check(StaticPopupDialogs.EXPERIMENTAL_CVAR_WARNING ~= nil, "camera warning: its dialog definition stays")
+    _G.GetFramesRegisteredForEvent, _G.StaticPopupDialogs = oldG, oldD
+end
+
+-- Position fixe (roue decrochee) : deplacee a la souris, meme si le jeu a retire le droit de
+-- deplacer le cadre (IsMovable() = false, vu en jeu le 01/12).
+do
+    local sA, sL, sP, sBM = DialogueWheelE_AttachNPC, DialogueWheelE_Locked, DialogueWheelE_Pos, DWE.bookMode
+    DialogueWheelE_AttachNPC, DialogueWheelE_Locked, DWE.bookMode = false, false, nil
+    local cb = DWE.choiceBox
+    cb:ClearAllPoints(); cb:SetPoint("TOPLEFT", UIParent, "CENTER", 170, 80)
+    M.cursor = { 500, 400 }
+    DWE.DragStart("wheel")
+    M.cursor = { 540, 380 }
+    DWE.fixedDragDriver._scripts.OnUpdate(DWE.fixedDragDriver, 0.016)
+    DWE.DragStop("wheel")
+    local p = cb._points[#cb._points]
+    check(p and p[1] == "TOPLEFT" and p[4] == 210 and p[5] == 60, "fixed wheel: moved by the mouse (" .. tostring(p and p[4]) .. "," .. tostring(p and p[5]) .. ")")
+    check(DialogueWheelE_Pos and DialogueWheelE_Pos.x == 210 and DialogueWheelE_Pos.y == 60, "fixed wheel: new position saved")
+    DWE.choiceBox:Hide(); DWE.choiceBox:Show()
+    local onShow = DWE.choiceBox._scripts.OnShow
+    if onShow then onShow(DWE.choiceBox) end
+    check(DWE.wheelNoTail == true and DWE.bubbleNoTail == true, "fixed wheel and bubble: no tails")
+    DialogueWheelE_AttachNPC, DialogueWheelE_Locked, DialogueWheelE_Pos, DWE.bookMode = sA, sL, sP, sBM
+end
+
+-- Vue Storytale fournie : posee pas a pas, en miroir si la roue est a gauche, refaite si le cote change.
+do
+    local calls, flips = {}, {}
+    local oS, oV, oR, oF, oZ, oW = SaveView, SetView, ResetView, FlipCameraYaw, GetCameraZoom, DialogueWheelE_WheelSide
+    SaveView = function(n) calls[#calls + 1] = "save" .. n end
+    SetView = function(n) calls[#calls + 1] = "set" .. n end
+    ResetView = function(n) calls[#calls + 1] = "reset" .. n end
+    FlipCameraYaw = function(a) flips[#flips + 1] = a end
+    GetCameraZoom = function() return 6 end
+    local sV, sA = DialogueWheelE_CamViews, DialogueWheelE_CamViewActive
+    DialogueWheelE_CamViews, DialogueWheelE_CamViewActive, DialogueWheelE_WheelSide = {}, nil, nil
+    local function Finish()
+        local p = DWE.camPlace
+        for _ = 1, 10 do if p:IsShown() then p._scripts.OnUpdate(p, 1) end end
+        M.RunTimers(); M.RunTimers()
+    end
+    check(DWE.CamBuildDefault(true) == true, "default view: built when there is none")
+    Finish()
+    local v = DialogueWheelE_CamViews[5]
+    check(v and v.auto == "right" and DialogueWheelE_CamViewActive == 5 and flips[1] == DWE.CONV_CAM_DEFAULT.yaw, "default view: framed for the wheel on the right, kept in view 5")
+    check(table.concat(calls, ","):find("save5") ~= nil, "default view: saved in the game's view 5")
+    DialogueWheelE_WheelSide = "left"
+    DWE.CamWheelSideChanged()
+    Finish()
+    check(DialogueWheelE_CamViews[5].auto == "left" and flips[2] == -DWE.CONV_CAM_DEFAULT.yaw, "default view: mirrored for the wheel on the left")
+    DialogueWheelE_CamViews[5].auto = nil -- (vue du joueur : jamais refaite)
+    DialogueWheelE_WheelSide = nil
+    DWE.CamWheelSideChanged()
+    check(#flips == 2, "default view: a player's own view is never redone")
+    SaveView, SetView, ResetView, FlipCameraYaw, GetCameraZoom, DialogueWheelE_WheelSide = oS, oV, oR, oF, oZ, oW
+    DialogueWheelE_CamViews, DialogueWheelE_CamViewActive = sV, sA
+end
+
 print(string.format("[%s DUI=%s Spoken=%s] %d checks, %d failed, %d runtime errors", locale, tostring(withDUI), tostring(withSpoken), checks, failed, #M.errors))
 for _, e in ipairs(M.errors) do print("  ERROR: " .. e) end
 os.exit((failed == 0 and #M.errors == 0) and 0 or 1)
+

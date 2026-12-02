@@ -58,14 +58,26 @@ function Object:SetAlpha(a) assert(type(a) == "number", "SetAlpha expects number
 function Object:GetAlpha() return self._alpha end
 -- Comme dans le jeu : l'alpha d'une texture et celui de sa couleur de sommet sont la meme valeur.
 function Object:SetVertexColor(r, g, b, a) self._vc = { r, g, b, a or 1 }; self._alpha = a or 1 end
-function Object:SetScript(ev, fn) self._scripts[ev] = fn end
+-- Version du jeu simulee (FLAVOR=era | tbc) : les scripts et evenements que ce client n'a pas
+-- levent une erreur, comme dans le jeu.
+M.flavor = os.getenv("FLAVOR")
+M.noScripts = (M.flavor == "tbc") and { OnGamePadStick = true } or {}
+M.noEvents = (M.flavor == "era" or M.flavor == "tbc") and { QUEST_DATA_LOAD_RESULT = true } or {}
+function Object:SetScript(ev, fn)
+    if M.noScripts[ev] then error(tostring(self._name or "frame") .. " doesn't have a \"" .. ev .. "\" script", 2) end
+    self._scripts[ev] = fn
+end
+function Object:HasScript(ev) return not M.noScripts[ev] end
 function Object:GetScript(ev) return self._scripts[ev] end
 function Object:Click(button) local fn = self._scripts.OnClick; if fn then fn(self, button or "LeftButton", false) end end
 function Object:HookScript(ev, fn)
     local old = self._scripts[ev]
     self._scripts[ev] = function(...) if old then old(...) end fn(...) end
 end
-function Object:RegisterEvent(e) self._events[e] = true end
+function Object:RegisterEvent(e)
+    if M.noEvents[e] then error("Attempt to register unknown event \"" .. e .. "\"", 2) end
+    self._events[e] = true
+end
 function Object:UnregisterEvent(e) self._events[e] = nil end
 function Object:UnregisterAllEvents() self._events = {} end
 function Object:IsEventRegistered(e) return self._events[e] == true end
@@ -381,6 +393,18 @@ function M.Install(locale)
         GetNamePlateForUnit = function(u) return nil end,
         GetNamePlates = function() return M.plates end,
     }
+    if M.flavor == "era" or M.flavor == "tbc" then
+        -- Classic : pas de ces fonctions modernes ; les anciennes a leur place.
+        M.questSel = 0
+        _G.C_QuestLog.GetSelectedQuest, _G.C_QuestLog.SetSelectedQuest = nil, nil
+        _G.C_QuestLog.RequestLoadQuestByID, _G.C_QuestLog.GetLogIndexForQuestID = nil, nil
+        if _G.C_Reputation then _G.C_Reputation.GetFactionDataByID = nil end
+        _G.C_Item.GetItemIDByGUID, _G.C_Item.GetItemStatDelta = nil, nil
+        _G.GetQuestLogSelection = function() return M.questSel end
+        _G.SelectQuestLogEntry = function(i) M.questSel = i end
+        _G.GetQuestLogIndexByID = function() return 0 end
+        _G.GetFactionInfoByID = function() return "Darkmoon Faire" end
+    end
 end
 
 function M.FlushPending()

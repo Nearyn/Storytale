@@ -12,7 +12,7 @@ do
     local EXTRA = { "BookAutoScroll", "BookHighlight", "BookTurnFX", "BookVoiceTurn", "BookStopOnClose",
         "BookVoiceOff", "RibbonSeen", "GamePad", "PadTipSeen", "PadTips", "DUIPos", "SpokenStyleChosen",
         "SpokenSkin", "SpokenButton", "BookSkin", "PlateSkin", "CustomColors", "CustomPresets", "HideUI", "HideKeep", "NameCVars", "ZoneArt", "ZoneArtPaper", "MinimapHide", "MinimapAngle", "DefaultsV", "SpokenTipSeen", "RoundScale", "RoundPos", "RoundRibbonSeen", "Profiles", "PlateRestore", "BubbleHighlight", "BubbleMode",
-        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound", "PadHints", "PaperOpaque", "PadHintsKeep", "ModelOffset", "ModelWheel", "BubbleProgress", "WheelWait", "ConvCam", "ConvCamSaved", "ConvCamShoulder", "ConvCamHeight", "ConvCamFocus", "ConvCamFov", "ModelHeights", "NPCSeen", "CamOrig", "CamClean", "CamViews", "CamViewActive", "CamMigrated", "LostOff", "InstOff", "CineTextW", "TextWs" }
+        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound", "PadHints", "PaperOpaque", "PadHintsKeep", "ModelOffset", "ModelWheel", "BubbleProgress", "WheelWait", "ConvCam", "ConvCamSaved", "ConvCamShoulder", "ConvCamHeight", "ConvCamFocus", "ConvCamFov", "ModelHeights", "NPCSeen", "CamOrig", "CamClean", "CamViews", "CamViewActive", "CamMigrated", "LostOff", "InstOff", "CineTextW", "TextWs", "CamOff" }
     DWE.EXTRA_VARS = EXTRA
     local me = ...
 
@@ -2954,6 +2954,7 @@ end
 function DWE.PadZoomStick(on)
     local c = DWE.padCatcher
     if not c.EnableGamePadStick or InCombatLockdown() then return end
+    if not (c.HasScript and c:HasScript("OnGamePadStick")) then return end -- (client sans ce script)
     if on then
         c:SetScript("OnGamePadStick", ZoomStick)
         pcall(c.EnableGamePadStick, c, true)
@@ -3702,6 +3703,13 @@ SlashCmdList.DIALOGUEWHEELE = function(msg)
         end
         Out(("pointe : hauteur %s, taille %s, decalage %s (/storytale pointe 6 1.3 0)"):format(
             tostring(DWE.gameTailY or 6), tostring(DWE.gameTailScale or 1.3), tostring(DWE.gameTailX or 0)))
+    elseif msg:match("^%s*recul") then
+        local v = tonumber((string.gsub(msg:match("^%s*recul%s+([%d%.,]+)") or "", ",", ".")))
+        if v then DWE.heightZoomDelay = math.max(0, math.min(3, v)) end
+        Out(("camera : recul pour la hauteur apres %.1f s (/storytale recul 0 : avec la vue)."):format(DWE.heightZoomDelay or 0))
+    elseif msg:match("^%s*hauteur") then
+        DWE.heightDebug = not DWE.heightDebug
+        Out("camera : calcul de la hauteur du PNJ " .. (DWE.heightDebug and "affiche a chaque conversation." or "masque."))
     elseif msg:match("^%s*livrelog") then
         local log = DWE.lookLog or {}
         DWE.PadShowText(#log > 0 and table.concat(log, "\n") or "(rien : ouvre un livre et tourne les pages)")

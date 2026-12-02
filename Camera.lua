@@ -28,6 +28,22 @@ local function CVarNum(name)
     return ok and tonumber(v) or nil
 end
 local function Has(name) return CVarNum(name) ~= nil end
+-- Manette vraiment en service : le reglage du jeu ET une manette reconnue. (Le reglage seul,
+-- reste a 1 sans manette branchee, verrouillait le decalage et la hauteur, vu le 01/12.)
+function DWE.CamPadActive()
+    if CVarNum("GamePadEnable") ~= 1 then return false end
+    local G = rawget(_G, "C_GamePad")
+    if not G then return true end
+    if G.GetActiveDeviceID then
+        local ok, id = pcall(G.GetActiveDeviceID)
+        if ok and id ~= nil then return true end
+    end
+    if G.GetAllDeviceIDs then
+        local ok, ids = pcall(G.GetAllDeviceIDs)
+        if ok and type(ids) == "table" then return #ids > 0 end
+    end
+    return false
+end
 -- Valeur du joueur de chaque reglage du jeu que Storytale change, gardee dans la sauvegarde : un
 -- /reload au milieu d'un reglage ne la perd plus, et a la deconnexion la configuration du jeu
 -- retrouve les valeurs du joueur (sinon le jeu ouvre son avertissement "camera experimentale"
@@ -61,6 +77,12 @@ end
 local function Wanted(c)
     local w = {}
     local side = tonumber(c.side) or 0
+    -- En conversation, le personnage passe du cote oppose a la roue : la roue ne se met plus entre
+    -- lui et le PNJ (demande de Nearyn, 01/12). Positif = personnage a droite de l'ecran. Le
+    -- reglage donne l'ecart ; le cote suit celui de la roue (pas pendant le reglage de la vue).
+    if side ~= 0 and cam.on and not cam.setup and DWE.WheelLeft then
+        side = math.abs(side) * (DWE.WheelLeft() and 1 or -1)
+    end
     if side ~= 0 then
         w.test_cameraOverShoulder = side
         w.CameraKeepCharacterCentered = 0
@@ -87,10 +109,11 @@ end
 -- reglage) : le jeu decide de tourner au tout debut de l'interaction, avant que
 -- Storytale n'affiche la conversation. Le reglage reste donc actif tant que l'option et la case
 -- sont cochees (pas seulement pendant la conversation), et reprend la valeur du joueur sinon.
+-- (hauteur suivie a 100 % : a 75 %, un PNJ perche, sur une caisse ou un etage, sortait du haut de l'image, 01/12)
 -- (les options "Garder le personnage au centre" et "Reduire les mouvements de camera" du jeu
 -- bloquent cette rotation : coupees le temps que la case est cochee)
 local FOCUS = { test_cameraTargetFocusInteractEnable = 1, test_cameraTargetFocusInteractStrengthYaw = 1,
-    test_cameraTargetFocusInteractStrengthPitch = 0.75, CameraKeepCharacterCentered = 0, CameraReduceUnexpectedMovement = 0 }
+    test_cameraTargetFocusInteractStrengthPitch = 1, CameraKeepCharacterCentered = 0, CameraReduceUnexpectedMovement = 0 }
 cam.focusSaved = {}
 local Quiet -- (plus bas)
 function DWE.ConvCamFocusSync(force)
@@ -140,20 +163,29 @@ end
 function Quiet()
     if UIParent and UIParent.UnregisterEvent then pcall(UIParent.UnregisterEvent, UIParent, "EXPERIMENTAL_CVAR_CONFIRMATION_NEEDED") end
     -- La fenetre s'ouvrait quand meme (puis se refermait : son bruit a chaque chargement, vu le
-    -- 01/12) : le temps que nos reglages passent, sa definition est mise de cote, le jeu n'a
-    -- alors rien a ouvrir ; elle revient une seconde apres.
-    local D = rawget(_G, "StaticPopupDialogs")
-    if type(D) == "table" then
-        cam.stash = cam.stash or {}
-        local any
-        for k, v in pairs(D) do
-            if type(k) == "string" and k:find("EXPERIMENTAL") then cam.stash[k] = v; D[k] = nil; any = true end
+    -- 01/12) : c'est le cadre d'evenements du jeu (EventRouting) qui la demande. Le temps que nos
+    -- reglages passent, ce cadre n'ecoute plus l'evenement, il le reprend une seconde apres. (Avant :
+    -- sa definition etait retiree, et le jeu levait une erreur « Dialog ... does not exist ».)
+    local ev = "EXPERIMENTAL_CVAR_CONFIRMATION_NEEDED"
+    if GetFramesRegisteredForEvent then
+        if not cam.muted then
+            local list = {}
+            local okF, frames = pcall(function() return { GetFramesRegisteredForEvent(ev) } end)
+            for _, f in ipairs(okF and frames or {}) do
+                if type(f) == "table" and f.UnregisterEvent and pcall(f.UnregisterEvent, f, ev) then list[#list + 1] = f end
+            end
+            if #list > 0 then cam.muted = list end
         end
-        if any and C_Timer and C_Timer.After then
-            C_Timer.After(1, function()
-                for k, v in pairs(cam.stash or {}) do if D[k] == nil then D[k] = v end end
-                cam.stash = nil
-            end)
+        if cam.muted then
+            -- (chaque nouveau reglage repousse la reprise d'une seconde)
+            cam.muteGen = (cam.muteGen or 0) + 1
+            local gen = cam.muteGen
+            local function Back()
+                if cam.muteGen ~= gen then return end
+                for _, f in ipairs(cam.muted or {}) do pcall(f.RegisterEvent, f, ev) end
+                cam.muted = nil
+            end
+            if C_Timer and C_Timer.After then C_Timer.After(1, Back) else Back() end
         end
     end
     if not cam.hooked and hooksecurefunc and StaticPopup_Show then
@@ -168,6 +200,7 @@ function Quiet()
 end
 -- Met les variables voulues (la valeur du joueur est gardee la premiere fois) ; celles qui ne
 -- sont plus voulues reprennent la valeur du joueur.
+DWE.CamQuiet = function() return Quiet() end
 local function Push(c)
     if not SetCVar then return end
     Quiet()
@@ -204,11 +237,11 @@ local function Saved()
 end
 function DWE.CamShoulderAvailable() return Has("test_cameraOverShoulder") end
 
--- Cadrage fourni avec l'addon (regle par Nearyn le 01/12). Le jeu ne laisse ni lire ni ecrire
+-- Cadrage fourni avec l'addon (regle par Nearyn le 01/12, repris de sa vue le 02/12). Le jeu ne laisse ni lire ni ecrire
 -- l'angle et l'inclinaison d'une vue (cameraYawE... renvoient nil sur Forever, vu le 01/12) : il
 -- ne retient une vue qu'en la gardant dans un de ses emplacements (SaveView 2 a 5). Ce cadrage
 -- est donc pose pas a pas (voir DWE.CamPlaceDefault), puis enregistre comme une vue du joueur.
-DWE.CONV_CAM_DEFAULT = { yaw = 10.46, pitch = 7.71, dist = 6.01, side = 0.95, height = 0.2, fov = 72, focus = true }
+DWE.CONV_CAM_DEFAULT = { yaw = 20.60, pitch = 7.45, dist = 4.01, side = 0.52, height = 0.34, fov = 57, focus = true }
 -- Inclinaison de la camera apres ResetView(4) (nil : inconnue, le
 -- cadrage par defaut garde alors l'inclinaison de depart du jeu).
 DWE.CAM_RESET_PITCH = 30 -- (mesure le 01/12 : ResetView(4), /reload, cameraSavedPitch)
@@ -299,6 +332,8 @@ end
 -- Option cochee sans vue : le reglage s'ouvre sur le cadrage fourni avec l'addon.
 function DWE.CamApplyDefault()
     if ActiveSlot() then DWE.CamViewUse(ActiveSlot()) return end
+    -- (la vue Storytale fournie, posee pour le cote de la roue ; sinon le reglage s'ouvre)
+    if DWE.CamBuildDefault and DWE.CamBuildDefault() then return end
     if DWE.CamSetupStart then DWE.CamSetupStart() end
 end
 function DWE.ConvCamOn()
@@ -322,6 +357,7 @@ local function TurnHold(on)
         cam.turnSaved = nil
     end
 end
+local FOV_LIMIT = 90
 local function Apply()
     if cam.on then return end
     local s = ActiveSlot()
@@ -329,10 +365,28 @@ local function Apply()
     cam.on = true
     TurnHold(true)
     do local okZ, z = pcall(GetCameraZoom); cam.zoom0 = okZ and tonumber(z) or nil end
+    -- (PNJ plus haut ou plus bas que le joueur, voir HeightCam.lua)
+    local hc = DWE.HeightCompensation and DWE.HeightCompensation()
     pcall(SaveView, BACK)
-    pcall(SetView, s)
-    Push(Saved())
+    -- Reglages (cote, hauteur, champ, suivi du PNJ) poses AVANT de passer a la vue : la camera
+    -- arrive d'un coup au cadrage final, au lieu de couper vers la vue puis de se recaler vers le
+    -- PNJ un instant plus tard (vu le 02/12, PNJ perche sur une caisse).
+    local c = Saved()
+    if hc and hc.fov then
+        c.fov = math.min(FOV_LIMIT, (tonumber(c.fov) or CVarNum("cameraFov") or 72) + hc.fov)
+    end
+    Push(c)
     DWE.ConvCamFocusSync()
+    pcall(SetView, s)
+    -- Recul pour la hauteur donne dans le meme mouvement que la vue (avant : 0,8 s plus tard).
+    -- /storytale recul <s> pour essayer un delai en jeu.
+    local delay = DWE.heightZoomDelay or 0
+    if hc and hc.zoom and CameraZoomOut and delay <= 0 then pcall(CameraZoomOut, hc.zoom) end
+    if hc and hc.zoom and CameraZoomOut and delay > 0 and C_Timer and C_Timer.After then
+        C_Timer.After(delay, function()
+            if cam.on then pcall(CameraZoomOut, hc.zoom) end
+        end)
+    end
 end
 -- Retour a la camera du joueur. Une vue enregistree active coupe le suivi de la camera du jeu
 -- (le personnage parait de travers et la camera ne suit plus ses deplacements, vu le 01/12) :
@@ -375,6 +429,9 @@ local function Restore()
     if DWE.ConvCamFocusSync then DWE.ConvCamFocusSync() end
 end
 DWE.ConvCamRestore = Restore
+-- Camera de conversation en place (pas l'ecran de reglage) : la roue et la bulle y ont leur propre
+-- ecart (DialogueWheelE_CamOff, voir Storytale_Core).
+function DWE.CamConvActive() return (cam.on and not cam.setup) and true or false end
 
 -- Appele par DWE.UpdateCinemaBars a chaque changement (texte, roue, bulle montres ou caches).
 -- Fin de conversation : un court delai, pour ne pas faire l'aller-retour entre deux fenetres
@@ -743,6 +800,19 @@ local function MakeOverlay()
     -- manette, ses aides et ses icones ; au clavier ou a la souris, les leurs.
     function f.SetPadMode(self, pad)
         self.padMode = pad
+        -- Decalage et hauteur grises seulement quand on se sert vraiment de la manette, en mode
+        -- manette du jeu (qui les ignore alors) ; jamais a la souris ou au clavier (01/12).
+        local off = pad and CVarNum("GamePadEnable") == 1 or false
+        self.sideOff = off
+        if self.padNote then self.padNote:SetShown(off) end
+        if self.axes then
+            self.axes:SetAlpha(off and 0.3 or 1)
+            if self.axes.EnableMouse then self.axes:EnableMouse(not off) end
+        end
+        if self.heightSl then
+            self.heightSl:SetAlpha(off and 0.3 or 1)
+            if self.heightSl.EnableMouse then self.heightSl:EnableMouse(not off) end
+        end
         self.padHelp:SetShown(pad)
         self.mouse:SetShown(not pad)
         self.keys:SetShown(not pad)
@@ -862,7 +932,8 @@ local function MakeOverlay()
         pcall(m.RegisterEvent, m, "GLOBAL_MOUSE_DOWN")
         m:SetScript("OnEvent", function() f.inputPad = false end)
     end
-    if f.EnableGamePadStick then
+    -- (le client doit connaitre ce script : sinon SetScript leve une erreur)
+    if f.EnableGamePadStick and f.HasScript and f:HasScript("OnGamePadStick") then
         f:SetScript("OnGamePadStick", function(self, stick, x, y)
             -- (un stick pousse : on est a la manette, ses aides reviennent)
             -- (seulement les vrais sticks, franchement pousses : le jeu envoie aussi un stick
@@ -970,10 +1041,7 @@ function DWE.CamSetupStart(withDefault)
     table.remove(lines)
     if Has("cameraFov") then lines[#lines + 1] = L.CAM_FOV_KEYS or "Page Up / Page Down: narrower / wider view" end
     table.remove(lines, 4) -- (F : la case a cocher au centre le montre)
-    if CVarNum("GamePadEnable") == 1 then
-        -- (mode manette du jeu : decalage et hauteur ignores, leurs touches ne sont pas proposees)
-        table.remove(lines, 3); table.remove(lines, 2)
-    elseif not Has("test_cameraOverShoulder") then table.remove(lines, 2) end
+    if not Has("test_cameraOverShoulder") then table.remove(lines, 2) end
     over.keys:SetText(table.concat(lines, "\n"))
     if cam.on then Restore() end
     cam.setup = true
@@ -1005,13 +1073,7 @@ function DWE.CamSetupStart(withDefault)
     local gp = rawget(_G, "C_GamePad")
     local padOn = DialogueWheelE_GamePad ~= false and gp and gp.GetAllDeviceIDs and #(gp.GetAllDeviceIDs() or {}) > 0
     over.padOn = padOn and true or false
-    -- Mode manette du jeu : decalage et hauteur grises et sans effet (le jeu les ignore).
-    over.sideOff = CVarNum("GamePadEnable") == 1
-    over.padNote:SetShown(over.sideOff)
-    over.axes:SetAlpha(over.sideOff and 0.3 or 1)
-    over.heightSl:SetAlpha(over.sideOff and 0.3 or 1)
-    if over.heightSl.EnableMouse then over.heightSl:EnableMouse(not over.sideOff) end
-    if over.axes.EnableMouse then over.axes:EnableMouse(not over.sideOff) end
+    -- (decalage et hauteur : grises seulement a la manette, voir SetPadMode)
     over.inputPad = DWE.PadInUse and DWE.PadInUse() and true or false
     over.curX = nil
     over:SetPadMode(over.padOn and over.inputPad and true or false)
@@ -1104,12 +1166,15 @@ end
 -- qu'il faut a vitesse connue. Ensuite le joueur l'ajuste et l'enregistre.
 local place = CreateFrame("Frame")
 place:Hide()
+DWE.camPlace = place
 local PITCH_RATE = 0.1 -- (vitesse d'inclinaison, fraction de cameraPitchMoveSpeed : lent = precis)
 place:SetScript("OnUpdate", function(self, el)
     self.t = (self.t or 0) + el
     if self.step == "wait" and self.t >= 0.8 then
         local d = DWE.CONV_CAM_DEFAULT
-        if FlipCameraYaw then pcall(FlipCameraYaw, d.yaw) end
+        -- (roue a gauche : cadrage en miroir, l'angle de l'autre cote)
+        local yaw = (self.mirror and -1 or 1) * d.yaw
+        if FlipCameraYaw then pcall(FlipCameraYaw, yaw) end
         local okZ, z = pcall(GetCameraZoom)
         z = okZ and tonumber(z)
         if z then
@@ -1125,20 +1190,71 @@ place:SetScript("OnUpdate", function(self, el)
             self.step, self.t = "pitch", 0
         else
             self.step = nil; self:Hide()
+            if self.onDone then local f = self.onDone; self.onDone = nil; C_Timer.After(0.2, f) end
         end
     elseif self.step == "pitch" and self.t >= (self.dur or 0) then
         pcall(_G["MoveView" .. self.dir .. "Stop"])
         self.step = nil; self:Hide()
+        if self.onDone then local f = self.onDone; self.onDone = nil; C_Timer.After(0.2, f) end
     end
 end)
-function DWE.CamPlaceDefault()
+function DWE.CamPlaceDefault(mirror, onDone)
     if not (ResetView and SetView) then return end
     if place.step == "pitch" and place.dir then pcall(_G["MoveView" .. place.dir .. "Stop"]) end
     cam.backLost = true
     pcall(ResetView, BACK)
     pcall(SetView, BACK)
+    place.mirror, place.onDone = mirror and true or nil, onDone
     place.step, place.t = "wait", 0
     place:Show()
+end
+-- Vue "Storytale" fournie avec l'addon (01/12) : posee pas a pas puis gardee dans l'emplacement 5,
+-- cadree pour le cote de la roue (le personnage de l'autre cote : roue a gauche = cadrage miroir).
+-- Refaite si le joueur change le cote de la roue (seulement cette vue-la, pas les siennes).
+function DWE.CamWheelSideTag() return (DWE.WheelLeft and DWE.WheelLeft()) and "left" or "right" end
+function DWE.CamBuildDefault(quiet)
+    if not (SaveView and SetView and ResetView) or cam.on or cam.setup or cam.building then return false end
+    if InCombatLockdown and InCombatLockdown() then return false end
+    local t = Views()
+    if t[VIEW] and not t[VIEW].auto then
+        -- (l'emplacement 5 est pris par une vue du joueur : on en prend un autre libre, sinon rien)
+        local free = DWE.CamFreeSlot()
+        if not free then return false end
+    end
+    local slot = (t[VIEW] and not t[VIEW].auto) and DWE.CamFreeSlot() or VIEW
+    local tag = DWE.CamWheelSideTag()
+    local okZ, z0 = pcall(GetCameraZoom)
+    cam.building = true
+    DWE.CamPlaceDefault(tag == "left", function()
+        pcall(SaveView, slot)
+        local d = DWE.CONV_CAM_DEFAULT
+        Views()[slot] = { name = L.CAM_DEFAULT_NAME or "Storytale", side = d.side and math.abs(d.side) or nil,
+            height = d.height, fov = d.fov, focus = d.focus and true or nil, auto = tag }
+        DWE.CamViewUse(slot)
+        -- retour a la camera du joueur : derriere lui, a sa distance d'avant
+        pcall(ResetView, BACK)
+        pcall(SetView, BACK)
+        local okN, z = pcall(GetCameraZoom)
+        z0, z = okZ and tonumber(z0), okN and tonumber(z)
+        if z0 and z then
+            if z0 > z and CameraZoomOut then pcall(CameraZoomOut, z0 - z)
+            elseif z0 < z and CameraZoomIn then pcall(CameraZoomIn, z - z0) end
+        end
+        cam.building = nil
+        if not quiet and DEFAULT_CHAT_FRAME then
+            DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99Storytale|r: " .. (L.CAM_DEFAULT_READY or "the Storytale view is ready for your conversations."))
+        end
+    end)
+    return true
+end
+-- Cote de la roue change : la vue Storytale fournie se refait pour l'autre cote.
+function DWE.CamWheelSideChanged()
+    local auto
+    for _, s in ipairs(DWE.CAM_SLOTS) do
+        local w = Views()[s]
+        if w and w.auto then auto = w end
+    end
+    if auto and auto.auto ~= DWE.CamWheelSideTag() then DWE.CamBuildDefault() end
 end
 -- "Vue par defaut" : la camera et les reglages du jeu par defaut (Blizzard), rien de Storytale :
 -- camera remise derriere le personnage, sans decalage, hauteur ni champ de vision changes.
