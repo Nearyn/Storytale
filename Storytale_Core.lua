@@ -7499,6 +7499,7 @@ DWE.THEME_OFF_DEFAULT = setmetatable({
     folio = { wx = -16, wy = -59, by = 15 },
     parchment = { wx = -3, wy = -55, by = 13 },
     parchment_dark = { wx = -11, wy = -54, by = 12 },
+    frame = { wx = 1, wy = -48, by = 3 },
     dui = { wx = -16, wy = -59, by = 15 }, -- (pas regle : comme Folio, parchemin de meme forme)
 }, { __index = function() return DWE.INST_OFF_DEFAULT end })
 -- Largeur du texte fournie avec l'addon, par groupe de themes en cadre (celle de Nearyn, 01/12).
@@ -7957,7 +7958,7 @@ DWE.MODEL_WHEEL = DWE.MODEL_WHEEL or {
     [974343] = { pts = { { z = 0.71, x = 3.0, y = 23.2 } } },
     [986648] = { pts = { { z = 0.52, x = -8.6, y = -21.4 }, { z = 0.58, x = -6.7, y = -16.3 }, { z = 0.95, x = -25.5, y = 28.7 }, { z = 1.38, x = -42.8, y = 48.0 }, { z = 2.40, x = -50.6, y = 57.8 } } },
     [997378] = { pts = { { z = 0.45, x = -11.2, y = -106.8 }, { z = 0.75, x = -24.7, y = -64.6 }, { z = 1.06, x = -41.8, y = -80.4 }, { z = 1.79, x = -54.5, y = 35.4 }, { z = 2.40, x = -56.0, y = -19.4 } } },
-    [1000764] = { pts = { { z = 0.45, x = -16.0, y = 58.5 }, { z = 1.90, x = -72.4, y = 8.4 }, { z = 2.40, x = -60.2, y = 27.7 } } },
+    [1000764] = { pts = { { z = 1.38, x = -10.2, y = -68.0 } } }, -- (garde de Stormwind, repris de Nearyn le 02/12)
     [1011653] = { pts = { { z = 0.46, x = 4.7, y = 94.7 }, { z = 0.62, x = -12.2, y = 37.0 }, { z = 1.19, x = -25.9, y = -11.4 }, { z = 1.97, x = -26.9, y = 31.0 }, { z = 2.40, x = -10.0, y = 11.6 } } },
     [1018060] = { pts = { { z = 0.45, x = -56.2, y = 23.1 }, { z = 0.63, x = -50.9, y = 34.5 }, { z = 0.80, x = -62.2, y = 43.7 }, { z = 1.72, x = -71.1, y = 54.7 }, { z = 2.40, x = -67.0, y = 34.7 } } },
     [1022938] = { pts = { { z = 0.45, x = 2.4, y = 30.3 }, { z = 0.88, x = -13.0, y = 53.7 }, { z = 2.40, x = -15.9, y = 47.6 } } },

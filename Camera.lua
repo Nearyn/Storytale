@@ -237,11 +237,11 @@ local function Saved()
 end
 function DWE.CamShoulderAvailable() return Has("test_cameraOverShoulder") end
 
--- Cadrage fourni avec l'addon (regle par Nearyn le 01/12). Le jeu ne laisse ni lire ni ecrire
+-- Cadrage fourni avec l'addon (regle par Nearyn le 01/12, repris de sa vue le 02/12). Le jeu ne laisse ni lire ni ecrire
 -- l'angle et l'inclinaison d'une vue (cameraYawE... renvoient nil sur Forever, vu le 01/12) : il
 -- ne retient une vue qu'en la gardant dans un de ses emplacements (SaveView 2 a 5). Ce cadrage
 -- est donc pose pas a pas (voir DWE.CamPlaceDefault), puis enregistre comme une vue du joueur.
-DWE.CONV_CAM_DEFAULT = { yaw = 10.46, pitch = 7.71, dist = 6.01, side = 0.95, height = 0.2, fov = 72, focus = true }
+DWE.CONV_CAM_DEFAULT = { yaw = 20.60, pitch = 7.45, dist = 4.01, side = 0.52, height = 0.34, fov = 57, focus = true }
 -- Inclinaison de la camera apres ResetView(4) (nil : inconnue, le
 -- cadrage par defaut garde alors l'inclinaison de depart du jeu).
 DWE.CAM_RESET_PITCH = 30 -- (mesure le 01/12 : ResetView(4), /reload, cameraSavedPitch)
