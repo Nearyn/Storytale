@@ -3154,7 +3154,8 @@ do
     if M.addonDir then
         local savedR, savedL, savedS, savedGL, savedU = StorytaleReadables, StorytaleReadablesLocale, SpokenReadablesData, GetLocale, DialogueWheelE_LibraryUnlock
         SpokenReadablesData = nil
-        local function load(f) local c = loadfile(M.addonDir .. "/Data/" .. f); if c then c() end return c ~= nil end
+        local dataDir = os.getenv("STORYTALE_DATA") or (M.addonDir .. "/../storytale_data")
+        local function load(f) local c = loadfile(dataDir .. "/" .. f); if c then c() end return c ~= nil end
         check(load("Readables.lua") and type(StorytaleReadables) == "table", "readables database loads")
         local nb = 0 for _ in pairs(StorytaleReadables.books) do nb = nb + 1 end
         check(nb > 350, "readables database: every book of the game (" .. nb .. ")")
