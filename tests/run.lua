@@ -3159,6 +3159,8 @@ do
         local dataDir = os.getenv("STORYTALE_DATA") or (M.addonDir .. "/../storytale_data")
         local function load(f) local c = loadfile(dataDir .. "/" .. f); if c then c() end return c ~= nil end
         check(load("Readables.lua") and type(StorytaleReadables) == "table", "readables database loads")
+        check(load("Readables_Storytale.lua") and StorytaleReadables.books[10001] and StorytaleReadables.items[272124] == 10001,
+            "readables: Storytale's own survey adds what the database lacks (Translated Tale of I'lalai)")
         local nb = 0 for _ in pairs(StorytaleReadables.books) do nb = nb + 1 end
         check(nb > 350, "readables database: every book of the game (" .. nb .. ")")
         DialogueWheelE_LibraryUnlock = true
