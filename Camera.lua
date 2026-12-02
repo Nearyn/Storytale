@@ -357,6 +357,7 @@ local function TurnHold(on)
         cam.turnSaved = nil
     end
 end
+local FOV_LIMIT = 90
 local function Apply()
     if cam.on then return end
     local s = ActiveSlot()
@@ -366,8 +367,19 @@ local function Apply()
     do local okZ, z = pcall(GetCameraZoom); cam.zoom0 = okZ and tonumber(z) or nil end
     pcall(SaveView, BACK)
     pcall(SetView, s)
-    Push(Saved())
+    -- (PNJ plus haut ou plus bas que le joueur, voir HeightCam.lua)
+    local hc = DWE.HeightCompensation and DWE.HeightCompensation()
+    local c = Saved()
+    if hc and hc.fov then
+        c.fov = math.min(FOV_LIMIT, (tonumber(c.fov) or CVarNum("cameraFov") or 72) + hc.fov)
+    end
+    Push(c)
     DWE.ConvCamFocusSync()
+    if hc and hc.zoom and CameraZoomOut and C_Timer and C_Timer.After then
+        C_Timer.After(DWE.heightZoomDelay or 0.8, function()
+            if cam.on then pcall(CameraZoomOut, hc.zoom) end
+        end)
+    end
 end
 -- Retour a la camera du joueur. Une vue enregistree active coupe le suivi de la camera du jeu
 -- (le personnage parait de travers et la camera ne suit plus ses deplacements, vu le 01/12) :

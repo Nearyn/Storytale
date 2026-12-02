@@ -3703,6 +3703,9 @@ SlashCmdList.DIALOGUEWHEELE = function(msg)
         end
         Out(("pointe : hauteur %s, taille %s, decalage %s (/storytale pointe 6 1.3 0)"):format(
             tostring(DWE.gameTailY or 6), tostring(DWE.gameTailScale or 1.3), tostring(DWE.gameTailX or 0)))
+    elseif msg:match("^%s*hauteur") then
+        DWE.heightDebug = not DWE.heightDebug
+        Out("camera : calcul de la hauteur du PNJ " .. (DWE.heightDebug and "affiche a chaque conversation." or "masque."))
     elseif msg:match("^%s*livrelog") then
         local log = DWE.lookLog or {}
         DWE.PadShowText(#log > 0 and table.concat(log, "\n") or "(rien : ouvre un livre et tourne les pages)")

@@ -109,7 +109,7 @@ SlashCmdList = {}
 local chat = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) table.insert(chat, m) end }
 -- Load the addon ------------------------------------------------------------
-for _, file in ipairs({ "Locales.lua", "Storytale_Core.lua", "GeneratedTimings.lua", "Bubble.lua", "Camera.lua", "SpokenFocus.lua", "SpokenQueueUI.lua", "Storytale.lua", "SpokenNarrator.lua", "Library.lua", "Options_Native.lua", "MinimapButton.lua" }) do
+for _, file in ipairs({ "Locales.lua", "Storytale_Core.lua", "GeneratedTimings.lua", "Bubble.lua", "Camera.lua", "HeightCam.lua", "SpokenFocus.lua", "SpokenQueueUI.lua", "Storytale.lua", "SpokenNarrator.lua", "Library.lua", "Options_Native.lua", "MinimapButton.lua" }) do
     local chunk, err = loadfile(dir .. "/" .. file)
     check(chunk ~= nil, "compile " .. file .. ": " .. tostring(err))
     local ok, rerr = pcall(chunk, "Storytale", {})
@@ -980,6 +980,15 @@ do
         local p4 = DWE.choiceBox._points[#DWE.choiceBox._points]
         check(p3 and p4 and p4[4] > p3[4], "model wheel gap: farther for this model only")
         DialogueWheelE_ModelWheel = nil
+        -- hauteur du PNJ (Storytale Heights / Data absents) : rien ne change, rien n'est ecrit
+        do
+            local printed, oP = false, print
+            print = function() printed = true end
+            local r = DWE.HeightCompensation and DWE.HeightCompensation()
+            print = oP
+            check(DWE.HeightCompensation and r == nil and not printed and DWE.heightDebug ~= true,
+                "camera height: without the data addons nothing changes, and nothing is written in the chat")
+        end
         -- camera de conversation : son propre ecart, rien d'autre ne bouge (01/12)
         do
             local oA = DWE.CamConvActive
