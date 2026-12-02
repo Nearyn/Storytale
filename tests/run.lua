@@ -983,10 +983,14 @@ do
         -- camera de conversation : son propre ecart, rien d'autre ne bouge (01/12)
         do
             local oA = DWE.CamConvActive
-            DWE.CamConvActive = function() return true end
             DialogueWheelE_CamOff = nil
+            DWE.CamConvActive = function() return false end
+            talk(9990001)
+            local qOff = DWE.choiceBox._points[#DWE.choiceBox._points]
+            DWE.CamConvActive = function() return true end
             talk(9990001)
             local q0 = DWE.choiceBox._points[#DWE.choiceBox._points]
+            check(math.abs((q0[5] - qOff[5]) - DWE.CAM_OFF_DEFAULT.wy) < 0.5 and q0[4] ~= qOff[4], "camera mode: the wheel starts at the place shipped with the addon")
             GetCursorPosition = function() return 500, 400 end
             DWE.DragStart("wheel")
             GetCursorPosition = function() return 530, 420 end
@@ -994,13 +998,13 @@ do
             DWE.DragStop("wheel")
             GetCursorPosition = oC
             local q1 = DWE.choiceBox._points[#DWE.choiceBox._points]
-            check(DialogueWheelE_CamOff and DialogueWheelE_CamOff.wx == 30 and DialogueWheelE_CamOff.wy == 20
+            check(DialogueWheelE_CamOff and DialogueWheelE_CamOff.wx == DWE.CAM_OFF_DEFAULT.wx + 30 and DialogueWheelE_CamOff.wy == DWE.CAM_OFF_DEFAULT.wy + 20
                 and DialogueWheelE_ModelWheel == nil and q1[4] > q0[4] and q1[5] > q0[5],
                 "camera mode: dragging the wheel sets its own camera offset, model settings untouched")
             DWE.CamConvActive = function() return false end
             talk(9990001)
             local q2 = DWE.choiceBox._points[#DWE.choiceBox._points]
-            check(math.abs(q2[4] - q0[4]) < 0.5 and math.abs(q2[5] - q0[5]) < 0.5, "camera mode off: the usual place")
+            check(math.abs(q2[4] - qOff[4]) < 0.5 and math.abs(q2[5] - qOff[5]) < 0.5, "camera mode off: the usual place")
             DWE.CamConvActive = oA
             DialogueWheelE_CamOff = nil
         end

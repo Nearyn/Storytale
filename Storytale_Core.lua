@@ -8031,14 +8031,16 @@ end
 -- Camera de conversation : ecarts de la roue, du texte et de la bulle propres a ce mode, ajoutes a
 -- la place habituelle (en unites d'ecran, la roue vers l'exterieur comme son cote). Reglables au
 -- clic droit pendant que la camera est en place, sans toucher au reste (demande de Nearyn, 01/12).
+-- (fournis avec l'addon : la roue de Nearyn, 02/12)
+DWE.CAM_OFF_DEFAULT = { wx = 55, wy = -108, tx = 0, ty = 0, bx = 0, by = 0 }
 function DWE.CamOffTable(create)
     if type(DialogueWheelE_CamOff) ~= "table" then
-        if not create then return { wx = 0, wy = 0, tx = 0, ty = 0, bx = 0, by = 0 } end
+        if not create then return DWE.CAM_OFF_DEFAULT end
         DialogueWheelE_CamOff = {}
     end
     local t = DialogueWheelE_CamOff
     for _, k in ipairs({ "wx", "wy", "tx", "ty", "bx", "by" }) do
-        if type(t[k]) ~= "number" then t[k] = 0 end
+        if type(t[k]) ~= "number" then t[k] = DWE.CAM_OFF_DEFAULT[k] end
     end
     return t
 end
