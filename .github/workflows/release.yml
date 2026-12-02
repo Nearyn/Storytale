@@ -64,7 +64,12 @@ jobs:
             --exclude 'CHANGELOG.md' --exclude 'README*' --exclude '*.py' --exclude 'docs' --exclude 'tests' --exclude 'tools' \
             --exclude 'Storytale_Vanilla.toc' --exclude 'Storytale_TBC.toc' ./ build/Storytale/
           # (versions Classic : pas encore publiees, a retirer de la liste une fois testees en jeu)
-          cd build && zip -qr Storytale.zip Storytale
+          # Storytale Heights (depot public a part) : livre dans le meme zip, dossier a cote.
+          git clone -q --depth 1 https://github.com/Nearyn/StorytaleHeights.git heights
+          mkdir -p build/StorytaleHeights
+          rsync -a --exclude '.git*' --exclude 'README*' heights/ build/StorytaleHeights/
+          test -f build/StorytaleHeights/StorytaleHeights.toc
+          cd build && zip -qr Storytale.zip Storytale StorytaleHeights
 
       - name: Notes de version
         if: steps.exists.outputs.skip == 'false'
@@ -104,6 +109,7 @@ jobs:
           if [ "$code" != "200" ] && [ "$code" != "201" ]; then cat wago_result.json; exit 1; fi
 
       # Meme zip et meme changelog sur CurseForge (projet 1811916), version de jeu WoW Forever
+      # (Storytale Data, son propre projet, y est declare comme dependance obligatoire)
       # 1.60.1 (id 17053 ; sinon cherchee par son nom). Un fichier par version : jamais renvoye
       # (CurseForge peut mettre longtemps a le traiter, c'est normal).
       - name: Publier sur CurseForge
@@ -117,7 +123,8 @@ jobs:
           [ -n "$GV" ] || GV=$(jq -r '[.[] | select(.name == "1.60.1")] | first | .id // empty' cf_versions.json 2>/dev/null)
           [ -n "$GV" ] || GV=17053
           jq -n --arg n "Storytale $V" --argjson gv "$GV" --rawfile c notes.md \
-            '{displayName: $n, releaseType: "release", changelog: $c, changelogType: "markdown", gameVersions: [$gv]}' > cf.json
+            '{displayName: $n, releaseType: "release", changelog: $c, changelogType: "markdown", gameVersions: [$gv],
+              relations: {projects: [{slug: "storytale-data", type: "requiredDependency"}]}}' > cf.json
           cp build/Storytale.zip "Storytale-$V.zip"
           # (pas de --retry ici : un envoi repete creerait un doublon)
           code=$(curl -sS -w "%{http_code}" -o cf_result.json \
