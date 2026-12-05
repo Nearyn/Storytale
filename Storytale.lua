@@ -3708,6 +3708,47 @@ SlashCmdList.DIALOGUEWHEELE = function(msg)
     elseif msg:match("^%s*followlog") then
         DWE.followLog = not DWE.followLog
         Out("journal du suivi du PNJ : " .. (DWE.followLog and "active" or "coupe") .. ".")
+    elseif msg:match("^%s*fenetres") then
+        -- Diagnostic : fenetres ouvertes vues par Storytale (la roue passe dessous), et place de la roue.
+        local list = DWE.OpenWindows and DWE.OpenWindows() or {}
+        Out("fenetres ouvertes : " .. (#list > 0 and table.concat(list, ", ") or "aucune") .. " | couche roue=" .. tostring(DWE.choiceBox and DWE.choiceBox:GetFrameStrata()))
+        -- Fenetres sous la souris : nom, couche, niveau, et l'ancetre direct de UIParent.
+        do
+            local foci = {}
+            local gmf = rawget(_G, "GetMouseFoci")
+            if gmf then local ok, t = pcall(gmf) if ok and type(t) == "table" then foci = t end
+            else local gm = rawget(_G, "GetMouseFocus") if gm then local ok, f = pcall(gm) if ok and f then foci = { f } end end end
+            for _, f in ipairs(foci) do
+                local ok, line = pcall(function()
+                    local top = f
+                    while top:GetParent() and top:GetParent() ~= UIParent and top:GetParent() ~= WorldFrame do top = top:GetParent() end
+                    return string.format("souris : %s (%s %d) | fenetre : %s (%s %d) toplevel=%s deplacable=%s souris=%s",
+                        tostring(f:GetName()), f:GetFrameStrata(), f:GetFrameLevel(), tostring(top:GetName()),
+                        top:GetFrameStrata(), top:GetFrameLevel(), tostring(top:IsToplevel()), tostring(top:IsMovable()),
+                        tostring(top:IsMouseEnabled()))
+                end)
+                Out(ok and line or ("souris : erreur " .. tostring(line)))
+            end
+            if #foci == 0 then Out("souris : rien sous la souris") end
+        end
+        -- Place de la roue a l'ecran : lisible, ou cachee par le jeu (valeur secrete) ?
+        local cb = DWE.choiceBox
+        local sec = rawget(_G, "issecretvalue")
+        local function R(f)
+            if not f then return "nil" end
+            local okL, l = pcall(f.GetLeft, f)
+            if not okL then return "erreur(" .. tostring(l) .. ")" end
+            if sec and sec(l) then return "secret" end
+            if type(l) ~= "number" then return tostring(l) end
+            local okM, v = pcall(function() return string.format("%.0f", l * f:GetEffectiveScale()) end)
+            return okM and v or ("illisible(" .. tostring(v) .. ")")
+        end
+        for _, it in ipairs({ { "roue", cb }, { "liste", DWE.listClip }, { "apercu", DWE.previewPanel } }) do
+            local ok, txt = pcall(R, it[2])
+            Out("place " .. it[1] .. " (gauche) : " .. (ok and txt or ("erreur " .. tostring(txt))))
+        end
+        local okA, anc = pcall(function() local _, rel = cb:GetPoint(1) return rel and rel.GetName and rel:GetName() or tostring(rel) end)
+        Out(string.format("ecran %.0f, roue accrochee a %s", UIParent:GetWidth() * UIParent:GetEffectiveScale(), okA and tostring(anc) or "?"))
     elseif msg:match("^%s*pixels") then
         -- Diagnostic du scintillement : positions de la roue et du premier choix, en pixels de
         -- l'ecran (des nombres entiers = bien cales sur les pixels).

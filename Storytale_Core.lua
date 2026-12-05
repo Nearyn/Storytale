@@ -237,7 +237,7 @@ end
 -- La roue de choix.
 local choiceBox = CreateFrame("Frame", "DialogueWheelEChoiceFrame", UIParent)
 choiceBox:SetSize(360, 40)
-choiceBox:SetFrameStrata("LOW")
+choiceBox:SetFrameStrata("DIALOG")
 choiceBox:SetMovable(true)
 choiceBox:SetClampedToScreen(true)
 choiceBox:EnableMouse(true)
@@ -247,7 +247,7 @@ DWE.choiceBox = choiceBox
 -- Le popup de texte (titre + dialogue). Clic droit maintenu pour le deplacer.
 local textBox = CreateFrame("Frame", "DialogueWheelETextFrame", UIParent)
 textBox:SetSize(380, 60)
-textBox:SetFrameStrata("LOW")
+textBox:SetFrameStrata("DIALOG")
 textBox:SetMovable(true)
 textBox:SetClampedToScreen(true)
 textBox:EnableMouse(true)
@@ -8096,13 +8096,6 @@ local function AnchorTo(plate)
     local kx = f * math.min(0.7, sf)
     local cwx, cwy = co and co.wx or 0, co and co.wy or 0
     choiceBox:SetPoint(m == 1 and "LEFT" or "RIGHT", plate, "CENTER", m * (wheelX * kx + cwx) / ws, (wy + cwy) / ws)
-    if DWE.KeepWheelOnScreen then
-        local dx, dy = DWE.KeepWheelOnScreen()
-        if dx ~= 0 or dy ~= 0 then
-            choiceBox:ClearAllPoints()
-            choiceBox:SetPoint(m == 1 and "LEFT" or "RIGHT", plate, "CENTER", m * (wheelX * kx + cwx) / ws + dx, (wy + cwy) / ws + dy)
-        end
-    end
     DWE.SnapToPixels(choiceBox)
     if not DWE.IsCinema() then
         local tp = m == 1 and "BOTTOMRIGHT" or "BOTTOMLEFT"
@@ -12212,12 +12205,72 @@ DWE.GuardScripts(DWE.bookFlip, "flip")
 DWE.GuardScripts(DWE.ribbonBar, "ribbon")
 
 -- Couche d'affichage de la roue, de la bulle et du texte. En conversation, elles passent SOUS
--- toutes les fenetres du jeu et des addons (fiche du personnage, sacs, cabine d'essayage...) :
+-- les fenetres du jeu et des addons (fiche du personnage, sacs, cabine d'essayage...) :
 -- couche "LOW", comme un element du monde (demande de Nearyn, 05/12, apres la cabine d'essayage
 -- de Meta1337 et un sac d'addon recouverts par la roue). En lecture d'un livre, elles restent
 -- devant (couche "DIALOG"), comme avant.
-DWE.CONV_STRATA, DWE.BOOK_STRATA = "LOW", "DIALOG"
-function DWE.ConvStrata() return DWE.bookMode and DWE.BOOK_STRATA or DWE.CONV_STRATA end
+-- Mais toujours sous la couche "LOW", la roue passait aussi sous les barres d'action (vu par Nearyn
+-- le 05/12, camera proche). Donc : devant (couche "DIALOG") comme avant, et sous les fenetres
+-- seulement quand une fenetre est ouverte (fiche du personnage, sac, cabine...).
+DWE.CONV_STRATA, DWE.UNDER_STRATA, DWE.BOOK_STRATA = "DIALOG", "LOW", "DIALOG"
+-- Fenetre ouverte = enfant de UIParent affiche, visible, qui prend la souris, d'une couche de
+-- fenetre (MEDIUM a FULLSCREEN_DIALOG), et qui est un panneau du jeu, une fenetre "toplevel" ou
+-- deplacable. Les fenetres cachees par Storytale et les elements du HUD connus sont exclus.
+local WINDOW_STRATA = { MEDIUM = true, HIGH = true, DIALOG = true, FULLSCREEN = true, FULLSCREEN_DIALOG = true }
+local NOT_WINDOWS = { "^ChatFrame", "^GeneralDockManager", "^PlayerFrame$", "^TargetFrame", "^PartyMemberFrame",
+    "^FocusFrame", "^PetFrame", "^Minimap", "^MainMenuBar", "^MultiBar", "^Buff", "^TemporaryEnchant",
+    "^GossipFrame$", "^QuestFrame$", "^ItemTextFrame$", "^GuildRegistrarFrame$", "^DWE", "^DialogueWheelE",
+    "^Storytale", "^TomTom", "^GameTooltip", "^ItemRefTooltip", "^WorldMapFrame$" }
+function DWE.OpenWindows()
+    local out = {}
+    if not (UIParent and UIParent.GetChildren) then return out end
+    local mine = { [DWE.choiceBox or 0] = true, [DWE.textBox or 0] = true, [DWE.bubble or 0] = true,
+        [DWE.padCatcher or 0] = true }
+    local panels = rawget(_G, "UIPanelWindows")
+    local sec = rawget(_G, "issecretvalue")
+    for _, f in ipairs({ UIParent:GetChildren() }) do
+        local ok, isWin, name = pcall(function()
+            if mine[f] or (f.IsForbidden and f:IsForbidden()) or not f:IsVisible() then return false end
+            local n = f:GetName()
+            if sec and sec(n) then n = nil end
+            if n then for _, pat in ipairs(NOT_WINDOWS) do if n:find(pat) then return false end end end
+            if not WINDOW_STRATA[f:GetFrameStrata()] then return false end
+            local a = f:GetEffectiveAlpha()
+            if (sec and sec(a)) or (a or 1) < 0.1 then return false end
+            if not f:IsMouseEnabled() then return false end
+            local panel = n and type(panels) == "table" and panels[n] ~= nil
+            if not (panel or f:IsToplevel() or f:IsMovable()) then return false end
+            -- Petits blocs du HUD deplacables (ex. les coordonnees de TomTom, vues le 05/12) : une
+            -- fenetre fait au moins 150 x 100.
+            if not panel then
+                local w, h = f:GetWidth(), f:GetHeight()
+                if (sec and (sec(w) or sec(h))) or (w or 0) < 150 or (h or 0) < 100 then return false end
+            end
+            return true, n
+        end)
+        if ok and isWin then out[#out + 1] = name or tostring(f) end
+    end
+    return out
+end
+function DWE.ConvStrata()
+    if DWE.bookMode then return DWE.BOOK_STRATA end
+    return DWE.windowOpen and DWE.UNDER_STRATA or DWE.CONV_STRATA
+end
+-- Verification quatre fois par seconde, seulement pendant une conversation.
+do
+    local w = CreateFrame("Frame")
+    w:SetScript("OnUpdate", function(self, el)
+        self.t = (self.t or 0) + el
+        if self.t < 0.25 then return end
+        self.t = 0
+        local busy = (DWE.choiceBox and DWE.choiceBox:IsShown()) or (DWE.bubble and DWE.bubble:IsShown())
+        local open = busy and not DWE.bookMode and #DWE.OpenWindows() > 0 or false
+        if open ~= (DWE.windowOpen or false) then
+            DWE.windowOpen = open
+            if DWE.ApplyConvStrata then DWE.ApplyConvStrata() end
+        end
+    end)
+end
 function DWE.ApplyConvStrata()
     local st = DWE.ConvStrata()
     for _, f in ipairs({ DWE.choiceBox, DWE.textBox, DWE.spokenToggleBtn }) do
@@ -12226,44 +12279,7 @@ function DWE.ApplyConvStrata()
     local b = DWE.bubble
     if b and not DWE.catSaying and b:GetFrameStrata() ~= st then b:SetFrameStrata(st) end
 end
--- Roue accrochee au PNJ : un PNJ pres du bord de l'ecran (ecran presque carre de Meta1337, 02/12)
--- poussait la roue et l'apercu des recompenses hors de l'ecran. Le maintien a l'ecran du jeu
--- ne suffisait pas (les choix depassent du cadre de la roue). On mesure tout ce qui est affiche
--- (roue, liste des choix, apercu des recompenses) et on renvoie le decalage, en unites de la
--- roue, qui le ramene a l'ecran (avec une petite marge).
-DWE.WHEEL_SCREEN_MARGIN = 8
-function DWE.KeepWheelOnScreen()
-    local cb = DWE.choiceBox
-    if not (cb and UIParent) then return 0, 0 end
-    local es = cb:GetEffectiveScale()
-    local us = UIParent:GetEffectiveScale()
-    if not (es and es > 0 and us and us > 0) then return 0, 0 end
-    local sw, sh = UIParent:GetWidth() * us, UIParent:GetHeight() * us
-    local l, r, b, t
-    for _, f in ipairs({ cb, DWE.listClip, DWE.previewPanel }) do
-        if f and f:IsShown() then
-            local okL, fl = pcall(f.GetLeft, f)
-            local okR, fr = pcall(f.GetRight, f)
-            local okB, fb = pcall(f.GetBottom, f)
-            local okT, ft = pcall(f.GetTop, f)
-            if okL and okR and okB and okT and fl and fr and fb and ft then
-                local s = f:GetEffectiveScale()
-                fl, fr, fb, ft = fl * s, fr * s, fb * s, ft * s
-                l = l and math.min(l, fl) or fl
-                r = r and math.max(r, fr) or fr
-                b = b and math.min(b, fb) or fb
-                t = t and math.max(t, ft) or ft
-            end
-        end
-    end
-    if not l then return 0, 0 end
-    local mg = DWE.WHEEL_SCREEN_MARGIN * us
-    local dx, dy = 0, 0
-    if r - l <= sw - 2 * mg then
-        if l < mg then dx = mg - l elseif r > sw - mg then dx = (sw - mg) - r end
-    end
-    if t - b <= sh - 2 * mg then
-        if b < mg then dy = mg - b elseif t > sh - mg then dy = (sh - mg) - t end
-    end
-    return dx / es, dy / es
-end
+-- (05/12) Garder la roue a l'ecran en mesurant sa place est impossible quand elle suit le PNJ :
+-- accrochee a sa plaque, le jeu refuse de la mesurer ("Can't measure restricted regions"), et
+-- son maintien a l'ecran ne s'applique pas. Contournement : la roue a une place fixe (option
+-- "La roue et la bulle suivent le PNJ" decochee).
