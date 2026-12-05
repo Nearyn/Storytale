@@ -237,7 +237,7 @@ end
 -- La roue de choix.
 local choiceBox = CreateFrame("Frame", "DialogueWheelEChoiceFrame", UIParent)
 choiceBox:SetSize(360, 40)
-choiceBox:SetFrameStrata("DIALOG")
+choiceBox:SetFrameStrata("LOW")
 choiceBox:SetMovable(true)
 choiceBox:SetClampedToScreen(true)
 choiceBox:EnableMouse(true)
@@ -247,7 +247,7 @@ DWE.choiceBox = choiceBox
 -- Le popup de texte (titre + dialogue). Clic droit maintenu pour le deplacer.
 local textBox = CreateFrame("Frame", "DialogueWheelETextFrame", UIParent)
 textBox:SetSize(380, 60)
-textBox:SetFrameStrata("DIALOG")
+textBox:SetFrameStrata("LOW")
 textBox:SetMovable(true)
 textBox:SetClampedToScreen(true)
 textBox:EnableMouse(true)
@@ -771,6 +771,7 @@ function DWE.SetBookMode(on)
     end
     if (DWE.bookMode and true or false) ~= (on and true or false) then DWE.LookLog("mode livre " .. tostring(on)) end
     DWE.bookMode = on
+    if DWE.ApplyConvStrata then DWE.ApplyConvStrata() end
     if DWE.RefreshBindings then DWE.RefreshBindings() end -- croix gauche/droite : pages ou jeu
     if not on then DWE.bookTurnLast = nil end -- livre ferme : le prochain s'ouvre sans bruit de page
     if Look() ~= before and DWE.OnThemeChanged then DWE.OnThemeChanged() end
@@ -1893,6 +1894,10 @@ local function RefreshHiddenFrames()
         if IsSafeFrame(frm) then
             WatchFrame(frm, true)
             ApplyAlpha(frm, true)
+            -- La roue et la bulle sont maintenant sous les fenetres du jeu (couche "LOW") : les
+            -- boutons de ces fenetres cachees (dialogue, quete) auraient attrape la souris par-dessus
+            -- la roue. Elles deviennent traversables, enfants compris, tant que la roue est la.
+            if DWE.CutMouse then pcall(DWE.CutMouse, frm, choiceBox:IsShown()) end
             frm:EnableMouse(not choiceBox:IsShown())
         end
     end
@@ -8091,6 +8096,13 @@ local function AnchorTo(plate)
     local kx = f * math.min(0.7, sf)
     local cwx, cwy = co and co.wx or 0, co and co.wy or 0
     choiceBox:SetPoint(m == 1 and "LEFT" or "RIGHT", plate, "CENTER", m * (wheelX * kx + cwx) / ws, (wy + cwy) / ws)
+    if DWE.KeepWheelOnScreen then
+        local dx, dy = DWE.KeepWheelOnScreen()
+        if dx ~= 0 or dy ~= 0 then
+            choiceBox:ClearAllPoints()
+            choiceBox:SetPoint(m == 1 and "LEFT" or "RIGHT", plate, "CENTER", m * (wheelX * kx + cwx) / ws + dx, (wy + cwy) / ws + dy)
+        end
+    end
     DWE.SnapToPixels(choiceBox)
     if not DWE.IsCinema() then
         local tp = m == 1 and "BOTTOMRIGHT" or "BOTTOMLEFT"
@@ -9214,6 +9226,7 @@ local scrollUp, scrollDown = ScrollArrow(true), ScrollArrow(false)
 -- defilement (en pixels) glisse en douceur vers sa cible au lieu d'avancer par crans.
 local LIST_PAD = 16 -- place a gauche pour les encoches des bulles
 local listClip = CreateFrame("Frame", nil, choiceBox)
+DWE.listClip = listClip
 pcall(listClip.SetClipsChildren, listClip, true)
 local scroll = { px = 0, target = 0, max = 0, view = 0, tops = {}, heights = {}, active = false }
 
@@ -9881,6 +9894,7 @@ if DWE.questHost.EnableMouse then DWE.questHost:EnableMouse(false) end
 if DWE.questHost.SetMouseMotionEnabled then DWE.questHost:SetMouseMotionEnabled(false) end
 if DWE.questHost.SetMouseClickEnabled then DWE.questHost:SetMouseClickEnabled(false) end
 local previewPanel = CreateFrame("Frame", nil, choiceBox, "BackdropTemplate")
+DWE.previewPanel = previewPanel
 previewPanel:SetFrameLevel(choiceBox:GetFrameLevel())
 previewPanel:EnableMouse(false)
 previewPanel:Hide()
@@ -12196,3 +12210,60 @@ DWE.GuardScripts(scrollThumb, "thumb")
 DWE.GuardScripts(listDriver, "list")
 DWE.GuardScripts(DWE.bookFlip, "flip")
 DWE.GuardScripts(DWE.ribbonBar, "ribbon")
+
+-- Couche d'affichage de la roue, de la bulle et du texte. En conversation, elles passent SOUS
+-- toutes les fenetres du jeu et des addons (fiche du personnage, sacs, cabine d'essayage...) :
+-- couche "LOW", comme un element du monde (demande de Nearyn, 05/12, apres la cabine d'essayage
+-- de Meta1337 et un sac d'addon recouverts par la roue). En lecture d'un livre, elles restent
+-- devant (couche "DIALOG"), comme avant.
+DWE.CONV_STRATA, DWE.BOOK_STRATA = "LOW", "DIALOG"
+function DWE.ConvStrata() return DWE.bookMode and DWE.BOOK_STRATA or DWE.CONV_STRATA end
+function DWE.ApplyConvStrata()
+    local st = DWE.ConvStrata()
+    for _, f in ipairs({ DWE.choiceBox, DWE.textBox, DWE.spokenToggleBtn }) do
+        if f and f.SetFrameStrata and f:GetFrameStrata() ~= st then f:SetFrameStrata(st) end
+    end
+    local b = DWE.bubble
+    if b and not DWE.catSaying and b:GetFrameStrata() ~= st then b:SetFrameStrata(st) end
+end
+-- Roue accrochee au PNJ : un PNJ pres du bord de l'ecran (ecran presque carre de Meta1337, 02/12)
+-- poussait la roue et l'apercu des recompenses hors de l'ecran. Le maintien a l'ecran du jeu
+-- ne suffisait pas (les choix depassent du cadre de la roue). On mesure tout ce qui est affiche
+-- (roue, liste des choix, apercu des recompenses) et on renvoie le decalage, en unites de la
+-- roue, qui le ramene a l'ecran (avec une petite marge).
+DWE.WHEEL_SCREEN_MARGIN = 8
+function DWE.KeepWheelOnScreen()
+    local cb = DWE.choiceBox
+    if not (cb and UIParent) then return 0, 0 end
+    local es = cb:GetEffectiveScale()
+    local us = UIParent:GetEffectiveScale()
+    if not (es and es > 0 and us and us > 0) then return 0, 0 end
+    local sw, sh = UIParent:GetWidth() * us, UIParent:GetHeight() * us
+    local l, r, b, t
+    for _, f in ipairs({ cb, DWE.listClip, DWE.previewPanel }) do
+        if f and f:IsShown() then
+            local okL, fl = pcall(f.GetLeft, f)
+            local okR, fr = pcall(f.GetRight, f)
+            local okB, fb = pcall(f.GetBottom, f)
+            local okT, ft = pcall(f.GetTop, f)
+            if okL and okR and okB and okT and fl and fr and fb and ft then
+                local s = f:GetEffectiveScale()
+                fl, fr, fb, ft = fl * s, fr * s, fb * s, ft * s
+                l = l and math.min(l, fl) or fl
+                r = r and math.max(r, fr) or fr
+                b = b and math.min(b, fb) or fb
+                t = t and math.max(t, ft) or ft
+            end
+        end
+    end
+    if not l then return 0, 0 end
+    local mg = DWE.WHEEL_SCREEN_MARGIN * us
+    local dx, dy = 0, 0
+    if r - l <= sw - 2 * mg then
+        if l < mg then dx = mg - l elseif r > sw - mg then dx = (sw - mg) - r end
+    end
+    if t - b <= sh - 2 * mg then
+        if b < mg then dy = mg - b elseif t > sh - mg then dy = (sh - mg) - t end
+    end
+    return dx / es, dy / es
+end

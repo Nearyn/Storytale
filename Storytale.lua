@@ -1829,6 +1829,7 @@ do
     local b = CreateFrame("Button", "StorytaleSpokenToggle", DWE.choiceBox)
     b:SetSize(22, 22)
     b:SetFrameStrata(DWE.choiceBox:GetFrameStrata())
+    DWE.spokenToggleBtn = b
     b:SetFrameLevel(DWE.choiceBox:GetFrameLevel() + 10)
     -- Icone dans le cercle de l'anneau (comme le bouton de file d'attente Spoken), rognee en rond :
     -- une icone d'objet carree deborderait de l'anneau.
@@ -2729,6 +2730,89 @@ DWE.padFocusWatch:SetScript("OnUpdate", function(self, el)
         end
     end
 end)
+-- Fenetres de service ouvertes depuis la roue (maitre de vol, marchand, maitre) : Storytale avait
+-- rendu la manette au joueur pendant la conversation, et le jeu ne la redonnait pas a la fenetre
+-- qui s'ouvre (il fallait appuyer deux fois sur Select). On la selectionne nous-memes.
+DWE.PAD_SERVICE_FRAMES = { "TaxiFrame", "MerchantFrame", "ClassTrainerFrame" }
+local function SvcLog(line)
+    if DWE.padLog then DWE.padLog[#DWE.padLog + 1] = { t = GetTime and GetTime() or 0, line = "service: " .. line } end
+end
+function DWE.PadFocusService(tries)
+    if type(tries) ~= "number" then tries = 0 end
+    if InCombatLockdown() then SvcLog("combat") return end
+    if not (DWE.GamePadOn and DWE.GamePadOn()) then SvcLog("manette coupee") return end
+    local m = DWE.PadFCM()
+    if not m then SvcLog("pas de gestionnaire") return end
+    local sec = rawget(_G, "issecretvalue")
+    local target
+    for _, n in ipairs(DWE.PAD_SERVICE_FRAMES) do
+        local f = rawget(_G, n)
+        local okV, vis = pcall(function() return f and f:IsVisible() end)
+        if okV and vis and not (sec and sec(vis)) then target = f break end
+    end
+    if not target then
+        local st = {}
+        for _, n in ipairs(DWE.PAD_SERVICE_FRAMES) do
+            local f = rawget(_G, n)
+            st[#st + 1] = n .. "=" .. (f and tostring(f:IsShown()) .. "/" .. tostring(f:IsVisible()) or "absent")
+        end
+        SvcLog("aucune fenetre : " .. table.concat(st, " "))
+        return
+    end
+    -- La roue encore affichee : la conversation se termine, on reessaie un peu plus tard.
+    if DWE.choiceBox and DWE.choiceBox:IsShown() then
+        if tries < 10 and C_Timer then C_Timer.After(0.1, function() DWE.PadFocusService(tries + 1) end) end
+        return
+    end
+    -- Camera libre (que Storytale active pendant la conversation) restee allumee : le jeu donne
+    -- bien la manette a la carte des vols, mais en camera libre on ne peut rien y choisir
+    -- (/storytale padlog : actif=TaxiFrame, interface prise=true, libre=true). On l'eteint.
+    local isOn, setOn = rawget(_G, "IsGamePadFreelookEnabled"), rawget(_G, "SetGamePadFreeLook")
+    local okL, lib = pcall(function() return isOn and isOn() end)
+    if okL and lib == true and not (sec and sec(lib)) and setOn then
+        pcall(setOn, false)
+        SvcLog("camera libre coupee")
+    end
+    local okF, foc = pcall(rawget, m, "isUIFocused")
+    if okF and sec and sec(foc) then okF = false end
+    if DWE.PadActiveFrame() == target and okF and foc == true then SvcLog("deja selectionnee") return end
+    if DWE.padUntracked then DWE.padUntracked[target] = nil end
+    -- La fenetre n'est meme pas dans la liste du jeu (/storytale pad : seul le chat y etait) : on
+    -- l'y ajoute, puis on la selectionne.
+    local inList = false
+    local okL, list = pcall(rawget, m, "shownFrames")
+    if okL and type(list) == "table" then
+        for _, f in ipairs(list) do if f == target then inList = true end end
+    end
+    if not inList and type(m.FrameShown) == "function" then pcall(m.FrameShown, m, target, true, true) end
+    if DWE.PadActiveFrame() ~= target and type(m.FocusFrame) == "function" then pcall(m.FocusFrame, m, target) end
+    local okF2, foc2 = pcall(rawget, m, "isUIFocused")
+    if not (okF2 and foc2 == true) and type(m.SetUIFocusState) == "function" then pcall(m.SetUIFocusState, m, true) end
+    do
+        local okN, n = pcall(target.GetName, target)
+        local okF3, foc3 = pcall(rawget, m, "isUIFocused")
+        local okA, an = pcall(function() local a = DWE.PadActiveFrame() return a and a:GetName() end)
+        local line = "service " .. tostring(okN and n) .. " essai " .. tries .. " -> actif=" .. tostring(okA and an)
+            .. " interface prise=" .. tostring(okF3 and foc3) .. " dansListe=" .. tostring(inList)
+        SvcLog(line)
+        if DWE.FLog then DWE.FLog(line) end
+    end
+    if tries < 3 and C_Timer then
+        -- Verification : le jeu peut reprendre la main a l'image suivante.
+        C_Timer.After(0.2, function()
+            local okF4, foc4 = pcall(rawget, m, "isUIFocused")
+            if not (DWE.PadActiveFrame() == target and okF4 and foc4 == true) then DWE.PadFocusService(tries + 1) end
+        end)
+    end
+end
+do
+    local ev = CreateFrame("Frame")
+    for _, e in ipairs({ "TAXIMAP_OPENED", "MERCHANT_SHOW", "TRAINER_SHOW" }) do pcall(ev.RegisterEvent, ev, e) end
+    ev:SetScript("OnEvent", function(_, e)
+        SvcLog("evenement " .. tostring(e))
+        if C_Timer then C_Timer.After(0.1, function() DWE.PadFocusService(0) end) else DWE.PadFocusService(0) end
+    end)
+end
 -- Journal de l'etat manette (diagnostic du blocage de camera) : une ligne a chaque changement.
 DWE.padLog = {}
 function DWE.PadLogSample()
@@ -3872,6 +3956,21 @@ SlashCmdList.DIALOGUEWHEELE = function(msg)
                 .. " | interface prise=" .. tostring(okF and not (secf and secf(foc)) and foc))
         end
         -- Systeme de selection de panneau a la manette du jeu : ses fonctions.
+        do
+            local m = DWE.PadFCM()
+            local fn, seen = {}, {}
+            local t = m
+            for _ = 1, 4 do
+                if type(t) ~= "table" then break end
+                for k, v in pairs(t) do
+                    if type(k) == "string" and type(v) == "function" and not seen[k] then seen[k] = true; fn[#fn + 1] = k end
+                end
+                local mt = getmetatable(t)
+                t = mt and type(mt.__index) == "table" and mt.__index or nil
+            end
+            table.sort(fn)
+            DWE.PadShowText("gestionnaire manette, fonctions : " .. table.concat(fn, " "))
+        end
         local api = {}
         for k, v in pairs(_G) do
             if type(k) == "string" and (k:find("GamePad") or k:find("Gamepad")) and (k:find("Focus") or k:find("Nav") or k:find("Panel") or k:find("Select") or k:find("Scroll")) then
