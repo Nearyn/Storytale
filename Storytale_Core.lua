@@ -6898,6 +6898,11 @@ end
 local follower = CreateFrame("Frame")
 follower:Hide()
 local follow = {}
+-- (diagnostic : /storytale fenetres)
+function DWE.FollowState()
+    return string.format("plaque=%s decroche_gps=%s place_sans_pnj=%s cote=%s", tostring(follow.plate ~= nil),
+        tostring(follow.gpsDetached == true), tostring(follow.lostLaid == true), tostring(DWE.wheelSideNow))
+end
 local savedPlateCVar     -- valeur du joueur a remettre, si on a active les plaques
 local maskedFrames = {}  -- plaques rendues invisibles par l'addon
 -- Ecarts par rapport au centre de la plaque du PNJ (unites d'UIParent). Le joueur les change
@@ -8089,6 +8094,61 @@ local function AnchorTo(plate)
     end
     -- Roue a gauche : tout est en miroir (roue a gauche, texte a droite du PNJ).
     local m = DWE.WheelLeft() and -1 or 1
+    -- La roue et la bulle ne doivent JAMAIS sortir de l'ecran (Nearyn, 05/12). Accrochees a la
+    -- plaque du PNJ, le jeu interdit de les mesurer et ne les retient pas dans l'ecran. "GPS 3D"
+    -- (voir DWE.NPCScreenX) : on estime la place du PNJ a l'ecran. La roue passe de l'autre cote
+    -- si c'est assez ; si rien ne tient avec une marge pour l'erreur d'estimation, ou si la place
+    -- du PNJ est inconnue (camera tournee a la souris, PNJ absent des donnees), la roue et la bulle
+    -- quittent le PNJ pour leur place sans PNJ (au-dessus des barres, mesuree, donc dans l'ecran).
+    -- Elles le rejoignent des que tout tient de nouveau.
+    local detach = false
+    do
+        -- (camera de conversation : elle cadre elle-meme le PNJ, au centre)
+        local okX, nx = false, nil
+        if DWE.gpsOn and not follow.camOn then okX, nx = pcall(DWE.NPCScreenX or function() return nil end) end
+        DWE.gpsX = okX and nx or nil
+        if DWE.gpsOn and not follow.camOn and UIParent then
+            if not DWE.gpsX and DWE.CamUnsure and DWE.CamUnsure() then
+                -- Camera tournee au clic gauche (le jeu ne dit pas de combien) : la roue reste
+                -- accrochee au PNJ, du meme cote, jusqu'au prochain recalage (clic droit, survol
+                -- d'un PNJ connu, stick, deplacement) ; choix de Nearyn le 05/12 : ne pas decrocher
+                -- un PNJ bien visible.
+                if follow.flipped then m = -m end
+            elseif not DWE.gpsX then
+                detach = true
+            else
+                local half = UIParent:GetWidth() / 2
+                local kx0 = f * math.min(0.7, sf)
+                local reach = (wheelX * kx0 + (co and co.wx or 0)) + (DWE.wheelBoxW or 300) * ws
+                local npc = DWE.gpsX * half
+                local err = DWE.GPS_MARGIN * half + (follow.flipped and 30 or 0)
+                local hb = 0
+                if DWE.bubble and DWE.bubble:IsShown() and DWE.BubbleMaxWidth then
+                    local okW, bw = pcall(DWE.BubbleMaxWidth)
+                    if okW and type(bw) == "number" then hb = bw * bs / 2 end
+                end
+                -- La bulle se decale vers l'interieur (plus bas) : il lui faut seulement tenir en largeur.
+                local function Fits(side)
+                    local lo, hi = npc, npc + side * reach
+                    if lo > hi then lo, hi = hi, lo end
+                    return lo >= -half + 8 + err and hi <= half - 8 - err
+                end
+                if Fits(m) then follow.flipped = nil
+                elseif Fits(-m) then m = -m; follow.flipped = true
+                else detach = true end
+                if hb * 2 > 2 * half - 16 then detach = true end
+            end
+        else
+            follow.flipped = nil
+        end
+    end
+    if detach then
+        follow.gpsDetached = true
+        if not follow.instLaid then pcall(DWE.LostLayout) end
+        return
+    end
+    follow.gpsDetached = nil
+    DWE.wheelSideNow = m
     choiceBox:ClearAllPoints()
     -- Ecart sur le cote : un grand PNJ (elfe, tauren) n'eloigne plus la roue, seule la hauteur suit.
     -- (Plafond proche de celui du nain : plus la roue est loin du PNJ, plus elle semble flotter
@@ -8107,7 +8167,22 @@ local function AnchorTo(plate)
     DWE.SetGripCorner(choiceBox, m == 1 and "TOPLEFT" or "TOPRIGHT")
     if DWE.Bubble then
         local mx, my = DWE.ModelBubbleOffset()
-        DWE.Bubble.Pin(plate, ((m * o.bubbleX + mx) * k + (co and co.bx or 0)) / bs,
+        -- Bulle pres du bord de l'ecran ("GPS 3D", comme la roue) : decalee vers l'interieur juste
+        -- assez pour rester entiere (le jeu ne la retient pas dans l'ecran quand elle suit le PNJ).
+        local shift = 0
+        if DWE.gpsX and UIParent and DWE.BubbleMaxWidth then
+            local okW, bw = pcall(DWE.BubbleMaxWidth)
+            if okW and type(bw) == "number" then
+                local half = UIParent:GetWidth() / 2
+                local cx = DWE.gpsX * half + (m * o.bubbleX + mx) * k + (co and co.bx or 0)
+                local hb = bw * bs / 2
+                local mg = 8 + (DWE.GPS_MARGIN or 0) * half
+                if cx + hb > half - mg then shift = (half - mg) - (cx + hb)
+                elseif cx - hb < -half + mg then shift = (-half + mg) - (cx - hb) end
+            end
+        end
+        DWE.bubbleGpsShift = shift
+        DWE.Bubble.Pin(plate, ((m * o.bubbleX + mx) * k + (co and co.bx or 0) + shift) / bs,
             ((o.bubbleY + my) * k - closeDrop + (co and co.by or 0)) / bs)
     end
 end
@@ -8327,7 +8402,7 @@ local function UpdateDrag()
     local o = DialogueWheelE_NPCOffset
     NPCOffset()
     local k = (follow.zoomF or 1) * (follow.sizeF or 1)
-    local m = DWE.WheelLeft() and -1 or 1
+    local m = (DWE.WheelLeft() and -1 or 1) * (follow.flipped and -1 or 1)
     -- La roue garde un ecart lateral plafonne (voir AnchorTo) : meme facteur ici.
     local kx = dragging.which == "wheel" and (follow.zoomF or 1) * math.min(0.7, follow.sizeF or 1) or k
     if dragging.model and dragging.which == "bubble" then
@@ -8586,7 +8661,22 @@ follower:SetScript("OnUpdate", DWE.Prof("suivi du PNJ", function(_, elapsed)
         -- Hurlevent, 12 choix puis "Au revoir" seul), ou la bulle vient d'apparaitre ou de
         -- disparaitre. La roue se replace selon la liste actuelle, pas celle du debut.
         local h, b = DWE.WheelAnchorKey()
-        if h ~= follow.wheelH or b ~= follow.bubbleOn then pcall(AnchorTo, follow.plate) end
+        if h ~= follow.wheelH or b ~= follow.bubbleOn then pcall(AnchorTo, follow.plate)
+        elseif DWE.gpsOn and not follow.camOn and DWE.NPCScreenX then
+            -- "GPS 3D" : la roue suit la plaque d'elle-meme, mais le cote de la roue et le decalage
+            -- de la bulle ne se recalculent qu'en la replacant. Dix fois par seconde, si le PNJ a
+            -- bouge a l'ecran (camera tournee, joueur deplace), on la replace.
+            follow.gpsT = (follow.gpsT or 0) + elapsed
+            if follow.gpsT >= 0.1 then
+                follow.gpsT = 0
+                local okX, nx = pcall(DWE.NPCScreenX)
+                nx = okX and nx or nil
+                local was = DWE.gpsX
+                if (nx == nil) ~= (was == nil) or (nx and was and math.abs(nx - was) > 0.03) then
+                    pcall(AnchorTo, follow.plate)
+                end
+            end
+        end
     end
     -- Le jeu remet l'opacite de certaines plaques apres leur apparition : on les recache a
     -- chaque image (sinon elles se voyaient une demi-seconde a l'entree en conversation).
@@ -9567,6 +9657,7 @@ function DWE.UpdateVisualsInner()
         boxW = math.min(boxW, math.max(AUTO_WHEEL_MIN, DWE.wheelNeed + DWE.WHEEL_SLACK))
     end
     choiceBox:SetWidth(pillWidth and (pillWidth + 8) or boxW)
+    DWE.wheelBoxW = pillWidth and (pillWidth + 8) or boxW
     DWE.SizeQuestInfo()
 
     local pill = DWE.WheelPillStyle()
@@ -12204,6 +12295,8 @@ DWE.GuardScripts(listDriver, "list")
 DWE.GuardScripts(DWE.bookFlip, "flip")
 DWE.GuardScripts(DWE.ribbonBar, "ribbon")
 
+DWE.GPS_MARGIN = 0.15 -- erreur possible de l'estimation (fraction de la demi-largeur de l'ecran)
+DWE.gpsOn = true -- GPS 3D (05/12 : direction de la camera reconstituee, voir HeightCam.lua)
 -- Couche d'affichage de la roue, de la bulle et du texte. En conversation, elles passent SOUS
 -- les fenetres du jeu et des addons (fiche du personnage, sacs, cabine d'essayage...) :
 -- couche "LOW", comme un element du monde (demande de Nearyn, 05/12, apres la cabine d'essayage

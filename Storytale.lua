@@ -12,7 +12,7 @@ do
     local EXTRA = { "BookAutoScroll", "BookHighlight", "BookTurnFX", "BookVoiceTurn", "BookStopOnClose",
         "BookVoiceOff", "RibbonSeen", "GamePad", "PadTipSeen", "PadTips", "DUIPos", "SpokenStyleChosen",
         "SpokenSkin", "SpokenButton", "BookSkin", "PlateSkin", "CustomColors", "CustomPresets", "HideUI", "HideKeep", "NameCVars", "ZoneArt", "ZoneArtPaper", "MinimapHide", "MinimapAngle", "DefaultsV", "SpokenTipSeen", "RoundScale", "RoundPos", "RoundRibbonSeen", "Profiles", "PlateRestore", "BubbleHighlight", "BubbleMode",
-        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound", "PadHints", "PaperOpaque", "PadHintsKeep", "ModelOffset", "ModelWheel", "BubbleProgress", "WheelWait", "ConvCam", "ConvCamSaved", "ConvCamShoulder", "ConvCamHeight", "ConvCamFocus", "ConvCamFov", "ModelHeights", "NPCSeen", "CamOrig", "CamClean", "CamViews", "CamViewActive", "CamMigrated", "LostOff", "InstOff", "CineTextW", "TextWs", "CamOff" }
+        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound", "PadHints", "PaperOpaque", "PadHintsKeep", "ModelOffset", "ModelWheel", "BubbleProgress", "WheelWait", "ConvCam", "ConvCamSaved", "ConvCamShoulder", "ConvCamHeight", "ConvCamFocus", "ConvCamFov", "ModelHeights", "NPCSeen", "CamOrig", "CamClean", "CamViews", "CamViewActive", "CamMigrated", "LostOff", "InstOff", "CineTextW", "TextWs", "CamOff", "NpcPlaces" }
     DWE.EXTRA_VARS = EXTRA
     local me = ...
 
@@ -3708,6 +3708,90 @@ SlashCmdList.DIALOGUEWHEELE = function(msg)
     elseif msg:match("^%s*followlog") then
         DWE.followLog = not DWE.followLog
         Out("journal du suivi du PNJ : " .. (DWE.followLog and "active" or "coupe") .. ".")
+    elseif msg:match("^%s*testcam") then
+        -- Fonctions candidates pour lire la camera (05/12) : on affiche ce qu'elles renvoient.
+        local function Try(label, fn, ...)
+            if type(fn) ~= "function" then Out(label .. " : absente") return end
+            local r = { pcall(fn, ...) }
+            local parts = {}
+            for i = 2, #r do
+                local v = r[i]
+                if type(v) == "table" then
+                    local kv = {}
+                    for k, x in pairs(v) do if type(x) ~= "table" and type(x) ~= "function" then kv[#kv + 1] = tostring(k) .. "=" .. tostring(x) end end
+                    parts[#parts + 1] = "{" .. table.concat(kv, ", ") .. "}"
+                else
+                    parts[#parts + 1] = tostring(v)
+                end
+            end
+            Out(label .. " : " .. (r[1] and "" or "ERREUR ") .. table.concat(parts, " | "))
+        end
+        local cm = rawget(_G, "C_Commentator") or {}
+        Try("Commentator.GetCamera", cm.GetCamera)
+        Try("Commentator.GetCameraPosition", cm.GetCameraPosition)
+        Try("Commentator.GetCameraCollision", cm.GetCameraCollision)
+        Try("GetCursorCenterPosition", rawget(_G, "GetCursorCenterPosition"))
+        Try("GetUICameraInfo", rawget(_G, "GetUICameraInfo"))
+        Try("GetCameraFOVDefaults", rawget(_G, "GetCameraFOVDefaults"))
+        local npm = rawget(_G, "C_NamePlateManager") or {}
+        Try("IsNamePlateUnitBehindCamera(npc)", npm.IsNamePlateUnitBehindCamera, "npc")
+        Try("IsNamePlateUnitBehindCamera(target)", npm.IsNamePlateUnitBehindCamera, "target")
+        local tti = rawget(_G, "C_TooltipInfo") or {}
+        Try("TooltipInfo.GetWorldCursor", tti.GetWorldCursor)
+        local okP, p1, p2 = pcall(UnitPosition, "player")
+        local okF, fa = pcall(GetPlayerFacing)
+        Out(string.format("joueur %.1f %.1f, face %.0f", okP and p1 or 0, okP and p2 or 0, okF and fa and math.deg(fa) or -1))
+    elseif msg:match("^%s*apisouris") then
+        -- Toutes les fonctions du jeu liees a la souris, au curseur et a la camera (05/12 : chercher
+        -- de quoi mesurer la rotation de la camera au clic gauche).
+        local out = {}
+        local pats = { "mouse", "cursor", "camera", "mouselook", "yaw", "pitch", "view", "freelook", "turn" }
+        local function Hit(k)
+            local l = k:lower()
+            for _, p in ipairs(pats) do if l:find(p, 1, true) then return true end end
+            return false
+        end
+        for k, v in pairs(_G) do
+            if type(k) == "string" and Hit(k) then
+                if type(v) == "function" then out[#out + 1] = k .. "()"
+                elseif type(v) == "table" and k:find("^C_") then
+                    for k2, v2 in pairs(v) do if type(v2) == "function" then out[#out + 1] = k .. "." .. k2 .. "()" end end
+                end
+            end
+        end
+        -- Espaces de noms C_ qui ont une fonction au nom parlant (C_Camera..., C_Cursor...)
+        for k, v in pairs(_G) do
+            if type(k) == "string" and k:find("^C_") and type(v) == "table" and not Hit(k) then
+                for k2, v2 in pairs(v) do
+                    if type(k2) == "string" and type(v2) == "function" and Hit(k2) then out[#out + 1] = k .. "." .. k2 .. "()" end
+                end
+            end
+        end
+        -- CVars de la camera et de la souris lisibles
+        local cv = {}
+        for _, n in ipairs({ "cameraYawMoveSpeed", "cameraPitchMoveSpeed", "mouseSpeed", "cameraSmoothStyle", "cameraYaw", "cameraPitch",
+            "cameraSavedYaw", "cameraSavedPitch", "cameraSavedDistance", "cameraView", "cameraBackDistance", "cameraFov" }) do
+            local ok, v = pcall(GetCVar, n)
+            cv[#cv + 1] = n .. "=" .. tostring(ok and v)
+        end
+        table.sort(out)
+        DWE.PadShowText(#out .. " fonctions :\n" .. table.concat(out, "\n") .. "\n\nCVars : " .. table.concat(cv, " "))
+        Out("fonctions souris/camera : " .. #out .. " (Ctrl+C dans la fenetre).")
+    elseif msg:match("^%s*pnj") then
+        -- Places des PNJ relevees en jeu (absents des donnees) : une ligne par PNJ, a copier.
+        local lines = DWE.NpcPlacesText and DWE.NpcPlacesText() or {}
+        DWE.PadShowText(#lines > 0 and table.concat(lines, "\n") or "(aucun PNJ releve pour l'instant)")
+        Out("PNJ releves : " .. #lines .. " (Ctrl+C dans la fenetre).")
+    elseif msg:match("^%s*camlog") then
+        -- Journal de la camera : une premiere fois pour commencer, une seconde pour arreter et
+        -- l'afficher (Ctrl+C dans la fenetre).
+        local on = DWE.CamLogToggle and DWE.CamLogToggle()
+        if on then
+            Out("journal de la camera : en route. Retape /storytale camlog pour l'arreter et l'afficher.")
+        else
+            DWE.PadShowText(table.concat(DWE.camLog or {}, "\n"))
+            Out("journal de la camera : arrete (" .. #(DWE.camLog or {}) .. " lignes, Ctrl+C dans la fenetre).")
+        end
     elseif msg:match("^%s*fenetres") then
         -- Diagnostic : fenetres ouvertes vues par Storytale (la roue passe dessous), et place de la roue.
         local list = DWE.OpenWindows and DWE.OpenWindows() or {}
@@ -3746,6 +3830,17 @@ SlashCmdList.DIALOGUEWHEELE = function(msg)
         for _, it in ipairs({ { "roue", cb }, { "liste", DWE.listClip }, { "apercu", DWE.previewPanel } }) do
             local ok, txt = pcall(R, it[2])
             Out("place " .. it[1] .. " (gauche) : " .. (ok and txt or ("erreur " .. tostring(txt))))
+        end
+        do
+            local okX, nx, why = pcall(DWE.NPCScreenX or function() return nil, "absent" end)
+            Out("GPS 3D : " .. (okX and (nx and string.format("PNJ estime a x=%.2f (-1 gauche, 1 droite), %s", nx, tostring(why)) or ("rien (" .. tostring(why) .. ")")) or ("erreur " .. tostring(nx)))
+                .. " | cote de la roue=" .. tostring(DWE.wheelSideNow == -1 and "gauche" or DWE.wheelSideNow == 1 and "droite" or "?")
+                .. string.format(" | bulle decalee de %.0f", DWE.bubbleGpsShift or 0))
+            Out("GPS brut : " .. tostring(DWE.gpsRaw))
+            local okT, tg = pcall(UnitIsUnit, "target", "npc")
+            local okM, mo = pcall(UnitIsUnit, "mouseover", "npc")
+            Out("suivi : " .. (DWE.FollowState and DWE.FollowState() or "?") .. " | cible=PNJ:" .. tostring(okT and tg)
+                .. " survol=PNJ:" .. tostring(okM and mo) .. " plaques amies=" .. tostring(GetCVar and GetCVar("nameplateShowFriends")))
         end
         local okA, anc = pcall(function() local _, rel = cb:GetPoint(1) return rel and rel.GetName and rel:GetName() or tostring(rel) end)
         Out(string.format("ecran %.0f, roue accrochee a %s", UIParent:GetWidth() * UIParent:GetEffectiveScale(), okA and tostring(anc) or "?"))

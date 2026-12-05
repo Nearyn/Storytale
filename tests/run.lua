@@ -116,6 +116,9 @@ for _, file in ipairs({ "Locales.lua", "Storytale_Core.lua", "GeneratedTimings.l
     check(ok, "load " .. file .. ": " .. tostring(rerr))
 end
 DWE.NO_PLATE_CVARS = false -- les tests du masquage des plaques gardent l'ancien chemin
+-- GPS 3D : teste a part (plus bas) ; les tests du suivi gardent l'accrochage sans estimation.
+local gpsWas = DWE.gpsOn
+DWE.gpsOn = false
 -- Reglages sauvegardes : ligne SavedVariables du .toc lue en entier par le jeu (1023 caracteres
 -- au plus), et les autres reglages rendus par DialogueWheelE_Extra.
 do
@@ -874,6 +877,35 @@ local wx = 130 + 30 / 0.7
 check(DialogueWheelE_NPCOffset and math.abs(DialogueWheelE_NPCOffset.wheelX - wx) < 0.01 and DialogueWheelE_NPCOffset.wheelY == -190, "wheel offset changed by drag")
 local dp = DWE.choiceBox._points[#DWE.choiceBox._points]
 check(dp and dp[2] == plate and math.abs(dp[4] - wx * 0.7) < 0.01 and dp[5] == -190, "wheel still pinned after drag")
+-- GPS 3D : PNJ au centre -> la roue reste accrochee ; au bord droit -> elle passe a gauche ;
+-- place inconnue -> elle quitte le PNJ pour sa place sans PNJ (jamais hors de l'ecran).
+do
+    local realX, realW = DWE.NPCScreenX, UIParent.GetWidth
+    UIParent.GetWidth = function() return 1835 end
+    DWE.gpsOn = true
+    local function At(x)
+        DWE.NPCScreenX = function() return x end
+        follower._scripts.OnUpdate(follower, 0.2)
+        return DWE.choiceBox._points[#DWE.choiceBox._points]
+    end
+    local p0 = At(0)
+    check(p0 and p0[2] == plate and p0[1] == "LEFT", "gps: centered NPC keeps the wheel on its right")
+    local p1 = At(0.6)
+    check(p1 and p1[2] == plate and p1[1] == "RIGHT", "gps: NPC near the right edge puts the wheel on its left")
+    local p4 = At(0.95)
+    check(p4 and p4[2] ~= plate, "gps: NPC at the very edge detaches the wheel")
+    local p2 = At(nil)
+    check(p2 and p2[2] ~= plate, "gps: unknown NPC place detaches the wheel from the NPC")
+    local p3 = At(0)
+    check(p3 and p3[2] == plate and p3[1] == "LEFT", "gps: wheel goes back to the NPC once it fits")
+    local realU = DWE.CamUnsure
+    DWE.CamUnsure = function() return true end
+    local p5 = At(nil)
+    check(p5 and p5[2] == plate, "gps: camera turned with the left click keeps the wheel on the NPC")
+    DWE.CamUnsure = realU
+    DWE.NPCScreenX, UIParent.GetWidth = realX, realW
+    DWE.gpsOn = false
+end
 M.cursor = { 0, 0 }
 DWE.textBox._scripts.OnDragStart(DWE.textBox)
 M.cursor = { -20, 10 }
