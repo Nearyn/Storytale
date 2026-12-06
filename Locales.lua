@@ -995,6 +995,23 @@ local LIB_ENABLE = {
     zhCN = { "启用藏书馆", "点击：设置。拖动：移动此按钮。" },
     zhTW = { "啟用藏書館", "點擊：設定。拖曳：移動此按鈕。" },
 }
+local FLIGHT_KEYS = {
+    enUS = "Flight master: numbers, list and search",
+    frFR = "Maître de vol : numéros, liste et recherche",
+    deDE = "Flugmeister: Nummern, Liste und Suche",
+    esES = "Maestro de vuelo: números, lista y búsqueda",
+    esMX = "Maestro de vuelo: números, lista y búsqueda",
+    itIT = "Maestro di volo: numeri, elenco e ricerca",
+    ptBR = "Mestre de voo: números, lista e busca",
+    ruRU = "Распорядитель полетов: номера, список и поиск",
+    koKR = "비행 조련사: 번호, 목록 및 검색",
+    zhCN = "飞行管理员：编号、列表和搜索",
+    zhTW = "飛行管理員：編號、列表和搜尋",
+}
+for loc, txt in pairs(FLIGHT_KEYS) do
+    local dest = (loc == "enUS") and enUS or T[loc]
+    if dest then dest.FLIGHT_KEYS = txt end
+end
 for loc, list in pairs(LIB_ENABLE) do
     local dest = (loc == "enUS") and enUS or T[loc]
     if dest then dest.LIB_ENABLE, dest.MINIMAP_TIP_NOLIB = list[1], list[2] end

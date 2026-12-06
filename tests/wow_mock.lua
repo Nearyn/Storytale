@@ -40,6 +40,10 @@ function Object:IsMouseEnabled() return self._mouse == true end
 function Object:GetParent() return self._parent end
 function Object:SetParent(p) self._parent = p end
 function Object:IsForbidden() return false end
+function Object:SetToplevel(v) self._top = v and true or false end
+function Object:IsToplevel() return self._top == true end
+function Object:IsMovable() return self._movable == true end
+function Object:GetEffectiveAlpha() return self.GetAlpha and self:GetAlpha() or 1 end
 function Object:GetObjectType() return self._kind end
 function Object:SetValue(v) self._value = v end
 function Object:GetValue() return self._value end

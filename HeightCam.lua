@@ -268,8 +268,38 @@ function DWE.CamYawTick(dt)
     end
     cam.lastFace = f
 end
+-- Camera tournee par un addon (Storytale compris) : FlipCameraYaw(+90) tourne d'un quart de tour
+-- comme un glisser de la souris vers la gauche au clic gauche (vu en jeu le 05/12), sens inverse
+-- des aiguilles d'une montre vu d'en haut, comme GetPlayerFacing.
+DWE.FLIP_SIGN = 1
+if hooksecurefunc then
+    pcall(hooksecurefunc, "FlipCameraYaw", function(deg)
+        if cam.yaw and type(deg) == "number" then
+            cam.yaw, cam.src = Wrap(cam.yaw + DWE.FLIP_SIGN * math.rad(deg)), "tournee par l'addon"
+            cam.flipSum = (cam.flipSum or 0) + deg
+        end
+    end)
+    -- Vue remise a zero puis appliquee : camera derriere le personnage. Vue enregistree : inconnue.
+    pcall(hooksecurefunc, "ResetView", function() cam.resetAt = GetTime and GetTime() end)
+    pcall(hooksecurefunc, "SetView", function()
+        local okF, f = pcall(GetPlayerFacing)
+        if cam.resetAt and GetTime and GetTime() - cam.resetAt < 0.05 and okF and type(f) == "number" then
+            cam.yaw, cam.src, cam.unsure = f, "vue remise derriere le personnage", nil
+        else
+            cam.unsure, cam.src = true, "vue enregistree : incertaine"
+        end
+        cam.resetAt = nil
+    end)
+end
 function DWE.CamYaw() return cam.yaw, cam.src end
 function DWE.CamUnsure() return cam.unsure == true end
+-- (rotation faite par Storytale au clic gauche, en degres, sens inverse des aiguilles d'une montre)
+function DWE.CamAddYaw(deg)
+    if cam.yaw and type(deg) == "number" then
+        cam.yaw, cam.src = Wrap(cam.yaw + math.rad(deg)), "tournee au clic gauche (Storytale)"
+        cam.flipSum = (cam.flipSum or 0) + deg
+    end
+end
 do
     local t = CreateFrame("Frame", "DWE_CamYaw")
     t:SetScript("OnUpdate", function(_, el) pcall(DWE.CamYawTick, el) end)
@@ -299,24 +329,36 @@ local function NpcDelta(unit)
                 if tonumber(m) == map then return -(tonumber(a) - p1), tonumber(b) - p2, "places" end
             end
         end
-        local e1, e2 = DWE.NpcPlaceEstimate and DWE.NpcPlaceEstimate(id, map, p1, p2)
+        local e1, e2, how = DWE.NpcPlaceEstimate and DWE.NpcPlaceEstimate(id, map, p1, p2)
         if not e1 then return nil, "PNJ " .. id .. " absent" end
-        return -(e1 - p1), e2 - p2, "releve"
+        return -(e1 - p1), e2 - p2, how == "moyenne" and "releve" or "visee"
     end
-    local best, b1, b2
+    local best, b1, b2, count = nil, nil, nil, 0
     for m, a, b in s:gmatch("(%d+) (-?%d+) (-?%d+) %-?%d+") do
         if tonumber(m) == map then
+            count = count + 1
             a, b = tonumber(a), tonumber(b)
             local d = (a - p1) ^ 2 + (b - p2) ^ 2
             if not best or d < best then best, b1, b2 = d, a, b end
         end
     end
-    if not best or best > 40 * 40 then
+    -- Plusieurs PNJ sous ce numero sur la carte (gardes, 05/12 : le GPS prenait un autre garde, a
+    -- quelques metres, pour celui de la conversation) : la place connue la plus proche n'est la
+    -- sienne que si elle est a portee de conversation. Sous le curseur (n'importe ou a l'ecran),
+    -- on ne sait pas lequel c'est : rien.
+    local limit = 40
+    if count > 1 then
+        -- (sauf si c'est le PNJ de la conversation : lui est a portee, on sait lequel c'est)
+        local okI, same = pcall(UnitIsUnit, "mouseover", "npc")
+        if unit == "mouseover" and not (okI and same) then return nil, "plusieurs PNJ sous ce numero" end
+        limit = 8
+    end
+    if not best or best > limit * limit then
         -- Place connue trop loin (gardes nombreux, PNJ qui se deplacent, vu le 05/12) : sa place
         -- relevee pendant cette conversation (il est forcement tout pres du joueur).
-        local e1, e2 = DWE.NpcPlaceEstimate and DWE.NpcPlaceEstimate(id, map, p1, p2)
+        local e1, e2, how = DWE.NpcPlaceEstimate and DWE.NpcPlaceEstimate(id, map, p1, p2)
         if not e1 then return nil, "PNJ loin de sa place connue" end
-        return -(e1 - p1), e2 - p2, "releve"
+        return -(e1 - p1), e2 - p2, how == "moyenne" and "releve" or "visee"
     end
     -- Sens des axes verifie en jeu (05/12, personnage face au PNJ, camera derriere lui) : le 1er
     -- nombre grandit vers l'EST, le 2e vers le NORD ; l'orientation part du nord, vers l'ouest.
@@ -338,7 +380,7 @@ local function RelFromCamera(dWest, dNorth, yaw)
     local w, n = dWest + zoom * math.sin(yaw), dNorth + zoom * math.cos(yaw)
     if w * w + n * n < 0.01 then return nil end
     local ang = math.atan2 and math.atan2(w, n) or math.atan(w, n)
-    return Wrap(yaw - ang), ang
+    return Wrap(yaw - ang), ang, math.sqrt(w * w + n * n)
 end
 -- Clic de souris sur le PNJ : le curseur EST sur lui. Sa place a l'ecran donne la direction exacte
 -- de la camera (on resout : quelle direction met le PNJ sous le curseur ?).
@@ -360,7 +402,7 @@ function DWE.CamCalibrateFromCursor(unit)
     if math.abs(nx) > 0.95 then return false end
     local dW, dN, src = NpcDelta(unit == "mouseover" and "mouseover" or nil)
     -- (place seulement estimee d'apres celle du joueur : trop vague pour recaler la camera)
-    if not dW or src == "releve" then return false end
+    if not dW or src == "releve" or src == "visee" then return false end
     local target = math.atan(nx * TanHalfH())
     local okF, yaw = pcall(GetPlayerFacing)
     yaw = (okF and type(yaw) == "number") and yaw or 0
@@ -369,22 +411,51 @@ function DWE.CamCalibrateFromCursor(unit)
         if not ang then return false end
         yaw = Wrap(ang + target)
     end
+    -- (mesure : de combien le GPS s'etait trompe depuis le dernier recalage, et combien l'addon
+    -- avait tourne la camera entre-temps -> l'echelle reelle de FlipCameraYaw)
+    if cam.yaw and not cam.unsure and (cam.flipSum or 0) ~= 0 and _G.DWE_GpsSee and _G.DWE_GpsSee:IsShown() and DEFAULT_CHAT_FRAME then
+        DEFAULT_CHAT_FRAME:AddMessage(string.format("|cff33ff99[Storytale]|r recalage : erreur %.0f deg apres %.0f deg tournes par Storytale",
+            math.deg(Wrap(yaw - cam.yaw)), cam.flipSum))
+    end
+    cam.flipSum = 0
     cam.yaw, cam.src, cam.unsure = yaw, string.format("recalee %s (x=%.2f)", unit == "mouseover" and "au survol d'un PNJ connu" or "au clic", nx), nil
     return true
+end
+-- Visee sur le PNJ de la conversation : camera sure et curseur sur lui -> la direction exacte du
+-- PNJ vue de la camera (une droite). Sa place relevee (un pas devant le joueur) se trompait d'un
+-- metre ou deux sur le cote : de pres, la bulle sortait de l'ecran (05/12). Les visees la corrigent.
+function DWE.NpcAimRecord()
+    if cam.unsure or not cam.yaw then return false end
+    local okM, over = pcall(UnitIsUnit, "mouseover", "npc")
+    if not (okM and over) then return false end
+    local okV, vis = pcall(IsCursorVisible)
+    if okV and vis == false then return false end
+    local _, _, src = NpcDelta()
+    if src == "donnees" or src == "places" then return false end
+    local now = GetTime and GetTime() or 0
+    if cam.aimT and now - cam.aimT < 0.5 then return false end
+    cam.aimT = now
+    return pcall(DWE.NpcPlaceRecord, true)
 end
 -- Survol : chaque PNJ connu des donnees sous le curseur recale la direction de la camera (la base
 -- de donnees sert de pointeur : c'est ce qui rattrape une rotation au clic gauche, invisible).
 do
     local f = CreateFrame("Frame", "DWE_CamHover")
     pcall(f.RegisterEvent, f, "UPDATE_MOUSEOVER_UNIT")
-    f:SetScript("OnEvent", function() pcall(DWE.CamCalibrateFromCursor, "mouseover") end)
+    f:SetScript("OnEvent", function()
+        pcall(DWE.CamCalibrateFromCursor, "mouseover")
+        pcall(DWE.NpcAimRecord)
+    end)
     -- (le curseur bouge sur le meme PNJ sans nouvel evenement : on reprend la mesure 5 fois par seconde)
     f:SetScript("OnUpdate", function(self, el)
         self.t = (self.t or 0) + el
         if self.t < 0.2 then return end
         self.t = 0
         local okE, ex = pcall(UnitExists, "mouseover")
-        if okE and ex then pcall(DWE.CamCalibrateFromCursor, "mouseover") end
+        if okE and ex then
+            pcall(DWE.CamCalibrateFromCursor, "mouseover")
+            pcall(DWE.NpcAimRecord)
+        end
     end)
 end
 do
@@ -395,7 +466,7 @@ do
     f:SetScript("OnEvent", function() pcall(DWE.CamCalibrateFromCursor) end)
 end
 function DWE.NPCScreenX()
-    local dWest, dNorth = NpcDelta()
+    local dWest, dNorth, psrc = NpcDelta()
     if not dWest then return nil, dNorth end
     local yaw, src = DWE.CamYaw()
     if type(yaw) ~= "number" then return nil, "direction de la camera inconnue" end
@@ -404,12 +475,45 @@ function DWE.NPCScreenX()
     DWE.gpsRaw = string.format("camera %.0f (%s), personnage %.0f, ecart (%.1f ; %.1f), zoom %.1f", math.deg(yaw) % 360,
         tostring(src), okPF and pf and math.deg(pf) % 360 or -1, -dWest, dNorth, zoom)
     if cam.unsure then return nil, "camera tournee a la souris : incertaine jusqu'au prochain recalage" end
-    local rel = RelFromCamera(dWest, dNorth, yaw)
+    local rel, _, dist = RelFromCamera(dWest, dNorth, yaw)
     if not rel then return nil, "PNJ sur la camera" end
     if math.abs(rel) >= math.pi / 2 then return nil, "PNJ derriere la camera" end
     local tanH, fov, aspect = TanHalfH()
     local x = math.tan(rel) / tanH
-    return x, string.format("angle %.0f, champ %d, ecran %.2f", math.deg(rel), fov, aspect)
+    -- Erreur possible due a la place du PNJ (donnees au metre pres, PNJ qui bouge sur place, sur
+    -- une caisse...) : DWE.GPS_PLACE_ERR metres sur le cote. De loin c'est rien ; de pres c'est
+    -- beaucoup (Renato a 3 m, 06/12 : le GPS le voyait a 0,31 au lieu du bord de l'ecran).
+    local depth = (dist or 0) * math.cos(rel)
+    DWE.gpsDepth = depth
+    local perr = depth > 0.5 and (DWE.GPS_PLACE_ERR or 0) / (depth * tanH) or 1
+    return x, string.format("angle %.0f, champ %d, ecran %.2f, place %s, erreur +-%.2f", math.deg(rel), fov, aspect, tostring(psrc), perr), psrc, perr
+end
+
+-- Hauteur du PNJ a l'ecran (de -1 en bas a 1 en haut), pour le point au-dessus de sa tete ou
+-- se trouverait sa plaque. Altitude du PNJ : Storytale Data et Heights (DWE.NPCHeightDiff).
+-- L'inclinaison de la camera, le jeu ne la donne pas : supposee DWE.GPS_PITCH (vers le bas).
+-- top : hauteur du haut du PNJ au-dessus de ses pieds (metres).
+DWE.GPS_PITCH = 12
+DWE.GPS_CAM_PIVOT = 1.8 -- (la camera tourne autour d'un point a cette hauteur au-dessus du joueur)
+local hdCache = { t = -10 }
+function DWE.NPCScreenY(top)
+    local depth = DWE.gpsDepth
+    if not depth or depth < 0.5 then return nil end
+    local now = GetTime and GetTime() or 0
+    if now - hdCache.t > 1 then
+        local okH, d = pcall(DWE.NPCHeightDiff)
+        hdCache.t, hdCache.d = now, okH and type(d) == "number" and d or 0
+    end
+    local fov = tonumber(GetCVar and GetCVar("cameraFov")) or DWE.GPS_FOV
+    fov = math.max(30, math.min(150, fov))
+    local tanV = math.tan(math.rad(fov) / 2)
+    local p = math.rad(DWE.GPS_PITCH or 0)
+    local zoom = tonumber(GetCameraZoom and GetCameraZoom()) or 0
+    local camZ = (DWE.GPS_CAM_PIVOT or 0) + zoom * math.sin(p)
+    local e = math.atan(((hdCache.d or 0) + (top or 2.4) - camZ) / depth)
+    local a = e + p
+    if a >= math.pi / 2 - 0.05 then return 1.5 end
+    return math.tan(a) / tanV
 end
 
 -- Journal de la camera (/storytale camlog) : pour reconstituer la direction de la camera, que le
@@ -533,7 +637,7 @@ local function Places(create)
     end
     return DialogueWheelE_NpcPlaces
 end
-function DWE.NpcPlaceRecord()
+function DWE.NpcPlaceRecord(aimOnly)
     local id = NpcId()
     if not id then return end
     local ok, p1, p2, _, map = pcall(UnitPosition, "player")
@@ -541,10 +645,17 @@ function DWE.NpcPlaceRecord()
     local hd = StorytaleHeightsData
     if hd and hd.n[id] then
         -- (PNJ deja connu a cet endroit : rien a relever ; connu ailleurs seulement, comme un garde
-        -- parmi d'autres, il est releve)
+        -- parmi d'autres, il est releve ; memes regles que NpcDelta)
+        local best, count = nil, 0
         for m, a, b in hd.n[id]:gmatch("(%d+) (%-?%d+) (%-?%d+) %-?%d+") do
-            if tonumber(m) == map and (tonumber(a) - p1) ^ 2 + (tonumber(b) - p2) ^ 2 <= 40 * 40 then return end
+            if tonumber(m) == map then
+                count = count + 1
+                local d = (tonumber(a) - p1) ^ 2 + (tonumber(b) - p2) ^ 2
+                if not best or d < best then best = d end
+            end
         end
+        local limit = count > 1 and 8 or 40
+        if best and best <= limit * limit then return end
     end
     local okF, f = pcall(GetPlayerFacing)
     if not (okF and type(f) == "number") then return end
@@ -565,6 +676,7 @@ function DWE.NpcPlaceRecord()
             rec.b = math.floor(math.deg(Wrap(yaw - math.atan(nx * TanHalfH()))) * 10 + 0.5) / 10
         end
     end
+    if aimOnly and not rec.b then return end
     local t = Places(true)
     local key = id .. ":" .. map
     local e = t[key]
@@ -613,14 +725,24 @@ function DWE.NpcPlaceEstimate(id, map, near1, near2)
             return (a22 * b1 - a12 * b2) / det, (a11 * b2 - a12 * b1) / det, "croisement"
         end
     end
-    -- Sinon : moyenne des places du joueur, un peu devant lui.
+    -- Sinon : moyenne des places du joueur, un peu devant lui...
     local sx, sy = 0, 0
     for _, r in ipairs(e.r) do
         local th = math.rad(r.f or 0)
         sx = sx + r.x - DWE.NPC_PLACE_AHEAD * math.sin(th)
         sy = sy + r.y + DWE.NPC_PLACE_AHEAD * math.cos(th)
     end
-    return sx / #e.r, sy / #e.r, "moyenne"
+    sx, sy = sx / #e.r, sy / #e.r
+    -- ... ramenee sur la derniere visee (le PNJ est sur cette droite : l'erreur ne porte plus que
+    -- sur la distance, pas sur le cote).
+    local last = rays[#rays]
+    if last then
+        local th = math.rad(last.b)
+        local ux, uy = -math.sin(th), math.cos(th)
+        local d = math.max(0.5, (sx - last.cx) * ux + (sy - last.cy) * uy)
+        return last.cx + ux * d, last.cy + uy * d, "visee"
+    end
+    return sx, sy, "moyenne"
 end
 -- Texte des releves, pour les ajouter aux donnees (/storytale pnj).
 function DWE.NpcPlacesText()
@@ -645,4 +767,141 @@ do
         pcall(f.RegisterEvent, f, ev)
     end
     f:SetScript("OnEvent", function() pcall(DWE.NpcPlaceRecord) end)
+end
+
+-- Repere visuel du GPS (/storytale gpsvoir) : une ligne verticale la ou le GPS croit voir le PNJ,
+-- avec la source de sa place et de la direction de la camera. Sur une capture, l'ecart avec le
+-- vrai PNJ se voit d'un coup d'oeil.
+do
+    local f = CreateFrame("Frame", "DWE_GpsSee", UIParent)
+    f:SetFrameStrata("TOOLTIP")
+    f:SetSize(4, 300)
+    f:Hide()
+    local line = f:CreateTexture(nil, "OVERLAY")
+    line:SetAllPoints()
+    line:SetColorTexture(1, 0.2, 0.9, 0.85)
+    local txt = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    txt:SetPoint("BOTTOM", f, "TOP", 0, 4)
+    f:SetScript("OnUpdate", function(self, el)
+        self.t = (self.t or 0) + el
+        if self.t < 0.1 then return end
+        self.t = 0
+        local ok, x, why, src = pcall(DWE.NPCScreenX)
+        local _, csrc = DWE.CamYaw()
+        if ok and x then
+            local half = UIParent:GetWidth() / 2
+            self:ClearAllPoints()
+            self:SetPoint("CENTER", UIParent, "CENTER", math.max(-half + 2, math.min(half - 2, x * half)), 0)
+            line:SetShown(true)
+            txt:SetText(string.format("GPS x=%.2f | place %s | camera %s", x, tostring(src), tostring(csrc)))
+        else
+            self:ClearAllPoints()
+            self:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+            line:SetShown(false)
+            txt:SetText("GPS : " .. tostring(why))
+        end
+    end)
+    function DWE.GpsSeeToggle()
+        f:SetShown(not f:IsShown())
+        return f:IsShown()
+    end
+end
+
+-- Clic gauche maintenu sur le monde pendant une conversation : c'est Storytale qui tourne la camera
+-- (FlipCameraYaw), du meme geste. Le jeu, lui, ne dit pas de combien il la tourne (05/12) : le GPS
+-- perdait la camera et la roue sortait de l'ecran. Ici l'angle est connu a chaque image.
+-- Le clic droit (tourner le personnage) passe au travers, au jeu.
+-- Rotation par MoveViewLeft/Right, comme les touches "tourner la camera" du jeu : la camera reste
+-- celle du jeu et suit le personnage ensuite. (FlipCameraYaw, essaye le 05/12, laissait un
+-- decalage : apres la conversation la camera ne suivait plus le personnage.) Vitesse connue
+-- (cameraYawMoveSpeed x facteur) : l'angle tourne est compte image par image.
+DWE.dragCatchOn = false -- (coupe le 06/12 : rotation inversee et angle compte faux)
+DWE.MOVEVIEW_LEFT_CCW = true -- (MoveViewLeft : le regard part a gauche)
+DWE.DRAG_DEG_PER_PX = 0.35
+do
+    local catch = CreateFrame("Frame", "DWE_DragCatch", UIParent)
+    catch:SetAllPoints(UIParent)
+    catch:SetFrameStrata("BACKGROUND")
+    catch:SetFrameLevel(0)
+    catch:EnableMouse(true)
+    catch:Hide()
+    local okP = catch.SetPassThroughButtons and pcall(catch.SetPassThroughButtons, catch, "RightButton", "MiddleButton", "Button4", "Button5")
+    local okM = catch.SetPropagateMouseMotion and pcall(catch.SetPropagateMouseMotion, catch, true)
+    DWE.dragCatchCaps = string.format("clic droit au travers=%s survol au travers=%s", tostring(okP == true), tostring(okM == true))
+    local function CVarN(n, d) return tonumber(GetCVar and GetCVar(n)) or d end
+    local pitchDir
+    local function PitchStop()
+        if pitchDir then pcall(_G["MoveView" .. pitchDir .. "Stop"]) pitchDir = nil end
+    end
+    local yawDir, yawRate
+    local function YawStop()
+        if yawDir then pcall(_G["MoveView" .. yawDir .. "Stop"]) yawDir, yawRate = nil, nil end
+    end
+    local function Finish(self)
+        self.down = nil
+        PitchStop()
+        YawStop()
+    end
+    catch:SetScript("OnMouseDown", function(self, btn)
+        if btn ~= "LeftButton" then return end
+        local okC, x, y = pcall(GetCursorPosition)
+        if not okC then return end
+        self.down, self.x, self.y = true, x, y
+        DWE.dragCatchUsed = (DWE.dragCatchUsed or 0) + 1
+    end)
+    catch:SetScript("OnMouseUp", function(self, btn) if btn == "LeftButton" then Finish(self) end end)
+    catch:SetScript("OnHide", Finish)
+    catch:SetScript("OnUpdate", function(self, dt)
+        if not self.down then return end
+        local yawSpeed = CVarN("cameraYawMoveSpeed", 180)
+        -- Ce que la camera a tourne depuis l'image d'avant, a la vitesse demandee alors.
+        if yawDir and yawRate and DWE.CamAddYaw then
+            local ccw = (yawDir == "Left") == (DWE.MOVEVIEW_LEFT_CCW ~= false)
+            DWE.CamAddYaw((ccw and 1 or -1) * yawRate * yawSpeed * dt)
+        end
+        local okB, lb = pcall(IsMouseButtonDown, "LeftButton")
+        if okB and not lb then Finish(self) return end
+        local okC, x, y = pcall(GetCursorPosition)
+        if not okC or not x then return end
+        local sc = UIParent:GetEffectiveScale() or 1
+        local dx, dy = (x - self.x) / sc, (y - self.y) / sc
+        self.x, self.y = x, y
+        local k = DWE.DRAG_DEG_PER_PX * CVarN("cameraYawMoveSpeed", 180) / 180 * CVarN("mouseSpeed", 1)
+        -- Souris vers la gauche -> le regard part a gauche (comme le jeu).
+        local want = -dx * k
+        if want ~= 0 and dt > 0 and yawSpeed > 0 then
+            local left = (want > 0) == (DWE.MOVEVIEW_LEFT_CCW ~= false)
+            local dir = left and "Left" or "Right"
+            local rate = math.min(8, math.abs(want) / (dt * yawSpeed))
+            if yawDir and yawDir ~= dir then YawStop() end
+            pcall(_G["MoveView" .. dir .. "Start"], rate)
+            yawDir, yawRate = dir, rate
+        else
+            YawStop()
+        end
+        -- (inclinaison : le jeu n'a pas d'equivalent exact ; vitesse reglee image par image)
+        if GetCVar and GetCVar("mouseInvertPitch") == "1" then dy = -dy end
+        local pitchSpeed = CVarN("cameraPitchMoveSpeed", 90)
+        if dy ~= 0 and dt > 0 and pitchSpeed > 0 then
+            local dir = dy > 0 and "Down" or "Up"
+            local rate = math.min(4, math.abs(dy) * k / (dt * pitchSpeed))
+            if pitchDir and pitchDir ~= dir then PitchStop() end
+            pcall(_G["MoveView" .. dir .. "Start"], rate)
+            pitchDir = dir
+        else
+            PitchStop()
+        end
+    end)
+    local arm = CreateFrame("Frame", "DWE_DragArm")
+    arm:SetScript("OnUpdate", function(self, el)
+        self.t = (self.t or 0) + el
+        if self.t < 0.1 then return end
+        self.t = 0
+        local want = DWE.dragCatchOn and DWE.gpsOn and okP and DWE.FollowActive and DWE.FollowActive()
+        if want then
+            if not catch:IsShown() then catch:Show() end
+        elseif catch:IsShown() and not catch.down then
+            catch:Hide()
+        end
+    end)
 end

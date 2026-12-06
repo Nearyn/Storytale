@@ -15,6 +15,7 @@ GeneratedTimings.lua
 Bubble.lua
 Camera.lua
 HeightCam.lua
+FlightKeys.lua
 SpokenFocus.lua
 SpokenQueueUI.lua
 Storytale.lua

@@ -1187,6 +1187,7 @@ local function ClearThemeParts(parts)
     parts.lastId, parts.lastDiv = nil, nil
     for _, r in ipairs(parts.list) do r:Hide() end
 end
+DWE.ClearThemeParts = ClearThemeParts
 
 function PaintThemeParts(parts, content, divAnchor, id)
     parts.lastId, parts.lastDiv = id, divAnchor
@@ -6898,6 +6899,7 @@ end
 local follower = CreateFrame("Frame")
 follower:Hide()
 local follow = {}
+function DWE.FollowActive() return follower:IsShown() end
 -- (diagnostic : /storytale fenetres)
 function DWE.FollowState()
     return string.format("plaque=%s decroche_gps=%s place_sans_pnj=%s cote=%s", tostring(follow.plate ~= nil),
@@ -7546,9 +7548,20 @@ function DWE.TextWSet(w)
     DWE.TextWGet()
     DialogueWheelE_TextWs[DWE.ThemeGroup() or "frame"] = w
 end
+-- (choisi au debut de la conversation et garde jusqu'a la fin : deplacer la roue a la souris
+-- pendant une conversation a la manette range bien la place "manette")
+function DWE.LostPadMode()
+    if follow.lostPad == nil then follow.lostPad = (DWE.PadInUse and DWE.PadInUse()) and true or false end
+    return follow.lostPad
+end
+-- Hauteur de depart a la manette (fraction de l'ecran, depuis le bas) : au-dessus de ses barres.
+DWE.PAD_LOST_BASE = 0.6
 function DWE.LostOffTable(inst, create)
     local function Copy(src) local t = {} for k, v in pairs(src) do t[k] = v end return t end
     local name = inst and "DialogueWheelE_InstOff" or "DialogueWheelE_LostOff"
+    -- A la manette, une place a part (ses barres d'action sont au milieu de l'ecran, Nearyn 06/12) :
+    -- deplacee par le joueur, elle ne change pas celle du clavier / souris, et inversement.
+    if DWE.LostPadMode() then name = name .. "Pad" end
     local def = inst and DWE.INST_OFF_DEFAULT or DWE.LOST_OFF_DEFAULT
     local root = _G[name]
     if type(root) ~= "table" then
@@ -7580,6 +7593,7 @@ function DWE.LostLayout(inst)
     if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(true) end
     DWE.SetWheelNoTail(true)
     local base = math.max(DWE.BarsTop(), h * 0.12) + 24
+    if DWE.LostPadMode() then base = math.max(base, h * DWE.PAD_LOST_BASE) end
     choiceBox:ClearAllPoints()
     choiceBox:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, base)
     DWE.SetGripCorner(choiceBox, "BOTTOM")
@@ -8055,6 +8069,29 @@ function DWE.CamOffTable(create)
     return t
 end
 function DWE.CamOffOn() return (DWE.CamConvActive and DWE.CamConvActive()) and true or false end
+-- Point du PNJ a l'ecran d'apres le "GPS 3D" (06/12, idee de Nearyn) : la roue, le texte et la
+-- bulle s'y accrochent au lieu de la plaque. Le jeu ne les mesure pas ni ne les retient dans
+-- l'ecran quand elles suivent une plaque ; accrochees a ce point (un cadre a nous), elles restent
+-- dans l'ecran (SetClampedToScreen), quoi qu'il arrive.
+DWE.gpsSpotOn = false -- (06/12 : le GPS se trompe d un metre de pres, la roue ne suivait plus le PNJ)
+DWE.BODY_PLATE_M = 3.7 -- (hauteur de la plaque au-dessus des pieds d'un humain, metres du jeu)
+DWE.npcSpot = CreateFrame("Frame", "DWE_NpcSpot", UIParent)
+DWE.npcSpot:SetSize(1, 1)
+function DWE.PlaceNpcSpot(nx, sf)
+    local spot = DWE.npcSpot
+    if not (nx and UIParent) then return end
+    local half, hh = UIParent:GetWidth() / 2, UIParent:GetHeight() / 2
+    -- Point equivalent a la plaque : au-dessus de la tete, selon la taille du modele (race). Les
+    -- ecarts de la roue (bras) et de la bulle (tete) restent ceux regles sur la plaque.
+    -- (calage 06/12 sur Renato, humain : 2,4 m mettait la bulle sur sa poitrine)
+    local okY, gy = pcall(DWE.NPCScreenY or function() return nil end, (DWE.BODY_PLATE_M or 3.7) * (sf or 1))
+    gy = okY and type(gy) == "number" and gy or follow.spotY or 0.3
+    gy = math.max(-1.2, math.min(1.2, gy))
+    follow.spotY = gy
+    spot:ClearAllPoints()
+    spot:SetPoint("CENTER", UIParent, "CENTER", nx * half, gy * hh)
+    follow.spotOn = true
+end
 local function AnchorTo(plate)
     if follow.instLaid then
         follow.instLaid, follow.lostLaid = nil, nil
@@ -8104,8 +8141,11 @@ local function AnchorTo(plate)
     local detach = false
     do
         -- (camera de conversation : elle cadre elle-meme le PNJ, au centre)
-        local okX, nx = false, nil
-        if DWE.gpsOn and not follow.camOn then okX, nx = pcall(DWE.NPCScreenX or function() return nil end) end
+        local okX, nx, psrc, perr = false, nil, nil, nil
+        if DWE.gpsOn and not follow.camOn then
+            local _
+            okX, nx, _, psrc, perr = pcall(DWE.NPCScreenX or function() return nil end)
+        end
         DWE.gpsX = okX and nx or nil
         if DWE.gpsOn and not follow.camOn and UIParent then
             if not DWE.gpsX and DWE.CamUnsure and DWE.CamUnsure() then
@@ -8121,7 +8161,9 @@ local function AnchorTo(plate)
                 local kx0 = f * math.min(0.7, sf)
                 local reach = (wheelX * kx0 + (co and co.wx or 0)) + (DWE.wheelBoxW or 300) * ws
                 local npc = DWE.gpsX * half
-                local err = DWE.GPS_MARGIN * half + (follow.flipped and 30 or 0)
+                -- (place du PNJ seulement relevee : marge plus large)
+                local err = (((psrc == "releve") and DWE.GPS_MARGIN_RELEVE or DWE.GPS_MARGIN) + (tonumber(perr) or 0)) * half + (follow.flipped and 30 or 0)
+                follow.gpsErr = err
                 local hb = 0
                 if DWE.bubble and DWE.bubble:IsShown() and DWE.BubbleMaxWidth then
                     local okW, bw = pcall(DWE.BubbleMaxWidth)
@@ -8149,6 +8191,11 @@ local function AnchorTo(plate)
     end
     follow.gpsDetached = nil
     DWE.wheelSideNow = m
+    if DWE.gpsOn and DWE.gpsSpotOn and not follow.camOn then
+        if DWE.gpsX then DWE.PlaceNpcSpot(DWE.gpsX, sf) end
+        -- (camera tournee au clic gauche, place inconnue : le point reste ou il etait)
+        if follow.spotOn then plate = DWE.npcSpot end
+    end
     choiceBox:ClearAllPoints()
     -- Ecart sur le cote : un grand PNJ (elfe, tauren) n'eloigne plus la roue, seule la hauteur suit.
     -- (Plafond proche de celui du nain : plus la roue est loin du PNJ, plus elle semble flotter
@@ -8176,7 +8223,7 @@ local function AnchorTo(plate)
                 local half = UIParent:GetWidth() / 2
                 local cx = DWE.gpsX * half + (m * o.bubbleX + mx) * k + (co and co.bx or 0)
                 local hb = bw * bs / 2
-                local mg = 8 + (DWE.GPS_MARGIN or 0) * half
+                local mg = 8 + (follow.gpsErr or (DWE.GPS_MARGIN or 0) * half)
                 if cx + hb > half - mg then shift = (half - mg) - (cx + hb)
                 elseif cx - hb < -half + mg then shift = (-half + mg) - (cx - hb) end
             end
@@ -8666,6 +8713,11 @@ follower:SetScript("OnUpdate", DWE.Prof("suivi du PNJ", function(_, elapsed)
             -- "GPS 3D" : la roue suit la plaque d'elle-meme, mais le cote de la roue et le decalage
             -- de la bulle ne se recalculent qu'en la replacant. Dix fois par seconde, si le PNJ a
             -- bouge a l'ecran (camera tournee, joueur deplace), on la replace.
+            -- (le point du PNJ suit a chaque image ; le cote de la roue, dix fois par seconde)
+            if follow.spotOn and DWE.gpsSpotOn then
+                local okS, sx = pcall(DWE.NPCScreenX)
+                if okS and sx then DWE.PlaceNpcSpot(sx, follow.sizeF) end
+            end
             follow.gpsT = (follow.gpsT or 0) + elapsed
             if follow.gpsT >= 0.1 then
                 follow.gpsT = 0
@@ -10282,7 +10334,7 @@ DWE.THEME_LIST = THEME_LIST
 -- deja entendus avec Spoken (ce n'est pas un reglage).
 -- (Liste en une chaine : un gros tableau ecrit d'un coup depasse la pile du chunk en Lua 5.1.)
 DWE.OPTION_VARS = {}
-for k in ("Pos TextPos Theme Font FontSize Opacity ShowText UseBlizzKey InteractKey ToggleKey WheelScroll SpokenTheme AttachNPC NPCOffset WheelWidth TextW TextH BubbleWidth Locked WheelTheme EscClose BookStyle ThemeFrames BookLook BookPos BookScale NoteScale QuestWidth QuestAuto PlaceSkin SpokenButton SpokenSkin SpokenStyleChosen BookSkin PlateSkin ChoiceSize WheelSide PlateStyle PlateLook ReadMarks BookTipCursor BookAutoScroll BookHighlight BookTurnFX BookVoiceTurn BookStopOnClose BookVoiceOff SpokenSmart BubbleHighlight BubbleMode CustomColors HideUI HideKeep LibraryAll LibraryUnlock LibraryStyle LibraryBg LibraryOff ZoneArt ZoneArtPaper MinimapHide DefaultsV RoundScale RoundPos NumberKeys NumberVisible NumberBright NumberIntensity BubbleProgress WheelWait ConvCam"):gmatch("%S+") do DWE.OPTION_VARS[#DWE.OPTION_VARS + 1] = k end
+for k in ("Pos TextPos Theme Font FontSize Opacity ShowText UseBlizzKey InteractKey ToggleKey WheelScroll SpokenTheme AttachNPC NPCOffset WheelWidth TextW TextH BubbleWidth Locked WheelTheme EscClose BookStyle ThemeFrames BookLook BookPos BookScale NoteScale QuestWidth QuestAuto PlaceSkin SpokenButton SpokenSkin SpokenStyleChosen BookSkin PlateSkin ChoiceSize WheelSide PlateStyle PlateLook ReadMarks BookTipCursor BookAutoScroll BookHighlight BookTurnFX BookVoiceTurn BookStopOnClose BookVoiceOff SpokenSmart BubbleHighlight BubbleMode CustomColors HideUI HideKeep LibraryAll LibraryUnlock LibraryStyle LibraryBg LibraryOff ZoneArt ZoneArtPaper MinimapHide DefaultsV RoundScale RoundPos NumberKeys NumberVisible NumberBright NumberIntensity BubbleProgress WheelWait ConvCam FlightOff"):gmatch("%S+") do DWE.OPTION_VARS[#DWE.OPTION_VARS + 1] = k end
 function DWE.ResetAllOptions()
     for _, k in ipairs(DWE.OPTION_VARS) do _G["DialogueWheelE_" .. k] = nil end
     -- Voix des livres coupee : le reglage est remis, et aussi son etat en cours (sinon le livre
@@ -11452,6 +11504,10 @@ function DWE.InitOptionsPanel()
         DialogueWheelE_WheelScroll = self:GetChecked() and true or false
         DWE.RefreshBindings()
     end)
+    -- Maitre de vol : numeros sur la carte, liste a cote et recherche (active par defaut).
+    AddCheck(L.FLIGHT_KEYS or "Flight master: numbers, list and search", 16, keysY - 70, function() return DialogueWheelE_FlightOff ~= true end, function(self)
+        DialogueWheelE_FlightOff = (not self:GetChecked()) and true or nil
+    end)
     -- Touches 1 a 9 : choisir directement un choix de la roue (comme DialogueUI).
     local numVisCheck
     AddCheck(L.NUMBER_KEYS or "Keys 1-9 pick a choice", 300, keysY - 56, function() return DialogueWheelE_NumberKeys ~= false end, function(self)
@@ -11982,7 +12038,7 @@ function DWE.InitOptionsPanel()
             "BookVoiceTurn", "BookStopOnClose", "BookPos", "BookScale", "NoteScale", "RoundScale", "RoundPos",
             "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryOff" },
         { "AttachNPC", "Locked", "WheelSide", "QuestAuto", "QuestWidth", "NPCOffset", "Pos", "TextPos", "WheelWidth", "TextW", "TextH", "BubbleWidth" },
-        { "UseBlizzKey", "InteractKey", "ToggleKey", "EscClose", "WheelScroll", "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "GamePad", "PadTips", "PadFreeLook" },
+        { "UseBlizzKey", "InteractKey", "ToggleKey", "EscClose", "WheelScroll", "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "GamePad", "PadTips", "PadFreeLook", "FlightOff" },
         { "SpokenTheme", "SpokenSkin", "BookSkin", "PlateSkin", "PlaceSkin", "SpokenButton", "ShowText", "SpokenSmart", "BubbleHighlight",
             "ZoneArt", "ZoneArtPaper" },
     }
@@ -12295,6 +12351,8 @@ DWE.GuardScripts(listDriver, "list")
 DWE.GuardScripts(DWE.bookFlip, "flip")
 DWE.GuardScripts(DWE.ribbonBar, "ribbon")
 
+DWE.GPS_MARGIN_RELEVE = 0.3 -- (PNJ dont la place n'est que relevee, sans visee precise)
+DWE.GPS_PLACE_ERR = 4 -- (metres : erreur possible sur la place du PNJ, voir DWE.NPCScreenX)
 DWE.GPS_MARGIN = 0.15 -- erreur possible de l'estimation (fraction de la demi-largeur de l'ecran)
 DWE.gpsOn = true -- GPS 3D (05/12 : direction de la camera reconstituee, voir HeightCam.lua)
 -- Couche d'affichage de la roue, de la bulle et du texte. En conversation, elles passent SOUS
@@ -12330,8 +12388,16 @@ function DWE.OpenWindows()
             if not WINDOW_STRATA[f:GetFrameStrata()] then return false end
             local a = f:GetEffectiveAlpha()
             if (sec and sec(a)) or (a or 1) < 0.1 then return false end
-            if not f:IsMouseEnabled() then return false end
             local panel = n and type(panels) == "table" and panels[n] ~= nil
+            -- Fenetre qui ne prend pas la souris elle-meme mais par ses elements (fiche du
+            -- personnage de Forever : CharacterFrame souris=false, son modele oui ; vu le 06/12).
+            if not panel and not f:IsMouseEnabled() then
+                local any = false
+                for _, c in ipairs({ f:GetChildren() }) do
+                    if c:IsVisible() and c:IsMouseEnabled() then any = true break end
+                end
+                if not any then return false end
+            end
             if not (panel or f:IsToplevel() or f:IsMovable()) then return false end
             -- Petits blocs du HUD deplacables (ex. les coordonnees de TomTom, vues le 05/12) : une
             -- fenetre fait au moins 150 x 100.

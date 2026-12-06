@@ -12,7 +12,7 @@ do
     local EXTRA = { "BookAutoScroll", "BookHighlight", "BookTurnFX", "BookVoiceTurn", "BookStopOnClose",
         "BookVoiceOff", "RibbonSeen", "GamePad", "PadTipSeen", "PadTips", "DUIPos", "SpokenStyleChosen",
         "SpokenSkin", "SpokenButton", "BookSkin", "PlateSkin", "CustomColors", "CustomPresets", "HideUI", "HideKeep", "NameCVars", "ZoneArt", "ZoneArtPaper", "MinimapHide", "MinimapAngle", "DefaultsV", "SpokenTipSeen", "RoundScale", "RoundPos", "RoundRibbonSeen", "Profiles", "PlateRestore", "BubbleHighlight", "BubbleMode",
-        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound", "PadHints", "PaperOpaque", "PadHintsKeep", "ModelOffset", "ModelWheel", "BubbleProgress", "WheelWait", "ConvCam", "ConvCamSaved", "ConvCamShoulder", "ConvCamHeight", "ConvCamFocus", "ConvCamFov", "ModelHeights", "NPCSeen", "CamOrig", "CamClean", "CamViews", "CamViewActive", "CamMigrated", "LostOff", "InstOff", "CineTextW", "TextWs", "CamOff", "NpcPlaces" }
+        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound", "PadHints", "PaperOpaque", "PadHintsKeep", "ModelOffset", "ModelWheel", "BubbleProgress", "WheelWait", "ConvCam", "ConvCamSaved", "ConvCamShoulder", "ConvCamHeight", "ConvCamFocus", "ConvCamFov", "ModelHeights", "NPCSeen", "CamOrig", "CamClean", "CamViews", "CamViewActive", "CamMigrated", "LostOff", "InstOff", "CineTextW", "TextWs", "CamOff", "NpcPlaces", "FlightOff", "FlightFold", "LostOffPad", "InstOffPad" }
     DWE.EXTRA_VARS = EXTRA
     local me = ...
 
@@ -3708,6 +3708,9 @@ SlashCmdList.DIALOGUEWHEELE = function(msg)
     elseif msg:match("^%s*followlog") then
         DWE.followLog = not DWE.followLog
         Out("journal du suivi du PNJ : " .. (DWE.followLog and "active" or "coupe") .. ".")
+    elseif msg:match("^%s*gpsvoir") then
+        local on = DWE.GpsSeeToggle and DWE.GpsSeeToggle()
+        Out("repere du GPS : " .. (on and "affiche (ligne rose = ou le GPS voit le PNJ)" or "cache") .. ".")
     elseif msg:match("^%s*testcam") then
         -- Fonctions candidates pour lire la camera (05/12) : on affiche ce qu'elles renvoient.
         local function Try(label, fn, ...)
@@ -3839,6 +3842,7 @@ SlashCmdList.DIALOGUEWHEELE = function(msg)
             Out("GPS brut : " .. tostring(DWE.gpsRaw))
             local okT, tg = pcall(UnitIsUnit, "target", "npc")
             local okM, mo = pcall(UnitIsUnit, "mouseover", "npc")
+            Out("clic gauche pris par Storytale : " .. tostring(DWE.dragCatchCaps) .. " actif=" .. tostring(_G.DWE_DragCatch and _G.DWE_DragCatch:IsShown()) .. " utilise=" .. tostring(DWE.dragCatchUsed or 0))
             Out("suivi : " .. (DWE.FollowState and DWE.FollowState() or "?") .. " | cible=PNJ:" .. tostring(okT and tg)
                 .. " survol=PNJ:" .. tostring(okM and mo) .. " plaques amies=" .. tostring(GetCVar and GetCVar("nameplateShowFriends")))
         end

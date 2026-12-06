@@ -109,7 +109,7 @@ SlashCmdList = {}
 local chat = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) table.insert(chat, m) end }
 -- Load the addon ------------------------------------------------------------
-for _, file in ipairs({ "Locales.lua", "Storytale_Core.lua", "GeneratedTimings.lua", "Bubble.lua", "Camera.lua", "HeightCam.lua", "SpokenFocus.lua", "SpokenQueueUI.lua", "Storytale.lua", "SpokenNarrator.lua", "Library.lua", "Options_Native.lua", "MinimapButton.lua" }) do
+for _, file in ipairs({ "Locales.lua", "Storytale_Core.lua", "GeneratedTimings.lua", "Bubble.lua", "Camera.lua", "HeightCam.lua", "FlightKeys.lua", "SpokenFocus.lua", "SpokenQueueUI.lua", "Storytale.lua", "SpokenNarrator.lua", "Library.lua", "Options_Native.lua", "MinimapButton.lua" }) do
     local chunk, err = loadfile(dir .. "/" .. file)
     check(chunk ~= nil, "compile " .. file .. ": " .. tostring(err))
     local ok, rerr = pcall(chunk, "Storytale", {})
@@ -883,26 +883,32 @@ do
     local realX, realW = DWE.NPCScreenX, UIParent.GetWidth
     UIParent.GetWidth = function() return 1835 end
     DWE.gpsOn = true
+    DWE.gpsSpotOn = true
     local function At(x)
         DWE.NPCScreenX = function() return x end
         follower._scripts.OnUpdate(follower, 0.2)
         return DWE.choiceBox._points[#DWE.choiceBox._points]
     end
     local p0 = At(0)
-    check(p0 and p0[2] == plate and p0[1] == "LEFT", "gps: centered NPC keeps the wheel on its right")
+    check(p0 and p0[2] == DWE.npcSpot and p0[1] == "LEFT", "gps: centered NPC keeps the wheel on its right")
     local p1 = At(0.6)
-    check(p1 and p1[2] == plate and p1[1] == "RIGHT", "gps: NPC near the right edge puts the wheel on its left")
+    check(p1 and p1[2] == DWE.npcSpot and p1[1] == "RIGHT", "gps: NPC near the right edge puts the wheel on its left")
+    local p6 = At(0.3)
+    check(p6 and p6[2] == DWE.npcSpot and p6[1] == "LEFT", "gps: the player's side is kept while it fits")
+    local sp = DWE.npcSpot._points and DWE.npcSpot._points[#DWE.npcSpot._points]
+    check(sp and sp[2] == UIParent and math.abs(sp[4] - 0.3 * 1835 / 2) < 0.5, "gps: the NPC spot follows the GPS place on screen")
     local p4 = At(0.95)
     check(p4 and p4[2] ~= plate, "gps: NPC at the very edge detaches the wheel")
     local p2 = At(nil)
     check(p2 and p2[2] ~= plate, "gps: unknown NPC place detaches the wheel from the NPC")
     local p3 = At(0)
-    check(p3 and p3[2] == plate and p3[1] == "LEFT", "gps: wheel goes back to the NPC once it fits")
+    check(p3 and p3[2] == DWE.npcSpot and p3[1] == "LEFT", "gps: wheel goes back to the NPC once it fits")
     local realU = DWE.CamUnsure
     DWE.CamUnsure = function() return true end
     local p5 = At(nil)
-    check(p5 and p5[2] == plate, "gps: camera turned with the left click keeps the wheel on the NPC")
+    check(p5 and p5[2] == DWE.npcSpot, "gps: camera turned with the left click keeps the wheel on the NPC")
     DWE.CamUnsure = realU
+    DWE.gpsSpotOn = false
     DWE.NPCScreenX, UIParent.GetWidth = realX, realW
     DWE.gpsOn = false
 end
@@ -5622,6 +5628,92 @@ do
     DialogueWheelE_CamViews, DialogueWheelE_CamViewActive = sV, sA
 end
 
+do -- Fenetre qui ne prend pas la souris elle-meme (fiche du personnage) : vue quand meme
+    local cf = CreateFrame("Frame", "CharacterFrame", UIParent)
+    cf:SetSize(600, 500); cf:SetFrameStrata("MEDIUM"); cf:SetToplevel(true); cf:EnableMouse(false); cf:Show()
+    local inner = CreateFrame("Frame", nil, cf)
+    inner:SetSize(200, 300); inner:EnableMouse(true); inner:Show()
+    local seen = false
+    for _, n in ipairs(DWE.OpenWindows()) do if n == "CharacterFrame" then seen = true end end
+    check(seen, "open windows: character sheet seen even if only its parts take the mouse")
+    cf:Hide()
+end
+do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles sur la carte
+    local nodes = { { "Here", "CURRENT", 0 }, { "Far", "REACHABLE", 500 }, { "Near", "REACHABLE", 50 },
+        { "Dark", "DISTANT", 10 }, { "Mid", "REACHABLE", 120 } }
+    local oN, oT, oC, oNm, oTake = NumTaxiNodes, TaxiNodeGetType, TaxiNodeCost, TaxiNodeName, TakeTaxiNode
+    NumTaxiNodes = function() return #nodes end
+    TaxiNodeGetType = function(i) return nodes[i][2] end
+    TaxiNodeCost = function(i) return nodes[i][3] end
+    TaxiNodeName = function(i) return nodes[i][1] end
+    local took
+    TakeTaxiNode = function(i) took = i end
+    for i = 1, #nodes do _G["TaxiButton" .. i] = CreateFrame("Button", "TaxiButton" .. i, UIParent) end
+    local fk = DWE_FlightKeys
+    fk._scripts.OnEvent(fk, "TAXIMAP_OPENED")
+    check(fk:IsShown(), "flight keys: active while the flight map is open")
+    local b3 = TaxiButton3.dweFlightKey
+    check(b3 and b3:IsShown() and b3.text:GetText() == "1", "flight keys: cheapest flight gets key 1")
+    check(TaxiButton5.dweFlightKey and TaxiButton5.dweFlightKey.text:GetText() == "2", "flight keys: next cheapest gets key 2")
+    check(not (TaxiButton1.dweFlightKey and TaxiButton1.dweFlightKey:IsShown()), "flight keys: no key on the current node")
+    check(not (TaxiButton4.dweFlightKey and TaxiButton4.dweFlightKey:IsShown()), "flight keys: no key on an unreachable node")
+    -- OpenMap Flightmap (facultatif) : ses destinations recoivent aussi leur pastille
+    local view = CreateFrame("Frame", "STBU_OpenMapFlightViewport", UIParent)
+    local root = CreateFrame("Frame", nil, view)
+    local pin = CreateFrame("Button", nil, root)
+    pin.node = { slot = 2, isTaxiSlot = true }
+    DWE.FlightKeysBadges()
+    check(pin.dweFlightKey and pin.dweFlightKey.text:GetText() == "3", "flight keys: OpenMap Flightmap pins get their key too")
+    TaxiFrame = CreateFrame("Frame", "TaxiFrame", UIParent); TaxiFrame:Show()
+    DWE.FlightListRefresh()
+    local fl = DWE_FlightList
+    check(fl:IsShown() and fl.rows[1] and fl.rows[1].fs:GetText():find("Near", 1, true), "flight list: cheapest destination first, beside the map")
+    check(fl.rows[3] and fl.rows[3].fs:GetText():find("Far", 1, true) and not fl.rows[4], "flight list: one line per numbered flight")
+    check(fl.rows[1].fs:GetText():find("50|T", 1, true), "flight list: price shown with coin icons")
+    check(DWE.FlightMoney(12345) == "1|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:1:0|t 23|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:1:0|t 45|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:1:0|t", "flight list: gold, silver and copper")
+    -- Recherche : seules les destinations dont le nom contient le texte, renumerotees
+    local sb = DWE_FlightSearch
+    sb:SetText("fa")
+    if sb._scripts.OnTextChanged then sb._scripts.OnTextChanged(sb) end
+    check(fl.rows[1].fs:GetText():find("Far", 1, true) and not fl.rows[2]:IsShown(), "flight search: only matching destinations are listed")
+    check(TaxiButton2.dweFlightKey and TaxiButton2.dweFlightKey:IsShown() and TaxiButton2.dweFlightKey.text:GetText() == "1"
+        and not TaxiButton3.dweFlightKey:IsShown(), "flight search: map numbers follow the search")
+    if sb._scripts.OnEnterPressed then sb._scripts.OnEnterPressed(sb) end
+    check(took == 2, "flight search: Enter takes the first result")
+    took = nil
+    sb:SetText("")
+    if sb._scripts.OnTextChanged then sb._scripts.OnTextChanged(sb) end
+    fl.rows[1]._scripts.OnClick(fl.rows[1])
+    check(took == 3, "flight list: clicking a line takes that flight")
+    took = nil
+    -- Manette : croix bas deux fois, puis A
+    DWE.FlightPadStep(1); DWE.FlightPadStep(1)
+    local function Lit(r) return r.selTex:IsShown() or r.pill:IsShown() end
+    check(Lit(fl.rows[2]) and not Lit(fl.rows[1]), "flight list: pad selection moves down the list")
+    DWE.FlightPadTake()
+    check(took == 5, "flight list: A takes the selected flight")
+    took = nil
+    -- Fleche : la liste se replie et le reste
+    DWE_FlightFold._scripts.OnClick(DWE_FlightFold)
+    check(DialogueWheelE_FlightFold == true and not fl:IsShown() and DWE_FlightFold:IsShown(), "flight list: the arrow folds the list")
+    DWE_FlightFold._scripts.OnClick(DWE_FlightFold)
+    check(DialogueWheelE_FlightFold == nil and fl:IsShown(), "flight list: the arrow unfolds it again")
+    fk._scripts.OnKeyDown(fk, "2")
+    check(took == 5, "flight keys: key 2 takes the second cheapest flight")
+    took = nil
+    fk._scripts.OnKeyDown(fk, "7")
+    check(took == nil, "flight keys: a key without a flight does nothing")
+    fk._scripts.OnEvent(fk, "TAXIMAP_CLOSED")
+    check(not fk:IsShown(), "flight keys: off once the map is closed")
+    check(not DWE_FlightList:IsShown(), "flight list: hidden once the map is closed")
+    DialogueWheelE_FlightOff = true
+    fk._scripts.OnEvent(fk, "TAXIMAP_OPENED")
+    check(not fk:IsShown() and not DWE_FlightList:IsShown(), "flight keys: the option turns everything off")
+    DialogueWheelE_FlightOff = nil
+    TaxiFrame:Hide(); TaxiFrame = nil
+    NumTaxiNodes, TaxiNodeGetType, TaxiNodeCost, TaxiNodeName, TakeTaxiNode = oN, oT, oC, oNm, oTake
+    STBU_OpenMapFlightViewport = nil
+end
 print(string.format("[%s DUI=%s Spoken=%s] %d checks, %d failed, %d runtime errors", locale, tostring(withDUI), tostring(withSpoken), checks, failed, #M.errors))
 for _, e in ipairs(M.errors) do print("  ERROR: " .. e) end
 os.exit((failed == 0 and #M.errors == 0) and 0 or 1)

@@ -1,0 +1,546 @@
+-- Maitre de vol : touches 1 a 0 pour les 10 vols les plus proches (idee de Meta1337, CurseForge,
+-- 04/12), le numero affiche a cote de chaque destination sur la carte. Carte de Blizzard
+-- (TaxiButton1..N) ; avec "OpenMap Flightmap" (STBU), sur ses destinations a lui, s'il est la
+-- (compatibilite facultative, comme GW2 UI ou DialogueUI : rien n'en depend).
+local DWE = DWE
+if not DWE then return end
+
+DWE.FLIGHT_KEYS_MAX = 10
+local keyOf = {}   -- [numero de la destination] = 1..10
+local slotOf = {}  -- [1..10] = numero de la destination
+
+-- Destinations accessibles, les plus proches d'abord ; la recherche (champ au-dessus de la liste)
+-- n'en garde que celles dont le nom contient le texte tape, renumerotees de 1 a 0.
+local all = {}
+DWE.flightFilter = ""
+local function Plain(t)
+    t = tostring(t or ""):lower()
+    if strtrim then t = strtrim(t) end
+    return t
+end
+function DWE.FlightKeysApplyFilter()
+    wipe(keyOf); wipe(slotOf)
+    local f = Plain(DWE.flightFilter)
+    local k = 0
+    for _, e in ipairs(all) do
+        if k >= DWE.FLIGHT_KEYS_MAX then break end
+        if f == "" or Plain(e.name):find(f, 1, true) then
+            k = k + 1
+            keyOf[e.slot] = k
+            slotOf[k] = e.slot
+        end
+    end
+    return slotOf
+end
+function DWE.FlightKeysBuild()
+    wipe(all)
+    local n = (NumTaxiNodes and NumTaxiNodes()) or 0
+    for i = 1, n do
+        local okT, t = pcall(TaxiNodeGetType, i)
+        if okT and t == "REACHABLE" then
+            local okC, c = pcall(TaxiNodeCost, i)
+            local okN, name = pcall(TaxiNodeName, i)
+            local yd, _, sec, measured
+            if DWE.FlightRouteYd then yd, _, sec, measured = DWE.FlightRouteYd(i) end
+            all[#all + 1] = { slot = i, cost = okC and tonumber(c) or 0, name = okN and tostring(name) or "", yd = yd,
+                sec = sec, measured = measured }
+        end
+    end
+    -- Les plus proches d'abord (longueur du trajet ; Nearyn 06/12), sinon les moins chers.
+    table.sort(all, function(a, b)
+        if a.yd and b.yd and a.yd ~= b.yd then return a.yd < b.yd end
+        if (a.yd ~= nil) ~= (b.yd ~= nil) then return a.yd ~= nil end
+        if a.cost ~= b.cost then return a.cost < b.cost end
+        return a.name < b.name
+    end)
+    return DWE.FlightKeysApplyFilter()
+end
+local function Entry(slot)
+    for _, e in ipairs(all) do if e.slot == slot then return e end end
+end
+
+-- Pastille numerotee posee sur un bouton de destination.
+local function Badge(btn, k)
+    local b = btn.dweFlightKey
+    if not k then
+        if b then b:Hide() end
+        return
+    end
+    if not b then
+        b = CreateFrame("Frame", nil, btn)
+        b:SetAllPoints(btn)
+        -- (sans cadre : le chiffre seul, contour noir, Nearyn 06/12) ; son coin bas-droit, pas son
+        -- centre, est pose contre l'icone : tous les chiffres a la meme distance (un "1" etroit
+        -- centre dans une case paraissait plus loin qu'un "2", 06/12).
+        local fs = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        fs:SetJustifyH("RIGHT")
+        fs:SetPoint("BOTTOMRIGHT", btn, "TOPLEFT", DWE.FLIGHT_BADGE_DX or 3, DWE.FLIGHT_BADGE_DY or -3)
+        local font = fs:GetFont()
+        if font then fs:SetFont(font, 13, "OUTLINE") end
+        fs:SetTextColor(1, 0.82, 0)
+        b.text = fs
+        btn.dweFlightKey = b
+    end
+    b:SetFrameLevel((btn:GetFrameLevel() or 1) + 5)
+    b.text:SetText(k == 10 and "0" or tostring(k))
+    b:Show()
+end
+
+-- Destinations d'OpenMap Flightmap : boutons portant .node (avec .slot), sous sa vue.
+local function ScanStbu(fr, depth, seen)
+    if not fr or depth > 5 or not fr.GetChildren then return end
+    for _, c in ipairs({ fr:GetChildren() }) do
+        local node = rawget(c, "node")
+        if type(node) == "table" and node.slot then
+            seen[c] = true
+            Badge(c, node.isTaxiSlot ~= false and keyOf[node.slot] or nil)
+        end
+        ScanStbu(c, depth + 1, seen)
+    end
+end
+local stbuPins = {}
+function DWE.FlightStbuPin(slot)
+    local view = rawget(_G, "STBU_OpenMapFlightViewport")
+    if not (view and view:IsVisible()) then return nil end
+    for pin in pairs(stbuPins) do
+        local node = rawget(pin, "node")
+        if type(node) == "table" and node.slot == slot and pin:IsShown() then return pin end
+    end
+end
+function DWE.FlightKeysBadges()
+    local n = (NumTaxiNodes and NumTaxiNodes()) or 0
+    for i = 1, n do
+        local btn = rawget(_G, "TaxiButton" .. i)
+        if btn then Badge(btn, keyOf[i]) end
+    end
+    local view = rawget(_G, "STBU_OpenMapFlightViewport")
+    if view then
+        local seen = {}
+        ScanStbu(view, 1, seen)
+        -- (boutons rendus a leur reserve par OpenMap Flightmap : plus de pastille)
+        for pin in pairs(stbuPins) do if not seen[pin] then Badge(pin, nil) end end
+        stbuPins = seen
+    end
+end
+
+-- Liste discrete a cote de la carte (Nearyn, 06/12) : pour chaque numero, la destination, la
+-- distance du trajet, le temps de vol estime et le prix. Distance et temps : d'apres les etapes du
+-- trajet sur la carte du continent, si le jeu donne de quoi les convertir en metres ; sinon rien.
+DWE.FLIGHT_YD_PER_SEC = 24 -- (vitesse moyenne estimee, trajet en ligne droite ; 06/12 : 30 donnait des vols trop courts)
+local function ContinentMap()
+    local cm = rawget(_G, "C_Map")
+    if not (cm and cm.GetBestMapForUnit and cm.GetMapInfo) then return nil end
+    local okB, id = pcall(cm.GetBestMapForUnit, "player")
+    id = okB and id or nil
+    for _ = 1, 8 do
+        if not id then return nil end
+        local okI, info = pcall(cm.GetMapInfo, id)
+        if not (okI and info) then return nil end
+        if info.mapType == 2 then return id end
+        id = info.parentMapID
+    end
+end
+local function WorldYd(cont, x, y)
+    local cm = rawget(_G, "C_Map")
+    local mk = rawget(_G, "CreateVector2D")
+    if not (cont and cm and cm.GetWorldPosFromMapPos and mk and x and y) then return nil end
+    local ok, _, pos = pcall(cm.GetWorldPosFromMapPos, cont, mk(x, y))
+    if not (ok and pos and pos.GetXY) then return nil end
+    return pos:GetXY()
+end
+-- Longueur du trajet (metres du jeu, en yards), etape par etape ; nil si inconnue. Et sa duree :
+-- les temps mesures par OpenMap s'il est la (chaque etape deja volee, "measured" dans sa carte),
+-- sinon une estimation a DWE.FLIGHT_YD_PER_SEC ; mesure = true si tout le trajet est mesure.
+local function OpenMapLegTime(a, b)
+    local om = rawget(_G, "OpenMap")
+    if not (a and b and type(om) == "table" and om.GetModule) then return nil end
+    local ok, mod = pcall(om.GetModule, om, "worldmap", true)
+    local times = ok and type(mod) == "table" and type(mod.db) == "table" and mod.db.flightTimes
+    if type(times) ~= "table" then return nil end
+    local short = function(n) return (tostring(n):match("^[^,]+")) end
+    return tonumber(times[a .. "|" .. b]) or tonumber(times[short(a) .. "|" .. short(b)])
+end
+function DWE.FlightRouteYd(slot)
+    local cont = ContinentMap()
+    if not (cont and GetNumRoutes and TaxiGetSrcX) then return nil end
+    local okR, n = pcall(GetNumRoutes, slot)
+    if not (okR and type(n) == "number" and n > 0 and n < 50) then return nil end
+    local total, sec, measured = 0, 0, true
+    for j = 1, n do
+        local ax, ay = WorldYd(cont, TaxiGetSrcX(slot, j), TaxiGetSrcY(slot, j))
+        local bx, by = WorldYd(cont, TaxiGetDestX(slot, j), TaxiGetDestY(slot, j))
+        if not (ax and bx) then return nil end
+        local leg = math.sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
+        total = total + leg
+        local t
+        if TaxiGetNodeSlot and TaxiNodeName then
+            local okA, sa = pcall(TaxiGetNodeSlot, slot, j, true)
+            local okB, sb = pcall(TaxiGetNodeSlot, slot, j, false)
+            if okA and okB and sa and sb then t = OpenMapLegTime(TaxiNodeName(sa), TaxiNodeName(sb)) end
+        end
+        if t then sec = sec + t else sec = sec + leg / DWE.FLIGHT_YD_PER_SEC; measured = false end
+    end
+    return total, n, sec, measured
+end
+local fr = (GetLocale and GetLocale() or "enUS") == "frFR"
+local function Dist(yd)
+    if fr then
+        local m = yd * 0.9144
+        return m >= 1000 and string.format("%.1f km", m / 1000) or string.format("%d m", m)
+    end
+    return string.format("%d yd", yd)
+end
+local function Time(sec)
+    sec = math.floor(sec + 0.5)
+    return sec >= 60 and string.format("%d:%02d", math.floor(sec / 60), sec % 60) or string.format("0:%02d", sec)
+end
+-- Prix en or / argent / cuivre, avec les icones du jeu (GetCoinTextureString n'existe pas
+-- partout : sur Forever les prix ne s'affichaient pas, 06/12).
+local COIN = { "Interface\\MoneyFrame\\UI-GoldIcon", "Interface\\MoneyFrame\\UI-SilverIcon", "Interface\\MoneyFrame\\UI-CopperIcon" }
+function DWE.FlightMoney(copper)
+    copper = math.floor(tonumber(copper) or 0)
+    local v = { math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100 }
+    local out = {}
+    for i = 1, 3 do
+        if v[i] > 0 then out[#out + 1] = string.format("%d|T%s:0:0:1:0|t", v[i], COIN[i]) end
+    end
+    return table.concat(out, " ")
+end
+local SEARCH_H
+local ROW_H = 21 -- (hauteur d'une ligne : la liste respire, Nearyn 06/12 ; suit la police)
+-- Taille du texte : celle des choix de la roue moins 2 (15 -> 13), entre 11 et 16 (Nearyn 06/12).
+function DWE.FlightFontSize()
+    local cs = DWE.ChoiceSize and DWE.ChoiceSize() or 15
+    return math.max(11, math.min(16, (tonumber(cs) or 15) - 2))
+end
+-- Active par defaut ; case dans les options (Commandes) pour tout couper.
+function DWE.FlightKeysEnabled() return DialogueWheelE_FlightOff ~= true end
+local list = CreateFrame("Frame", "DWE_FlightList", UIParent)
+list:Hide()
+list:SetClampedToScreen(true)
+list:SetFrameStrata("HIGH")
+list.bg = list:CreateTexture(nil, "BACKGROUND", nil, -8)
+list.bg:SetAllPoints()
+list.rows = {}
+-- Habillage du theme Storytale, comme la roue : bulle du theme (style "pill"), cadre du theme, ou
+-- un simple fond sombre ; l'opacite est celle du reglage d'opacite de Storytale.
+local function Hex(c)
+    local function B(v) return math.max(0, math.min(255, math.floor((tonumber(v) or 1) * 255 + 0.5))) end
+    return string.format("|cff%02x%02x%02x", B(c[1]), B(c[2]), B(c[3]))
+end
+local sel -- ligne choisie a la manette (croix haut / bas)
+DWE.FLIGHT_LINE_ALPHA = 0.18
+function DWE.FlightFadeLine(t, c, rising)
+    local r, g, b, a = c[1] or 1, c[2] or 1, c[3] or 1, DWE.FLIGHT_LINE_ALPHA
+    t:SetColorTexture(1, 1, 1, 1)
+    local mk = rawget(_G, "CreateColor")
+    local okG = false
+    if t.SetGradient and mk then
+        local c0, c1 = mk(r, g, b, 0), mk(r, g, b, a)
+        okG = pcall(t.SetGradient, t, "HORIZONTAL", rising and c0 or c1, rising and c1 or c0)
+    end
+    if not okG and t.SetGradientAlpha then
+        okG = pcall(t.SetGradientAlpha, t, "HORIZONTAL", r, g, b, rising and 0 or a, r, g, b, rising and a or 0)
+    end
+    if not okG then t:SetColorTexture(r, g, b, a * 0.6) end
+end
+local function Look(fr)
+    fr = fr or list
+    local pill = DWE.WheelPillStyle and DWE.WheelPillStyle()
+    local id = (not pill) and DWE.WheelThemeId and DWE.WheelThemeId() or nil
+    local op = tonumber(DialogueWheelE_Opacity) or 1
+    if pill and DWE.SkinPill then
+        pcall(DWE.SkinPill, fr, pill, false, false)
+        if fr.dweTex then fr.dweTex:Show() end
+        fr.bg:Hide()
+    else
+        if fr.dweTex then fr.dweTex:Hide() end
+        fr.bg:Show()
+        fr.bg:SetColorTexture(0, 0, 0, 0.6 * op)
+    end
+    if id and DWE.CreateThemeParts and DWE.PaintThemeParts then
+        fr.parts = fr.parts or DWE.CreateThemeParts(fr, fr:GetFrameLevel())
+        if pcall(DWE.PaintThemeParts, fr.parts, fr, nil, id) then fr.bg:Hide() end
+    elseif fr.parts and DWE.ClearThemeParts then
+        DWE.ClearThemeParts(fr.parts)
+    end
+    local pal = DWE.WheelPalette and DWE.WheelPalette() or {}
+    return pal
+end
+-- Fleche (replier / deplier) : dans la liste ouverte, en haut a gauche ; liste repliee, dans un
+-- petit onglet au theme contre la carte. Image a sa taille d'origine, teintee aux couleurs du theme.
+local tab = CreateFrame("Frame", "DWE_FlightTab", UIParent)
+tab:Hide()
+tab:SetSize(24, 40)
+tab:SetFrameStrata("HIGH")
+tab.bg = tab:CreateTexture(nil, "BACKGROUND", nil, -8)
+tab.bg:SetAllPoints()
+local fold = CreateFrame("Button", "DWE_FlightFold", UIParent)
+fold:Hide()
+fold:SetSize(16, 16)
+fold:SetFrameStrata("HIGH")
+fold.icon = fold:CreateTexture(nil, "ARTWORK")
+fold.icon:SetAllPoints()
+fold.icon:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
+fold:SetScript("OnClick", function()
+    DialogueWheelE_FlightFold = (DialogueWheelE_FlightFold ~= true) and true or nil
+    pcall(DWE.FlightListRefresh)
+end)
+-- Champ de recherche, leger : loupe, texte d'invite discret et un fin trait, aux couleurs du theme.
+-- Le texte tape filtre la liste et les numeros de la carte.
+SEARCH_H = 26
+do
+    local eb = CreateFrame("EditBox", "DWE_FlightSearch", list)
+    eb:SetAutoFocus(false)
+    eb:SetHeight(18)
+    eb:SetPoint("TOPLEFT", list, "TOPLEFT", 46, -6)
+    eb:SetPoint("TOPRIGHT", list, "TOPRIGHT", -10, -6)
+    if eb.SetFontObject then eb:SetFontObject("GameFontHighlightSmall") end
+    if eb.SetTextInsets then eb:SetTextInsets(0, 0, 0, 0) end
+    eb.icon = eb:CreateTexture(nil, "ARTWORK")
+    eb.icon:SetSize(14, 14)
+    eb.icon:SetPoint("RIGHT", eb, "LEFT", -4, 0)
+    eb.icon:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
+    eb.hint = eb:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    eb.hint:SetPoint("LEFT", eb, "LEFT", 0, 0)
+    eb.hint:SetText(rawget(_G, "SEARCH") or "Search")
+    -- Trait tres discret sous la recherche : il s'efface vers les deux bouts (deux moities en
+    -- degrade), au lieu d'une barre pleine (Nearyn 06/12).
+    eb.lineL = eb:CreateTexture(nil, "ARTWORK")
+    eb.lineL:SetHeight(1)
+    eb.lineL:SetPoint("BOTTOMLEFT", eb, "BOTTOMLEFT", -18, -2)
+    eb.lineL:SetPoint("BOTTOMRIGHT", eb, "BOTTOM", -9, -2)
+    eb.lineR = eb:CreateTexture(nil, "ARTWORK")
+    eb.lineR:SetHeight(1)
+    eb.lineR:SetPoint("BOTTOMLEFT", eb, "BOTTOM", -9, -2)
+    eb.lineR:SetPoint("BOTTOMRIGHT", eb, "BOTTOMRIGHT", 0, -2)
+    local function Hint(self)
+        self.hint:SetShown((self:GetText() or "") == "" and not (self.HasFocus and self:HasFocus()))
+    end
+    eb:HookScript("OnTextChanged", function(self)
+        Hint(self)
+        DWE.flightFilter = self:GetText() or ""
+        sel = nil
+        DWE.FlightKeysApplyFilter()
+        pcall(DWE.FlightKeysBadges)
+        pcall(DWE.FlightListRefresh)
+    end)
+    eb:HookScript("OnEditFocusGained", Hint)
+    eb:HookScript("OnEditFocusLost", Hint)
+    eb:HookScript("OnEnterPressed", function(self)
+        self:ClearFocus()
+        if slotOf[1] and TakeTaxiNode then pcall(TakeTaxiNode, slotOf[1]) end
+    end)
+    eb:HookScript("OnEscapePressed", function(self)
+        self:SetText("")
+        self:ClearFocus()
+    end)
+    list.search = eb
+end
+
+function DWE.FlightRowHi(row, on)
+    local pill = DWE.WheelPillStyle and DWE.WheelPillStyle()
+    if pill and DWE.SkinPill and row.pill then
+        row.selTex:Hide()
+        if on then pcall(DWE.SkinPill, row.pill, pill, true, false) end
+        row.pill:SetShown(on and true or false)
+        return
+    end
+    if row.pill then row.pill:Hide() end
+    local pal = DWE.WheelPalette and DWE.WheelPalette() or {}
+    local c = pal.selected or { 1, 0.82, 0 }
+    row.selTex:SetColorTexture(c[1] or 1, c[2] or 0.82, c[3] or 0, 0.22)
+    row.selTex:SetShown(on and true or false)
+end
+function DWE.FlightListRefresh()
+    local anchor = rawget(_G, "TaxiFrame")
+    if not (anchor and anchor:IsShown()) or not all[1] or not DWE.FlightKeysEnabled() then
+        list:Hide(); fold:Hide(); tab:Hide()
+        return
+    end
+    local folded = DialogueWheelE_FlightFold == true
+    local pal = folded and (DWE.WheelPalette and DWE.WheelPalette() or {}) or Look(list)
+    local nc = pal.normal or { 1, 1, 1 }
+    fold.icon:SetVertexColor(nc[1] or 1, nc[2] or 1, nc[3] or 1)
+    -- (image : fleche vers la droite ; retournee vers la gauche pour replier)
+    if folded then fold.icon:SetTexCoord(0, 1, 0, 1) else fold.icon:SetTexCoord(1, 0, 0, 1) end
+    fold:ClearAllPoints()
+    if folded then
+        -- (liste repliee : la fleche seule contre la carte, sans cadre ; Nearyn 06/12)
+        list:Hide()
+        tab:Hide()
+        fold:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 6, -34)
+        fold:Show()
+        return
+    end
+    tab:Hide()
+    local fsize = DWE.FlightFontSize()
+    ROW_H = fsize + 8
+    local eb = list.search
+    if eb then
+        if DWE.ApplyWheelFont then pcall(DWE.ApplyWheelFont, eb.hint, GameFontDisableSmall, fsize, true) end
+        local fp, _, ff = eb.hint:GetFont()
+        if fp and eb.SetFont then pcall(eb.SetFont, eb, fp, fsize, ff) end
+        eb:SetTextColor(nc[1] or 1, nc[2] or 1, nc[3] or 1)
+        local dc = pal.dim or pal.disabled or { 0.6, 0.6, 0.6 }
+        eb.hint:SetTextColor(dc[1] or 0.6, dc[2] or 0.6, dc[3] or 0.6)
+        eb.icon:SetVertexColor(dc[1] or 0.6, dc[2] or 0.6, dc[3] or 0.6)
+        DWE.FlightFadeLine(eb.lineL, nc, true)
+        DWE.FlightFadeLine(eb.lineR, nc, false)
+    end
+    local cName = Hex(pal.normal or { 1, 1, 1 })
+    local cKey = Hex(pal.selected or { 1, 0.82, 0 })
+    local cDim = Hex(pal.dim or pal.disabled or { 0.63, 0.63, 0.63 })
+    local w = 150
+    for k = 1, DWE.FLIGHT_KEYS_MAX do
+        local slot = slotOf[k]
+        local row = list.rows[k]
+        if slot then
+            if not row then
+                -- (ligne cliquable : le vol part, comme sur la carte ; Nearyn 06/12)
+                row = CreateFrame("Button", nil, list)
+
+                -- Surbrillance (survol, choix a la manette) : celle du theme, comme un choix
+                -- surligne de la roue ; sans theme a bulles, la couleur de surbrillance du theme.
+                row.selTex = row:CreateTexture(nil, "BACKGROUND")
+                row.selTex:SetAllPoints()
+                row.pill = CreateFrame("Frame", nil, row)
+                row.pill:SetAllPoints()
+                row.pill:SetFrameLevel(math.max(0, row:GetFrameLevel() - 1))
+                row.pill:EnableMouse(false)
+                row.pill:Hide()
+                row.fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                row.fs:SetJustifyH("LEFT")
+                row.fs:SetPoint("LEFT", row, "LEFT", 4, 0)
+                row:SetScript("OnClick", function(self) if self.slot and TakeTaxiNode then pcall(TakeTaxiNode, self.slot) end end)
+                -- (survol : le trajet se dessine sur la carte de Blizzard, comme en survolant l'icone)
+                -- (avec OpenMap Flightmap : comme le survol de sa destination, trajet et bulle d'aide)
+                row:SetScript("OnEnter", function(self)
+                    self.hover = true
+                    DWE.FlightRowHi(self, true)
+                    local pin = self.slot and DWE.FlightStbuPin(self.slot)
+                    local h = pin and pin:GetScript("OnEnter")
+                    if h then pcall(h, pin) return end
+                    local b = self.slot and rawget(_G, "TaxiButton" .. self.slot)
+                    local fn = rawget(_G, "TaxiNodeOnButtonEnter")
+                    if b and fn then pcall(fn, b) end
+                end)
+                row:SetScript("OnLeave", function(self)
+                    self.hover = nil
+                    DWE.FlightRowHi(self, sel ~= nil and list.rows[sel] == self)
+                    local pin = self.slot and DWE.FlightStbuPin(self.slot)
+                    local h = pin and pin:GetScript("OnLeave")
+                    if h then pcall(h, pin) return end
+                    local b = self.slot and rawget(_G, "TaxiButton" .. self.slot)
+                    local fn = rawget(_G, "TaxiNodeOnButtonLeave")
+                    if b and fn then pcall(fn, b) elseif GameTooltip then GameTooltip:Hide() end
+                end)
+                list.rows[k] = row
+            end
+            row.slot = slot
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", list, "TOPLEFT", 4, -SEARCH_H - 6 - (k - 1) * ROW_H)
+            row:SetHeight(ROW_H)
+            local e = Entry(slot) or {}
+            local name = e.name and e.name:match("^[^,]+") or "?"
+            if DWE.ApplyWheelFont then pcall(DWE.ApplyWheelFont, row.fs, GameFontHighlightSmall, fsize, true) end
+            DWE.FlightRowHi(row, row.hover or sel == k)
+            local parts = { string.format("%s%s|r  %s%s|r", cKey, k == 10 and "0" or tostring(k), cName, name) }
+            if e.yd then
+                -- (temps mesure par OpenMap : sans "~" ; estime : avec)
+                parts[#parts + 1] = cDim .. Dist(e.yd) .. "  " .. (e.measured and "" or "~") .. Time(e.sec or e.yd / DWE.FLIGHT_YD_PER_SEC) .. "|r"
+            end
+            if (e.cost or 0) > 0 then parts[#parts + 1] = DWE.FlightMoney(e.cost) end
+            row.fs:SetText(table.concat(parts, "   "))
+            row:Show()
+            w = math.max(w, row.fs:GetStringWidth() or 0)
+        elseif row then
+            row:Hide()
+        end
+    end
+    local n = #slotOf
+    for k = 1, n do if list.rows[k] then list.rows[k]:SetWidth(w + 8) end end
+    list:SetSize(w + 16, SEARCH_H + math.max(1, n) * ROW_H + 12)
+    list:ClearAllPoints()
+    list:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 2, -30)
+    list:Show()
+    fold:SetFrameLevel(list:GetFrameLevel() + 10)
+    fold:SetPoint("TOPLEFT", list, "TOPLEFT", 8, -7)
+    fold:Show()
+end
+-- Manette : croix haut / bas = choisir une ligne (le trajet se dessine), A / Croix = partir.
+function DWE.FlightPadStep(d)
+    local n = #slotOf
+    if n == 0 then return false end
+    local prev = sel and list.rows[sel]
+    if prev and prev:GetScript("OnLeave") then pcall(prev:GetScript("OnLeave"), prev) end
+    sel = sel and ((sel - 1 + d) % n + 1) or (d > 0 and 1 or n)
+    pcall(DWE.FlightListRefresh)
+    local row = list.rows[sel]
+    if row and row:GetScript("OnEnter") then pcall(row:GetScript("OnEnter"), row) end
+    return true
+end
+function DWE.FlightPadTake()
+    local slot = sel and slotOf[sel]
+    if slot and TakeTaxiNode then pcall(TakeTaxiNode, slot) return true end
+    return false
+end
+
+local keys = CreateFrame("Frame", "DWE_FlightKeys", UIParent)
+keys:SetFrameStrata("DIALOG")
+keys:Hide()
+keys:EnableKeyboard(true)
+if keys.SetPropagateKeyboardInput then pcall(keys.SetPropagateKeyboardInput, keys, true) end
+local DIGIT = { ["1"] = 1, ["2"] = 2, ["3"] = 3, ["4"] = 4, ["5"] = 5, ["6"] = 6, ["7"] = 7, ["8"] = 8, ["9"] = 9, ["0"] = 10,
+    NUMPAD1 = 1, NUMPAD2 = 2, NUMPAD3 = 3, NUMPAD4 = 4, NUMPAD5 = 5, NUMPAD6 = 6, NUMPAD7 = 7, NUMPAD8 = 8, NUMPAD9 = 9, NUMPAD0 = 10 }
+keys:SetScript("OnKeyDown", function(self, key)
+    local k = DIGIT[key]
+    local mods = (IsShiftKeyDown and IsShiftKeyDown()) or (IsControlKeyDown and IsControlKeyDown()) or (IsAltKeyDown and IsAltKeyDown())
+    local slot = k and not mods and slotOf[k]
+    local fight = InCombatLockdown and InCombatLockdown()
+    if self.SetPropagateKeyboardInput and not fight then pcall(self.SetPropagateKeyboardInput, self, not slot) end
+    if slot and TakeTaxiNode then pcall(TakeTaxiNode, slot) end
+end)
+if keys.EnableGamePadButton then
+    pcall(keys.EnableGamePadButton, keys, true)
+    if keys.SetPropagateGamePadInput then pcall(keys.SetPropagateGamePadInput, keys, true) end
+    keys:SetScript("OnGamePadButtonDown", function(self, button)
+        local mine = false
+        if list:IsShown() then
+            if button == "PADDUP" then mine = DWE.FlightPadStep(-1)
+            elseif button == "PADDDOWN" then mine = DWE.FlightPadStep(1)
+            elseif button == "PAD1" then mine = DWE.FlightPadTake() end
+        end
+        if self.SetPropagateGamePadInput and not (InCombatLockdown and InCombatLockdown()) then
+            pcall(self.SetPropagateGamePadInput, self, not mine)
+        end
+    end)
+end
+keys:SetScript("OnUpdate", function(self, el)
+    self.t = (self.t or 0) + el
+    if self.t < 0.25 then return end
+    self.t = 0
+    pcall(DWE.FlightKeysBadges)
+    pcall(DWE.FlightListRefresh)
+end)
+keys:SetScript("OnEvent", function(self, ev)
+    if ev == "TAXIMAP_OPENED" and DWE.FlightKeysEnabled() then
+        sel = nil
+        DWE.flightFilter = ""
+        if list.search then list.search:SetText("") end
+        pcall(DWE.FlightKeysBuild)
+        pcall(DWE.FlightKeysBadges)
+        pcall(DWE.FlightListRefresh)
+        self.t = 0
+        self:Show()
+    else
+        wipe(keyOf); wipe(slotOf); wipe(all)
+        if list.search then list.search:ClearFocus() end
+        pcall(DWE.FlightKeysBadges)
+        list:Hide(); fold:Hide(); tab:Hide()
+        sel = nil
+        self:Hide()
+    end
+end)
+pcall(keys.RegisterEvent, keys, "TAXIMAP_OPENED")
+pcall(keys.RegisterEvent, keys, "TAXIMAP_CLOSED")
