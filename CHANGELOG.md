@@ -15,6 +15,7 @@
 - Spoken: the narrator disappears at once when its line is over, instead of emptying and shrinking first.
 
 ### Fixed
+- The wheel could jump around when moving the mouse during a conversation (since 1.19.5).
 - After a conversation in the Cinematic theme (or with the wheel detached), the bubble sometimes lost its tail.
 - Cinematic theme: the NPC's name no longer stays above its head.
 - The wheel now uses the font chosen in the options in every theme (Frameless, Cinematic and framed themes kept the game's font).
@@ -36,6 +37,7 @@
 - Spoken : le narrateur disparaît d'un coup à la fin de sa réplique, au lieu de se vider puis de rétrécir.
 
 ### Corrections
+- La roue pouvait sauter d'un endroit à l'autre en bougeant la souris pendant une conversation (depuis la 1.19.5).
 - Après une conversation en thème Cinématique (ou avec la roue décrochée), la bulle perdait parfois sa pointe.
 - Thème Cinématique : le nom du PNJ ne reste plus affiché au-dessus de sa tête.
 - La roue prend maintenant la police choisie dans les options avec tous les thèmes (Sans cadre, Cinématique et les thèmes en cadre gardaient la police du jeu).

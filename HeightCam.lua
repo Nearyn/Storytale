@@ -445,9 +445,17 @@ end
 do
     local f = CreateFrame("Frame", "DWE_CamHover")
     pcall(f.RegisterEvent, f, "UPDATE_MOUSEOVER_UNIT")
+    -- Pas pendant une conversation : le curseur qui se promene sur le PNJ (ou un voisin) faisait
+    -- croire a une autre direction de camera a chaque mouvement, et la roue sautait d'un cote a
+    -- l'autre (schtifu, CurseForge 07/12, depuis la 1.19.5). Le recalage au clic reste.
+    local function Talking()
+        local cb, tb = DWE.choiceBox, DWE.textBox
+        return (cb and cb:IsShown()) or (tb and tb:IsShown()) or (DWE.bubble and DWE.bubble:IsShown()) or false
+    end
+    DWE.CamHoverPaused = Talking
     f:SetScript("OnEvent", function()
-        pcall(DWE.CamCalibrateFromCursor, "mouseover")
-        pcall(DWE.NpcAimRecord)
+        if not Talking() then pcall(DWE.CamCalibrateFromCursor, "mouseover") end
+        pcall(DWE.NpcAimRecord) -- (les visees, elles, ne bougent rien a l'ecran)
     end)
     -- (le curseur bouge sur le meme PNJ sans nouvel evenement : on reprend la mesure 5 fois par seconde)
     f:SetScript("OnUpdate", function(self, el)
@@ -456,7 +464,7 @@ do
         self.t = 0
         local okE, ex = pcall(UnitExists, "mouseover")
         if okE and ex then
-            pcall(DWE.CamCalibrateFromCursor, "mouseover")
+            if not Talking() then pcall(DWE.CamCalibrateFromCursor, "mouseover") end
             pcall(DWE.NpcAimRecord)
         end
     end)

@@ -1430,6 +1430,21 @@ do
     DWE.ownNames[key] = nil
     M.RunTimers()
 end
+-- Pendant une conversation, le survol ne recale plus la camera (la roue sautait en bougeant la
+-- souris, schtifu 07/12) ; hors conversation, si.
+do
+    local calls, oC = 0, DWE.CamCalibrateFromCursor
+    DWE.CamCalibrateFromCursor = function() calls = calls + 1 return false end
+    local hov = _G.DWE_CamHover
+    DWE.choiceBox:Show()
+    hov._scripts.OnEvent(hov, "UPDATE_MOUSEOVER_UNIT")
+    check(calls == 0, "mouse hover: no camera recalibration during a conversation")
+    DWE.choiceBox:Hide(); DWE.textBox:Hide(); if DWE.bubble then DWE.bubble:Hide() end
+    hov._scripts.OnEvent(hov, "UPDATE_MOUSEOVER_UNIT")
+    check(calls == 1, "mouse hover: recalibration outside a conversation")
+    DWE.CamCalibrateFromCursor = oC
+    M.RunTimers()
+end
 -- Fond sombre derriere les choix (option, Tiradox) : seulement quand la roue n'a aucun fond.
 do
     local oTh, oWT, oCl = DialogueWheelE_Theme, DialogueWheelE_WheelTheme, DialogueWheelE_CineClassic
