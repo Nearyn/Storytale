@@ -192,6 +192,44 @@ function Object:IsMouseOver()
     if Restricted(self) then error("Action[FrameMeasurement] failed because[Can't measure restricted regions]") end
     return false
 end
+-- Rectangle d'un cadre d'apres son premier point (UIParent : 1600 x 900).
+local PTX = { TOPLEFT = 0, LEFT = 0, BOTTOMLEFT = 0, TOP = 0.5, CENTER = 0.5, BOTTOM = 0.5, TOPRIGHT = 1, RIGHT = 1, BOTTOMRIGHT = 1 }
+local PTY = { TOPLEFT = 1, TOP = 1, TOPRIGHT = 1, LEFT = 0.5, CENTER = 0.5, RIGHT = 0.5, BOTTOMLEFT = 0, BOTTOM = 0, BOTTOMRIGHT = 0 }
+local function MockRect(o, depth)
+    depth = depth or 0
+    if depth > 20 then return nil end
+    if o == _G.UIParent or o._name == "UIParent" then return 0, 0, o._w or 1600, o._h or 900 end
+    local p = o._points and o._points[1]
+    if not p then return nil end
+    local point, rel, relPoint, x, y
+    if type(p[2]) == "number" then point, rel, relPoint, x, y = p[1], o._parent, p[1], p[2], p[3]
+    else point, rel, relPoint, x, y = p[1], p[2] or o._parent, p[3] or p[1], p[4] or 0, p[5] or 0 end
+    if not rel then return nil end
+    local rl, rb, rw, rh = MockRect(rel, depth + 1)
+    if not rl then return nil end
+    local ax, ay = rl + rw * (PTX[relPoint] or 0.5) + x, rb + rh * (PTY[relPoint] or 0.5) + y
+    local w, h = o._w or 0, o._h or 0
+    return ax - w * (PTX[point] or 0.5), ay - h * (PTY[point] or 0.5), w, h
+end
+M.MockRect = MockRect
+local function MockGetLeft(self)
+    if Restricted(self) then error("Action[FrameMeasurement] failed because[Can't measure restricted regions]") end
+    local l = MockRect(self) return l
+end
+local function MockGetBottom(self)
+    if Restricted(self) then error("Action[FrameMeasurement] failed because[Can't measure restricted regions]") end
+    local _, b = MockRect(self) return b
+end
+local function MockGetTop(self)
+    if Restricted(self) then error("Action[FrameMeasurement] failed because[Can't measure restricted regions]") end
+    local _, b, _, h = MockRect(self) return b and b + h
+end
+-- (mesures seulement a la demande d'un test : d'autres tests comptent sur leur absence)
+function M.MeasureRects(on)
+    Object.GetLeft = on and MockGetLeft or nil
+    Object.GetBottom = on and MockGetBottom or nil
+    Object.GetTop = on and MockGetTop or nil
+end
 function Object:GetScale() return self._scale or 1 end
 function Object:SetScale(v) self._scale = v end
 function Object:GetEffectiveScale() return 1 end
