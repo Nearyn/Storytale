@@ -8692,7 +8692,20 @@ function DWE.PlaceNpcSpot(nx, sf)
     spot:SetPoint("CENTER", UIParent, "CENTER", nx * half, gy * hh)
     follow.spotOn = true
 end
+-- Themes en cadre (pas en bulle, ni Sans cadre ni Cinematique) : leurs grands cadres ecrasaient
+-- le PNJ (Nearyn 07/12). La roue et le texte prennent la disposition fixe des PNJ hors champ
+-- (au-dessus des barres d'action, place reglable par groupe de themes).
+function DWE.FramedTheme()
+    if DWE.bookMode or (DWE.IsBubbleTheme and DWE.IsBubbleTheme()) then return false end
+    local th = DWE.ThemeId and DWE.ThemeId()
+    return th ~= nil and th ~= "transparent" and th ~= "cinema"
+end
 local function AnchorTo(plate)
+    if DWE.FramedTheme() then
+        follow.gpsDetached = true
+        if not follow.instLaid then pcall(DWE.LostLayout) end
+        return
+    end
     if follow.instLaid then
         follow.instLaid, follow.lostLaid = nil, nil
         if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(false) end

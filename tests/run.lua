@@ -1511,6 +1511,27 @@ do
     DialogueWheelE_WheelShade = nil
     DialogueWheelE_Theme, DialogueWheelE_WheelTheme, DialogueWheelE_CineClassic = oTh, oWT, oCl; DWE.OnThemeChanged()
 end
+-- Theme en cadre : la roue et le texte quittent le PNJ (disposition fixe au-dessus des barres),
+-- les themes en bulle restent accroches (Nearyn 07/12).
+do
+    local oTh, oF = DialogueWheelE_Theme, DialogueWheelE_ThemeFrames
+    DialogueWheelE_Theme, DialogueWheelE_ThemeFrames = "parchment", true
+    DWE.OnThemeChanged()
+    DWE.choiceBox:Show()
+    for _ = 1, 3 do follower._scripts.OnUpdate(follower, 0.05) end
+    local p1, rel, p2 = DWE.choiceBox:GetPoint(1)
+    check(rel == UIParent and p2 == "BOTTOM", "framed theme: wheel laid above the bars, not on the NPC (" .. tostring(p1) .. " " .. tostring(p2) .. ")")
+    DWE.choiceBox:Hide(); M.RunTimers()
+    DialogueWheelE_Theme, DialogueWheelE_ThemeFrames = "whisper", nil
+    DWE.OnThemeChanged()
+    DWE.choiceBox:Show()
+    for _ = 1, 3 do follower._scripts.OnUpdate(follower, 0.05) end
+    local q1, qrel = DWE.choiceBox:GetPoint(1)
+    check(qrel ~= UIParent, "bubble theme: the wheel stays on the NPC")
+    DWE.choiceBox:Hide(); M.RunTimers()
+    DialogueWheelE_Theme, DialogueWheelE_ThemeFrames = oTh, oF
+    DWE.OnThemeChanged()
+end
 -- Theme Cinematique (choix dans le bandeau) puis un theme a bulle : la bulle retrouve sa pointe
 -- (la roue la retrouvait, pas la bulle : bulle sans pointe au hasard, 07/12). Et en Cinematique,
 -- la plaque du PNJ est activee et masquee, pour que son nom ne reste pas au-dessus de sa tete.

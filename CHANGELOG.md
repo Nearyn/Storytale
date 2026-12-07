@@ -11,6 +11,7 @@
 - New option "Coin on the reward worth the most at a vendor" (Placement), and the coin's tooltip now says what it means: the reward that sells for the most, not necessarily the best item for you.
 
 ### Changed
+- Framed themes (bubbles off): the wheel and the text no longer cover the NPC. They sit above the action bars, at a place you can move for each group of themes. Bubble themes stay on the NPC.
 - Hide the interface: it disappears almost at once when a conversation opens (about 0.1 s), and the Cinematic black bands leave just as fast. The game's interface still comes back with a soft fade.
 - Spoken: a line set aside in the queue no longer shows the narrator, only the queue icon.
 - Spoken: the narrator disappears at once when its line is over, instead of emptying and shrinking first.
@@ -34,6 +35,7 @@
 - Nouvelle option « Pièce d'or sur la récompense qui se revend le plus cher » (Placement), et l'infobulle de la pièce explique désormais ce qu'elle indique : la récompense qui se revend le plus cher, pas forcément le meilleur objet pour vous.
 
 ### Changements
+- Thèmes en cadre (bulles décochées) : la roue et le texte ne couvrent plus le PNJ. Ils se placent au-dessus des barres d'action, à une place déplaçable pour chaque groupe de thèmes. Les thèmes en bulle restent sur le PNJ.
 - Cacher l'interface : elle disparaît presque instantanément à l'ouverture d'une conversation (environ 0,1 s), et les bandes noires du thème Cinématique partent aussi vite. L'interface du jeu revient toujours en fondu doux.
 - Spoken : une réplique mise de côté dans la file n'affiche plus le narrateur, seulement l'icône de la file.
 - Spoken : le narrateur disparaît d'un coup à la fin de sa réplique, au lieu de se vider puis de rétrécir.
