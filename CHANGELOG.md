@@ -16,6 +16,7 @@
 - Cinematic theme: clicks went through the black bands to the faded action bars and menus.
 - Conversation camera: talking again while the camera was coming back could leave it offset until a /reload.
 - Conversation camera: it could stay on the conversation view after a conversation.
+- Spoken: your other characters also switch once to the "Theme Frame · Storytale" narrator.
 
 ---
 
@@ -33,6 +34,7 @@
 - Thème Cinématique : les clics traversaient les bandes noires jusqu'aux barres d'action et menus effacés.
 - Caméra de conversation : reparler pendant son retour pouvait la laisser décalée jusqu'à un /reload.
 - Caméra de conversation : elle pouvait rester sur la vue de conversation après la fin d'une conversation.
+- Spoken : vos autres personnages passent eux aussi, une fois, au narrateur « Cadre du thème · Storytale ».
 
 ## 1.19.5
 
