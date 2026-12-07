@@ -1408,6 +1408,19 @@ do
     check(DWE.choiceBox.dweGripX == nil, "wheel shade: no background by default when the theme is not on the wheel")
     DialogueWheelE_WheelShade = true; DWE.OnThemeChanged(); DWE.PaintWheelTheme()
     check(DWE.WheelShadeId() == "wheel_veil" and DWE.choiceBox.dweGripX ~= nil, "wheel shade: plain dark veil, no border, behind the choices")
+    do -- l'opacite du fond s'applique aussi au voile
+        local seen = {}
+        for _, r in ipairs(DWE.choiceBox._regions) do
+            if r._kind == "Texture" then r.SetColorTexture = function(self, rr, gg, bb, aa) seen[#seen + 1] = aa end end
+        end
+        local oOp = DialogueWheelE_Opacity
+        DialogueWheelE_Opacity = 0.3; DWE.PaintWheelTheme()
+        local a1 = seen[#seen]
+        DialogueWheelE_Opacity = 1; DWE.PaintWheelTheme()
+        local a2 = seen[#seen]
+        check(a1 and a2 and a1 < a2 * 0.5, "wheel shade: follows the background opacity slider")
+        DialogueWheelE_Opacity = oOp
+    end
     DialogueWheelE_WheelTheme = true; DialogueWheelE_ThemeFrames = true; DWE.OnThemeChanged()
     check(DWE.WheelShadeId() == nil, "wheel shade: a theme's own wheel background wins")
     DialogueWheelE_ThemeFrames = nil
