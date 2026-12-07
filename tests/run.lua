@@ -3860,6 +3860,23 @@ do
     Spoken.ShowCaptions = oShow
     reg.info.Update(clip)
     check(f:IsShown(), "narrator: shown again once there are words")
+    -- Replique mise de cote dans la file et retenue en tete : pas de narrateur, l'icone de la
+    -- file suffit (Nearyn 07/12).
+    do
+        local oSE = SpokenEnv
+        SpokenEnv = SpokenEnv or {}
+        local oQ = SpokenEnv.SoundQueue
+        local held = { text = "Adventurer, we are in need.", present = { header = "Silverwing Emissary", label = "Gossip" }, dweManual = true }
+        SpokenEnv.SoundQueue = setmetatable({ GetHeldReason = function(_, c) return c == held and "in the queue" or nil end }, { __index = oQ or {} })
+        reg.info.Update(held)
+        check(not f:IsShown(), "narrator: hidden for a line held back in the queue")
+        held.dweManual = nil
+        reg.info.Update(held)
+        check(f:IsShown(), "narrator: a line held for another reason (combat...) still shows")
+        SpokenEnv.SoundQueue = oQ
+        SpokenEnv = oSE
+        reg.info.Update(clip)
+    end
     -- Notre +/- et la hauteur a la poignee (Spoken laisse choisir le nombre de lignes)
     local oEnv, styled = SpokenEnv, nil
     SpokenEnv = { Transcript = { SetStyle = function(_, st) styled = st end } }
