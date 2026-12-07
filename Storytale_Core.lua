@@ -7612,16 +7612,31 @@ function DWE.NPCTitle(token)
     return line
 end
 
--- Pendant une conversation, les noms des PNJ voisins (notre texte sur leur plaque) sont caches :
--- la plaque est dessinee au-dessus de l'interface et le jeu interdit de la mesurer, ils passaient
--- par-dessus notre texte (Nearyn 07/12, solution 1). Rendus a la fin de la conversation.
-function DWE.NearNamesOff()
-    if DWE.NamesHidden and DWE.NamesHidden() then return true end
-    local function On(f) local ok, v = pcall(function() return f and f:IsShown() end) return ok and v end
-    return (On(choiceBox) or On(textBox) or On(DWE.bubble)) and true or false
+-- Un texte pose sur une plaque touche-t-il notre texte, la roue, la bulle ou le narrateur ?
+-- (comparaison en pixels d'ecran : la plaque n'a pas l'echelle de l'interface)
+function DWE.ScreenRect(f)
+    local okL, l, b, w, h = pcall(function() return f:GetLeft(), f:GetBottom(), f:GetWidth(), f:GetHeight() end)
+    if not (okL and l and b and w and h) then return nil end
+    local okS, sc = pcall(f.GetEffectiveScale, f)
+    sc = (okS and type(sc) == "number" and sc > 0) and sc or 1
+    return l * sc, b * sc, (l + w) * sc, (b + h) * sc
 end
--- Revu 20 fois par seconde : le nom n'est redessine qu'a l'arrivee de sa plaque (avant le debut
--- de la conversation, ou apres sa fin).
+function DWE.OverOurUI(fs)
+    local l1, b1, r1, t1 = DWE.ScreenRect(fs)
+    if not l1 then return false end
+    local narr = rawget(_G, "StorytaleNarratorFrame")
+    for _, f in ipairs({ textBox, choiceBox, DWE.bubble, narr }) do
+        local okV, vis = pcall(function() return f and f:IsVisible() and (f:GetEffectiveAlpha() or 0) > 0.05 end)
+        if okV and vis then
+            local l2, b2, r2, t2 = DWE.ScreenRect(f)
+            if l2 and l1 < r2 and r1 > l2 and b1 < t2 and t1 > b2 then return true end
+        end
+    end
+    return false
+end
+
+-- Revu 20 fois par seconde : le nom n'est redessine qu'a l'arrivee de sa plaque, avant que notre
+-- texte n'apparaisse (il restait par-dessus, Nearyn 07/12).
 do
     local drv, acc = CreateFrame("Frame"), 0
     drv:SetScript("OnUpdate", function(_, dt)
@@ -7631,7 +7646,8 @@ do
         for _, fs in pairs(DWE.ownNames or {}) do
             local okS, shown = pcall(fs.IsShown, fs)
             if okS and shown then
-                local want = DWE.NearNamesOff() and 0 or 1
+                local want = (DWE.NamesHidden and DWE.NamesHidden()) and 0 or 1
+                if want == 1 and DWE.OverOurUI(fs) then want = 0 end
                 local okA, a = pcall(fs.GetAlpha, fs)
                 if okA and a ~= want then pcall(fs.SetAlpha, fs, want) end
             end
@@ -7721,7 +7737,10 @@ function DWE.PlateNameStyle(parts, token)
     pcall(fs.SetShadowColor, fs, r, g, b, 1)
     if not fs:IsShown() then fs:Show() end
     -- "Cacher l'interface" : notre nom (qui ignore la transparence de la plaque) s'efface aussi.
-    local want = DWE.NearNamesOff() and 0 or 1
+    local want = (DWE.NamesHidden and DWE.NamesHidden()) and 0 or 1
+    -- (le nom d'un PNJ voisin passait par-dessus notre texte ou la roue : la plaque est dessinee
+    -- au-dessus de l'interface. Il s'efface quand il les touche ; Nearyn 07/12)
+    if want == 1 and DWE.OverOurUI and DWE.OverOurUI(fs) then want = 0 end
     if fs:GetAlpha() ~= want then pcall(fs.SetAlpha, fs, want) end
     -- Journal : de quoi caler la taille sur la distance de la camera (le nom habituel en depend).
     if DWE.followLog and parts.loggedFor ~= token then
