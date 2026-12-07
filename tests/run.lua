@@ -1931,6 +1931,21 @@ do
             DWE_CamPop._scripts.OnUpdate(DWE_CamPop, 5)
         end
         check(calls[4] == "set4" and tonumber(cv.test_cameraOverShoulder) == 0, "conversation camera: back to the player's view afterwards (" .. table.concat(calls, ",") .. ")")
+        -- Reparler pendant le retour, puis repartir : le second retour revient bien aux reglages
+        -- du joueur (il s'arretait a mi-chemin, camera bloquee jusqu'au /reload, 07/12)
+        DWE.textBox:Show(); DWE.UpdateCinemaBars(); M.RunTimers()
+        if DWE_CamPop and DWE_CamPop:IsShown() then DWE_CamPop._scripts.OnUpdate(DWE_CamPop, 5) end
+        DWE.textBox:Hide(); DWE.UpdateCinemaBars()
+        t = t + 1
+        M.RunTimers(); M.RunTimers(); M.RunTimers()
+        if DWE_CamPop and DWE_CamPop:IsShown() then DWE_CamPop._scripts.OnUpdate(DWE_CamPop, 0.2) end
+        DWE.textBox:Show(); DWE.UpdateCinemaBars(); M.RunTimers()
+        if DWE_CamPop and DWE_CamPop:IsShown() then DWE_CamPop._scripts.OnUpdate(DWE_CamPop, 5) end
+        DWE.textBox:Hide(); DWE.UpdateCinemaBars()
+        t = t + 1
+        M.RunTimers(); M.RunTimers(); M.RunTimers()
+        if DWE_CamPop and DWE_CamPop:IsShown() then DWE_CamPop._scripts.OnUpdate(DWE_CamPop, 5) end
+        check(tonumber(cv.test_cameraOverShoulder) == 0, "conversation camera: talking again during the return still ends on the player's settings (" .. tostring(cv.test_cameraOverShoulder) .. ")")
         DialogueWheelE_ConvCam = nil
         calls = {}
         DWE.textBox:Show(); DWE.UpdateCinemaBars(); DWE.textBox:Hide(); DWE.UpdateCinemaBars()
