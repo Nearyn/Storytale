@@ -7451,9 +7451,17 @@ local dragging -- deplacement en cours pendant le suivi : { which, cx, cy, ox, o
 local followBroken = false -- le jeu a refuse l'accrochage : plus d'essai cette session
 local APPEAR_DELAY = 0.3 -- attente max de la plaque avant d'afficher la roue a sa place fixe
 
+-- Themes en cadre (bulles decochees, ni Sans cadre ni Cinematique) : leurs grands cadres
+-- ecrasaient le PNJ. Ils sont decroches : roue et texte a leur place fixe, que le joueur deplace
+-- au clic droit maintenu (Nearyn 07/12 ; place par defaut fournie par Nearyn).
+function DWE.FramedTheme()
+    if DWE.bookMode or (DWE.IsBubbleTheme and DWE.IsBubbleTheme()) then return false end
+    local th = DWE.ThemeId and DWE.ThemeId()
+    return th ~= nil and th ~= "transparent" and th ~= "cinema"
+end
 local function AttachEnabled()
     -- (theme Cinematique : les choix sont dans le bandeau, pas pres du PNJ)
-    return DialogueWheelE_AttachNPC ~= false and not DWE.CineBand()
+    return DialogueWheelE_AttachNPC ~= false and not DWE.CineBand() and not DWE.FramedTheme()
 end
 DWE.AttachEnabled = AttachEnabled
 
@@ -10974,7 +10982,18 @@ end
 choiceBox:HookScript("OnHide", function() DWE.SetQuestSharer(nil) end)
 
 -- Apres un changement de theme, d'opacite ou de l'option : popup, Spoken et roue.
+-- (theme change en pleine conversation : accroche ou decroche tout de suite)
+function DWE.SyncAttach()
+    if not (DWE.choiceBox and DWE.choiceBox:IsShown()) then return end
+    if AttachEnabled() then
+        if DWE.EnsureFollow then pcall(DWE.EnsureFollow) end
+    elseif DWE.FollowerRunning and DWE.FollowerRunning() and DWE.StopFollow then
+        pcall(DWE.StopFollow)
+        if DWE.RestorePosition then pcall(DWE.RestorePosition) end
+    end
+end
 function DWE.OnThemeChanged()
+    if DWE.SyncAttach then pcall(DWE.SyncAttach) end
     if DWE.CineGrips then pcall(DWE.CineGrips) end
     if DWE.ApplyDUIConv then DWE.ApplyDUIConv() end
     DWE.ApplyTextTheme()

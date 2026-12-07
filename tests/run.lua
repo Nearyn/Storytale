@@ -1522,6 +1522,27 @@ do
     DialogueWheelE_WheelShade = nil
     DialogueWheelE_Theme, DialogueWheelE_WheelTheme, DialogueWheelE_CineClassic = oTh, oWT, oCl; DWE.OnThemeChanged()
 end
+-- Theme en cadre : decroche du PNJ, a sa place fixe, deplacable ; en bulle, accroche (Nearyn 07/12).
+do
+    local oTh, oF, oL, oP = DialogueWheelE_Theme, DialogueWheelE_ThemeFrames, DialogueWheelE_Locked, DialogueWheelE_Pos
+    DialogueWheelE_Theme, DialogueWheelE_ThemeFrames, DialogueWheelE_Locked = "parchment", true, false
+    DWE.OnThemeChanged()
+    DWE.choiceBox:Show()
+    local onShow = DWE.choiceBox._scripts.OnShow
+    if onShow then onShow(DWE.choiceBox) end
+    check(not DWE.FollowerRunning(), "framed theme: the wheel does not follow the NPC")
+    local cb = DWE.choiceBox
+    cb:ClearAllPoints(); cb:SetPoint("TOPLEFT", UIParent, "CENTER", 170, 80)
+    M.cursor = { 500, 400 }
+    DWE.DragStart("wheel")
+    M.cursor = { 540, 380 }
+    DWE.fixedDragDriver._scripts.OnUpdate(DWE.fixedDragDriver, 0.016)
+    DWE.DragStop("wheel")
+    check(DialogueWheelE_Pos and DialogueWheelE_Pos.x == 210 and DialogueWheelE_Pos.y == 60, "framed theme: the wheel is moved with the mouse and its place saved")
+    DWE.choiceBox:Hide(); M.RunTimers()
+    DialogueWheelE_Theme, DialogueWheelE_ThemeFrames, DialogueWheelE_Locked, DialogueWheelE_Pos = oTh, oF, oL, oP
+    DWE.OnThemeChanged()
+end
 -- Theme Cinematique (choix dans le bandeau) puis un theme a bulle : la bulle retrouve sa pointe
 -- (la roue la retrouvait, pas la bulle : bulle sans pointe au hasard, 07/12). Et en Cinematique,
 -- la plaque du PNJ est activee et masquee, pour que son nom ne reste pas au-dessus de sa tete.
