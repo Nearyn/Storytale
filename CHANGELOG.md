@@ -20,7 +20,7 @@
 - Cinematic theme: the NPC's name no longer stays above its head.
 - The wheel now uses the font chosen in the options in every theme (Frameless, Cinematic and framed themes kept the game's font).
 - Without a speech bubble (Cinematic, Frameless, framed themes), the wheel sits at the same height as with one, instead of higher.
-- Names of nearby NPCs are hidden during a conversation: they could be drawn over the text or the wheel.
+- Names above characters are hidden during every conversation (not only with Hide the interface) and come back after: a nearby NPC's name could be drawn over the text or the wheel.
 
 ---
 
@@ -42,7 +42,7 @@
 - Thème Cinématique : le nom du PNJ ne reste plus affiché au-dessus de sa tête.
 - La roue prend maintenant la police choisie dans les options avec tous les thèmes (Sans cadre, Cinématique et les thèmes en cadre gardaient la police du jeu).
 - Sans bulle (Cinématique, Sans cadre, thèmes en cadre), la roue se place à la même hauteur qu'avec une bulle, au lieu de plus haut.
-- Les noms des PNJ voisins sont cachés pendant une conversation : ils pouvaient passer par-dessus le texte ou la roue.
+- Les noms au-dessus des personnages sont cachés pendant toute conversation (pas seulement avec Cacher l'interface) et reviennent ensuite : le nom d'un PNJ voisin pouvait passer par-dessus le texte ou la roue.
 
 ## 1.19.6
 
