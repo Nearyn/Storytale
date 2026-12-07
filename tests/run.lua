@@ -687,6 +687,7 @@ do -- l'interface s'efface pendant la cinematique et revient ensuite
         DialogueWheelE_Theme = "transparent"; DWE.OnThemeChanged()
         DWE.cineBars._scripts.OnUpdate(DWE.cineBars, 0.1)
         check(DWE.cineBars.alpha > 0.3, "cinema: interface comes back with a soft fade")
+        check(DWE.cineBars:GetAlpha() < 0.1, "cinema: black bars leave within a tenth of a second (" .. string.format("%.2f", DWE.cineBars:GetAlpha()) .. ")")
         for _ = 1, 40 do if DWE.cineBars:IsShown() then DWE.cineBars._scripts.OnUpdate(DWE.cineBars, 0.05) end end
     end
     -- Option "Cacher l'interface" avec un autre theme : meme fondu, sans bandes noires.

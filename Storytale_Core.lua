@@ -3866,7 +3866,12 @@ cineBars:SetScript("OnUpdate", function(self, dt)
     local a = self.alpha + (target - self.alpha) * math.min(1, dt * speed)
     if math.abs(target - a) < 0.01 then a = target end
     self.alpha = a
-    self:SetAlpha(a)
+    -- Bandes noires (et ce qui est pose dessus) : leur propre fondu, rapide dans les deux sens
+    -- (~0,1 s) ; seule l'interface du jeu revient en fondu doux (Nearyn 07/12).
+    local b = (self.barA or 0) + (target - (self.barA or 0)) * math.min(1, dt * 25)
+    if math.abs(target - b) < 0.01 then b = target end
+    self.barA = b
+    self:SetAlpha(b)
     -- Pendant le fondu a chaque image ; ensuite dix fois par seconde (si un autre addon
     -- remontre un cadre ou change son opacite, comme le fondu d'un chat, il repart).
     self.tick = (self.tick or 0) + dt
@@ -4309,7 +4314,7 @@ function DWE.UpdateCinemaBars()
     if want and not cineBars:IsShown() then
         cineTop:SetHeight(ScreenHeight() * 0.09)
         if (cineBot:GetHeight() or 0) <= 0 then cineBot:SetHeight(ScreenHeight() * 0.12) end
-        cineBars.alpha = 0
+        cineBars.alpha, cineBars.barA = 0, 0
         cineBars:SetAlpha(0)
         cineBars:Show()
     end
