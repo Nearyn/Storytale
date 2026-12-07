@@ -17,7 +17,7 @@
 ### Fixed
 - After a conversation in the Cinematic theme (or with the wheel detached), the bubble sometimes lost its tail.
 - Cinematic theme: the NPC's name no longer stays above its head.
-- The name of a nearby NPC could be drawn over the conversation text or the wheel.
+- Names of nearby NPCs are hidden during a conversation: they could be drawn over the text or the wheel.
 
 ---
 
@@ -36,7 +36,7 @@
 ### Corrections
 - Après une conversation en thème Cinématique (ou avec la roue décrochée), la bulle perdait parfois sa pointe.
 - Thème Cinématique : le nom du PNJ ne reste plus affiché au-dessus de sa tête.
-- Le nom d'un PNJ voisin pouvait s'afficher par-dessus le texte de la conversation ou la roue.
+- Les noms des PNJ voisins sont cachés pendant une conversation : ils pouvaient passer par-dessus le texte ou la roue.
 
 ## 1.19.6
 

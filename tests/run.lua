@@ -1384,30 +1384,22 @@ do
     DWE.choiceBox:Hide(); M.RunTimers()
     IsInInstance, M.plates = oI, oPlates
 end
--- Nom d'un PNJ voisin (notre texte sur sa plaque) : efface quand il touche notre texte ou la roue.
+-- Noms des PNJ voisins (notre texte sur leur plaque) : caches pendant une conversation, rendus apres.
 do
-    local function Fake(l, b, w, h, shown)
-        return { GetLeft = function() return l end, GetBottom = function() return b end,
-            GetWidth = function() return w end, GetHeight = function() return h end,
-            GetEffectiveScale = function() return 1 end, IsVisible = function() return shown end,
-            GetEffectiveAlpha = function() return 1 end }
-    end
-    local oL, oB, oW, oH, oV = DWE.textBox.GetLeft, DWE.textBox.GetBottom, DWE.textBox.GetWidth, DWE.textBox.GetHeight, DWE.textBox.IsVisible
-    DWE.textBox.GetLeft = function() return 200 end; DWE.textBox.GetBottom = function() return 600 end
-    DWE.textBox.GetWidth = function() return 700 end; DWE.textBox.GetHeight = function() return 150 end
-    DWE.textBox.IsVisible = function() return true end
-    check(DWE.OverOurUI(Fake(250, 650, 300, 40, true)) == true, "neighbour name: hidden when it lies over our text")
-    check(DWE.OverOurUI(Fake(1200, 100, 300, 40, true)) == false, "neighbour name: kept when it touches nothing of ours")
-    -- (revu sans attendre que la plaque soit redessinee : notre texte apparait apres elle)
-    local fs = Fake(250, 650, 300, 40, true)
+    local fs = { alpha = 1 }
     fs.IsShown = function() return true end
-    fs.alpha = 1
     fs.GetAlpha = function(self) return self.alpha end
     fs.SetAlpha = function(self, a) self.alpha = a end
-    DWE.ownNames[{}] = fs
+    local key = {}
+    DWE.ownNames[key] = fs
+    DWE.choiceBox:Show()
     DWE.nearNameDriver._scripts.OnUpdate(DWE.nearNameDriver, 0.1)
-    check(fs.alpha == 0, "neighbour name: faded by the watcher once our text shows over it")
-    DWE.textBox.GetLeft, DWE.textBox.GetBottom, DWE.textBox.GetWidth, DWE.textBox.GetHeight, DWE.textBox.IsVisible = oL, oB, oW, oH, oV
+    check(fs.alpha == 0, "neighbour names: hidden during a conversation")
+    DWE.choiceBox:Hide(); DWE.textBox:Hide(); if DWE.bubble then DWE.bubble:Hide() end
+    DWE.nearNameDriver._scripts.OnUpdate(DWE.nearNameDriver, 0.1)
+    check(fs.alpha == 1, "neighbour names: back once the conversation is over")
+    DWE.ownNames[key] = nil
+    M.RunTimers()
 end
 -- Fond sombre derriere les choix (option, Tiradox) : seulement quand la roue n'a aucun fond.
 do
