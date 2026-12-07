@@ -12132,7 +12132,7 @@ function DWE.InitOptionsPanel()
         end
         if choiceBox:IsShown() then DWE.UpdateVisuals() end
     end)
-    AddCheck(L.SELL_COIN or "Coin on the reward that sells for the most", 16, y - 132, function() return DialogueWheelE_SellCoin ~= false end, function(self)
+    AddCheck(L.SELL_COIN or "Coin on the reward worth the most at a vendor", 16, y - 132, function() return DialogueWheelE_SellCoin ~= false end, function(self)
         DialogueWheelE_SellCoin = (not self:GetChecked()) and false or nil
         if choiceBox:IsShown() then DWE.UpdateVisuals() end
     end)
