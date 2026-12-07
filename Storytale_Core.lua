@@ -3860,7 +3860,10 @@ cineBars:SetScript("OnUpdate", function(self, dt)
         if b:IsShown() ~= on then b:SetShown(on) end
     end
     local target = self.want and 1 or 0
-    local a = self.alpha + (target - self.alpha) * math.min(1, dt * 6)
+    -- Entree presque instantanee (~0,1 s) : l'interface ne deborde plus dans la conversation
+    -- (Nearyn 07/12). Le retour de l'interface garde son fondu doux.
+    local speed = (target > self.alpha) and 25 or 6
+    local a = self.alpha + (target - self.alpha) * math.min(1, dt * speed)
     if math.abs(target - a) < 0.01 then a = target end
     self.alpha = a
     self:SetAlpha(a)

@@ -676,6 +676,19 @@ do -- l'interface s'efface pendant la cinematique et revient ensuite
     for _ = 1, 40 do DWE.cineBars._scripts.OnUpdate(DWE.cineBars, 0.05) end
     check(bar:GetAlpha() > 0.7, "cinema: interface left alone in combat")
     M.inCombat = false
+    -- Entree rapide (~0,1 s, Nearyn 07/12), sortie douce.
+    do
+        DialogueWheelE_Theme = "transparent"; DWE.OnThemeChanged()
+        for _ = 1, 40 do if DWE.cineBars:IsShown() then DWE.cineBars._scripts.OnUpdate(DWE.cineBars, 0.05) end end
+        DialogueWheelE_Theme = "cinema"; DWE.OnThemeChanged()
+        DWE.cineBars._scripts.OnUpdate(DWE.cineBars, 0.1)
+        check(DWE.cineBars.alpha > 0.9, "cinema: interface gone within a tenth of a second (" .. string.format("%.2f", DWE.cineBars.alpha) .. ")")
+        for _ = 1, 10 do DWE.cineBars._scripts.OnUpdate(DWE.cineBars, 0.05) end
+        DialogueWheelE_Theme = "transparent"; DWE.OnThemeChanged()
+        DWE.cineBars._scripts.OnUpdate(DWE.cineBars, 0.1)
+        check(DWE.cineBars.alpha > 0.3, "cinema: interface comes back with a soft fade")
+        for _ = 1, 40 do if DWE.cineBars:IsShown() then DWE.cineBars._scripts.OnUpdate(DWE.cineBars, 0.05) end end
+    end
     -- Option "Cacher l'interface" avec un autre theme : meme fondu, sans bandes noires.
     DialogueWheelE_Theme = "whisper"; DWE.OnThemeChanged()
     for _ = 1, 40 do if DWE.cineBars:IsShown() then DWE.cineBars._scripts.OnUpdate(DWE.cineBars, 0.05) end end
