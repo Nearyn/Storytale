@@ -361,9 +361,6 @@ function Focus.Install()
     if not api or type(api.AddGate) ~= "function" then return end
     Focus.installed = true
     pcall(api.AddGate, api, function(clip)
-        -- File mise en pause par le joueur, puis conversation : ses lignes attendent, retenues,
-        -- pendant que le PNJ parle (voir Focus.SetNPC).
-        if Focus.pauseHold and Focus.pauseHold[clip] then return DWE.L.SPOKEN_WAIT end
         -- Choisi dans la file de lecture : celui-la d'abord, les autres attendent.
         if Focus.forced then
             local _, q = Env()
@@ -457,9 +454,7 @@ function Focus.Install()
             end
             if IsGreeting(clip) then
                 local head = self.sounds and self.sounds[1]
-                -- (une ligne retenue par la pause du joueur n'occupe pas la voix : la salutation
-                -- entre et parle ; avant, elle etait mise de cote, "busy", journal du 07/12)
-                if head and not (Focus.pauseHold and Focus.pauseHold[head]) then
+                if head then
                     -- (Un livre en tete garde ses propres regles : la ligne entre, le livre decide.)
                     -- La salutation d'un autre PNJ (meme pas finie) cede a celle du PNJ a qui l'on
                     -- parle maintenant : on passe de l'un a l'autre sans silence.
@@ -495,7 +490,7 @@ function Focus.Install()
                 local want = clip.priority == "low" and "low" or nil
                 lowered = {}
                 for _, c in ipairs(self.sounds or {}) do
-                    local other = IsBook(c) or (SpeakerOf(c) ~= who) or (Focus.pauseHold and Focus.pauseHold[c])
+                    local other = IsBook(c) or (SpeakerOf(c) ~= who)
                     if other and (c.priority == "low") ~= (want == "low") then
                         c.dweOrigPriority = c.priority
                         lowered[#lowered + 1] = { c, c.priority }
@@ -601,8 +596,6 @@ function Focus.Install()
         end)
         -- Repliques ecoutees jusqu'au bout : retenues d'une session a l'autre.
         pcall(api.RegisterCallback, api, "CLIP_STOPPED", function(clip, finished)
-            -- Conversation par-dessus une file en pause : plus rien d'autre a dire, la pause revient.
-            if Focus.pauseHold and C_Timer and C_Timer.After then C_Timer.After(0, Focus.PauseBack) end
             if finished and IsBook(clip) and DWE.BookPageDone then
                 pcall(DWE.BookPageDone, Focus.PageNumber(clip))
             end
@@ -620,7 +613,6 @@ function Focus.Install()
             end
         end)
         pcall(api.RegisterCallback, api, "CLIP_DROPPED", function(clip, reason)
-            if Focus.pauseHold and C_Timer and C_Timer.After then C_Timer.After(0, Focus.PauseBack) end
             Log("DROPPED book=" .. tostring(IsBook(clip)) .. " src=" .. SourceName(clip) .. " why=" .. tostring(reason))
             if not IsBook(clip) then Focus.lineSeq = (Focus.lineSeq or 0) + 1 end
         end)
@@ -677,12 +669,9 @@ function Focus.WatchPage(event)
         if Focus.pageSerial ~= serial or (Focus.lineSeq or 0) ~= seq then return end
         if not Focus.npc or DWE.NpcGUID() ~= guid then return end
         local name = UnitName and UnitName("npc")
-        local api2, queue = Env()
-        -- (file en pause : une ancienne replique de ce PNJ qui attend n'empeche plus de relire la
-        -- page ; sinon reparler au meme garde ne disait rien, sa replique en pause bloquait tout,
-        -- Nearyn 07/12)
+        local _, queue = Env()
         for _, c in ipairs(queue and queue.sounds or {}) do
-            if not IsBook(c) and name and SpeakerOf(c) == name and not (Focus.pauseHold and Focus.pauseHold[c]) then return end
+            if not IsBook(c) and name and SpeakerOf(c) == name then return end
         end
         local ace = LibStub and LibStub("AceAddon-3.0", true)
         local sq = ace and ace:GetAddon("SpokenQuests", true)
@@ -707,18 +696,6 @@ function Focus.SetNPC(on)
     end
     Log("npc=" .. tostring(on))
     if on then
-        -- File en pause (par le joueur) et on parle a quelqu'un : ses lignes restent en attente,
-        -- retenues, et la pause est levee le temps que le PNJ parle ; elle revient ensuite, la
-        -- file intacte. (En pause, Spoken jetait ou retenait la replique du PNJ : muet, ou
-        -- l'ancienne replique reprenait ; Nearyn 07/12.)
-        local api, queue = Env()
-        local okP, paused = pcall(function() return api and api.IsPaused and api:IsPaused() end)
-        if okP and paused and queue and queue.sounds and #queue.sounds > 0 and not Focus.pauseHold then
-            Focus.pauseHold = {}
-            for _, c in ipairs(queue.sounds) do Focus.pauseHold[c] = true end
-            Log("paused queue held, conversation may speak")
-            pcall(api.Resume, api)
-        end
         if Focus.Smart() then YieldBook() end
     else
         -- Fenetre fermee : une salutation qui attendait son tour ne sert plus a rien.
@@ -734,27 +711,7 @@ function Focus.SetNPC(on)
             end
         end
         if C_Timer and C_Timer.After then C_Timer.After(0.3, Wake) else Wake() end
-        -- (le PNJ n'avait rien a dire, ou a fini : la pause revient un peu apres la fermeture)
-        if Focus.pauseHold and C_Timer and C_Timer.After then C_Timer.After(1, Focus.PauseBack) end
     end
-end
--- Remet la pause du joueur quand plus rien d'autre que ses lignes retenues ne reste a dire.
-function Focus.PauseBack()
-    local hold = Focus.pauseHold
-    if not hold then return end
-    local api, queue = Env()
-    if not (api and queue) then Focus.pauseHold = nil return end
-    for _, c in ipairs(queue.sounds or {}) do
-        -- (le PNJ parle encore, ou attend son tour ; une ligne mise de cote, elle, ne jouera pas
-        -- seule : elle n'empeche pas la pause de revenir)
-        if not hold[c] and not c.dweManual then return end
-    end
-    -- (conversation encore ouverte : un autre choix peut faire parler le PNJ)
-    if Focus.npc then return end
-    -- (pause d'abord, retenue encore posee : rien ne demarre entre les deux)
-    if #(queue.sounds or {}) > 0 and not (api.IsPaused and api:IsPaused()) then pcall(api.Pause, api) end
-    Focus.pauseHold = nil
-    Log("conversation over, queue paused again")
 end
 
 -- /dwe spoken : etat de la file de Spoken et derniers evenements.

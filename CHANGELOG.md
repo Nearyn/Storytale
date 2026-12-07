@@ -10,7 +10,6 @@
 - The wheel switches side less often when you stand very close to an NPC.
 - Dwarves: the wheel sits better next to them.
 - NPC places noted in Ironforge are included (Storytale Heights).
-- Spoken paused: talking to an NPC still reads their line, then the rest of the queue stays paused.
 
 ### Fixed
 - The wheel and the bubble left NPCs that are new to Forever, even when they were in the middle of the screen.
@@ -30,7 +29,6 @@
 - La roue change moins souvent de côté quand vous êtes tout près d'un PNJ.
 - Nains : la roue se place mieux à côté d'eux.
 - Les places de PNJ relevées à Forgefer sont incluses (Storytale Heights).
-- Spoken en pause : parler à un PNJ lit quand même sa réplique, puis le reste de la file reste en pause.
 
 ### Corrections
 - La roue et la bulle quittaient les PNJ propres à Forever, même au milieu de l'écran.
