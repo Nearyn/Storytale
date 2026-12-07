@@ -884,6 +884,16 @@ do
 end
 DialogueWheelE_Font = "lora"; DWE.ApplyFont()
 if not (DWE.IS_CJK or DWE.IS_CYRILLIC) then check((DWE.textBody:GetFont() or ""):find("Lora") ~= nil, "cinema: user font kept when chosen") end
+-- La roue prend aussi la police choisie, en Cinematique comme en Sans cadre (Nearyn 07/12).
+if not (DWE.IS_CJK or DWE.IS_CYRILLIC) then
+    for _, th in ipairs({ "cinema", "transparent" }) do
+        DialogueWheelE_Theme = th; DWE.OnThemeChanged()
+        local fsx = DWE.choiceBox:CreateFontString()
+        DWE.ApplyWheelFont(fsx, GameFontNormalLarge, 15)
+        check((fsx:GetFont() or ""):find("Lora") ~= nil, th .. ": the wheel uses the chosen font")
+    end
+    DialogueWheelE_Theme = "cinema"; DWE.OnThemeChanged()
+end
 DialogueWheelE_Font = nil
 DialogueWheelE_Theme = "inkgold"
 DWE.OnThemeChanged()
