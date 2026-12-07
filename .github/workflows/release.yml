@@ -109,7 +109,8 @@ jobs:
           if [ "$code" != "200" ] && [ "$code" != "201" ]; then cat wago_result.json; exit 1; fi
 
       # Meme zip et meme changelog sur CurseForge (projet 1811916), version de jeu WoW Forever
-      # (Storytale Data, son propre projet, y est declare comme dependance obligatoire)
+      # (Storytale Data : dependance obligatoire ; Spoken : facultative. Les relations envoyees ici
+      # remplacent celles du projet par defaut : les lister toutes, 02/12)
       # 1.60.1 (id 17053 ; sinon cherchee par son nom). Un fichier par version : jamais renvoye
       # (CurseForge peut mettre longtemps a le traiter, c'est normal).
       - name: Publier sur CurseForge
@@ -124,7 +125,7 @@ jobs:
           [ -n "$GV" ] || GV=17053
           jq -n --arg n "Storytale $V" --argjson gv "$GV" --rawfile c notes.md \
             '{displayName: $n, releaseType: "release", changelog: $c, changelogType: "markdown", gameVersions: [$gv],
-              relations: {projects: [{slug: "storytale-data", type: "requiredDependency"}]}}' > cf.json
+              relations: {projects: [{slug: "storytale-data", type: "requiredDependency"}, {slug: "spoken", type: "optionalDependency"}]}}' > cf.json
           cp build/Storytale.zip "Storytale-$V.zip"
           # (pas de --retry ici : un envoi repete creerait un doublon)
           code=$(curl -sS -w "%{http_code}" -o cf_result.json \

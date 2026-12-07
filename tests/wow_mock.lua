@@ -40,6 +40,10 @@ function Object:IsMouseEnabled() return self._mouse == true end
 function Object:GetParent() return self._parent end
 function Object:SetParent(p) self._parent = p end
 function Object:IsForbidden() return false end
+function Object:SetToplevel(v) self._top = v and true or false end
+function Object:IsToplevel() return self._top == true end
+function Object:IsMovable() return self._movable == true end
+function Object:GetEffectiveAlpha() return self.GetAlpha and self:GetAlpha() or 1 end
 function Object:GetObjectType() return self._kind end
 function Object:SetValue(v) self._value = v end
 function Object:GetValue() return self._value end
@@ -164,7 +168,10 @@ end
 function Object:GetTexture() return self._texture end
 function Object:GetFrameStrata() return self._strata or "MEDIUM" end
 function Object:SetFrameStrata(s) self._strata = s end
+local NO_CHILDREN = { Texture = true, FontString = true, MaskTexture = true }
 function Object:CreateTexture(name, layer, tmpl, sub)
+    -- (dans le jeu, une texture ou un texte ne cree rien : erreur vue le 06/12, cineBot:CreateTexture)
+    assert(not NO_CHILDREN[self._kind or self.kind or ""], "CreateTexture on a " .. tostring(self._kind or self.kind))
     if sub ~= nil then assert(sub >= -8 and sub <= 7, "texture sublevel out of range: " .. sub) end
     return new("Texture", name, self)
 end

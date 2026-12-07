@@ -1,5 +1,57 @@
 # Changelog / Journal des versions
 
+## 1.19.5
+
+**English**
+
+### Added
+- Flight master: the 10 closest flights get the number keys 1-0 on the map (also on OpenMap Flightmap), with a list showing distance, time and price, a light search, and gamepad control (D-pad, then A). A hint shows the keys, or the gamepad buttons. Option in Commands.
+- Spoken: a new narrator style, "Theme Frame · Storytale": Spoken's lines in a Storytale frame, in your theme (bubble or frame), with Spoken's portrait, captions and buttons, a +/- for more lines and a resize grip. While you read a book in Storytale's style, the frame turns into a dark book page.
+- Cinematic theme: the details column scrolls, the details can be hidden (your choice is remembered) and everything is mirrored when the wheel is on the left.
+- Cinematic theme: an "old style" option keeps the wheel next to the NPC.
+- Gamepad: the detached wheel has its own place.
+
+### Changed
+- Players who had Storytale's look on Spoken's Small Window are switched once to the new Theme Frame (a chat message says so). Spoken's Small Window and Subtitles are back to Spoken's own look.
+- The wheel, the bubble and the text go under a window (bags, character sheet, dressing room...) only while it is open.
+- The wheel and the bubble change side, or leave the NPC, rather than go off the screen.
+- Gamepad: the numbers before the choices switch at once between gamepad and keyboard/mouse; a drifting stick no longer counts.
+- Gamepad: the wheel rises when the camera is zoomed out.
+- Conversation camera: the framing (side offset, height, field of view) glides in and out with the camera instead of jumping, and the return to your camera is a single move.
+- Cinematic theme: choice icons aligned, separators of the same width, a Goodbye icon of its own.
+- New icon in the addon list.
+
+### Fixed
+- Gamepad: flight master, vendor and trainer windows answer the gamepad right away.
+- Spoken: the narrator comes back after you close a plaque while the voice goes on, and no empty narrator frame is left on screen.
+- The wheel and the bubble no longer sit on the target portrait of some addons.
+
+---
+
+**Français**
+
+### Ajouts
+- Maître de vol : les 10 vols les plus proches prennent les touches 1-0 sur la carte (aussi sur OpenMap Flightmap), avec une liste qui donne la distance, le temps et le prix, une recherche légère, et la manette (croix, puis A / Croix). Une indication montre les touches, ou les boutons de la manette. Option dans Commandes.
+- Spoken : un nouveau style de narrateur, « Cadre du thème · Storytale » : les répliques de Spoken dans un cadre Storytale, à votre thème (bulle ou cadre), avec le portrait, les sous-titres et les boutons de Spoken, un +/- pour plus de lignes et une poignée de taille. Pendant la lecture d'un livre au style de Storytale, le cadre devient une page de grimoire sombre.
+- Thème Cinématique : la colonne des détails défile, les détails peuvent être masqués (votre choix est retenu) et tout passe en miroir quand la roue est à gauche.
+- Thème Cinématique : une option « ancien style » garde la roue près du PNJ.
+- Manette : la roue détachée a sa propre place.
+
+### Changements
+- Les joueurs qui avaient le look Storytale sur la petite fenêtre de Spoken passent une fois au nouveau Cadre du thème (un message le dit dans le chat). La petite fenêtre et les sous-titres de Spoken retrouvent le look de Spoken.
+- La roue, la bulle et le texte passent sous une fenêtre (sacs, fiche du personnage, cabine d'essayage...) seulement tant qu'elle est ouverte.
+- La roue et la bulle changent de côté, ou quittent le PNJ, plutôt que de sortir de l'écran.
+- Manette : les numéros devant les choix passent tout de suite de la manette au clavier/souris ; un stick qui dérive ne compte plus.
+- Manette : la roue remonte quand la caméra est dézoomée.
+- Caméra de conversation : le cadrage (décalage sur le côté, hauteur, champ de vision) glisse avec la caméra à l'entrée et au retour au lieu de sauter, et le retour à votre caméra se fait en un seul mouvement.
+- Thème Cinématique : icônes des choix alignées, filets de même largeur, une icône « Au revoir » à elle.
+- Nouvelle icône dans la liste des addons.
+
+### Corrections
+- Manette : les fenêtres de maître de vol, de marchand et de maître répondent tout de suite à la manette.
+- Spoken : le narrateur revient quand on ferme une plaque pendant que la voix continue, et aucun cadre de narrateur vide ne reste à l'écran.
+- La roue et la bulle ne se posent plus sur le portrait de cible de certains addons.
+
 ## 1.19.4
 
 **English**

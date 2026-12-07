@@ -12,7 +12,7 @@ do
     local EXTRA = { "BookAutoScroll", "BookHighlight", "BookTurnFX", "BookVoiceTurn", "BookStopOnClose",
         "BookVoiceOff", "RibbonSeen", "GamePad", "PadTipSeen", "PadTips", "DUIPos", "SpokenStyleChosen",
         "SpokenSkin", "SpokenButton", "BookSkin", "PlateSkin", "CustomColors", "CustomPresets", "HideUI", "HideKeep", "NameCVars", "ZoneArt", "ZoneArtPaper", "MinimapHide", "MinimapAngle", "DefaultsV", "SpokenTipSeen", "RoundScale", "RoundPos", "RoundRibbonSeen", "Profiles", "PlateRestore", "BubbleHighlight", "BubbleMode",
-        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound", "PadHints", "PaperOpaque", "PadHintsKeep", "ModelOffset", "ModelWheel", "BubbleProgress", "WheelWait", "ConvCam", "ConvCamSaved", "ConvCamShoulder", "ConvCamHeight", "ConvCamFocus", "ConvCamFov", "ModelHeights", "NPCSeen", "CamOrig", "CamClean", "CamViews", "CamViewActive", "CamMigrated", "LostOff", "InstOff", "CineTextW", "TextWs", "CamOff" }
+        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound", "PadHints", "PaperOpaque", "PadHintsKeep", "ModelOffset", "ModelWheel", "BubbleProgress", "WheelWait", "ConvCam", "ConvCamSaved", "ConvCamShoulder", "ConvCamHeight", "ConvCamFocus", "ConvCamFov", "ModelHeights", "NPCSeen", "CamOrig", "CamClean", "CamViews", "CamViewActive", "CamMigrated", "LostOff", "InstOff", "CineTextW", "TextWs", "CamOff", "NpcPlaces", "FlightOff", "FlightFold", "LostOffPad", "InstOffPad", "CineDetailsOff", "ConvCamNpcRel", "CamBackLog", "NarratorW", "NarratorPlace", "NarratorAt", "NarratorSpot", "NarratorCW", "NarratorBig", "NarratorRowsS", "NarratorRowsL", "CineClassic", "NarratorMigrated" }
     DWE.EXTRA_VARS = EXTRA
     local me = ...
 
@@ -1829,6 +1829,7 @@ do
     local b = CreateFrame("Button", "StorytaleSpokenToggle", DWE.choiceBox)
     b:SetSize(22, 22)
     b:SetFrameStrata(DWE.choiceBox:GetFrameStrata())
+    DWE.spokenToggleBtn = b
     b:SetFrameLevel(DWE.choiceBox:GetFrameLevel() + 10)
     -- Icone dans le cercle de l'anneau (comme le bouton de file d'attente Spoken), rognee en rond :
     -- une icone d'objet carree deborderait de l'anneau.
@@ -1964,6 +1965,7 @@ function DWE.PadRewardStep(d)
     if b.LockHighlight then b:LockHighlight() end
     DWE.hoveredRewardBtn = b
     DWE.PadRewardFill(b)
+    if DWE.CineDetReveal then DWE.CineDetReveal(b) end -- (Cinematique : colonne qui defile)
     -- Les autres addons ajoutent parfois leurs lignes un peu apres (objet pas encore connu).
     if C_Timer and C_Timer.After then
         C_Timer.After(0.3, function() if DWE.padRewardBtn == b then DWE.PadRewardFill(b) end end)
@@ -2729,6 +2731,89 @@ DWE.padFocusWatch:SetScript("OnUpdate", function(self, el)
         end
     end
 end)
+-- Fenetres de service ouvertes depuis la roue (maitre de vol, marchand, maitre) : Storytale avait
+-- rendu la manette au joueur pendant la conversation, et le jeu ne la redonnait pas a la fenetre
+-- qui s'ouvre (il fallait appuyer deux fois sur Select). On la selectionne nous-memes.
+DWE.PAD_SERVICE_FRAMES = { "TaxiFrame", "MerchantFrame", "ClassTrainerFrame" }
+local function SvcLog(line)
+    if DWE.padLog then DWE.padLog[#DWE.padLog + 1] = { t = GetTime and GetTime() or 0, line = "service: " .. line } end
+end
+function DWE.PadFocusService(tries)
+    if type(tries) ~= "number" then tries = 0 end
+    if InCombatLockdown() then SvcLog("combat") return end
+    if not (DWE.GamePadOn and DWE.GamePadOn()) then SvcLog("manette coupee") return end
+    local m = DWE.PadFCM()
+    if not m then SvcLog("pas de gestionnaire") return end
+    local sec = rawget(_G, "issecretvalue")
+    local target
+    for _, n in ipairs(DWE.PAD_SERVICE_FRAMES) do
+        local f = rawget(_G, n)
+        local okV, vis = pcall(function() return f and f:IsVisible() end)
+        if okV and vis and not (sec and sec(vis)) then target = f break end
+    end
+    if not target then
+        local st = {}
+        for _, n in ipairs(DWE.PAD_SERVICE_FRAMES) do
+            local f = rawget(_G, n)
+            st[#st + 1] = n .. "=" .. (f and tostring(f:IsShown()) .. "/" .. tostring(f:IsVisible()) or "absent")
+        end
+        SvcLog("aucune fenetre : " .. table.concat(st, " "))
+        return
+    end
+    -- La roue encore affichee : la conversation se termine, on reessaie un peu plus tard.
+    if DWE.choiceBox and DWE.choiceBox:IsShown() then
+        if tries < 10 and C_Timer then C_Timer.After(0.1, function() DWE.PadFocusService(tries + 1) end) end
+        return
+    end
+    -- Camera libre (que Storytale active pendant la conversation) restee allumee : le jeu donne
+    -- bien la manette a la carte des vols, mais en camera libre on ne peut rien y choisir
+    -- (/storytale padlog : actif=TaxiFrame, interface prise=true, libre=true). On l'eteint.
+    local isOn, setOn = rawget(_G, "IsGamePadFreelookEnabled"), rawget(_G, "SetGamePadFreeLook")
+    local okL, lib = pcall(function() return isOn and isOn() end)
+    if okL and lib == true and not (sec and sec(lib)) and setOn then
+        pcall(setOn, false)
+        SvcLog("camera libre coupee")
+    end
+    local okF, foc = pcall(rawget, m, "isUIFocused")
+    if okF and sec and sec(foc) then okF = false end
+    if DWE.PadActiveFrame() == target and okF and foc == true then SvcLog("deja selectionnee") return end
+    if DWE.padUntracked then DWE.padUntracked[target] = nil end
+    -- La fenetre n'est meme pas dans la liste du jeu (/storytale pad : seul le chat y etait) : on
+    -- l'y ajoute, puis on la selectionne.
+    local inList = false
+    local okL, list = pcall(rawget, m, "shownFrames")
+    if okL and type(list) == "table" then
+        for _, f in ipairs(list) do if f == target then inList = true end end
+    end
+    if not inList and type(m.FrameShown) == "function" then pcall(m.FrameShown, m, target, true, true) end
+    if DWE.PadActiveFrame() ~= target and type(m.FocusFrame) == "function" then pcall(m.FocusFrame, m, target) end
+    local okF2, foc2 = pcall(rawget, m, "isUIFocused")
+    if not (okF2 and foc2 == true) and type(m.SetUIFocusState) == "function" then pcall(m.SetUIFocusState, m, true) end
+    do
+        local okN, n = pcall(target.GetName, target)
+        local okF3, foc3 = pcall(rawget, m, "isUIFocused")
+        local okA, an = pcall(function() local a = DWE.PadActiveFrame() return a and a:GetName() end)
+        local line = "service " .. tostring(okN and n) .. " essai " .. tries .. " -> actif=" .. tostring(okA and an)
+            .. " interface prise=" .. tostring(okF3 and foc3) .. " dansListe=" .. tostring(inList)
+        SvcLog(line)
+        if DWE.FLog then DWE.FLog(line) end
+    end
+    if tries < 3 and C_Timer then
+        -- Verification : le jeu peut reprendre la main a l'image suivante.
+        C_Timer.After(0.2, function()
+            local okF4, foc4 = pcall(rawget, m, "isUIFocused")
+            if not (DWE.PadActiveFrame() == target and okF4 and foc4 == true) then DWE.PadFocusService(tries + 1) end
+        end)
+    end
+end
+do
+    local ev = CreateFrame("Frame")
+    for _, e in ipairs({ "TAXIMAP_OPENED", "MERCHANT_SHOW", "TRAINER_SHOW" }) do pcall(ev.RegisterEvent, ev, e) end
+    ev:SetScript("OnEvent", function(_, e)
+        SvcLog("evenement " .. tostring(e))
+        if C_Timer then C_Timer.After(0.1, function() DWE.PadFocusService(0) end) else DWE.PadFocusService(0) end
+    end)
+end
 -- Journal de l'etat manette (diagnostic du blocage de camera) : une ligne a chaque changement.
 DWE.padLog = {}
 function DWE.PadLogSample()
@@ -3213,6 +3298,22 @@ function DWE.GamePadOn()
     return cv ~= nil and tostring(cv) == "1"
 end
 
+-- Un bouton de la manette appuye, ou un stick pousse franchement ? (sans l'API : oui)
+function DWE.PadReallyTouched()
+    if not (C_GamePad and C_GamePad.GetActiveDeviceID and C_GamePad.GetDeviceMappedState) then return true end
+    local okI, id = pcall(C_GamePad.GetActiveDeviceID)
+    if not okI or not id then return true end
+    local okS, st = pcall(C_GamePad.GetDeviceMappedState, id)
+    if not okS or type(st) ~= "table" then return true end
+    for _, b in pairs(st.buttons or {}) do if b == true then return true end end
+    for _, a in pairs(st.sticks or {}) do
+        if type(a) == "table" and ((tonumber(a.len) or 0) > 0.35 or math.abs(tonumber(a.x) or 0) > 0.35
+            or math.abs(tonumber(a.y) or 0) > 0.35) then return true end
+    end
+    for _, t in pairs(st.axes or {}) do if math.abs(tonumber(t) or 0) > 0.35 then return true end end
+    return false
+end
+
 -- La manette est-elle ce qui sert en ce moment (et pas seulement le mode manette active) ?
 -- Derniere entree vue : un bouton de manette -> oui ; une touche du clavier -> non. Le jeu le
 -- signale aussi lui-meme (GAME_PAD_ACTIVE_CHANGED) quand il bascule entre les deux.
@@ -3234,21 +3335,59 @@ do
         sense:EnableKeyboard(true)
         if sense.SetPropagateKeyboardInput then pcall(sense.SetPropagateKeyboardInput, sense, true) end
         sense:SetScript("OnKeyDown", function(_, key)
-            DWE.padUsed = type(key) == "string" and key:find("^PAD") ~= nil
-            DWE.padActive = DWE.padUsed or nil
-            if DWE.padUsed then DWE.padUsedAt = GetTime and GetTime() or 0 end
+            local pad = type(key) == "string" and key:find("^PAD") ~= nil
+            DWE.PadModeSet(pad, pad)
         end)
     end
+    -- Le jeu dit la manette "active" des qu'un stick bouge un peu (derive, manette posee) : on
+    -- attend alors un vrai geste (bouton, stick pousse) en regardant la manette a chaque image,
+    -- tant que le jeu la dit active (06/12 : sinon les sticks ne comptaient plus du tout).
+    -- Une seule veille a chaque image : (1) attendre un vrai geste a la manette ; (2) en mode
+    -- manette, un mouvement de souris repasse au clavier/souris (06/12 : seul le clic comptait).
+    local lastX, lastY
+    local function Watch(_, el)
+        if sense.waiting then
+            if DWE.PadReallyTouched() then
+                sense.waiting = nil
+                DWE.PadModeSet(true, true)
+            end
+            return
+        end
+        if not DWE.padUsed or not GetCursorPosition then lastX = nil return end
+        local x, y = GetCursorPosition()
+        if lastX and (math.abs(x - lastX) + math.abs(y - lastY)) > 6 and not DWE.PadReallyTouched() then
+            lastX = nil
+            DWE.PadModeSet(false, false)
+            return
+        end
+        lastX, lastY = x, y
+    end
+    sense:SetScript("OnUpdate", Watch)
     pcall(sense.RegisterEvent, sense, "GAME_PAD_ACTIVE_CHANGED")
     pcall(sense.RegisterEvent, sense, "GAME_PAD_DISCONNECTED")
     pcall(sense.RegisterEvent, sense, "GLOBAL_MOUSE_DOWN")
     sense:SetScript("OnEvent", function(_, event, active)
-        if event == "GAME_PAD_ACTIVE_CHANGED" then
-            DWE.padUsed = active and true or false
-            DWE.padActive = active and true or nil
-            if active then DWE.padUsedAt = GetTime and GetTime() or 0 end
-        else DWE.padUsed, DWE.padActive = false, nil end -- un clic de souris, ou la manette debranchee
+        if event == "GAME_PAD_ACTIVE_CHANGED" and active then
+            if DWE.PadReallyTouched() then DWE.PadModeSet(true, true)
+            else sense.waiting = true end
+            return
+        end
+        -- le jeu repasse au clavier/souris, un clic, ou la manette debranchee
+        sense.waiting = nil
+        DWE.PadModeSet(false, false)
     end)
+end
+-- Passage manette <-> clavier/souris : la roue est redessinee tout de suite (numeros 1. 2. 3.),
+-- sans attendre le prochain choix (06/12).
+function DWE.PadModeSet(used, active)
+    local was = DWE.PadInUse()
+    DWE.padUsed = used and true or false
+    DWE.padActive = active and true or nil
+    if used then DWE.padUsedAt = GetTime and GetTime() or 0 end
+    if was ~= DWE.PadInUse() and DWE.UpdateVisuals and type(DWE.currentOptions) == "table"
+        and #DWE.currentOptions > 0 then
+        pcall(DWE.UpdateVisuals)
+    end
 end
 
 -- Touche d'interaction du jeu active : option "Touche d'interaction" activee (CVar
@@ -3624,6 +3763,146 @@ SlashCmdList.DIALOGUEWHEELE = function(msg)
     elseif msg:match("^%s*followlog") then
         DWE.followLog = not DWE.followLog
         Out("journal du suivi du PNJ : " .. (DWE.followLog and "active" or "coupe") .. ".")
+    elseif msg:match("^%s*gpsvoir") then
+        local on = DWE.GpsSeeToggle and DWE.GpsSeeToggle()
+        Out("repere du GPS : " .. (on and "affiche (ligne rose = ou le GPS voit le PNJ)" or "cache") .. ".")
+    elseif msg:match("^%s*testcam") then
+        -- Fonctions candidates pour lire la camera (05/12) : on affiche ce qu'elles renvoient.
+        local function Try(label, fn, ...)
+            if type(fn) ~= "function" then Out(label .. " : absente") return end
+            local r = { pcall(fn, ...) }
+            local parts = {}
+            for i = 2, #r do
+                local v = r[i]
+                if type(v) == "table" then
+                    local kv = {}
+                    for k, x in pairs(v) do if type(x) ~= "table" and type(x) ~= "function" then kv[#kv + 1] = tostring(k) .. "=" .. tostring(x) end end
+                    parts[#parts + 1] = "{" .. table.concat(kv, ", ") .. "}"
+                else
+                    parts[#parts + 1] = tostring(v)
+                end
+            end
+            Out(label .. " : " .. (r[1] and "" or "ERREUR ") .. table.concat(parts, " | "))
+        end
+        local cm = rawget(_G, "C_Commentator") or {}
+        Try("Commentator.GetCamera", cm.GetCamera)
+        Try("Commentator.GetCameraPosition", cm.GetCameraPosition)
+        Try("Commentator.GetCameraCollision", cm.GetCameraCollision)
+        Try("GetCursorCenterPosition", rawget(_G, "GetCursorCenterPosition"))
+        Try("GetUICameraInfo", rawget(_G, "GetUICameraInfo"))
+        Try("GetCameraFOVDefaults", rawget(_G, "GetCameraFOVDefaults"))
+        local npm = rawget(_G, "C_NamePlateManager") or {}
+        Try("IsNamePlateUnitBehindCamera(npc)", npm.IsNamePlateUnitBehindCamera, "npc")
+        Try("IsNamePlateUnitBehindCamera(target)", npm.IsNamePlateUnitBehindCamera, "target")
+        local tti = rawget(_G, "C_TooltipInfo") or {}
+        Try("TooltipInfo.GetWorldCursor", tti.GetWorldCursor)
+        local okP, p1, p2 = pcall(UnitPosition, "player")
+        local okF, fa = pcall(GetPlayerFacing)
+        Out(string.format("joueur %.1f %.1f, face %.0f", okP and p1 or 0, okP and p2 or 0, okF and fa and math.deg(fa) or -1))
+    elseif msg:match("^%s*apisouris") then
+        -- Toutes les fonctions du jeu liees a la souris, au curseur et a la camera (05/12 : chercher
+        -- de quoi mesurer la rotation de la camera au clic gauche).
+        local out = {}
+        local pats = { "mouse", "cursor", "camera", "mouselook", "yaw", "pitch", "view", "freelook", "turn" }
+        local function Hit(k)
+            local l = k:lower()
+            for _, p in ipairs(pats) do if l:find(p, 1, true) then return true end end
+            return false
+        end
+        for k, v in pairs(_G) do
+            if type(k) == "string" and Hit(k) then
+                if type(v) == "function" then out[#out + 1] = k .. "()"
+                elseif type(v) == "table" and k:find("^C_") then
+                    for k2, v2 in pairs(v) do if type(v2) == "function" then out[#out + 1] = k .. "." .. k2 .. "()" end end
+                end
+            end
+        end
+        -- Espaces de noms C_ qui ont une fonction au nom parlant (C_Camera..., C_Cursor...)
+        for k, v in pairs(_G) do
+            if type(k) == "string" and k:find("^C_") and type(v) == "table" and not Hit(k) then
+                for k2, v2 in pairs(v) do
+                    if type(k2) == "string" and type(v2) == "function" and Hit(k2) then out[#out + 1] = k .. "." .. k2 .. "()" end
+                end
+            end
+        end
+        -- CVars de la camera et de la souris lisibles
+        local cv = {}
+        for _, n in ipairs({ "cameraYawMoveSpeed", "cameraPitchMoveSpeed", "mouseSpeed", "cameraSmoothStyle", "cameraYaw", "cameraPitch",
+            "cameraSavedYaw", "cameraSavedPitch", "cameraSavedDistance", "cameraView", "cameraBackDistance", "cameraFov" }) do
+            local ok, v = pcall(GetCVar, n)
+            cv[#cv + 1] = n .. "=" .. tostring(ok and v)
+        end
+        table.sort(out)
+        DWE.PadShowText(#out .. " fonctions :\n" .. table.concat(out, "\n") .. "\n\nCVars : " .. table.concat(cv, " "))
+        Out("fonctions souris/camera : " .. #out .. " (Ctrl+C dans la fenetre).")
+    elseif msg:match("^%s*pnj") then
+        -- Places des PNJ relevees en jeu (absents des donnees) : une ligne par PNJ, a copier.
+        local lines = DWE.NpcPlacesText and DWE.NpcPlacesText() or {}
+        DWE.PadShowText(#lines > 0 and table.concat(lines, "\n") or "(aucun PNJ releve pour l'instant)")
+        Out("PNJ releves : " .. #lines .. " (Ctrl+C dans la fenetre).")
+    elseif msg:match("^%s*camlog") then
+        -- Journal de la camera : une premiere fois pour commencer, une seconde pour arreter et
+        -- l'afficher (Ctrl+C dans la fenetre).
+        local on = DWE.CamLogToggle and DWE.CamLogToggle()
+        if on then
+            Out("journal de la camera : en route. Retape /storytale camlog pour l'arreter et l'afficher.")
+        else
+            DWE.PadShowText(table.concat(DWE.camLog or {}, "\n"))
+            Out("journal de la camera : arrete (" .. #(DWE.camLog or {}) .. " lignes, Ctrl+C dans la fenetre).")
+        end
+    elseif msg:match("^%s*fenetres") then
+        -- Diagnostic : fenetres ouvertes vues par Storytale (la roue passe dessous), et place de la roue.
+        local list = DWE.OpenWindows and DWE.OpenWindows() or {}
+        Out("fenetres ouvertes : " .. (#list > 0 and table.concat(list, ", ") or "aucune") .. " | couche roue=" .. tostring(DWE.choiceBox and DWE.choiceBox:GetFrameStrata()))
+        -- Fenetres sous la souris : nom, couche, niveau, et l'ancetre direct de UIParent.
+        do
+            local foci = {}
+            local gmf = rawget(_G, "GetMouseFoci")
+            if gmf then local ok, t = pcall(gmf) if ok and type(t) == "table" then foci = t end
+            else local gm = rawget(_G, "GetMouseFocus") if gm then local ok, f = pcall(gm) if ok and f then foci = { f } end end end
+            for _, f in ipairs(foci) do
+                local ok, line = pcall(function()
+                    local top = f
+                    while top:GetParent() and top:GetParent() ~= UIParent and top:GetParent() ~= WorldFrame do top = top:GetParent() end
+                    return string.format("souris : %s (%s %d) | fenetre : %s (%s %d) toplevel=%s deplacable=%s souris=%s",
+                        tostring(f:GetName()), f:GetFrameStrata(), f:GetFrameLevel(), tostring(top:GetName()),
+                        top:GetFrameStrata(), top:GetFrameLevel(), tostring(top:IsToplevel()), tostring(top:IsMovable()),
+                        tostring(top:IsMouseEnabled()))
+                end)
+                Out(ok and line or ("souris : erreur " .. tostring(line)))
+            end
+            if #foci == 0 then Out("souris : rien sous la souris") end
+        end
+        -- Place de la roue a l'ecran : lisible, ou cachee par le jeu (valeur secrete) ?
+        local cb = DWE.choiceBox
+        local sec = rawget(_G, "issecretvalue")
+        local function R(f)
+            if not f then return "nil" end
+            local okL, l = pcall(f.GetLeft, f)
+            if not okL then return "erreur(" .. tostring(l) .. ")" end
+            if sec and sec(l) then return "secret" end
+            if type(l) ~= "number" then return tostring(l) end
+            local okM, v = pcall(function() return string.format("%.0f", l * f:GetEffectiveScale()) end)
+            return okM and v or ("illisible(" .. tostring(v) .. ")")
+        end
+        for _, it in ipairs({ { "roue", cb }, { "liste", DWE.listClip }, { "apercu", DWE.previewPanel } }) do
+            local ok, txt = pcall(R, it[2])
+            Out("place " .. it[1] .. " (gauche) : " .. (ok and txt or ("erreur " .. tostring(txt))))
+        end
+        do
+            local okX, nx, why = pcall(DWE.NPCScreenX or function() return nil, "absent" end)
+            Out("GPS 3D : " .. (okX and (nx and string.format("PNJ estime a x=%.2f (-1 gauche, 1 droite), %s", nx, tostring(why)) or ("rien (" .. tostring(why) .. ")")) or ("erreur " .. tostring(nx)))
+                .. " | cote de la roue=" .. tostring(DWE.wheelSideNow == -1 and "gauche" or DWE.wheelSideNow == 1 and "droite" or "?")
+                .. string.format(" | bulle decalee de %.0f", DWE.bubbleGpsShift or 0))
+            Out("GPS brut : " .. tostring(DWE.gpsRaw))
+            local okT, tg = pcall(UnitIsUnit, "target", "npc")
+            local okM, mo = pcall(UnitIsUnit, "mouseover", "npc")
+            Out("clic gauche pris par Storytale : " .. tostring(DWE.dragCatchCaps) .. " actif=" .. tostring(_G.DWE_DragCatch and _G.DWE_DragCatch:IsShown()) .. " utilise=" .. tostring(DWE.dragCatchUsed or 0))
+            Out("suivi : " .. (DWE.FollowState and DWE.FollowState() or "?") .. " | cible=PNJ:" .. tostring(okT and tg)
+                .. " survol=PNJ:" .. tostring(okM and mo) .. " plaques amies=" .. tostring(GetCVar and GetCVar("nameplateShowFriends")))
+        end
+        local okA, anc = pcall(function() local _, rel = cb:GetPoint(1) return rel and rel.GetName and rel:GetName() or tostring(rel) end)
+        Out(string.format("ecran %.0f, roue accrochee a %s", UIParent:GetWidth() * UIParent:GetEffectiveScale(), okA and tostring(anc) or "?"))
     elseif msg:match("^%s*pixels") then
         -- Diagnostic du scintillement : positions de la roue et du premier choix, en pixels de
         -- l'ecran (des nombres entiers = bien cales sur les pixels).
@@ -3872,6 +4151,21 @@ SlashCmdList.DIALOGUEWHEELE = function(msg)
                 .. " | interface prise=" .. tostring(okF and not (secf and secf(foc)) and foc))
         end
         -- Systeme de selection de panneau a la manette du jeu : ses fonctions.
+        do
+            local m = DWE.PadFCM()
+            local fn, seen = {}, {}
+            local t = m
+            for _ = 1, 4 do
+                if type(t) ~= "table" then break end
+                for k, v in pairs(t) do
+                    if type(k) == "string" and type(v) == "function" and not seen[k] then seen[k] = true; fn[#fn + 1] = k end
+                end
+                local mt = getmetatable(t)
+                t = mt and type(mt.__index) == "table" and mt.__index or nil
+            end
+            table.sort(fn)
+            DWE.PadShowText("gestionnaire manette, fonctions : " .. table.concat(fn, " "))
+        end
         local api = {}
         for k, v in pairs(_G) do
             if type(k) == "string" and (k:find("GamePad") or k:find("Gamepad")) and (k:find("Focus") or k:find("Nav") or k:find("Panel") or k:find("Select") or k:find("Scroll")) then

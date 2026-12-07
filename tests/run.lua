@@ -109,13 +109,16 @@ SlashCmdList = {}
 local chat = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) table.insert(chat, m) end }
 -- Load the addon ------------------------------------------------------------
-for _, file in ipairs({ "Locales.lua", "Storytale_Core.lua", "GeneratedTimings.lua", "Bubble.lua", "Camera.lua", "HeightCam.lua", "SpokenFocus.lua", "SpokenQueueUI.lua", "Storytale.lua", "SpokenNarrator.lua", "Library.lua", "Options_Native.lua", "MinimapButton.lua" }) do
+for _, file in ipairs({ "Locales.lua", "Storytale_Core.lua", "GeneratedTimings.lua", "Bubble.lua", "Camera.lua", "HeightCam.lua", "FlightKeys.lua", "SpokenFocus.lua", "SpokenQueueUI.lua", "Storytale.lua", "SpokenNarrator.lua", "Library.lua", "Options_Native.lua", "MinimapButton.lua" }) do
     local chunk, err = loadfile(dir .. "/" .. file)
     check(chunk ~= nil, "compile " .. file .. ": " .. tostring(err))
     local ok, rerr = pcall(chunk, "Storytale", {})
     check(ok, "load " .. file .. ": " .. tostring(rerr))
 end
 DWE.NO_PLATE_CVARS = false -- les tests du masquage des plaques gardent l'ancien chemin
+-- GPS 3D : teste a part (plus bas) ; les tests du suivi gardent l'accrochage sans estimation.
+local gpsWas = DWE.gpsOn
+DWE.gpsOn = false
 -- Reglages sauvegardes : ligne SavedVariables du .toc lue en entier par le jeu (1023 caracteres
 -- au plus), et les autres reglages rendus par DialogueWheelE_Extra.
 do
@@ -572,7 +575,66 @@ DWE.UpdateTextPanelVisuals()
 check(DWE.textBox:IsShown(), "cinema: text shown")
 check(DWE.cineBars:IsShown() and DWE.cineBars.want == true, "cinema: letterbox bars shown")
 local p1 = DWE.textBox._points[#DWE.textBox._points]
-check(p1 and p1[1] == "BOTTOM" and p1[3] == "BOTTOM", "cinema: subtitle at bottom of screen")
+check(p1 and ((p1[1] == "BOTTOM" and p1[3] == "BOTTOM") or (p1[1] == "LEFT" and p1[3] == "BOTTOMLEFT")), "cinema: subtitle at bottom of screen")
+if DWE.choiceBox:IsShown() then
+    local pc = DWE.choiceBox._points[#DWE.choiceBox._points]
+    check(pc and pc[1] == "LEFT" and pc[3] == "BOTTOMLEFT" and p1[1] == "LEFT" and pc[4] > p1[4], "cinema: choices in the band, right of the line")
+end
+if DWE.choiceBox:IsShown() then
+    -- Ecran de quete : details | replique | choix, details affiches par defaut
+    local wb = DWE.wheelBottom
+    DWE.wheelBottom = DWE.objLine
+    DialogueWheelE_CineDetailsOff = nil
+    DWE.CineLayout()
+    local pc = DWE.choiceBox._points[#DWE.choiceBox._points]
+    local pt = DWE.textBox._points[#DWE.textBox._points]
+    local po = DWE.objLine._points[#DWE.objLine._points]
+    check(pc and pc[1] == "LEFT" and po and po[2] == UIParent and po[4] < pt[4] and pt[4] < pc[4], "cinema quest: details | line | choices")
+    check(DWE.objLine:GetAlpha() == 1 and DWE_CineRewards:IsShown(), "cinema quest: details shown by default, with a discreet link")
+    DWE_CineRewards._scripts.OnClick(DWE_CineRewards)
+    check(DialogueWheelE_CineDetailsOff == true and DWE.objLine:GetAlpha() == 0, "cinema quest: the link hides the details (remembered)")
+    DWE_CineRewards._scripts.OnClick(DWE_CineRewards)
+    check(DialogueWheelE_CineDetailsOff == nil and DWE.objLine:GetAlpha() == 1, "cinema quest: and shows them again")
+    -- Trop de details : hauteur bornee, la colonne defile
+    local oCap = DWE.CINE_DET_CAP
+    DWE.CINE_DET_CAP = 0.001
+    DWE.CineLayout()
+    local maxS = DWE.cineDetMax or 0
+    check(maxS > 0 and DWE_CineDetWheel:IsShown() and DWE.cineDetView <= 2, "cinema quest: too many details, the column scrolls")
+    DWE.CineDetScrollBy(1e6)
+    check(DWE.cineDetScroll == maxS, "cinema quest: details scroll stops at the end")
+    DWE.CineDetScrollBy(-1e6)
+    check(DWE.cineDetScroll == 0, "cinema quest: and back to the top")
+    DWE.CINE_DET_CAP = 1e6
+    DWE.CineLayout()
+    check(not DWE_CineDetWheel:IsShown() and DWE.objLine:GetAlpha() == 1, "cinema quest: details that fit do not scroll")
+    DWE.CINE_DET_CAP = oCap
+    -- Ancien style (option) : la roue reste accrochee au PNJ, rien dans le bandeau
+    DialogueWheelE_CineClassic = true
+    check(not DWE.CineWheelOn() and DWE.AttachEnabled() == (DialogueWheelE_AttachNPC ~= false), "cinema old style: the wheel goes back to the NPC")
+    DialogueWheelE_CineClassic = nil
+    check(DWE.CineWheelOn(), "cinema: choices in the band again without the old style")
+    -- Roue a gauche (option) : choix | replique | details
+    local oL = DWE.WheelLeft
+    DWE.WheelLeft = function() return true end
+    DWE.CineLayout()
+    local mc = DWE.choiceBox._points[#DWE.choiceBox._points]
+    local mt = DWE.textBox._points[#DWE.textBox._points]
+    local mo = DWE.objLine._points[#DWE.objLine._points]
+    check(mc[4] < mt[4] and mt[4] < mo[4], "cinema quest: wheel on the left mirrors the band")
+    DWE.WheelLeft = oL
+    -- Ecran 16:9 etroit : tout tient dans la largeur
+    local oW = UIParent.GetWidth
+    UIParent.GetWidth = function() return 1365 end
+    DWE.CineLayout()
+    po = DWE.objLine._points[#DWE.objLine._points]
+    pc = DWE.choiceBox._points[#DWE.choiceBox._points]
+    check(po[4] >= 0 and pc[4] + DWE.choiceBox:GetWidth() <= 1365, "cinema quest: three columns fit a 16:9 screen")
+    UIParent.GetWidth = oW
+    DWE.wheelBottom = wb
+    DWE.CineLayout()
+    check(DWE.objLine:GetAlpha() == 1 and not DWE_CineRewards:IsShown(), "cinema: back to a conversation, preview restored")
+end
 check(DWE.textBody:GetJustifyH() == "CENTER", "cinema: centered text")
 if not (DWE.IS_CJK or DWE.IS_CYRILLIC) then check((DWE.textBody:GetFont() or ""):find("Baskerville") ~= nil, "cinema: serif font with default font") end
 do -- l'interface s'efface pendant la cinematique et revient ensuite
@@ -874,6 +936,41 @@ local wx = 130 + 30 / 0.7
 check(DialogueWheelE_NPCOffset and math.abs(DialogueWheelE_NPCOffset.wheelX - wx) < 0.01 and DialogueWheelE_NPCOffset.wheelY == -190, "wheel offset changed by drag")
 local dp = DWE.choiceBox._points[#DWE.choiceBox._points]
 check(dp and dp[2] == plate and math.abs(dp[4] - wx * 0.7) < 0.01 and dp[5] == -190, "wheel still pinned after drag")
+-- GPS 3D : PNJ au centre -> la roue reste accrochee ; au bord droit -> elle passe a gauche ;
+-- place inconnue -> elle quitte le PNJ pour sa place sans PNJ (jamais hors de l'ecran).
+do
+    local realX, realW = DWE.NPCScreenX, UIParent.GetWidth
+    UIParent.GetWidth = function() return 1835 end
+    DWE.gpsOn = true
+    DWE.gpsSpotOn = true
+    local function At(x)
+        DWE.NPCScreenX = function() return x end
+        follower._scripts.OnUpdate(follower, 0.2)
+        return DWE.choiceBox._points[#DWE.choiceBox._points]
+    end
+    local p0 = At(0)
+    check(p0 and p0[2] == DWE.npcSpot and p0[1] == "LEFT", "gps: centered NPC keeps the wheel on its right")
+    local p1 = At(0.6)
+    check(p1 and p1[2] == DWE.npcSpot and p1[1] == "RIGHT", "gps: NPC near the right edge puts the wheel on its left")
+    local p6 = At(0.3)
+    check(p6 and p6[2] == DWE.npcSpot and p6[1] == "LEFT", "gps: the player's side is kept while it fits")
+    local sp = DWE.npcSpot._points and DWE.npcSpot._points[#DWE.npcSpot._points]
+    check(sp and sp[2] == UIParent and math.abs(sp[4] - 0.3 * 1835 / 2) < 0.5, "gps: the NPC spot follows the GPS place on screen")
+    local p4 = At(0.95)
+    check(p4 and p4[2] ~= plate, "gps: NPC at the very edge detaches the wheel")
+    local p2 = At(nil)
+    check(p2 and p2[2] ~= plate, "gps: unknown NPC place detaches the wheel from the NPC")
+    local p3 = At(0)
+    check(p3 and p3[2] == DWE.npcSpot and p3[1] == "LEFT", "gps: wheel goes back to the NPC once it fits")
+    local realU = DWE.CamUnsure
+    DWE.CamUnsure = function() return true end
+    local p5 = At(nil)
+    check(p5 and p5[2] == DWE.npcSpot, "gps: camera turned with the left click keeps the wheel on the NPC")
+    DWE.CamUnsure = realU
+    DWE.gpsSpotOn = false
+    DWE.NPCScreenX, UIParent.GetWidth = realX, realW
+    DWE.gpsOn = false
+end
 M.cursor = { 0, 0 }
 DWE.textBox._scripts.OnDragStart(DWE.textBox)
 M.cursor = { -20, 10 }
@@ -1789,16 +1886,30 @@ do
         DialogueWheelE_CamViews, DialogueWheelE_CamViewActive, DialogueWheelE_CamMigrated = { ["My view"] = {} }, "My view", nil
         DWE.textBox:Show()
         DWE.UpdateCinemaBars()
-        check(table.concat(calls, ",") == "save4,set5" and cv.test_cameraOverShoulder == "-1.2", "conversation camera: the saved view while talking, character on the side away from the wheel (" .. table.concat(calls, ",") .. ")")
+        -- (le fondu des vues pose, la vue part a l'image suivante)
+        check(not table.concat(calls, ","):find("set5") or tonumber(cv.cameraViewBlendStyle) == 1, "conversation camera: the view blend is set before the view changes")
+        M.RunTimers()
+        -- (entree en douceur : le decalage de cote glisse, il n'est pas pose d'un coup)
+        local entryMid = tonumber(cv.test_cameraOverShoulder)
+        check(DWE_CamPop and DWE_CamPop:IsShown() and entryMid ~= -1.2, "conversation camera: the side offset slides in on entry (not set at once)")
+        if DWE_CamPop and DWE_CamPop:IsShown() then DWE_CamPop._scripts.OnUpdate(DWE_CamPop, 5) end
+        check(table.concat(calls, ",") == "save4,set4,set5" and tonumber(cv.test_cameraOverShoulder) == -1.2, "conversation camera: player's camera posed as a view, then the saved view while talking, character on the side away from the wheel (" .. table.concat(calls, ",") .. ")")
         DWE.UpdateCinemaBars()
-        check(#calls == 2, "conversation camera: applied once per conversation")
+        check(#calls == 3, "conversation camera: applied once per conversation")
         DWE.textBox:Hide()
         DWE.choiceBox:Hide()
         if DWE.bubble then DWE.bubble:Hide() end
         DWE.UpdateCinemaBars()
         t = t + 1
         M.RunTimers(); M.RunTimers(); M.RunTimers()
-        check(calls[3] == "set4" and cv.test_cameraOverShoulder == "0", "conversation camera: back to the player's view afterwards (" .. table.concat(calls, ",") .. ")")
+        -- (retour en douceur : le decalage de cote revient pendant que la vue glisse)
+        if DWE_CamPop and DWE_CamPop:IsShown() then
+            DWE_CamPop._scripts.OnUpdate(DWE_CamPop, 0.3)
+            local mid = tonumber(cv.test_cameraOverShoulder)
+            check(mid and mid < 0 and mid > -1.2, "conversation camera: the side offset comes back gradually")
+            DWE_CamPop._scripts.OnUpdate(DWE_CamPop, 5)
+        end
+        check(calls[4] == "set4" and tonumber(cv.test_cameraOverShoulder) == 0, "conversation camera: back to the player's view afterwards (" .. table.concat(calls, ",") .. ")")
         DialogueWheelE_ConvCam = nil
         calls = {}
         DWE.textBox:Show(); DWE.UpdateCinemaBars(); DWE.textBox:Hide(); DWE.UpdateCinemaBars()
@@ -3596,7 +3707,7 @@ do
             made.portrait = p
             return p
         end,
-        CreateControl = function(_, parent, kind) made[kind] = true; return Btn(parent) end,
+        CreateControl = function(_, parent, kind) made[kind] = Btn(parent); return made[kind] end,
         CreateActions = function(_, parent)
             local r = CreateFrame("Frame", nil, parent)
             function r:SetClip(c) self.clip = c end
@@ -3618,11 +3729,93 @@ do
     check(f:IsShown(), "narrator: shown for a line")
     check(N.header:GetText() == "Marshal Dughan" and N.label:GetText() == "A Threat Within", "narrator: speaker and title shown")
     check(made.portrait and made.portrait.clip == clip and made.actions and made.actions.clip == clip, "narrator: Spoken's portrait and line buttons get the line")
-    check(made.previous and made.pause and made.stop and made.skip, "narrator: Spoken's controls built")
+    check(made.previous and made.pause and made.stop and made.skip and made.stopall, "narrator: Spoken's controls built, stop all included")
+    check(f.dweGrip ~= nil, "narrator: has a resize grip")
+    -- Spoken reserve 8 lignes (agrandi) : le cadre epouse la replique courte
+    local oShow = Spoken.ShowCaptions
+    Spoken.ShowCaptions = function() return 160 end
+    reg.info.Update(clip)
+    check(N.captions:GetHeight() < 160, "narrator: a short line does not keep Spoken's empty rows")
+    Spoken.ShowCaptions = function() return 0 end
+    reg.info.Update(clip)
+    check(not f:IsShown(), "narrator: no empty frame when Spoken has no words to show")
+    Spoken.ShowCaptions = oShow
+    reg.info.Update(clip)
+    check(f:IsShown(), "narrator: shown again once there are words")
+    -- Notre +/- et la hauteur a la poignee (Spoken laisse choisir le nombre de lignes)
+    local oEnv, styled = SpokenEnv, nil
+    SpokenEnv = { Transcript = { SetStyle = function(_, st) styled = st end } }
+    DialogueWheelE_NarratorBig, DialogueWheelE_NarratorRowsS, DialogueWheelE_NarratorRowsL = nil, nil, nil
+    reg.info.Update(clip)
+    check(styled and styled.lines == 2 and N.expand:IsShown(), "narrator: small mode, 2 lines, our +/- button shown")
+    N.expand._scripts.OnClick(N.expand)
+    check(DialogueWheelE_NarratorBig == true and styled.lines == 8, "narrator: +/- switches to the big mode")
+    f.dweGrip.resize = nil
+    N.SetRows(5)
+    N.Relayout()
+    check(styled.lines == 5 and DialogueWheelE_NarratorRowsL == 5 and DialogueWheelE_NarratorRowsS == nil, "narrator: the grip sets the height of the mode in use")
+    N.expand._scripts.OnClick(N.expand)
+    check(styled.lines == 2, "narrator: back to the small mode, its own height")
+    DialogueWheelE_NarratorRowsS = 1
+    N.Relayout()
+    check(styled.lines == 2, "narrator: the small mode never shows less than 2 lines")
+    DialogueWheelE_NarratorRowsS = nil
+    SpokenEnv = oEnv
+    DialogueWheelE_NarratorBig, DialogueWheelE_NarratorRowsL = nil, nil
+    N.linesSet = nil
+    reg.info.Update(clip)
+    local oNW = DialogueWheelE_NarratorCW
+    DialogueWheelE_NarratorCW = 600
+    reg.info.Update(clip)
+    check(math.abs(f:GetWidth() - (600 + 2 * DWE.SPOKEN_CARD.side)) < 1, "narrator: width follows the grip")
+    DialogueWheelE_NarratorCW = oNW
+    reg.info.Update(clip)
     check(made.capW and made.capW > 100 and f:GetHeight() > 40 + 52, "narrator: captions inside, frame sized to them")
     check(N.themeId == DWE.SpokenStyleId(), "narrator: painted in the theme's style")
+    do
+        local oBM, oBS = DWE.bookMode, DWE.BookStyleNow
+        DWE.bookMode, DWE.BookStyleNow = true, function() return "addon" end
+        reg.info.Update(clip)
+        check(N.themeId == "bookpaper_dark", "narrator: dark book page while a Storytale-style book is open")
+        DWE.bookMode, DWE.BookStyleNow = oBM, oBS
+        reg.info.Update(clip)
+        check(N.themeId == DWE.SpokenStyleId(), "narrator: back to the theme when the book closes")
+        local oCW = DialogueWheelE_NarratorCW
+        DialogueWheelE_NarratorCW = nil
+        check(N.Width() == DWE.SPOKEN_CARD.width - 2 * DWE.SPOKEN_CARD.side, "narrator: default width is the card's, never Spoken's small window")
+        DialogueWheelE_NarratorCW = oCW
+    end
+    check(N.header:GetWidth() >= 40 and N.titleBox:GetWidth() >= 40, "narrator: name and title keep their room before the buttons")
+    -- Un bouton cache par Spoken ne laisse pas de trou entre les autres
+    made.pause:Hide()
+    reg.info.Update(clip)
+    local ps = made.stop._points[#made.stop._points]
+    check(ps and ps[2] == made.previous, "narrator: a hidden control leaves no gap")
+    made.pause:Show()
+    -- Disposition et tailles de la carte (petite fenetre habillee), a l'echelle de Spoken
+    local C = DWE.SPOKEN_CARD
+    check(N.TextSize() == C.wordsSize and select(2, N.label:GetFont()) == C.titleSize
+        and select(2, N.header:GetFont()) == C.nameSize, "narrator: same sizes as the Storytale card")
+    check(math.abs(f:GetScale() - N.Scale()) < 1e-6, "narrator: same scale as the card (Spoken's window size)")
     DialogueWheelE_Theme = "bubble"
     check(DWE.SpokenStyleId() ~= "parchment", "narrator: bubble theme gives its own Spoken look")
+    -- Bascule unique : petite fenetre habillee -> Cadre du theme ; une seule fois
+    do
+        local oEnv, oOwn = SpokenEnv, DWE.SpokenOwnStyle
+        local st = "minimal"
+        SpokenEnv = { Addon = { PlayerStyle = function() return st end, SetPlayerStyle = function(_, v) st = v end } }
+        DWE.SpokenOwnStyle = function() return "parchment" end
+        DialogueWheelE_NarratorMigrated = nil
+        N.registered = true
+        check(N.Migrate() == true and st == "storytale" and DialogueWheelE_NarratorMigrated, "narrator: skinned small window switched once to the Theme Frame")
+        st = "minimal"
+        check(N.Migrate() == false and st == "minimal", "narrator: never switched a second time")
+        DialogueWheelE_NarratorMigrated = nil
+        DWE.SpokenOwnStyle = function() return nil end
+        check(N.Migrate() == false and st == "minimal", "narrator: an unskinned small window is left alone")
+        SpokenEnv, DWE.SpokenOwnStyle = oEnv, oOwn
+        DialogueWheelE_NarratorMigrated = nil
+    end
     reg.info.Update(nil)
     check(not f:IsShown() and DWE.narratorClip == nil, "narrator: hidden when Spoken has nothing to show")
     Spoken, DialogueWheelE_Theme = savedSpoken, savedTheme
@@ -4268,6 +4461,8 @@ do -- livre de l'addon referme : le parchemin de DialogueUI reste cache pendant 
     end
 end
 do -- place par defaut des lecteurs de Spoken
+    local oNarReg = DWE.Narrator and DWE.Narrator.registered
+    if DWE.Narrator then DWE.Narrator.registered = nil end -- (ancien habillage : sans notre style chez Spoken)
     DWE.padUsed = false
     local layout = {}
     local oldEnv = rawget(_G, "SpokenEnv")
@@ -4303,6 +4498,7 @@ do -- place par defaut des lecteurs de Spoken
         _G.SpokenMinimalPlayerFrame = nil
     end
     _G.SpokenEnv = oldEnv
+    if DWE.Narrator then DWE.Narrator.registered = oNarReg end
 end
 do -- livre de DialogueUI : la manette appuie sur ses propres boutons (l'icone suit)
     local clicked = {}
@@ -4351,6 +4547,8 @@ do -- livre de DialogueUI (Spoken Readables) : bouton de file et manette sur ses
 end
 -- Spoken sans DialogueUI : sous-titres et petite fenetre au theme de Storytale, file d'attente.
 if withSpoken then
+    local oNarReg = DWE.Narrator and DWE.Narrator.registered
+    if DWE.Narrator then DWE.Narrator.registered = nil end -- (ancien habillage : sans notre style chez Spoken)
     local hadEnv = rawget(_G, "SpokenEnv")
     _G.SpokenEnv = hadEnv or {}
     local env = SpokenEnv
@@ -4490,6 +4688,18 @@ if withSpoken then
     DialogueWheelE_SpokenSkin = "nope"
     check(DWE.SpokenSkinPick() == nil, "an unknown picked look falls back to the current theme")
     DialogueWheelE_SpokenSkin = nil; DWE.RefreshSpoken()
+    if DWE.Narrator then
+        DWE.Narrator.registered = true
+        pcall(DWE.PaintSpokenSubtitle)
+        check(sub.shadow:GetAlpha() == 0.5, "subtitles: given back to Spoken while our Theme Frame style exists")
+        local oBM, oBS = DWE.bookMode, DWE.BookStyleNow
+        DWE.bookMode, DWE.BookStyleNow = true, function() return "addon" end
+        pcall(DWE.PaintSpokenSubtitle)
+        check(sub.shadow:GetAlpha() == 0.5 and sub.title._color == "1.00,0.82,0.00", "subtitles: no book page painted on them while given back")
+        DWE.bookMode, DWE.BookStyleNow = oBM, oBS
+        DWE.Narrator.registered = nil
+        pcall(DWE.PaintSpokenSubtitle)
+    end
     -- Option coupee : rien de Storytale.
     DialogueWheelE_Theme, DialogueWheelE_SpokenTheme = "glass", false
     DWE.RefreshSpoken(); sub:Update()
@@ -4500,6 +4710,13 @@ if withSpoken then
     mini:RefreshConfig()
     local parch = DWE.THEME_STYLES.parchment
     check(mini.paper:GetAlpha() == 0, "small window: Spoken's paper hidden under the theme")
+    if DWE.Narrator then
+        DWE.Narrator.registered = true
+        pcall(DWE.PaintSpokenMinimal)
+        check(mini.paper:GetAlpha() == 1, "small window: given back to Spoken while our Theme Frame style exists")
+        DWE.Narrator.registered = nil
+        pcall(DWE.PaintSpokenMinimal)
+    end
     check(mini.title.text._color == string.format("%.2f,%.2f,%.2f", parch.hdr[1], parch.hdr[2], parch.hdr[3]), "small window: title in the theme's colour")
     check(trStyle and trStyle.highlight == DWE.ThemeMark(parch) and trStyle.shadow == false
         and trStyle.color == parch.body, "small window: the theme's words and read-word colours")
@@ -4528,6 +4745,7 @@ if withSpoken then
     _G.SpokenSubtitleFrame, _G.SpokenMinimalPlayerFrame = nil, nil
     if not hadEnv then _G.SpokenEnv = nil end
     DWE.OnThemeChanged()
+    if DWE.Narrator then DWE.Narrator.registered = oNarReg end
 end
 -- Livres lus / commences
 DialogueWheelE_ReadBooks = nil
@@ -5590,6 +5808,92 @@ do
     DialogueWheelE_CamViews, DialogueWheelE_CamViewActive = sV, sA
 end
 
+do -- Fenetre qui ne prend pas la souris elle-meme (fiche du personnage) : vue quand meme
+    local cf = CreateFrame("Frame", "CharacterFrame", UIParent)
+    cf:SetSize(600, 500); cf:SetFrameStrata("MEDIUM"); cf:SetToplevel(true); cf:EnableMouse(false); cf:Show()
+    local inner = CreateFrame("Frame", nil, cf)
+    inner:SetSize(200, 300); inner:EnableMouse(true); inner:Show()
+    local seen = false
+    for _, n in ipairs(DWE.OpenWindows()) do if n == "CharacterFrame" then seen = true end end
+    check(seen, "open windows: character sheet seen even if only its parts take the mouse")
+    cf:Hide()
+end
+do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles sur la carte
+    local nodes = { { "Here", "CURRENT", 0 }, { "Far", "REACHABLE", 500 }, { "Near", "REACHABLE", 50 },
+        { "Dark", "DISTANT", 10 }, { "Mid", "REACHABLE", 120 } }
+    local oN, oT, oC, oNm, oTake = NumTaxiNodes, TaxiNodeGetType, TaxiNodeCost, TaxiNodeName, TakeTaxiNode
+    NumTaxiNodes = function() return #nodes end
+    TaxiNodeGetType = function(i) return nodes[i][2] end
+    TaxiNodeCost = function(i) return nodes[i][3] end
+    TaxiNodeName = function(i) return nodes[i][1] end
+    local took
+    TakeTaxiNode = function(i) took = i end
+    for i = 1, #nodes do _G["TaxiButton" .. i] = CreateFrame("Button", "TaxiButton" .. i, UIParent) end
+    local fk = DWE_FlightKeys
+    fk._scripts.OnEvent(fk, "TAXIMAP_OPENED")
+    check(fk:IsShown(), "flight keys: active while the flight map is open")
+    local b3 = TaxiButton3.dweFlightKey
+    check(b3 and b3:IsShown() and b3.text:GetText() == "1", "flight keys: cheapest flight gets key 1")
+    check(TaxiButton5.dweFlightKey and TaxiButton5.dweFlightKey.text:GetText() == "2", "flight keys: next cheapest gets key 2")
+    check(not (TaxiButton1.dweFlightKey and TaxiButton1.dweFlightKey:IsShown()), "flight keys: no key on the current node")
+    check(not (TaxiButton4.dweFlightKey and TaxiButton4.dweFlightKey:IsShown()), "flight keys: no key on an unreachable node")
+    -- OpenMap Flightmap (facultatif) : ses destinations recoivent aussi leur pastille
+    local view = CreateFrame("Frame", "STBU_OpenMapFlightViewport", UIParent)
+    local root = CreateFrame("Frame", nil, view)
+    local pin = CreateFrame("Button", nil, root)
+    pin.node = { slot = 2, isTaxiSlot = true }
+    DWE.FlightKeysBadges()
+    check(pin.dweFlightKey and pin.dweFlightKey.text:GetText() == "3", "flight keys: OpenMap Flightmap pins get their key too")
+    TaxiFrame = CreateFrame("Frame", "TaxiFrame", UIParent); TaxiFrame:Show()
+    DWE.FlightListRefresh()
+    local fl = DWE_FlightList
+    check(fl:IsShown() and fl.rows[1] and fl.rows[1].fs:GetText():find("Near", 1, true), "flight list: cheapest destination first, beside the map")
+    check(fl.rows[3] and fl.rows[3].fs:GetText():find("Far", 1, true) and not fl.rows[4], "flight list: one line per numbered flight")
+    check(fl.rows[1].fs:GetText():find("50|T", 1, true), "flight list: price shown with coin icons")
+    check(DWE.FlightMoney(12345) == "1|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:1:0|t 23|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:1:0|t 45|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:1:0|t", "flight list: gold, silver and copper")
+    -- Recherche : seules les destinations dont le nom contient le texte, renumerotees
+    local sb = DWE_FlightSearch
+    sb:SetText("fa")
+    if sb._scripts.OnTextChanged then sb._scripts.OnTextChanged(sb) end
+    check(fl.rows[1].fs:GetText():find("Far", 1, true) and not fl.rows[2]:IsShown(), "flight search: only matching destinations are listed")
+    check(TaxiButton2.dweFlightKey and TaxiButton2.dweFlightKey:IsShown() and TaxiButton2.dweFlightKey.text:GetText() == "1"
+        and not TaxiButton3.dweFlightKey:IsShown(), "flight search: map numbers follow the search")
+    if sb._scripts.OnEnterPressed then sb._scripts.OnEnterPressed(sb) end
+    check(took == 2, "flight search: Enter takes the first result")
+    took = nil
+    sb:SetText("")
+    if sb._scripts.OnTextChanged then sb._scripts.OnTextChanged(sb) end
+    fl.rows[1]._scripts.OnClick(fl.rows[1])
+    check(took == 3, "flight list: clicking a line takes that flight")
+    took = nil
+    -- Manette : croix bas deux fois, puis A
+    DWE.FlightPadStep(1); DWE.FlightPadStep(1)
+    local function Lit(r) return r.selTex:IsShown() or r.pill:IsShown() end
+    check(Lit(fl.rows[2]) and not Lit(fl.rows[1]), "flight list: pad selection moves down the list")
+    DWE.FlightPadTake()
+    check(took == 5, "flight list: A takes the selected flight")
+    took = nil
+    -- Fleche : la liste se replie et le reste
+    DWE_FlightFold._scripts.OnClick(DWE_FlightFold)
+    check(DialogueWheelE_FlightFold == true and not fl:IsShown() and DWE_FlightFold:IsShown(), "flight list: the arrow folds the list")
+    DWE_FlightFold._scripts.OnClick(DWE_FlightFold)
+    check(DialogueWheelE_FlightFold == nil and fl:IsShown(), "flight list: the arrow unfolds it again")
+    fk._scripts.OnKeyDown(fk, "2")
+    check(took == 5, "flight keys: key 2 takes the second cheapest flight")
+    took = nil
+    fk._scripts.OnKeyDown(fk, "7")
+    check(took == nil, "flight keys: a key without a flight does nothing")
+    fk._scripts.OnEvent(fk, "TAXIMAP_CLOSED")
+    check(not fk:IsShown(), "flight keys: off once the map is closed")
+    check(not DWE_FlightList:IsShown(), "flight list: hidden once the map is closed")
+    DialogueWheelE_FlightOff = true
+    fk._scripts.OnEvent(fk, "TAXIMAP_OPENED")
+    check(not fk:IsShown() and not DWE_FlightList:IsShown(), "flight keys: the option turns everything off")
+    DialogueWheelE_FlightOff = nil
+    TaxiFrame:Hide(); TaxiFrame = nil
+    NumTaxiNodes, TaxiNodeGetType, TaxiNodeCost, TaxiNodeName, TakeTaxiNode = oN, oT, oC, oNm, oTake
+    STBU_OpenMapFlightViewport = nil
+end
 print(string.format("[%s DUI=%s Spoken=%s] %d checks, %d failed, %d runtime errors", locale, tostring(withDUI), tostring(withSpoken), checks, failed, #M.errors))
 for _, e in ipairs(M.errors) do print("  ERROR: " .. e) end
 os.exit((failed == 0 and #M.errors == 0) and 0 or 1)

@@ -67,7 +67,7 @@ end
 local textBox = DWE.textBox
 
 local bubble = CreateFrame("Frame", "DialogueWheelEBubble", UIParent, "BackdropTemplate")
-bubble:SetFrameStrata("DIALOG")
+bubble:SetFrameStrata(DWE.ConvStrata and DWE.ConvStrata() or "DIALOG")
 bubble:SetClampedToScreen(true)
 bubble:EnableMouse(true)
 bubble:RegisterForDrag("LeftButton", "RightButton")
@@ -2930,7 +2930,7 @@ function DWE.BubbleCatEnd()
     catToken = catToken + 1
     bubble.dweNoGrip = nil
     bubble:SetScale(1)
-    bubble:SetFrameStrata("DIALOG")
+    bubble:SetFrameStrata(DWE.ConvStrata and DWE.ConvStrata() or "DIALOG")
     bubble.pinned = false
     bubble:Hide()
     state.raw = nil
@@ -3168,4 +3168,10 @@ do
             if not prog:IsShown() then prog:Show() end
         elseif prog:IsShown() then prog:Hide() end
     end)
+end
+
+-- Couche d'affichage (sous les fenetres en conversation, devant en lecture) : remise a chaque
+-- affichage, au cas ou le mode livre aurait change entre-temps.
+for _, f in ipairs({ DWE.choiceBox, DWE.textBox, DWE.bubble }) do
+    if f and f.HookScript then f:HookScript("OnShow", function() if DWE.ApplyConvStrata then DWE.ApplyConvStrata() end end) end
 end
