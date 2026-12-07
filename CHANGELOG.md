@@ -18,6 +18,7 @@
 - After a conversation in the Cinematic theme (or with the wheel detached), the bubble sometimes lost its tail.
 - Cinematic theme: the NPC's name no longer stays above its head.
 - Frameless and Cinematic themes: the wheel now uses the font chosen in the options.
+- Without a speech bubble (Cinematic, Frameless, framed themes), the wheel sits at the same height as with one, instead of higher.
 - Names of nearby NPCs are hidden during a conversation: they could be drawn over the text or the wheel.
 
 ---
@@ -38,6 +39,7 @@
 - Après une conversation en thème Cinématique (ou avec la roue décrochée), la bulle perdait parfois sa pointe.
 - Thème Cinématique : le nom du PNJ ne reste plus affiché au-dessus de sa tête.
 - Thèmes Sans cadre et Cinématique : la roue prend maintenant la police choisie dans les options.
+- Sans bulle (Cinématique, Sans cadre, thèmes en cadre), la roue se place à la même hauteur qu'avec une bulle, au lieu de plus haut.
 - Les noms des PNJ voisins sont cachés pendant une conversation : ils pouvaient passer par-dessus le texte ou la roue.
 
 ## 1.19.6

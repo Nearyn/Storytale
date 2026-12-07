@@ -8690,6 +8690,13 @@ local function AnchorTo(plate)
             wh = (okH and type(wh) == "number") and wh * ws or 0
             wy = math.min(wy, o.bubbleY * k - closeDrop - 10 - wh / 2)
         end
+    elseif not (DWE.bookMode) then
+        -- Sans bulle (Cinematique, Sans cadre, themes en cadre) : la roue a la meme hauteur que si
+        -- la bulle etait la, comme avec Whisper ; sinon elle restait plus haute (Nearyn 07/12,
+        -- option A : les reglages de hauteur, nains compris, ont ete faits avec la bulle).
+        local okH, wh = pcall(choiceBox.GetHeight, choiceBox)
+        wh = (okH and type(wh) == "number") and wh * ws or 0
+        wy = math.min(wy, o.bubbleY * k - closeDrop - 10 - wh / 2)
     end
     -- Roue a gauche : tout est en miroir (roue a gauche, texte a droite du PNJ).
     local m = DWE.WheelLeft() and -1 or 1

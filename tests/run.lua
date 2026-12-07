@@ -1101,6 +1101,25 @@ do
         talk(9990002)
         local p2 = DWE.choiceBox._points[#DWE.choiceBox._points]
         check(p2 and math.abs(p2[5] - p0[5]) < 0.5, "model wheel height: other models keep theirs")
+        -- Sans bulle (Sans cadre, Cinematique) : la roue a la hauteur qu'elle a sous la bulle (option A, 07/12)
+        do
+            local oTh = DialogueWheelE_Theme
+            DWE.SetModelWheelY(9990002, 1, 300) -- (roue tres haute : la bulle la retient sous elle)
+            DialogueWheelE_Theme = "whisper"; DWE.OnThemeChanged()
+            talk(9990002)
+            local pb = DWE.choiceBox._points[#DWE.choiceBox._points]
+            local hb = DWE.choiceBox:GetHeight() or 0
+            local withBubble = DWE.bubble and DWE.bubble:IsShown()
+            DialogueWheelE_Theme = "transparent"; DWE.OnThemeChanged()
+            talk(9990002)
+            local pt = DWE.choiceBox._points[#DWE.choiceBox._points]
+            local ht = DWE.choiceBox:GetHeight() or 0
+            -- (meme haut de roue : juste sous la place de la bulle ; leurs hauteurs different)
+            local tb, tt = pb and pb[5] + hb / 2, pt and pt[5] + ht / 2
+            check(withBubble and tb and tt and math.abs(tt - tb) < 1, "no bubble: the wheel's top sits where it would under the bubble (" .. tostring(tb) .. " / " .. tostring(tt) .. ")")
+            DialogueWheelE_Theme = oTh; DWE.OnThemeChanged()
+            DialogueWheelE_ModelWheel = nil
+        end
         DialogueWheelE_ModelWheel = nil
         -- glisser la roue la deplace elle, pas la bulle (30/11)
         talk(9990001)
