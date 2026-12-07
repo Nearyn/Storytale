@@ -7610,6 +7610,29 @@ function DWE.NPCTitle(token)
     return line
 end
 
+-- Un texte pose sur une plaque touche-t-il notre texte, la roue, la bulle ou le narrateur ?
+-- (comparaison en pixels d'ecran : la plaque n'a pas l'echelle de l'interface)
+function DWE.ScreenRect(f)
+    local okL, l, b, w, h = pcall(function() return f:GetLeft(), f:GetBottom(), f:GetWidth(), f:GetHeight() end)
+    if not (okL and l and b and w and h) then return nil end
+    local okS, sc = pcall(f.GetEffectiveScale, f)
+    sc = (okS and type(sc) == "number" and sc > 0) and sc or 1
+    return l * sc, b * sc, (l + w) * sc, (b + h) * sc
+end
+function DWE.OverOurUI(fs)
+    local l1, b1, r1, t1 = DWE.ScreenRect(fs)
+    if not l1 then return false end
+    local narr = rawget(_G, "StorytaleNarratorFrame")
+    for _, f in ipairs({ textBox, choiceBox, DWE.bubble, narr }) do
+        local okV, vis = pcall(function() return f and f:IsVisible() and (f:GetEffectiveAlpha() or 0) > 0.05 end)
+        if okV and vis then
+            local l2, b2, r2, t2 = DWE.ScreenRect(f)
+            if l2 and l1 < r2 and r1 > l2 and b1 < t2 and t1 > b2 then return true end
+        end
+    end
+    return false
+end
+
 -- Taille du nom imitant le nom habituel des PNJ (reglable : /run DWE.NEAR_NAME_SIZE = 40).
 DWE.NEAR_NAME_SIZE = 40
 DWE.NEAR_NAME_Y = -26 -- decalage vertical (reglable : /run DWE.NEAR_NAME_Y = -20)
@@ -7692,6 +7715,9 @@ function DWE.PlateNameStyle(parts, token)
     if not fs:IsShown() then fs:Show() end
     -- "Cacher l'interface" : notre nom (qui ignore la transparence de la plaque) s'efface aussi.
     local want = (DWE.NamesHidden and DWE.NamesHidden()) and 0 or 1
+    -- (le nom d'un PNJ voisin passait par-dessus notre texte ou la roue : la plaque est dessinee
+    -- au-dessus de l'interface. Il s'efface quand il les touche ; Nearyn 07/12)
+    if want == 1 and DWE.OverOurUI and DWE.OverOurUI(fs) then want = 0 end
     if fs:GetAlpha() ~= want then pcall(fs.SetAlpha, fs, want) end
     -- Journal : de quoi caler la taille sur la distance de la camera (le nom habituel en depend).
     if DWE.followLog and parts.loggedFor ~= token then
