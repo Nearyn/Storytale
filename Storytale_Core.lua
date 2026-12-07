@@ -1142,6 +1142,17 @@ function DWE.WheelThemeId()
     return THEME_STYLES[t] and t or nil
 end
 
+-- Fond sombre de la roue (option) : le cadre du theme Voile ("dark") derriere des choix qui
+-- n'ont aucun fond. Ni sur les bulles de choix, ni dans le bandeau Cinematique (deja sombre).
+function DWE.WheelShadeId()
+    if DialogueWheelE_WheelShade ~= true or DWE.WheelPillStyle() then return nil end
+    -- (un theme "none" ne dessine rien derriere la roue : Cinematique a l'ancienne)
+    local own = DWE.WheelThemeId()
+    if own and not (THEME_STYLES[own] and THEME_STYLES[own].none) then return nil end
+    if DWE.CineBand and DWE.CineBand() then return nil end
+    return "dark"
+end
+
 function DWE.WheelPalette()
     if DWE.IsCinema and DWE.IsCinema() then return DWE.HDR_PALETTE.cinema end
     local pill = DWE.WheelPillStyle()
@@ -9331,11 +9342,39 @@ local function StartFollow()
         -- Roue et bulle decrochees (position fixe) : pas de pointes, elles ne montrent personne.
         if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(true) end
         DWE.SetWheelNoTail(true)
+        -- Theme Cinematique (choix dans le bandeau) : pas de suivi, mais la plaque du PNJ est
+        -- quand meme activee et masquee, comme sous la bulle : un PNJ qui a une plaque n'a plus
+        -- son nom au-dessus de la tete (le nom de la cible restait affiche en Cinematique).
+        if DWE.CineBand and DWE.CineBand() and not DWE.cinePlates then
+            DWE.cinePlates = true
+            DWE.plateSeen = nil
+            if UnitGUID then
+                DWE.plateSeen = {}
+                for _, plate in ipairs(GetPlates()) do
+                    local uf = plate.UnitFrame
+                    if UsablePlate(plate) and uf and (uf:GetAlpha() or 0) > 0 then
+                        local okG, g = pcall(UnitGUID, PlateToken(plate))
+                        if okG and g then pcall(function() DWE.plateSeen[g] = true end) end
+                    end
+                end
+            end
+            follower:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+            pcall(follower.RegisterEvent, follower, "GOSSIP_CLOSED")
+            pcall(follower.RegisterEvent, follower, "QUEST_FINISHED")
+            pcall(follower.RegisterEvent, follower, "PLAYER_TARGET_CHANGED")
+            SetFriendlyPlates(true)
+            pcall(MaskFriendlyPlates)
+        end
         return
     end
+    if DWE.cinePlates then DWE.StopCinePlates() end
     if followBroken or follower:IsShown() then return end
     follow = {}
+    -- Pointes rendues a la roue ET a la bulle : la disposition "PNJ perdu" de la conversation
+    -- precedente les avait retirees, et "follow = {}" efface le drapeau qui devait les rendre
+    -- (bulle restee sans pointe au hasard, vu le 07/12).
     if DWE.wheelNoTail then DWE.SetWheelNoTail(false) end
+    if DWE.bubbleNoTail and DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(false) end
     -- Invisible le temps que la plaque apparaisse (1 ou 2 images), pour ne pas sauter.
     choiceBox:SetAlpha(0)
     textBox:SetAlpha(0)
@@ -9374,8 +9413,23 @@ local function StartFollow()
     follower:Show()
 end
 
+-- Fin des plaques du theme Cinematique (voir StartFollow) : reglages rendus au jeu.
+function DWE.StopCinePlates()
+    if not DWE.cinePlates then return end
+    DWE.cinePlates = nil
+    if follower:IsShown() then return end -- (le suivi s'en sert : il les rendra lui-meme)
+    follower:UnregisterEvent("NAME_PLATE_UNIT_ADDED")
+    pcall(follower.UnregisterEvent, follower, "GOSSIP_CLOSED")
+    pcall(follower.UnregisterEvent, follower, "QUEST_FINISHED")
+    pcall(follower.UnregisterEvent, follower, "PLAYER_TARGET_CHANGED")
+    if savedPlateCVar or DWE.savedShowAll or DWE.softSaved then SetFriendlyPlates(false) else UnmaskPlates() end
+end
+
 local function StopFollow()
-    if not follower:IsShown() then return end
+    if not follower:IsShown() then
+        if DWE.cinePlates then DWE.StopCinePlates() end
+        return
+    end
     DWE.FLog("fin suivi")
     follower:Hide()
     dragging = nil
@@ -10477,6 +10531,10 @@ function ShowRewardTooltipUnsafe(btn, tip, offscreen)
     elseif btn.itemLink then
         tip:SetHyperlink(btn.itemLink)
     end
+    if btn.dweBestSell and tip.AddLine then
+        tip:AddLine(" ")
+        tip:AddLine(DWE.L.SELL_COIN_TIP or "|TInterface\\MoneyFrame\\UI-GoldIcon:0|t Sells for the most at a vendor (not necessarily the best item for you).", 1, 0.82, 0, true)
+    end
     tip:Show()
 end
 
@@ -10621,7 +10679,7 @@ function DWE.PaintWheelTheme()
         wheelArea:SetPoint("RIGHT", choiceBox, "RIGHT", 0, 0)
     end
     wheelArea:SetPoint("BOTTOM", bottom, "BOTTOM", 0, quest and -4 or 0)
-    local id = DWE.WheelThemeId()
+    local id = DWE.WheelShadeId() or DWE.WheelThemeId()
     local wcfg
     if id then
         wcfg = PaintThemeParts(wheelParts, wheelArea, nil, id)
@@ -10901,7 +10959,7 @@ DWE.THEME_LIST = THEME_LIST
 -- deja entendus avec Spoken (ce n'est pas un reglage).
 -- (Liste en une chaine : un gros tableau ecrit d'un coup depasse la pile du chunk en Lua 5.1.)
 DWE.OPTION_VARS = {}
-for k in ("Pos TextPos Theme Font FontSize Opacity ShowText UseBlizzKey InteractKey ToggleKey WheelScroll SpokenTheme AttachNPC NPCOffset WheelWidth TextW TextH BubbleWidth Locked WheelTheme EscClose BookStyle ThemeFrames BookLook BookPos BookScale NoteScale QuestWidth QuestAuto PlaceSkin SpokenButton SpokenSkin SpokenStyleChosen BookSkin PlateSkin ChoiceSize WheelSide PlateStyle PlateLook ReadMarks BookTipCursor BookAutoScroll BookHighlight BookTurnFX BookVoiceTurn BookStopOnClose BookVoiceOff SpokenSmart BubbleHighlight BubbleMode CustomColors HideUI HideKeep LibraryAll LibraryUnlock LibraryStyle LibraryBg LibraryOff ZoneArt ZoneArtPaper MinimapHide DefaultsV RoundScale RoundPos NumberKeys NumberVisible NumberBright NumberIntensity BubbleProgress WheelWait ConvCam FlightOff"):gmatch("%S+") do DWE.OPTION_VARS[#DWE.OPTION_VARS + 1] = k end
+for k in ("Pos TextPos Theme Font FontSize Opacity ShowText UseBlizzKey InteractKey ToggleKey WheelScroll SpokenTheme AttachNPC NPCOffset WheelWidth TextW TextH BubbleWidth Locked WheelTheme EscClose BookStyle ThemeFrames BookLook BookPos BookScale NoteScale QuestWidth QuestAuto PlaceSkin SpokenButton SpokenSkin SpokenStyleChosen BookSkin PlateSkin ChoiceSize WheelSide PlateStyle PlateLook ReadMarks BookTipCursor BookAutoScroll BookHighlight BookTurnFX BookVoiceTurn BookStopOnClose BookVoiceOff SpokenSmart BubbleHighlight BubbleMode CustomColors HideUI HideKeep LibraryAll LibraryUnlock LibraryStyle LibraryBg LibraryOff ZoneArt ZoneArtPaper MinimapHide DefaultsV RoundScale RoundPos NumberKeys NumberVisible NumberBright NumberIntensity BubbleProgress WheelWait ConvCam FlightOff SellCoin WheelShade"):gmatch("%S+") do DWE.OPTION_VARS[#DWE.OPTION_VARS + 1] = k end
 function DWE.ResetAllOptions()
     for _, k in ipairs(DWE.OPTION_VARS) do _G["DialogueWheelE_" .. k] = nil end
     -- Voix des livres coupee : le reglage est remis, et aussi son etat en cours (sinon le livre
@@ -11464,12 +11522,19 @@ function DWE.InitOptionsPanel()
         if DWE.ApplyBubbleOpacity then DWE.ApplyBubbleOpacity() end
         if choiceBox:IsShown() and DWE.UpdateVisuals then DWE.UpdateVisuals() end
     end)
+    -- Fond sombre derriere les choix quand la roue n'a pas de fond (theme pas applique a la roue,
+    -- Transparent, Cinematique a l'ancienne) : demande de Tiradox (CurseForge), 07/12.
+    AddCheck(L.WHEEL_SHADE or "Dark background behind the choices", 290, y - 72, function() return DialogueWheelE_WheelShade == true end, function(self)
+        DialogueWheelE_WheelShade = self:GetChecked() and true or nil
+        DWE.OnThemeChanged()
+        if choiceBox:IsShown() and DWE.UpdateVisuals then DWE.UpdateVisuals() end
+    end)
     -- Reglages repris par un theme Personnalise enregistre : leurs controles se remettent a jour.
     DWE.presetRefreshers = { opacityRefresher }
 
     -- Couleurs du theme Personnalise : 4 pastilles (palette de couleurs du jeu) et un bouton
     -- pour partir des couleurs du theme affiche. Choisir une couleur passe au theme Personnalise.
-    y = y - 96
+    y = y - 106
     do
         AddText(L.CUSTOM_COLORS, 16, y, "GameFontHighlightSmall")
         local swatches = {}
@@ -12067,6 +12132,10 @@ function DWE.InitOptionsPanel()
         end
         if choiceBox:IsShown() then DWE.UpdateVisuals() end
     end)
+    AddCheck(L.SELL_COIN or "Coin on the reward that sells for the most", 16, y - 132, function() return DialogueWheelE_SellCoin ~= false end, function(self)
+        DialogueWheelE_SellCoin = (not self:GetChecked()) and false or nil
+        if choiceBox:IsShown() then DWE.UpdateVisuals() end
+    end)
 
     ---------------------------------------------------------------- Commandes
     y = y - 178
@@ -12613,12 +12682,12 @@ function DWE.InitOptionsPanel()
     for k, pg in ipairs(pages) do pg.search = MakeSearch(pg.panel, k == 1 and "DialogueWheelEOptionsSearch" or nil) end
     -- "Par defaut" en haut de chaque page : remet les reglages de cette page seulement.
     local PAGE_VARS = {
-        { "Theme", "Font", "FontSize", "Opacity", "ThemeFrames", "WheelTheme", "HideUI", "HideKeep", "ChoiceSize", "MinimapHide", "BubbleMode", "BubbleProgress", "WheelWait", "ConvCam" }, -- (la vue enregistree reste : voir "Vue par defaut" dans le reglage) -- (position du bouton gardee : "MinimapAngle" n'est jamais remis par defaut)
+        { "Theme", "Font", "FontSize", "Opacity", "ThemeFrames", "WheelTheme", "WheelShade", "HideUI", "HideKeep", "ChoiceSize", "MinimapHide", "BubbleMode", "BubbleProgress", "WheelWait", "ConvCam" }, -- (la vue enregistree reste : voir "Vue par defaut" dans le reglage) -- (position du bouton gardee : "MinimapAngle" n'est jamais remis par defaut)
         { "BookStyle", "BookLook", "PlateStyle", "PlateLook", "ReadMarks", "BookTipCursor", "BookAutoScroll", "BookTurnFX",
             "BookVoiceTurn", "BookStopOnClose", "BookPos", "BookScale", "NoteScale", "RoundScale", "RoundPos",
             "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryOff" },
-        { "AttachNPC", "Locked", "WheelSide", "QuestAuto", "QuestWidth", "NPCOffset", "Pos", "TextPos", "WheelWidth", "TextW", "TextH", "BubbleWidth" },
-        { "UseBlizzKey", "InteractKey", "ToggleKey", "EscClose", "WheelScroll", "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "GamePad", "PadTips", "PadFreeLook", "FlightOff" },
+        { "AttachNPC", "Locked", "WheelSide", "QuestAuto", "QuestWidth", "SellCoin", "NPCOffset", "Pos", "TextPos", "WheelWidth", "TextW", "TextH", "BubbleWidth" },
+        { "UseBlizzKey", "InteractKey", "ToggleKey", "EscClose", "WheelScroll", "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "GamePad", "PadTips", "PadFreeLook", "FlightOff", "FlightSort" },
         { "SpokenTheme", "SpokenSkin", "BookSkin", "PlateSkin", "PlaceSkin", "SpokenButton", "ShowText", "SpokenSmart", "BubbleHighlight",
             "ZoneArt", "ZoneArtPaper" },
     }

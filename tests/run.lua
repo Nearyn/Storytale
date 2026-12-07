@@ -1370,6 +1370,49 @@ do
     DWE.choiceBox:Hide(); M.RunTimers()
     IsInInstance, M.plates = oI, oPlates
 end
+-- Fond sombre derriere les choix (option, Tiradox) : seulement quand la roue n'a aucun fond.
+do
+    local oTh, oWT, oCl = DialogueWheelE_Theme, DialogueWheelE_WheelTheme, DialogueWheelE_CineClassic
+    DialogueWheelE_Theme, DialogueWheelE_WheelTheme = "parchment", false; DWE.OnThemeChanged()
+    DWE.PaintWheelTheme()
+    check(DWE.choiceBox.dweGripX == nil, "wheel shade: no background by default when the theme is not on the wheel")
+    DialogueWheelE_WheelShade = true; DWE.OnThemeChanged(); DWE.PaintWheelTheme()
+    check(DWE.WheelShadeId() == "dark" and DWE.choiceBox.dweGripX ~= nil, "wheel shade: dark background drawn behind the choices")
+    DialogueWheelE_WheelTheme = true; DialogueWheelE_ThemeFrames = true; DWE.OnThemeChanged()
+    check(DWE.WheelShadeId() == nil, "wheel shade: a theme's own wheel background wins")
+    DialogueWheelE_ThemeFrames = nil
+    DialogueWheelE_Theme, DialogueWheelE_CineClassic = "cinema", nil; DWE.OnThemeChanged()
+    check(DWE.WheelShadeId() == nil, "wheel shade: not in the Cinematic band, already dark")
+    DialogueWheelE_CineClassic = true; DWE.OnThemeChanged()
+    check(DWE.WheelShadeId() == "dark", "wheel shade: Cinematic old style (wheel next to the NPC) gets it")
+    DialogueWheelE_WheelShade = nil
+    DialogueWheelE_Theme, DialogueWheelE_WheelTheme, DialogueWheelE_CineClassic = oTh, oWT, oCl; DWE.OnThemeChanged()
+end
+-- Theme Cinematique (choix dans le bandeau) puis un theme a bulle : la bulle retrouve sa pointe
+-- (la roue la retrouvait, pas la bulle : bulle sans pointe au hasard, 07/12). Et en Cinematique,
+-- la plaque du PNJ est activee et masquee, pour que son nom ne reste pas au-dessus de sa tete.
+do
+    local oTh, oPlates, oCl = DialogueWheelE_Theme, M.plates, DialogueWheelE_CineClassic
+    DialogueWheelE_CineClassic = nil
+    DialogueWheelE_Theme = "cinema"; DWE.OnThemeChanged()
+    M.cvars.nameplateShowFriendlyNPCs = "0"
+    DWE.choiceBox:Show()
+    check(DWE.bubbleNoTail == true, "cinema band: bubble without its tail")
+    check(M.cvars.nameplateShowFriendlyNPCs == "1", "cinema band: NPC plate switched on, so its name is not drawn over its head")
+    check(not DWE.FollowerRunning(), "cinema band: no NPC following")
+    DWE.choiceBox:Hide(); M.RunTimers()
+    for _ = 1, 40 do M.RunTimers() end
+    check(M.cvars.nameplateShowFriendlyNPCs == "0", "cinema band: player plate setting restored after the conversation")
+    check(not DWE.cinePlates, "cinema band: nothing left to restore")
+    DialogueWheelE_Theme = "arcane"; DWE.OnThemeChanged()
+    M.plates = oPlates
+    DWE.choiceBox:Show()
+    check(DWE.bubbleNoTail ~= true, "after a Cinematic conversation the bubble gets its tail back")
+    check(DWE.wheelNoTail ~= true, "after a Cinematic conversation the wheel gets its tail back")
+    DWE.choiceBox:Hide(); M.RunTimers()
+    for _ = 1, 40 do M.RunTimers() end
+    DialogueWheelE_Theme, DialogueWheelE_CineClassic = oTh, oCl; DWE.OnThemeChanged()
+end
 check(DWE.choiceBox._points[1] and DWE.choiceBox._points[1][2] ~= plate, "wheel back to fixed place after close")
 -- No plate at all: wheel still appears at its fixed place.
 M.plates = {}
@@ -2125,6 +2168,31 @@ do -- choice 2 cannot be used by the character: red icon, dimmed name (as the ga
     for i = 1, 12 do local b = DWE.GetRewardButton(i) if b:IsShown() and b.canChoose then u[b.itemIndex] = b end end
     check(u[2] and u[2].dweUnusable == true and u[2].icon._vc[2] < 0.5, "unusable reward: icon tinted red")
     check(u[1] and not u[1].dweUnusable and u[1].icon._vc[2] == 1, "usable reward: icon untouched")
+end
+do -- piece d'or : la recompense qui se revend le plus cher, expliquee au survol, et son option
+    local oGI = C_Item.GetItemInfo
+    C_Item.GetItemInfo = function(link)
+        local i = tonumber(tostring(link):match("item:(%d+)")) or 0
+        return nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, ({ 10, 500, 30 })[i] or 0
+    end
+    local function Coin()
+        M.FireEvent("QUEST_FINISHED"); M.FireEvent("QUEST_COMPLETE")
+        for i = 1, 12 do
+            local b = DWE.GetRewardButton(i)
+            if b:IsShown() and b.canChoose and (b.text:GetText() or ""):find("UI-GoldIcon", 1, true) then return b end
+        end
+    end
+    local b = Coin()
+    check(b and b.itemIndex == 2, "coin: on the reward that sells for the most")
+    local lines = {}
+    local tip = setmetatable({ AddLine = function(_, t) lines[#lines + 1] = t end }, { __index = function() return function() end end })
+    DWE.ShowRewardTooltip(b, tip)
+    check(lines[2] and lines[2]:find(DWE.L.SELL_COIN_TIP:sub(-20), 1, true), "coin: its tooltip says it sells for the most, not that it is the best")
+    DialogueWheelE_SellCoin = false
+    check(Coin() == nil, "coin: hidden when its option is off")
+    DialogueWheelE_SellCoin = nil
+    C_Item.GetItemInfo = oGI
+    M.FireEvent("QUEST_FINISHED"); M.FireEvent("QUEST_COMPLETE")
 end
 DWE.selectedRewardIndex = 2
 DWE.OnRewardSelected()
@@ -5901,6 +5969,25 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
     check(fl.rows[3] and fl.rows[3].fs:GetText():find("Far", 1, true) and not fl.rows[4], "flight list: one line per numbered flight")
     check(fl.rows[1].fs:GetText():find("50|T", 1, true), "flight list: price shown with coin icons")
     check(DWE.FlightMoney(12345) == "1|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:1:0|t 23|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:1:0|t 45|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:1:0|t", "flight list: gold, silver and copper")
+    -- Bouton de tri (Meta1337) : distance, puis prix, puis nom ; les touches suivent la liste.
+    do
+        local oR = DWE.FlightRouteYd
+        local ydOf = { [2] = 200, [3] = 300, [5] = 100 }
+        DWE.FlightRouteYd = function(slot) return ydOf[slot], nil, 60 end
+        DWE.FlightKeysBuild(); DWE.FlightListRefresh()
+        local function First() return fl.rows[1].fs:GetText() end
+        check(DWE.FlightSortMode() == "dist" and First():find("Mid", 1, true), "flight sort: closest first by default")
+        check(DWE_FlightSort and DWE_FlightSort.fs:GetText() == DWE.L.FLIGHT_SORT_DIST, "flight sort: the button names the current sort")
+        DWE_FlightSort._scripts.OnClick(DWE_FlightSort)
+        check(DWE.FlightSortMode() == "cost" and First():find("Near", 1, true), "flight sort: cheapest first after one click")
+        check(TaxiButton3.dweFlightKey.text:GetText() == "1", "flight sort: key 1 follows the list (cheapest)")
+        DWE_FlightSort._scripts.OnClick(DWE_FlightSort)
+        check(DWE.FlightSortMode() == "name" and First():find("Far", 1, true), "flight sort: by name after two clicks")
+        DWE_FlightSort._scripts.OnClick(DWE_FlightSort)
+        check(DWE.FlightSortMode() == "dist" and DialogueWheelE_FlightSort == nil, "flight sort: back to distance after three clicks")
+        DWE.FlightRouteYd = oR
+        DWE.FlightKeysBuild(); DWE.FlightListRefresh()
+    end
     -- Recherche : seules les destinations dont le nom contient le texte, renumerotees
     local sb = DWE_FlightSearch
     sb:SetText("fa")
