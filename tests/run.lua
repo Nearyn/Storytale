@@ -987,6 +987,16 @@ do
     local realX, realW = DWE.NPCScreenX, UIParent.GetWidth
     UIParent.GetWidth = function() return 1835 end
     DWE.gpsOn = true
+    -- (07/12 : a droite, la roue reste a droite, meme au bord de l'ecran ; le GPS ne joue
+    -- qu'avec le cote "Automatique")
+    do
+        DialogueWheelE_WheelSide = nil
+        DWE.NPCScreenX = function() return 0.95 end
+        follower._scripts.OnUpdate(follower, 0.2)
+        local pr = DWE.choiceBox._points[#DWE.choiceBox._points]
+        check(pr and pr[1] == "LEFT" and pr[2] ~= UIParent, "side right: the wheel stays on the NPC's right, even near the edge")
+    end
+    DialogueWheelE_WheelSide = "auto"
     DWE.gpsSpotOn = true
     local function At(x)
         DWE.NPCScreenX = function() return x end
@@ -1016,6 +1026,7 @@ do
     check(p5 and p5[2] == DWE.npcSpot, "gps: camera turned with the left click keeps the wheel on the NPC")
     DWE.CamUnsure = realU
     DWE.gpsSpotOn = false
+    DialogueWheelE_WheelSide = nil
     DWE.NPCScreenX, UIParent.GetWidth = realX, realW
     DWE.gpsOn = false
 end

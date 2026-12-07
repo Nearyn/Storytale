@@ -8512,7 +8512,7 @@ DWE.MODEL_BUBBLE = DWE.MODEL_BUBBLE or {
     [878772] = { pts = { { z = 0.45, x = 0.0, y = -0.2 }, { z = 1.20, x = 1.3, y = -24.5 }, { z = 2.40, x = 1.3, y = -27.1 } } },
     [900914] = { pts = { { z = 0.45, x = -2.4, y = -35.2 }, { z = 1.10, x = 1.0, y = -75.6 }, { z = 2.40, x = -3.2, y = -101.6 } } },
     [917116] = { pts = { { z = 0.45, x = -1.3, y = -9.5 }, { z = 0.81, x = -3.1, y = -30.8 }, { z = 2.40, x = -1.9, y = -27.3 } } },
-    [921844] = { pts = { { z = 0.45, x = 0.1, y = -1.8 }, { z = 2.40, x = 2.4, y = -23.8 } } },
+    [921844] = { pts = { { z = 0.45, x = 1.4, y = -3.5 }, { z = 0.65, x = 2.5, y = -31.5 }, { z = 0.92, x = 2.2, y = -30.2 }, { z = 1.33, x = 1.9, y = -30.7 }, { z = 2.40, x = 2.4, y = -32.7 } } },
     [940356] = { pts = { { z = 0.45, x = 0.1, y = -30.5 }, { z = 0.94, x = 0.4, y = -78.3 }, { z = 1.77, x = -3.3, y = -64.1 }, { z = 2.40, x = -5.7, y = -106.7 } } },
     [949470] = { pts = { { z = 0.45, x = -0.8, y = -1.4 }, { z = 0.88, x = 1.9, y = -17.6 }, { z = 2.40, x = -1.2, y = -17.3 } } },
     [950080] = { pts = { { z = 0.45, x = -0.2, y = -16.5 }, { z = 0.95, x = 2.9, y = -38.2 }, { z = 2.20, x = -1.1, y = -39.7 }, { z = 2.40, x = -1.7, y = -45.1 } } },
@@ -8570,10 +8570,10 @@ DWE.MODEL_WHEEL = DWE.MODEL_WHEEL or {
     [119369] = { pts = { { z = 0.45, x = 6.3, y = -197.6 }, { z = 0.60, x = 5.4, y = -108.1 }, { z = 1.01, x = -28.3, y = -39.9 }, { z = 2.40, x = -36.0, y = -75.8 } } },
     [119376] = { pts = { { z = 0.45, x = 31.1, y = -120.5 }, { z = 0.65, x = 7.9, y = -138.6 }, { z = 1.20, x = -16.8, y = -68.5 }, { z = 2.40, x = -25.9, y = -115.5 } } },
     [123961] = { pts = { { z = 0.45, x = 133.6, y = -247.8 }, { z = 0.81, x = 253.0, y = -145.1 }, { z = 1.06, x = 228.5, y = -123.6 }, { z = 2.40, x = 203.9, y = -26.8 } } },
-    [878772] = { pts = { { z = 0.91, x = 85.9, y = -141.7 }, { z = 1.31, x = 67.4, y = -91.9 } } }, -- (nain, repris de Nearyn le 07/12)
-    [900914] = { pts = { { z = 0.45, x = 43.3, y = -132.9 }, { z = 1.10, x = -13.7, y = -52.5 }, { z = 2.40, x = 0.0, y = -130.7 } } },
+    [878772] = { pts = { { z = 0.48, x = 170.6, y = -120.9 }, { z = 0.71, x = 145.6, y = -49.8 }, { z = 0.93, x = 89.7, y = -255.2 }, { z = 1.33, x = 102.7, y = -156.9 }, { z = 1.88, x = 84.2, y = -102.3 } } },
+    [900914] = { pts = { { z = 0.71, x = 62.5, y = -243.4 }, { z = 1.03, x = 38.3, y = -195.7 }, { z = 2.40, x = 24.1, y = -189.0 } } },
     [917116] = { pts = { { z = 0.45, x = 15.5, y = 4.5 }, { z = 0.72, x = 16.6, y = 42.0 }, { z = 1.06, x = 5.5, y = 55.7 }, { z = 1.38, x = -7.4, y = 65.3 }, { z = 2.40, x = -14.8, y = 74.4 } } },
-    [921844] = { pts = { { z = 0.45, x = -28.4, y = 14.8 }, { z = 0.60, x = -22.7, y = -6.0 }, { z = 0.88, x = -31.1, y = -6.4 }, { z = 2.00, x = -31.0, y = 65.7 }, { z = 2.40, x = -14.1, y = 70.2 } } },
+    [921844] = { pts = { { z = 0.54, x = 33.5, y = 16.7 }, { z = 0.71, x = 16.6, y = 23.2 }, { z = 1.34, x = -16.9, y = 36.2 }, { z = 2.00, x = -31.0, y = 65.7 }, { z = 2.40, x = -17.0, y = 47.8 } } },
     [940356] = { pts = { { z = 0.49, x = 4.4, y = -248.5 }, { z = 0.86, x = -0.6, y = -190.1 }, { z = 2.40, x = -17.6, y = -161.8 } } },
     [949470] = { pts = { { z = 0.46, x = -26.8, y = 104.9 }, { z = 0.86, x = -52.3, y = 54.7 } } },
     [950080] = { pts = { { z = 0.86, x = -16.2, y = -94.1 }, { z = 1.38, x = -26.3, y = -57.0 }, { z = 2.00, x = -34.6, y = -34.0 }, { z = 2.40, x = -30.0, y = -47.9 } } },
@@ -8754,12 +8754,12 @@ local function AnchorTo(plate)
     do
         -- (camera de conversation : elle cadre elle-meme le PNJ, au centre)
         local okX, nx, psrc, perr = false, nil, nil, nil
-        if DWE.gpsOn and not follow.camOn then
+        if DWE.GpsActive() and not follow.camOn then
             local _
             okX, nx, _, psrc, perr = pcall(DWE.NPCScreenX or function() return nil end)
         end
         DWE.gpsX = okX and nx or nil
-        if DWE.gpsOn and not follow.camOn and UIParent then
+        if DWE.GpsActive() and not follow.camOn and UIParent then
             if not DWE.gpsX and DWE.CamUnsure and DWE.CamUnsure() then
                 -- Camera tournee au clic gauche (le jeu ne dit pas de combien) : la roue reste
                 -- accrochee au PNJ, du meme cote, jusqu'au prochain recalage (clic droit, survol
@@ -8811,7 +8811,7 @@ local function AnchorTo(plate)
         DWE.wheelSideShown = m
         if DWE.UpdateVisuals then pcall(DWE.UpdateVisuals) end
     end
-    if DWE.gpsOn and DWE.gpsSpotOn and not follow.camOn then
+    if DWE.GpsActive() and DWE.gpsSpotOn and not follow.camOn then
         if DWE.gpsX then DWE.PlaceNpcSpot(DWE.gpsX, sf) end
         -- (camera tournee au clic gauche, place inconnue : le point reste ou il etait)
         if follow.spotOn then plate = DWE.npcSpot end
@@ -9337,7 +9337,7 @@ follower:SetScript("OnUpdate", DWE.Prof("suivi du PNJ", function(_, elapsed)
         -- disparaitre. La roue se replace selon la liste actuelle, pas celle du debut.
         local h, b = DWE.WheelAnchorKey()
         if h ~= follow.wheelH or b ~= follow.bubbleOn then pcall(AnchorTo, follow.plate)
-        elseif DWE.gpsOn and not follow.camOn and DWE.NPCScreenX then
+        elseif DWE.GpsActive() and not follow.camOn and DWE.NPCScreenX then
             -- "GPS 3D" : la roue suit la plaque d'elle-meme, mais le cote de la roue et le decalage
             -- de la bulle ne se recalculent qu'en la replacant. Dix fois par seconde, si le PNJ a
             -- bouge a l'ecran (camera tournee, joueur deplace), on la replace.
@@ -11939,7 +11939,7 @@ function DWE.InitOptionsPanel()
     end)
     -- Noms au-dessus des personnages caches pendant les conversations, meme sans "Cacher
     -- l'interface" (decochee par defaut ; Nearyn 07/12).
-    AddCheck(L.HIDE_NAMES or "Hide names during conversations", 16, y - 58, function() return DialogueWheelE_HideNames == true end, function(self)
+    local namesBox = AddCheck(L.HIDE_NAMES or "Hide names during conversations", 16, y - 58, function() return DialogueWheelE_HideNames == true end, function(self)
         DialogueWheelE_HideNames = self:GetChecked() and true or nil
         DWE.UpdateCinemaBars()
     end)
@@ -11959,6 +11959,11 @@ function DWE.InitOptionsPanel()
     end
     function DWE.RefreshHideKeepBoxes()
         local on = DialogueWheelE_HideUI == true
+        -- ("Cacher l'interface" cochee cache deja les noms : la case des noms est grisee)
+        if namesBox then
+            if on then namesBox:Disable() else namesBox:Enable() end
+            if namesBox.Text then namesBox.Text:SetTextColor(on and 0.5 or 1, on and 0.5 or 1, on and 0.5 or 1) end
+        end
         for _, cb in ipairs(keepBoxes) do
             if on then cb:Enable() else cb:Disable() end
             if cb.Text then cb.Text:SetTextColor(on and 1 or 0.5, on and 1 or 0.5, on and 1 or 0.5) end
@@ -12012,7 +12017,7 @@ function DWE.InitOptionsPanel()
     refreshers[#refreshers + 1] = ViewRefresh
     ViewRefresh()
     -- Bouton de la mini-carte (ouvre ces options).
-    AddCheck(L.MINIMAP_BTN, 16, y - 62, function() return DialogueWheelE_MinimapHide ~= true end, function(self)
+    AddCheck(L.MINIMAP_BTN, 16, y - 86, function() return DialogueWheelE_MinimapHide ~= true end, function(self)
         DialogueWheelE_MinimapHide = (not self:GetChecked()) and true or nil
         if DWE.MinimapButtonRefresh then DWE.MinimapButtonRefresh() end
     end)
@@ -12234,8 +12239,10 @@ function DWE.InitOptionsPanel()
     AddGroup({
         { id = "right", label = L.SIDE_RIGHT },
         { id = "left", label = L.SIDE_LEFT },
-    }, 300, y - 88, 26, function() return DialogueWheelE_WheelSide == "left" and "left" or "right" end, function(id)
-        DialogueWheelE_WheelSide = (id == "left") and "left" or nil
+        { id = "auto", label = L.SIDE_AUTO or "Automatic (moves to stay on screen)" },
+    }, 300, y - 88, 26, function() return (DialogueWheelE_WheelSide == "left" or DialogueWheelE_WheelSide == "auto") and DialogueWheelE_WheelSide or "right" end, function(id)
+        DialogueWheelE_WheelSide = (id == "left" or id == "auto") and id or nil
+        follow.flipped, DWE.wheelSideShown = nil, nil
         if DWE.CamWheelSideChanged then pcall(DWE.CamWheelSideChanged) end
         if not DialogueWheelE_Pos then DWE.RestorePosition() end
         if choiceBox:IsShown() then DWE.UpdateVisuals() end
@@ -13121,6 +13128,10 @@ DWE.GuardScripts(DWE.ribbonBar, "ribbon")
 DWE.GPS_MARGIN_RELEVE = 0.3 -- (PNJ dont la place n'est que relevee, sans visee precise)
 DWE.GPS_PLACE_ERR = 2 -- (metres : erreur possible sur la place du PNJ, voir DWE.NPCScreenX)
 DWE.GPS_MARGIN = 0.15 -- erreur possible de l'estimation (fraction de la demi-largeur de l'ecran)
+-- GPS 3D seulement avec le cote "Automatique" : la roue et la bulle changent alors de cote ou
+-- quittent le PNJ pour rester a l'ecran. A droite ou a gauche, elles restent ou on les a mises
+-- (Nearyn 07/12 : elles partaient dans tous les sens).
+function DWE.GpsActive() return DWE.gpsOn and DialogueWheelE_WheelSide == "auto" end
 DWE.gpsOn = true -- GPS 3D (05/12 : direction de la camera reconstituee, voir HeightCam.lua)
 -- Couche d'affichage de la roue, de la bulle et du texte. En conversation, elles passent SOUS
 -- les fenetres du jeu et des addons (fiche du personnage, sacs, cabine d'essayage...) :

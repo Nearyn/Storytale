@@ -11,12 +11,13 @@
 - New option "Coin on the reward worth the most at a vendor" (Placement), and the coin's tooltip now says what it means: the reward that sells for the most, not necessarily the best item for you.
 
 ### Changed
+- Wheel side: new "Automatic" choice (Placement). With Right or Left, the wheel and the bubble now stay where you put them, as before 1.19.5; only Automatic moves them to the other side or off the NPC to stay on screen.
 - Hide the interface: it disappears almost at once when a conversation opens (about 0.1 s), and the Cinematic black bands leave just as fast. The game's interface still comes back with a soft fade.
 - Spoken: a line set aside in the queue no longer shows the narrator, only the queue icon.
 - Spoken: the narrator disappears at once when its line is over, instead of emptying and shrinking first.
 
 ### Fixed
-- When the wheel moves to the other side of the NPC to stay on screen, it is now drawn for that side (its notches pointed the wrong way).
+- Automatic side: when the wheel moves to the other side of the NPC to stay on screen, it is now drawn for that side (its notches pointed the wrong way).
 - The wheel could jump around when moving the mouse during a conversation (since 1.19.5).
 - After a conversation in the Cinematic theme (or with the wheel detached), the bubble sometimes lost its tail.
 - Cinematic theme: the NPC's name no longer stays above its head.
@@ -34,12 +35,13 @@
 - Nouvelle option « Pièce d'or sur la récompense qui se revend le plus cher » (Placement), et l'infobulle de la pièce explique désormais ce qu'elle indique : la récompense qui se revend le plus cher, pas forcément le meilleur objet pour vous.
 
 ### Changements
+- Côté de la roue : nouveau choix « Automatique » (Placement). À droite ou à gauche, la roue et la bulle restent désormais où vous les avez mises, comme avant la 1.19.5 ; seul Automatique les fait changer de côté ou quitter le PNJ pour rester à l'écran.
 - Cacher l'interface : elle disparaît presque instantanément à l'ouverture d'une conversation (environ 0,1 s), et les bandes noires du thème Cinématique partent aussi vite. L'interface du jeu revient toujours en fondu doux.
 - Spoken : une réplique mise de côté dans la file n'affiche plus le narrateur, seulement l'icône de la file.
 - Spoken : le narrateur disparaît d'un coup à la fin de sa réplique, au lieu de se vider puis de rétrécir.
 
 ### Corrections
-- Quand la roue passe de l'autre côté du PNJ pour rester à l'écran, elle est maintenant dessinée pour ce côté (ses encoches pointaient dans le mauvais sens).
+- Côté automatique : quand la roue passe de l'autre côté du PNJ pour rester à l'écran, elle est maintenant dessinée pour ce côté (ses encoches pointaient dans le mauvais sens).
 - La roue pouvait sauter d'un endroit à l'autre en bougeant la souris pendant une conversation (depuis la 1.19.5).
 - Après une conversation en thème Cinématique (ou avec la roue décrochée), la bulle perdait parfois sa pointe.
 - Thème Cinématique : le nom du PNJ ne reste plus affiché au-dessus de sa tête.
