@@ -3860,6 +3860,30 @@ do
     Spoken.ShowCaptions = oShow
     reg.info.Update(clip)
     check(f:IsShown(), "narrator: shown again once there are words")
+    -- Replique terminee : le cadre part d'un coup, sans se vider d'abord (Nearyn 07/12).
+    do
+        local oSE = SpokenEnv
+        SpokenEnv = SpokenEnv or {}
+        local oQ = SpokenEnv.SoundQueue
+        local playing, paused = false, false
+        local line = { text = "Can those Aerie Peak gryphons stand the heat?", present = { header = "Gryth Thurden", label = "Gossip" } }
+        SpokenEnv.SoundQueue = setmetatable({ IsPlaying = function(_, c) return playing and c == line end,
+            IsPaused = function() return paused end, GetHeldReason = function() return nil end }, { __index = oQ or {} })
+        reg.info.Update(line)
+        check(f:IsShown(), "narrator: a line handed over before it starts is shown")
+        playing = true
+        N.watcher._scripts.OnUpdate(N.watcher, 0.016)
+        check(f:IsShown(), "narrator: shown while the line plays")
+        paused, playing = true, false
+        N.watcher._scripts.OnUpdate(N.watcher, 0.016)
+        check(f:IsShown(), "narrator: stays while the line is paused")
+        paused = false
+        N.watcher._scripts.OnUpdate(N.watcher, 0.016)
+        check(not f:IsShown(), "narrator: gone at once when the line is over, not emptied first")
+        SpokenEnv.SoundQueue = oQ
+        SpokenEnv = oSE
+        reg.info.Update(clip)
+    end
     -- Replique mise de cote dans la file et retenue en tete : pas de narrateur, l'icone de la
     -- file suffit (Nearyn 07/12).
     do
