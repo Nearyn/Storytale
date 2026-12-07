@@ -1,5 +1,41 @@
 # Changelog / Journal des versions
 
+## 1.19.7
+
+**English**
+
+### Added
+- Flight master: a sort button beside the search sorts the list by distance, price or name. Keys 1-0 follow the list, so cheap routes are one key away.
+- New option "Dark background behind the wheel" (Themes): a dark frame behind a wheel that has none (theme not applied to the wheel, Cinematic old style).
+- New option "Coin on the reward worth the most at a vendor" (Placement), and the coin's tooltip now says what it means: the reward that sells for the most, not necessarily the best item for you.
+
+### Changed
+- Hide the interface: it disappears almost at once when a conversation opens (about 0.1 s), and the Cinematic black bands leave just as fast. The game's interface still comes back with a soft fade.
+- Spoken: a line set aside in the queue no longer shows the narrator, only the queue icon.
+- Spoken: the narrator disappears at once when its line is over, instead of emptying and shrinking first.
+
+### Fixed
+- After a conversation in the Cinematic theme (or with the wheel detached), the bubble sometimes lost its tail.
+- Cinematic theme: the NPC's name no longer stays above its head.
+
+---
+
+**Français**
+
+### Ajouts
+- Maître de vol : un bouton à côté de la recherche trie la liste par distance, prix ou nom. Les touches 1-0 suivent la liste : les trajets bon marché sont à une touche.
+- Nouvelle option « Fond sombre derrière la roue » (Thèmes) : un cadre sombre derrière une roue qui n'en a pas (thème non appliqué à la roue, Cinématique à l'ancienne).
+- Nouvelle option « Pièce d'or sur la récompense qui se revend le plus cher » (Placement), et l'infobulle de la pièce explique désormais ce qu'elle indique : la récompense qui se revend le plus cher, pas forcément le meilleur objet pour vous.
+
+### Changements
+- Cacher l'interface : elle disparaît presque instantanément à l'ouverture d'une conversation (environ 0,1 s), et les bandes noires du thème Cinématique partent aussi vite. L'interface du jeu revient toujours en fondu doux.
+- Spoken : une réplique mise de côté dans la file n'affiche plus le narrateur, seulement l'icône de la file.
+- Spoken : le narrateur disparaît d'un coup à la fin de sa réplique, au lieu de se vider puis de rétrécir.
+
+### Corrections
+- Après une conversation en thème Cinématique (ou avec la roue décrochée), la bulle perdait parfois sa pointe.
+- Thème Cinématique : le nom du PNJ ne reste plus affiché au-dessus de sa tête.
+
 ## 1.19.6
 
 **English**
