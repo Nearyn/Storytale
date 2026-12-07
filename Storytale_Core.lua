@@ -3646,10 +3646,11 @@ local function RestoreNames()
     DialogueWheelE_NameCVars = nil
 end
 DWE.RestoreNames = RestoreNames
-local function HideNames()
+local function HideNames(fromOption)
     if type(DialogueWheelE_NameCVars) == "table" then return end
     if not (GetCVar and SetCVar) or (InCombatLockdown and InCombatLockdown()) then return end
-    if not DWE.camSetupActive and type(DialogueWheelE_HideKeep) == "table" and DialogueWheelE_HideKeep.names then return end
+    -- ("Garder visible : noms" vaut pour "Cacher l'interface" ; l'option des noms, elle, les cache)
+    if not fromOption and not DWE.camSetupActive and type(DialogueWheelE_HideKeep) == "table" and DialogueWheelE_HideKeep.names then return end
     local saved = {}
     for _, k in ipairs(NAME_CVARS) do
         local ok, v = pcall(GetCVar, k)
@@ -3841,7 +3842,8 @@ DWE.ShowBackUI = ShowBack
 local function RestoreUI()
     if DWE.cineBars then DWE.cineBars.collectedAt = nil end
     ShowBack()
-    RestoreNames()
+    -- (option des noms, conversation encore ouverte : ils restent caches jusqu'a la fin)
+    if DialogueWheelE_HideNames == true and DWE.ConvOpenForNames() then DWE.convNames = true else RestoreNames() end
     wipe(protectedUI)
     wipe(plateUI)
     FadeUI(0)
@@ -4296,6 +4298,9 @@ function DWE.HideUIOn() return DialogueWheelE_HideUI == true or DWE.camSetupActi
 function DWE.ConvTalking()
     return textBox:IsShown() or choiceBox:IsShown() or (DWE.bubble and DWE.bubble:IsShown() and not DWE.catSaying) or false
 end
+function DWE.ConvOpenForNames()
+    return (textBox:IsShown() or choiceBox:IsShown() or (DWE.bubble and DWE.bubble:IsShown())) and true or false
+end
 function DWE.UpdateCinemaBars()
     local talking = textBox:IsShown() or choiceBox:IsShown() or (DWE.bubble and DWE.bubble:IsShown()) or DWE.camSetupActive == true
     if DWE.ConvCamUpdate then DWE.ConvCamUpdate(DWE.ConvTalking() and true or false) end
@@ -4303,6 +4308,17 @@ function DWE.UpdateCinemaBars()
     local hideUI = DWE.HideUIOn() and talking and not (InCombatLockdown and InCombatLockdown())
     local want = (cinema or hideUI) and true or false
     cineBars.want = want
+    -- Option "Cacher les noms pendant les conversations" (Nearyn 07/12) : seule, le reste de
+    -- l'interface reste visible ; noms rendus tels quels a la fin (et apres un plantage).
+    if not (InCombatLockdown and InCombatLockdown()) then
+        if talking and DialogueWheelE_HideNames == true then
+            HideNames(true)
+            DWE.convNames = true
+        elseif DWE.convNames and not want then
+            DWE.convNames = nil
+            RestoreNames()
+        end
+    end
     -- Bandes noires : seulement avec le theme Cinematique (gardees pendant leur fondu de sortie).
     if want then
         cineTop:SetShown(cinema and true or false)
@@ -11055,7 +11071,7 @@ DWE.THEME_LIST = THEME_LIST
 -- deja entendus avec Spoken (ce n'est pas un reglage).
 -- (Liste en une chaine : un gros tableau ecrit d'un coup depasse la pile du chunk en Lua 5.1.)
 DWE.OPTION_VARS = {}
-for k in ("Pos TextPos Theme Font FontSize Opacity ShowText UseBlizzKey InteractKey ToggleKey WheelScroll SpokenTheme AttachNPC NPCOffset WheelWidth TextW TextH BubbleWidth Locked WheelTheme EscClose BookStyle ThemeFrames BookLook BookPos BookScale NoteScale QuestWidth QuestAuto PlaceSkin SpokenButton SpokenSkin SpokenStyleChosen BookSkin PlateSkin ChoiceSize WheelSide PlateStyle PlateLook ReadMarks BookTipCursor BookAutoScroll BookHighlight BookTurnFX BookVoiceTurn BookStopOnClose BookVoiceOff SpokenSmart BubbleHighlight BubbleMode CustomColors HideUI HideKeep LibraryAll LibraryUnlock LibraryStyle LibraryBg LibraryOff ZoneArt ZoneArtPaper MinimapHide DefaultsV RoundScale RoundPos NumberKeys NumberVisible NumberBright NumberIntensity BubbleProgress WheelWait ConvCam FlightOff SellCoin WheelShade"):gmatch("%S+") do DWE.OPTION_VARS[#DWE.OPTION_VARS + 1] = k end
+for k in ("Pos TextPos Theme Font FontSize Opacity ShowText UseBlizzKey InteractKey ToggleKey WheelScroll SpokenTheme AttachNPC NPCOffset WheelWidth TextW TextH BubbleWidth Locked WheelTheme EscClose BookStyle ThemeFrames BookLook BookPos BookScale NoteScale QuestWidth QuestAuto PlaceSkin SpokenButton SpokenSkin SpokenStyleChosen BookSkin PlateSkin ChoiceSize WheelSide PlateStyle PlateLook ReadMarks BookTipCursor BookAutoScroll BookHighlight BookTurnFX BookVoiceTurn BookStopOnClose BookVoiceOff SpokenSmart BubbleHighlight BubbleMode CustomColors HideUI HideKeep LibraryAll LibraryUnlock LibraryStyle LibraryBg LibraryOff ZoneArt ZoneArtPaper MinimapHide DefaultsV RoundScale RoundPos NumberKeys NumberVisible NumberBright NumberIntensity BubbleProgress WheelWait ConvCam FlightOff SellCoin WheelShade HideNames"):gmatch("%S+") do DWE.OPTION_VARS[#DWE.OPTION_VARS + 1] = k end
 function DWE.ResetAllOptions()
     for _, k in ipairs(DWE.OPTION_VARS) do _G["DialogueWheelE_" .. k] = nil end
     -- Voix des livres coupee : le reglage est remis, et aussi son etat en cours (sinon le livre
@@ -11921,6 +11937,12 @@ function DWE.InitOptionsPanel()
         DWE.UpdateCinemaBars()
         if DWE.RefreshHideKeepBoxes then DWE.RefreshHideKeepBoxes() end
     end)
+    -- Noms au-dessus des personnages caches pendant les conversations, meme sans "Cacher
+    -- l'interface" (decochee par defaut ; Nearyn 07/12).
+    AddCheck(L.HIDE_NAMES or "Hide names during conversations", 16, y - 58, function() return DialogueWheelE_HideNames == true end, function(self)
+        DialogueWheelE_HideNames = self:GetChecked() and true or nil
+        DWE.UpdateCinemaBars()
+    end)
     -- Ce que le joueur garde visible (rien de coche par defaut : tout s'efface).
     AddText(L.HIDE_KEEP or "Keep visible:", 330, y - 36, "GameFontHighlightSmall")
     local keepBoxes = {}
@@ -12778,7 +12800,7 @@ function DWE.InitOptionsPanel()
     for k, pg in ipairs(pages) do pg.search = MakeSearch(pg.panel, k == 1 and "DialogueWheelEOptionsSearch" or nil) end
     -- "Par defaut" en haut de chaque page : remet les reglages de cette page seulement.
     local PAGE_VARS = {
-        { "Theme", "Font", "FontSize", "Opacity", "ThemeFrames", "WheelTheme", "WheelShade", "HideUI", "HideKeep", "ChoiceSize", "MinimapHide", "BubbleMode", "BubbleProgress", "WheelWait", "ConvCam" }, -- (la vue enregistree reste : voir "Vue par defaut" dans le reglage) -- (position du bouton gardee : "MinimapAngle" n'est jamais remis par defaut)
+        { "Theme", "Font", "FontSize", "Opacity", "ThemeFrames", "WheelTheme", "WheelShade", "HideUI", "HideNames", "HideKeep", "ChoiceSize", "MinimapHide", "BubbleMode", "BubbleProgress", "WheelWait", "ConvCam" }, -- (la vue enregistree reste : voir "Vue par defaut" dans le reglage) -- (position du bouton gardee : "MinimapAngle" n'est jamais remis par defaut)
         { "BookStyle", "BookLook", "PlateStyle", "PlateLook", "ReadMarks", "BookTipCursor", "BookAutoScroll", "BookTurnFX",
             "BookVoiceTurn", "BookStopOnClose", "BookPos", "BookScale", "NoteScale", "RoundScale", "RoundPos",
             "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryOff" },

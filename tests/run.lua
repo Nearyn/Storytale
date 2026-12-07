@@ -1441,6 +1441,25 @@ do
     check(fs.alpha == 0, "neighbour name: faded by the watcher once our text shows over it")
     DWE.textBox.GetLeft, DWE.textBox.GetBottom, DWE.textBox.GetWidth, DWE.textBox.GetHeight, DWE.textBox.IsVisible = oL, oB, oW, oH, oV
 end
+-- Option "Cacher les noms pendant les conversations" : seule (sans Cacher l'interface), noms rendus
+-- a la fin ; decochee, rien n'est touche (Nearyn 07/12).
+do
+    local oTh, oH, oN = DialogueWheelE_Theme, DialogueWheelE_HideUI, DialogueWheelE_HideNames
+    DialogueWheelE_Theme, DialogueWheelE_HideUI = "transparent", false
+    DWE.OnThemeChanged()
+    DWE.RestoreNames(); DWE.convNames = nil
+    M.cvars.UnitNameNPC = "1"
+    DialogueWheelE_HideNames = nil
+    DWE.choiceBox:Show(); DWE.UpdateCinemaBars()
+    check(M.cvars.UnitNameNPC == "1", "names option off: names left alone in a conversation")
+    DialogueWheelE_HideNames = true; DWE.UpdateCinemaBars()
+    check(M.cvars.UnitNameNPC == "0", "names option on: names hidden without Hide UI")
+    DWE.choiceBox:Hide(); DWE.textBox:Hide(); if DWE.bubble then DWE.bubble:Hide() end
+    M.RunTimers(); DWE.UpdateCinemaBars()
+    check(M.cvars.UnitNameNPC == "1" and DialogueWheelE_NameCVars == nil, "names option: names back as they were after the conversation")
+    DialogueWheelE_Theme, DialogueWheelE_HideUI, DialogueWheelE_HideNames = oTh, oH, oN
+    DWE.OnThemeChanged()
+end
 -- Pendant une conversation, le survol ne recale plus la camera (la roue sautait en bougeant la
 -- souris, schtifu 07/12) ; hors conversation, si.
 do
