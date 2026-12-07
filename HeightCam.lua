@@ -326,7 +326,10 @@ local function NpcDelta(unit)
         local ps = type(pl) == "table" and pl[id]
         if type(ps) == "string" then
             for m, a, b in ps:gmatch("(%d+) (%-?[%d%.]+) (%-?[%d%.]+)") do
-                if tonumber(m) == map then return -(tonumber(a) - p1), tonumber(b) - p2, "places" end
+                a, b = tonumber(a), tonumber(b)
+                -- (une seule place par carte, mais plusieurs PNJ peuvent porter ce numero, comme les
+                -- gardes : elle ne vaut que pres du joueur, sinon c'est un autre PNJ)
+                if tonumber(m) == map and (a - p1) ^ 2 + (b - p2) ^ 2 <= 25 * 25 then return -(a - p1), b - p2, "places" end
             end
         end
         local e1, e2, how = DWE.NpcPlaceEstimate and DWE.NpcPlaceEstimate(id, map, p1, p2)
@@ -486,6 +489,9 @@ function DWE.NPCScreenX()
     local depth = (dist or 0) * math.cos(rel)
     DWE.gpsDepth = depth
     local perr = depth > 0.5 and (DWE.GPS_PLACE_ERR or 0) / (depth * tanH) or 1
+    -- (limitee : de tout pres elle couvrait une grande part de l'ecran, et la roue passait de
+    -- l'autre cote sans raison, alors que le PNJ etait bien au centre ; Nearyn 07/12)
+    perr = math.min(perr, DWE.GPS_PLACE_ERR_MAX or 0.25)
     return x, string.format("angle %.0f, champ %d, ecran %.2f, place %s, erreur +-%.2f", math.deg(rel), fov, aspect, tostring(psrc), perr), psrc, perr
 end
 

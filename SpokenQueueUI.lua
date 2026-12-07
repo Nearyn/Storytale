@@ -466,7 +466,10 @@ function UI.UpdateNotice()
     local fo = Focus()
     local n = fo and fo.HeldOnly and fo.HeldOnly() or 0
     if DWE.SetSpokenHeldHide then DWE.SetSpokenHeldHide(n > 0 or (fo and fo.QuestWaiting and fo.QuestWaiting()) or false) end
-    if n == 0 then
+    -- (interface cachee pendant la conversation, ou bandes du theme Cinematique : le bouton reste
+    -- cache avec le reste ; il se remontrait tout seul juste apres, Nearyn 07/12)
+    local hiddenUI = DWE.cineBars and DWE.cineBars.want
+    if n == 0 or hiddenUI then
         if notice:IsShown() then notice:Hide() end
         return
     end

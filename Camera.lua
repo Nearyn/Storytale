@@ -214,7 +214,13 @@ local function Push(c)
     local tFrom, tTo = {}, {}
     local function Set(k, v)
         if Has(k) then
-            if cam.saved[k] == nil then cam.saved[k] = CVarNum(k); DWE.CamRemember(k, v) end
+            -- (valeur du joueur : celle que le retour en cours visait, pas celle du moment, a
+            -- mi-chemin ; voir cam.pending dans Apply)
+            if cam.saved[k] == nil then
+                local pv = cam.pending and cam.pending[k]
+                cam.saved[k] = pv ~= nil and pv or CVarNum(k)
+                DWE.CamRemember(k, v)
+            end
             local cur = CVarNum(k)
             if cur ~= v then
                 if entering and DWE.CAM_SMOOTH_KEYS and DWE.CAM_SMOOTH_KEYS[k] and cur then
@@ -230,7 +236,11 @@ local function Push(c)
     -- marge du joueur faisait un saut.
     local DPK, PADK = "test_cameraDynamicPitch", "test_cameraDynamicPitchBaseFovPad"
     if entering and w[DPK] == 1 and CVarNum(DPK) == 0 and w[PADK] and Has(PADK) then
-        if cam.saved[PADK] == nil then cam.saved[PADK] = CVarNum(PADK); DWE.CamRemember(PADK, w[PADK]) end
+        if cam.saved[PADK] == nil then
+            local pv = cam.pending and cam.pending[PADK]
+            cam.saved[PADK] = pv ~= nil and pv or CVarNum(PADK)
+            DWE.CamRemember(PADK, w[PADK])
+        end
         pcall(SetCVar, PADK, "0.01")
     end
     for k, v in pairs(w) do if k ~= DPK then Set(k, v) end end
@@ -402,8 +412,12 @@ end
 function DWE.CamViewStore(s, name, st)
     if not s then return end
     pcall(SaveView, s)
+    local okZ, zd = pcall(GetCameraZoom)
+    -- (zd : distance de la vue, pour faire arriver la distance avec l'angle ; l'ancien champ
+    -- "dist", appris pendant les conversations, pouvait etre faux : ignore, 07/12)
     Views()[s] = { name = (type(name) == "string" and name ~= "") and name or (L.CAM_MY_VIEW or "My view"),
-        side = st.side, height = st.height, fov = st.fov, focus = st.focus and true or nil, npcRel = st.npcRel }
+        side = st.side, height = st.height, fov = st.fov, focus = st.focus and true or nil, npcRel = st.npcRel,
+        zd = okZ and tonumber(zd) or nil }
     DWE.CamViewUse(s)
 end
 function DWE.CamViewDelete(s)
@@ -495,31 +509,37 @@ local function Apply()
     -- l'entree, alors que le retour, le fondu deja pose, glissait) : tout part une image apres.
     local function Go()
         if not cam.on or cam.setup then return end
+        -- Reparler pendant que la camera revient : les reglages sont a mi-chemin. On garde comme
+        -- "reglages du joueur" ceux que le retour visait ; avant, les valeurs a mi-chemin etaient
+        -- gardees, et le retour suivant s'y arretait (camera decalee et dynamique jusqu'au
+        -- /reload, journal de Nearyn du 07/12).
+        cam.pending = nil
+        if popper:IsShown() and not popper.entering then
+            local pv = {}
+            for k, v in pairs(popper.to or {}) do pv[k] = v end
+            for k, v in pairs(popper.later or {}) do pv[k] = v end
+            if popper.padBack then pv.test_cameraDynamicPitchBaseFovPad = popper.padBack end
+            cam.pending = pv
+            -- (le retour s'arrete la ; l'entree glisse depuis les reglages du moment)
+            popper.padBack, popper.later, popper.to, popper.from = nil, {}, {}, {}
+            popper:Hide()
+        end
         local okZ0, z0 = pcall(GetCameraZoom)
         -- Distance : la cible est connue (celle de la vue, apprise a la conversation d'avant), pas lue
         -- juste apres SetView, qui rend encore l'ancienne distance (video du 07/12).
+        -- (distance gardee a l'enregistrement de la vue ; la vue fournie : la sienne)
         local v = DWE.CamViewData(s)
-        local target = v and tonumber(v.dist) or (s == VIEW and DWE.CONV_CAM_DEFAULT.dist) or nil
+        local target = v and tonumber(v.zd) or (s == VIEW and DWE.CONV_CAM_DEFAULT.dist) or nil
         if target and hc and hc.zoom then target = target + hc.zoom end
         cam.moveT = DWE.CamMoveTime(okZ0 and target and (z0 - target) or 0)
         cam.entering = true
         Push(c)
         cam.entering = nil
+        cam.pending = nil
         DWE.ConvCamFocusSync()
         pcall(SetView, s)
         if okZ0 and DWE.CamZoomSync then DWE.CamZoomSync(z0, target) end
         DWE.CamBackLogStart("in")
-        cam.inT = (cam.inT or 0) + 1
-        local inId = cam.inT
-        if C_Timer and C_Timer.After then
-            -- (vue posee : sa distance retenue pour la prochaine fois, recul pour la hauteur ote)
-            C_Timer.After(2, function()
-                if inId ~= cam.inT or not cam.on or cam.setup then return end
-                local okZ, z = pcall(GetCameraZoom)
-                local vd = DWE.CamViewData(s)
-                if okZ and tonumber(z) and vd then vd.dist = z - ((hc and hc.zoom) or 0) end
-            end)
-        end
         if cam.turn and math.abs(cam.turn) > 2 then pcall(FlipCameraYaw, (DWE.CAM_TURN_SIGN or 1) * cam.turn) end
         -- Recul pour la hauteur donne dans le meme mouvement que la vue (avant : 0,8 s plus tard).
         -- /storytale recul <s> pour essayer un delai en jeu.
@@ -676,16 +696,29 @@ function DWE.ConvCamUpdate(talking)
         cam.leaveAt = nil
         Apply()
     elseif cam.on and not cam.leaveAt then
-        cam.leaveAt = (GetTime and GetTime() or 0) + 0.35
+        local t0 = GetTime and GetTime() or 0
+        cam.leaveAt = t0 + 0.35
         local function Check()
             if not cam.leaveAt then return end
-            if (GetTime and GetTime() or 0) < cam.leaveAt then
+            local now = GetTime and GetTime() or 0
+            if now < cam.leaveAt then
+                if C_Timer and C_Timer.After then C_Timer.After(0.1, Check) end
+                return
+            end
+            -- Encore "en conversation" (la bulle du PNJ finit de s'effacer...) : on revoit un peu
+            -- plus tard. Avant, on abandonnait ici, et si plus rien ne relancait la verification,
+            -- la camera restait sur la vue de conversation jusqu'au /reload (Nearyn 07/12). Au
+            -- plus 5 s sans roue ni replique : retour quoi qu'il arrive.
+            local still = DWE.ConvTalking and DWE.ConvTalking()
+            local wheelOrText = (DWE.choiceBox and DWE.choiceBox:IsShown()) or (DWE.textBox and DWE.textBox:IsShown())
+            if still and DWE.ConvCamOn() and (wheelOrText or now - t0 < 5) then
+                cam.leaveAt = now + 0.2
                 if C_Timer and C_Timer.After then C_Timer.After(0.1, Check) end
                 return
             end
             cam.leaveAt = nil
-            local still = DWE.ConvTalking and DWE.ConvTalking()
-            if not (still and DWE.ConvCamOn()) then Restore() end
+            if wheelOrText and DWE.ConvCamOn() then return end
+            Restore()
         end
         if C_Timer and C_Timer.After then C_Timer.After(0.1, Check) else cam.leaveAt = nil; Restore() end
     end

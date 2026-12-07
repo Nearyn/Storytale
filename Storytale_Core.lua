@@ -3427,6 +3427,19 @@ cineBot:SetColorTexture(0, 0, 0, 1)
 cineBot:SetPoint("BOTTOMLEFT")
 cineBot:SetPoint("BOTTOMRIGHT")
 cineBars.alpha = 0
+-- Les bandes noires arretent la souris : l'interface effacee dessous (barres d'action, menu du
+-- jeu) se cliquait a travers (sorts, objets, menus ; Nearyn 07/12). Au-dessus du jeu, sous nos
+-- cadres (roue, replique, details en DIALOG et plus).
+cineBars.blocks = {}
+for i, tex in ipairs({ cineTop, cineBot }) do
+    local b = CreateFrame("Frame", "DWE_CineBlock" .. i, cineBars)
+    b:SetFrameStrata("HIGH")
+    b:SetAllPoints(tex)
+    b:EnableMouse(true)
+    if b.EnableMouseWheel then b:EnableMouseWheel(true) end
+    b:Hide()
+    cineBars.blocks[i] = b
+end
 
 -- Pendant une cinematique, le reste de l'interface s'efface en fondu avec les bandes et revient
 -- a la fin. On ne touche qu'a l'opacite (jamais Hide/Show), et rien n'est efface en combat.
@@ -3829,6 +3842,12 @@ function DWE.RefreshHideUI()
 end
 
 cineBars:SetScript("OnUpdate", function(self, dt)
+    for i, b in ipairs(self.blocks) do
+        local tex = i == 1 and cineTop or cineBot
+        -- (une fenetre ouverte, sac ou marchand, garde la souris : la roue passe alors sous elle)
+        local on = (self.want and tex:IsShown() and not DWE.windowOpen) and true or false
+        if b:IsShown() ~= on then b:SetShown(on) end
+    end
     local target = self.want and 1 or 0
     local a = self.alpha + (target - self.alpha) * math.min(1, dt * 6)
     if math.abs(target - a) < 0.01 then a = target end
@@ -3929,7 +3948,8 @@ function DWE.CineSepPaint(x, mid, h, k)
             okG = pcall(t.SetGradientAlpha, t, "VERTICAL", c[1], c[2], c[3], i == 1 and a or 0, c[1], c[2], c[3], i == 1 and 0 or a)
         end
         if not okG then t:SetColorTexture(c0[1], c0[2], c0[3], a * 0.6) end
-        t:Show()
+        -- (pas tant que les choix attendent la fin de la replique : colonnes encore vides)
+        t:SetShown(not choiceBox.dweSpeakHidden)
     end
 end
 function DWE.CineSepHide(k)
@@ -4083,11 +4103,13 @@ function DWE.CineDetClip(on, restore)
     detTrack:SetColorTexture(n[1], n[2], n[3], 0.08)
     detThumb:SetColorTexture(c[1], c[2], c[3], 0.6)
     detTrack:ClearAllPoints()
-    detTrack:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", box.x + box.w + 8, box.top)
+    -- (miroir : l'icone est a droite des details, la barre passe a gauche)
+    local tx = box.mirror and (box.x - 10) or (box.x + box.w + 8)
+    detTrack:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", tx, box.top)
     detTrack:SetHeight(math.max(1, view))
     local th = math.max(16, view * view / (view + m))
     detThumb:ClearAllPoints()
-    detThumb:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", box.x + box.w + 8, box.top - (view - th) * (scroll / m))
+    detThumb:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", tx, box.top - (view - th) * (scroll / m))
     detThumb:SetHeight(th)
     detTrack:Show(); detThumb:Show()
 end
@@ -4173,7 +4195,8 @@ function DWE.CineLayout()
     -- titre (Nearyn 06/12 ; en bas, elle faisait bizarre). Roue a gauche : details a droite,
     -- l'icone tient dans l'ecart avec la replique.
     local mirror = DWE.WheelLeft and DWE.WheelLeft()
-    local iconPad = (dw > 0 and not mirror) and (rew:GetWidth() + 8) or 0
+    -- (roue a gauche : details a droite, l'icone en haut a droite de leur colonne, Nearyn 07/12)
+    local iconPad = (dw > 0) and (rew:GetWidth() + 8) or 0
     local function Total() return iconPad + (dw > 0 and (dw + gap) or 0) + linkW + tw + gap + cw end
     if Total() > uw - margin and dw > 0 then dw = math.max(220, dw - (Total() - (uw - margin))) end
     if Total() > uw - margin then gap = math.max(24, gap - (Total() - (uw - margin)) / 2) end
@@ -4193,7 +4216,7 @@ function DWE.CineLayout()
         for i = #cols, 1, -1 do r[#r + 1] = cols[i] end
         cols = r
     end
-    local x = left + iconPad
+    local x = left + (mirror and 0 or iconPad)
     local seps = 0
     local linkSide
     DWE.CineSepHide(2)
@@ -4201,9 +4224,10 @@ function DWE.CineLayout()
         if c.kind == "details" then
             DWE.objLine:ClearAllPoints()
             DWE.objLine:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, mid + H / 2 + DWE.cineDetScroll)
-            DWE.cineDetBox = { x = x, top = mid + H / 2, w = c.w }
+            DWE.cineDetBox = { x = x, top = mid + H / 2, w = c.w, mirror = mirror }
             rew:ClearAllPoints()
-            rew:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", x - 8, mid + H / 2 - 2)
+            if mirror then rew:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x + c.w + 8, mid + H / 2 - 2)
+            else rew:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", x - 8, mid + H / 2 - 2) end
         elseif c.kind == "link" then
             -- (details caches : l'icone en haut, contre le texte, comme quand ils sont ouverts
             -- elle est en haut de leur colonne ; Nearyn 06/12. Posee apres le texte, plus bas.)
@@ -6486,7 +6510,32 @@ do
         return textBox:IsShown() and DWE.PopupProgress and DWE.PopupProgress() ~= nil or false
     end
     local acc = 0
+    -- Icone des details (Cinematique) : cachee avec les choix tant que le PNJ parle, revient avec
+    -- eux (Nearyn 07/12).
+    local function RewSync(k)
+        local rw = DWE.cineBars and DWE.cineBars.rew
+        if not rw then return end
+        local a = choiceBox.dweSpeakHidden and 0 or (k or 1)
+        if rw:GetAlpha() ~= a then rw:SetAlpha(a) end
+        rw:EnableMouse(not choiceBox.dweSpeakHidden)
+        -- (les filets de part et d'autre de la replique aussi : ils separent des colonnes encore
+        -- vides, Nearyn 07/12)
+        for _, pair in ipairs(DWE.cineBars.seps or {}) do
+            -- (sans comparer a GetAlpha : sur ces filets en degrade il ne rend pas l'opacite posee,
+            -- et les filets restaient visibles en jeu, Nearyn 07/12)
+            for _, t in ipairs(pair) do
+                t:SetAlpha(a)
+                if choiceBox.dweSpeakHidden and t:IsShown() then t:Hide() end
+            end
+        end
+        -- (choix revenus : la mise en page du bandeau remontre ses filets)
+        local was = DWE.cineSepsWaiting
+        DWE.cineSepsWaiting = choiceBox.dweSpeakHidden and true or nil
+        if was and not DWE.cineSepsWaiting and DWE.CineLayout then pcall(DWE.CineLayout) end
+    end
+    DWE.CineRewSync = RewSync
     drv:SetScript("OnUpdate", function(_, el)
+        RewSync(fade and math.min(1, (fade.t + el) / 0.3) or nil)
         if fade then
             fade.t = fade.t + el
             local k = math.min(1, fade.t / 0.3)
@@ -8421,7 +8470,7 @@ DWE.MODEL_WHEEL = DWE.MODEL_WHEEL or {
     [119369] = { pts = { { z = 0.45, x = 6.3, y = -197.6 }, { z = 0.60, x = 5.4, y = -108.1 }, { z = 1.01, x = -28.3, y = -39.9 }, { z = 2.40, x = -36.0, y = -75.8 } } },
     [119376] = { pts = { { z = 0.45, x = 31.1, y = -120.5 }, { z = 0.65, x = 7.9, y = -138.6 }, { z = 1.20, x = -16.8, y = -68.5 }, { z = 2.40, x = -25.9, y = -115.5 } } },
     [123961] = { pts = { { z = 0.45, x = 133.6, y = -247.8 }, { z = 0.81, x = 253.0, y = -145.1 }, { z = 1.06, x = 228.5, y = -123.6 }, { z = 2.40, x = 203.9, y = -26.8 } } },
-    [878772] = { pts = { { z = 2.40, x = 17.7, y = -25.3 } } },
+    [878772] = { pts = { { z = 0.91, x = 85.9, y = -141.7 }, { z = 1.31, x = 67.4, y = -91.9 } } }, -- (nain, repris de Nearyn le 07/12)
     [900914] = { pts = { { z = 0.45, x = 43.3, y = -132.9 }, { z = 1.10, x = -13.7, y = -52.5 }, { z = 2.40, x = 0.0, y = -130.7 } } },
     [917116] = { pts = { { z = 0.45, x = 15.5, y = 4.5 }, { z = 0.72, x = 16.6, y = 42.0 }, { z = 1.06, x = 5.5, y = 55.7 }, { z = 1.38, x = -7.4, y = 65.3 }, { z = 2.40, x = -14.8, y = 74.4 } } },
     [921844] = { pts = { { z = 0.45, x = -28.4, y = 14.8 }, { z = 0.60, x = -22.7, y = -6.0 }, { z = 0.88, x = -31.1, y = -6.4 }, { z = 2.00, x = -31.0, y = 65.7 }, { z = 2.40, x = -14.1, y = 70.2 } } },
@@ -8611,7 +8660,10 @@ local function AnchorTo(plate)
                 -- un PNJ bien visible.
                 if follow.flipped then m = -m end
             elseif not DWE.gpsX then
-                detach = true
+                -- Place du PNJ inconnue (PNJ propre a Forever, absent des donnees et pas encore
+                -- releve) : la roue reste accrochee, comme pour la camera incertaine. Elle se
+                -- decrochait chez tous ces PNJ, pourtant bien visibles (Nearyn 07/12).
+                if follow.flipped then m = -m end
             else
                 local half = UIParent:GetWidth() / 2
                 local kx0 = f * math.min(0.7, sf)

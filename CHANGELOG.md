@@ -1,5 +1,43 @@
 # Changelog / Journal des versions
 
+## 1.19.6
+
+**English**
+
+### Changed
+- Cinematic theme: with the wheel on the left, the details icon sits at the top right of the quest details.
+- Cinematic theme: with "Choices appear once the NPC has finished", the details icon and the separators wait too.
+- The wheel switches side less often when you stand very close to an NPC.
+- Dwarves: the wheel sits better next to them.
+- NPC places noted in Ironforge are included (Storytale Heights).
+
+### Fixed
+- The wheel and the bubble left NPCs that are new to Forever, even when they were in the middle of the screen.
+- Cinematic theme: clicks went through the black bands to the faded action bars and menus.
+- Conversation camera: talking again while the camera was coming back could leave it offset until a /reload.
+- Conversation camera: it could stay on the conversation view after a conversation.
+- Spoken: your other characters also switch once to the "Theme Frame · Storytale" narrator.
+- Spoken: the queue button stayed on screen with the interface hidden in a conversation.
+
+---
+
+**Français**
+
+### Changements
+- Thème Cinématique : avec la roue à gauche, l'icône des détails se place en haut à droite des détails de la quête.
+- Thème Cinématique : avec « Les choix apparaissent quand le PNJ a fini », l'icône des détails et les filets attendent aussi.
+- La roue change moins souvent de côté quand vous êtes tout près d'un PNJ.
+- Nains : la roue se place mieux à côté d'eux.
+- Les places de PNJ relevées à Forgefer sont incluses (Storytale Heights).
+
+### Corrections
+- La roue et la bulle quittaient les PNJ propres à Forever, même au milieu de l'écran.
+- Thème Cinématique : les clics traversaient les bandes noires jusqu'aux barres d'action et menus effacés.
+- Caméra de conversation : reparler pendant son retour pouvait la laisser décalée jusqu'à un /reload.
+- Caméra de conversation : elle pouvait rester sur la vue de conversation après la fin d'une conversation.
+- Spoken : vos autres personnages passent eux aussi, une fois, au narrateur « Cadre du thème · Storytale ».
+- Spoken : le bouton de la file restait à l'écran avec l'interface cachée en conversation.
+
 ## 1.19.5
 
 **English**

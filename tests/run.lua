@@ -591,6 +591,18 @@ if DWE.choiceBox:IsShown() then
     local po = DWE.objLine._points[#DWE.objLine._points]
     check(pc and pc[1] == "LEFT" and po and po[2] == UIParent and po[4] < pt[4] and pt[4] < pc[4], "cinema quest: details | line | choices")
     check(DWE.objLine:GetAlpha() == 1 and DWE_CineRewards:IsShown(), "cinema quest: details shown by default, with a discreet link")
+    do
+        local cb = DWE.cineBars
+        local ow, owin = cb.want, DWE.windowOpen
+        cb.want, DWE.windowOpen = true, nil
+        cb._scripts.OnUpdate(cb, 0.016)
+        check(DWE_CineBlock1:IsShown() and DWE_CineBlock2:IsShown() and DWE_CineBlock2:IsMouseEnabled(), "cinema: the black bands stop the mouse (no clicks on the faded bars)")
+        DWE.windowOpen = true
+        cb._scripts.OnUpdate(cb, 0.016)
+        check(not DWE_CineBlock2:IsShown(), "cinema: an open window (bags, vendor) keeps the mouse over the bands")
+        cb.want, DWE.windowOpen = ow, owin
+        cb._scripts.OnUpdate(cb, 0.016)
+    end
     DWE_CineRewards._scripts.OnClick(DWE_CineRewards)
     check(DialogueWheelE_CineDetailsOff == true and DWE.objLine:GetAlpha() == 0, "cinema quest: the link hides the details (remembered)")
     DWE_CineRewards._scripts.OnClick(DWE_CineRewards)
@@ -622,7 +634,16 @@ if DWE.choiceBox:IsShown() then
     local mt = DWE.textBox._points[#DWE.textBox._points]
     local mo = DWE.objLine._points[#DWE.objLine._points]
     check(mc[4] < mt[4] and mt[4] < mo[4], "cinema quest: wheel on the left mirrors the band")
+    local mr = DWE_CineRewards._points[#DWE_CineRewards._points]
+    check(mr[1] == "TOPLEFT" and mr[4] > mo[4], "cinema quest mirrored: details icon at the top right of the details")
     DWE.WheelLeft = oL
+    -- Choix apres la replique (option) : l'icone des details attend avec eux
+    DWE.choiceBox.dweSpeakHidden = true
+    DWE.CineRewSync()
+    check(DWE_CineRewards:GetAlpha() == 0 and not DWE.cineBars.seps[1][1]:IsShown(), "cinema: details icon and separators hidden while the choices wait for the NPC")
+    DWE.choiceBox.dweSpeakHidden = nil
+    DWE.CineRewSync()
+    check(DWE_CineRewards:GetAlpha() == 1 and DWE.cineBars.seps[1][1]:IsShown(), "cinema: details icon and separators back with the choices")
     -- Ecran 16:9 etroit : tout tient dans la largeur
     local oW = UIParent.GetWidth
     UIParent.GetWidth = function() return 1365 end
@@ -937,7 +958,7 @@ check(DialogueWheelE_NPCOffset and math.abs(DialogueWheelE_NPCOffset.wheelX - wx
 local dp = DWE.choiceBox._points[#DWE.choiceBox._points]
 check(dp and dp[2] == plate and math.abs(dp[4] - wx * 0.7) < 0.01 and dp[5] == -190, "wheel still pinned after drag")
 -- GPS 3D : PNJ au centre -> la roue reste accrochee ; au bord droit -> elle passe a gauche ;
--- place inconnue -> elle quitte le PNJ pour sa place sans PNJ (jamais hors de l'ecran).
+-- place inconnue -> elle reste accrochee (PNJ de Forever, 07/12).
 do
     local realX, realW = DWE.NPCScreenX, UIParent.GetWidth
     UIParent.GetWidth = function() return 1835 end
@@ -959,7 +980,7 @@ do
     local p4 = At(0.95)
     check(p4 and p4[2] ~= plate, "gps: NPC at the very edge detaches the wheel")
     local p2 = At(nil)
-    check(p2 and p2[2] ~= plate, "gps: unknown NPC place detaches the wheel from the NPC")
+    check(p2 and (p2[2] == plate or p2[2] == DWE.npcSpot), "gps: unknown NPC place (Forever NPC) keeps the wheel on the NPC")
     local p3 = At(0)
     check(p3 and p3[2] == DWE.npcSpot and p3[1] == "LEFT", "gps: wheel goes back to the NPC once it fits")
     local realU = DWE.CamUnsure
@@ -1910,6 +1931,21 @@ do
             DWE_CamPop._scripts.OnUpdate(DWE_CamPop, 5)
         end
         check(calls[4] == "set4" and tonumber(cv.test_cameraOverShoulder) == 0, "conversation camera: back to the player's view afterwards (" .. table.concat(calls, ",") .. ")")
+        -- Reparler pendant le retour, puis repartir : le second retour revient bien aux reglages
+        -- du joueur (il s'arretait a mi-chemin, camera bloquee jusqu'au /reload, 07/12)
+        DWE.textBox:Show(); DWE.UpdateCinemaBars(); M.RunTimers()
+        if DWE_CamPop and DWE_CamPop:IsShown() then DWE_CamPop._scripts.OnUpdate(DWE_CamPop, 5) end
+        DWE.textBox:Hide(); DWE.UpdateCinemaBars()
+        t = t + 1
+        M.RunTimers(); M.RunTimers(); M.RunTimers()
+        if DWE_CamPop and DWE_CamPop:IsShown() then DWE_CamPop._scripts.OnUpdate(DWE_CamPop, 0.2) end
+        DWE.textBox:Show(); DWE.UpdateCinemaBars(); M.RunTimers()
+        if DWE_CamPop and DWE_CamPop:IsShown() then DWE_CamPop._scripts.OnUpdate(DWE_CamPop, 5) end
+        DWE.textBox:Hide(); DWE.UpdateCinemaBars()
+        t = t + 1
+        M.RunTimers(); M.RunTimers(); M.RunTimers()
+        if DWE_CamPop and DWE_CamPop:IsShown() then DWE_CamPop._scripts.OnUpdate(DWE_CamPop, 5) end
+        check(tonumber(cv.test_cameraOverShoulder) == 0, "conversation camera: talking again during the return still ends on the player's settings (" .. tostring(cv.test_cameraOverShoulder) .. ")")
         DialogueWheelE_ConvCam = nil
         calls = {}
         DWE.textBox:Show(); DWE.UpdateCinemaBars(); DWE.textBox:Hide(); DWE.UpdateCinemaBars()
@@ -3810,6 +3846,11 @@ do
         check(N.Migrate() == true and st == "storytale" and DialogueWheelE_NarratorMigrated, "narrator: skinned small window switched once to the Theme Frame")
         st = "minimal"
         check(N.Migrate() == false and st == "minimal", "narrator: never switched a second time")
+        local oUN = UnitName
+        UnitName = function() return "Alt" end
+        check(N.Migrate() == true and st == "storytale", "narrator: another character is switched too (Spoken's style is per character)")
+        UnitName = oUN
+        st = "minimal"
         DialogueWheelE_NarratorMigrated = nil
         DWE.SpokenOwnStyle = function() return nil end
         check(N.Migrate() == false and st == "minimal", "narrator: an unskinned small window is left alone")
@@ -3995,6 +4036,15 @@ if withSpoken then
             queue.sounds = { done }
             ui.UpdateNotice()
             check(ui.NoticeShown() and DWE.spokenHeldHide, "held only: Spoken's player hidden, discreet button shown")
+            do
+                local ow = DWE.cineBars.want
+                DWE.cineBars.want = true
+                ui.UpdateNotice()
+                check(not ui.NoticeShown(), "queue button: stays hidden with the interface hidden in a conversation")
+                DWE.cineBars.want = ow
+                ui.UpdateNotice()
+                check(ui.NoticeShown(), "queue button: back once the interface comes back")
+            end
             -- Le bouton se place a cote du lecteur de Spoken, a une place fixe a l'ecran : il ne le
             -- suit plus quand on deplace le lecteur, et ne couvre pas son portrait.
             do
