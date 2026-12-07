@@ -3153,6 +3153,15 @@ if DWE.IS_CJK then
 else
     check(DialogueWheelE_Font == "handwriting" and (DWE.GetRow(2 + OFF).text.dweFontKey or ""):find("^chosen"), "framed theme: the wheel keeps the chosen font (all themes, 07/12)")
 end
+-- La police des objectifs de quete suit un changement de police, theme inchange (Nearyn 07/12)
+if not DWE.IS_CJK then
+    local oF = DialogueWheelE_Font
+    DialogueWheelE_Font = "lora"; DWE.ApplyFont()
+    local k1 = DWE.objLine.dweFontKey
+    DialogueWheelE_Font = "handwriting"; DWE.ApplyFont()
+    check(k1 ~= DWE.objLine.dweFontKey and (DWE.objLine.dweFontKey or ""):find("^chosen"), "quest objectives: follow a font change at once")
+    DialogueWheelE_Font = oF; DWE.ApplyFont()
+end
 DialogueWheelE_WheelTheme = false
 DialogueWheelE_Theme = "parchment"
 DWE.OnThemeChanged()

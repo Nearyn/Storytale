@@ -1597,6 +1597,7 @@ function DWE.ApplyFont()
     local sz = tonumber(DialogueWheelE_FontSize) or 13
     SafeSetFont(textHeader, path, sz + 3)
     SafeSetFont(textBody, path, sz)
+    if DWE.QuestLineFonts then DWE.QuestLineFonts() end
     -- Police ou taille changee dialogue ouvert : bulle, cadre du texte et choix suivent tout de suite.
     if choiceBox:IsShown() then
         DWE.UpdateVisuals()
@@ -10941,6 +10942,13 @@ previewPanel:SetFrameLevel(choiceBox:GetFrameLevel())
 previewPanel:EnableMouse(false)
 previewPanel:Hide()
 
+-- Police des lignes de quete sous la roue (objectifs, objets, recompenses). Aussi quand la
+-- police change (avant : seulement au changement de theme, Nearyn 07/12).
+function DWE.QuestLineFonts()
+    local size = tonumber(DialogueWheelE_FontSize) or 13
+    for _, fs in ipairs({ objLine, reqHeader, rewLine, chooseHeader }) do ApplyWheelFont(fs, questFontObj, size) end
+    for _, b in ipairs(rewardButtons) do ApplyWheelFont(b.text, questFontObj, size) end
+end
 function DWE.PaintWheelTheme()
     local bottom = DWE.wheelBottom or choiceBox
     -- Apercu de quete plus large que la roue : le cadre englobe sa largeur.
@@ -11011,9 +11019,7 @@ function DWE.PaintWheelTheme()
     else
         previewPanel:Hide()
     end
-    local size = tonumber(DialogueWheelE_FontSize) or 13
-    for _, fs in ipairs({ objLine, reqHeader, rewLine, chooseHeader }) do ApplyWheelFont(fs, questFontObj, size) end
-    for _, b in ipairs(rewardButtons) do ApplyWheelFont(b.text, questFontObj, size) end
+    DWE.QuestLineFonts()
     local sh = DWE.WheelPalette().shadow
     for _, fs in ipairs({ objLine, reqHeader, rewLine, chooseHeader }) do fs:SetShadowOffset(sh, -sh) end
     for _, b in ipairs(rewardButtons) do b.text:SetShadowOffset(sh, -sh) end

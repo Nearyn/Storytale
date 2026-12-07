@@ -18,6 +18,7 @@
 - Spoken: the narrator disappears at once when its line is over, instead of emptying and shrinking first.
 
 ### Fixed
+- Quest objectives and rewards under the wheel now take a new font at once, without reopening the conversation.
 - Automatic side: when the wheel moves to the other side of the NPC to stay on screen, it is now drawn for that side (its notches pointed the wrong way).
 - The wheel could jump around when moving the mouse during a conversation (since 1.19.5).
 - After a conversation in the Cinematic theme (or with the wheel detached), the bubble sometimes lost its tail.
@@ -43,6 +44,7 @@
 - Spoken : le narrateur disparaît d'un coup à la fin de sa réplique, au lieu de se vider puis de rétrécir.
 
 ### Corrections
+- Les objectifs et récompenses de quête sous la roue prennent tout de suite une nouvelle police, sans rouvrir la conversation.
 - Côté automatique : quand la roue passe de l'autre côté du PNJ pour rester à l'écran, elle est maintenant dessinée pour ce côté (ses encoches pointaient dans le mauvais sens).
 - La roue pouvait sauter d'un endroit à l'autre en bougeant la souris pendant une conversation (depuis la 1.19.5).
 - Après une conversation en thème Cinématique (ou avec la roue décrochée), la bulle perdait parfois sa pointe.
