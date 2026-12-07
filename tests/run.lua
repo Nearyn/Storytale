@@ -2990,7 +2990,11 @@ check(pillsShown() == #DWE.currentOptions and DWE.GetRow(2 + OFF).text._color ==
 DialogueWheelE_Theme = "dark"
 DWE.OnThemeChanged()
 check(pillsShown() == 0 and wheelBg() > 0, "back to block theme: choice bubbles removed")
-check(DWE.GetRow(2 + OFF).text.dweFontKey == "default", "back to game font outside fantasy bubbles")
+if DWE.IS_CJK then
+    check(DWE.GetRow(2 + OFF).text.dweFontKey == "default", "framed theme (CJK): the game's font")
+else
+    check(DialogueWheelE_Font == "handwriting" and (DWE.GetRow(2 + OFF).text.dweFontKey or ""):find("^chosen"), "framed theme: the wheel keeps the chosen font (all themes, 07/12)")
+end
 DialogueWheelE_WheelTheme = false
 DialogueWheelE_Theme = "parchment"
 DWE.OnThemeChanged()

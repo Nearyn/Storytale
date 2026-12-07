@@ -9797,11 +9797,9 @@ end
 -- sinon (comme avant).
 local function ApplyWheelFont(fs, defaultObject, size, forceSize)
     local key = "default"
-    -- Police choisie dans les options : sur la roue aussi en Sans cadre et en Cinematique (ils
-    -- gardaient la police du jeu ou Baskerville ; Nearyn 07/12). Les themes en cadre gardent leur
-    -- regle (police du jeu sur la roue).
-    local bare = (DWE.IsCinema and DWE.IsCinema()) or (DWE.ThemeId and DWE.ThemeId() == "transparent")
-    if bare and DWE.FontChosen and DWE.FontChosen() then
+    -- Police choisie dans les options : sur la roue aussi, dans tous les themes (Nearyn 07/12 :
+    -- Sans cadre, Cinematique et les themes en cadre gardaient la police du jeu ou Baskerville).
+    if DWE.FontChosen and DWE.FontChosen() then
         local path = FontPath(DWE.ThemeFontId())
         key = "chosen" .. path .. size
         if fs.dweFontKey == key then return end
