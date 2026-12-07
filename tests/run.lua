@@ -640,10 +640,10 @@ if DWE.choiceBox:IsShown() then
     -- Choix apres la replique (option) : l'icone des details attend avec eux
     DWE.choiceBox.dweSpeakHidden = true
     DWE.CineRewSync()
-    check(DWE_CineRewards:GetAlpha() == 0 and DWE.cineBars.seps[1][1]:GetAlpha() == 0, "cinema: details icon and separators hidden while the choices wait for the NPC")
+    check(DWE_CineRewards:GetAlpha() == 0 and not DWE.cineBars.seps[1][1]:IsShown(), "cinema: details icon and separators hidden while the choices wait for the NPC")
     DWE.choiceBox.dweSpeakHidden = nil
     DWE.CineRewSync()
-    check(DWE_CineRewards:GetAlpha() == 1 and DWE.cineBars.seps[1][1]:GetAlpha() == 1, "cinema: details icon and separators back with the choices")
+    check(DWE_CineRewards:GetAlpha() == 1 and DWE.cineBars.seps[1][1]:IsShown(), "cinema: details icon and separators back with the choices")
     -- Ecran 16:9 etroit : tout tient dans la largeur
     local oW = UIParent.GetWidth
     UIParent.GetWidth = function() return 1365 end

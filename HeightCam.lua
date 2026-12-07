@@ -326,7 +326,10 @@ local function NpcDelta(unit)
         local ps = type(pl) == "table" and pl[id]
         if type(ps) == "string" then
             for m, a, b in ps:gmatch("(%d+) (%-?[%d%.]+) (%-?[%d%.]+)") do
-                if tonumber(m) == map then return -(tonumber(a) - p1), tonumber(b) - p2, "places" end
+                a, b = tonumber(a), tonumber(b)
+                -- (une seule place par carte, mais plusieurs PNJ peuvent porter ce numero, comme les
+                -- gardes : elle ne vaut que pres du joueur, sinon c'est un autre PNJ)
+                if tonumber(m) == map and (a - p1) ^ 2 + (b - p2) ^ 2 <= 25 * 25 then return -(a - p1), b - p2, "places" end
             end
         end
         local e1, e2, how = DWE.NpcPlaceEstimate and DWE.NpcPlaceEstimate(id, map, p1, p2)

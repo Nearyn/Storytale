@@ -3948,7 +3948,8 @@ function DWE.CineSepPaint(x, mid, h, k)
             okG = pcall(t.SetGradientAlpha, t, "VERTICAL", c[1], c[2], c[3], i == 1 and a or 0, c[1], c[2], c[3], i == 1 and 0 or a)
         end
         if not okG then t:SetColorTexture(c0[1], c0[2], c0[3], a * 0.6) end
-        t:Show()
+        -- (pas tant que les choix attendent la fin de la replique : colonnes encore vides)
+        t:SetShown(not choiceBox.dweSpeakHidden)
     end
 end
 function DWE.CineSepHide(k)
@@ -6520,8 +6521,17 @@ do
         -- (les filets de part et d'autre de la replique aussi : ils separent des colonnes encore
         -- vides, Nearyn 07/12)
         for _, pair in ipairs(DWE.cineBars.seps or {}) do
-            for _, t in ipairs(pair) do if t:GetAlpha() ~= a then t:SetAlpha(a) end end
+            -- (sans comparer a GetAlpha : sur ces filets en degrade il ne rend pas l'opacite posee,
+            -- et les filets restaient visibles en jeu, Nearyn 07/12)
+            for _, t in ipairs(pair) do
+                t:SetAlpha(a)
+                if choiceBox.dweSpeakHidden and t:IsShown() then t:Hide() end
+            end
         end
+        -- (choix revenus : la mise en page du bandeau remontre ses filets)
+        local was = DWE.cineSepsWaiting
+        DWE.cineSepsWaiting = choiceBox.dweSpeakHidden and true or nil
+        if was and not DWE.cineSepsWaiting and DWE.CineLayout then pcall(DWE.CineLayout) end
     end
     DWE.CineRewSync = RewSync
     drv:SetScript("OnUpdate", function(_, el)
