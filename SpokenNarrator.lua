@@ -518,14 +518,23 @@ N.Register()
 -- Storytale passent au style "Cadre du theme", identique a l'oeil, une seule fois (Nearyn 06/12).
 -- Spoken n'a pas d'appel public pour cela : on passe par son reglage, protege. Si quoi que ce soit
 -- manque ou echoue, rien ne change et l'ancien habillage reste en place.
+-- (par personnage : le style de Spoken est propre a chaque personnage ; un drapeau commun au
+-- compte laissait les autres personnages sur l'ancienne petite fenetre, Nearyn 07/12)
+local function MigrateKey()
+    local okN, n = pcall(UnitName, "player")
+    local okR, r = pcall(GetRealmName)
+    return tostring(okN and n or "?") .. "-" .. tostring(okR and r or "?")
+end
 function N.Migrate()
-    if DialogueWheelE_NarratorMigrated or not N.registered then return false end
+    if type(DialogueWheelE_NarratorMigrated) ~= "table" then DialogueWheelE_NarratorMigrated = {} end
+    local key = MigrateKey()
+    if DialogueWheelE_NarratorMigrated[key] or not N.registered then return false end
     local env = rawget(_G, "SpokenEnv")
     local A = type(env) == "table" and rawget(env, "Addon")
     if type(A) ~= "table" or type(A.PlayerStyle) ~= "function" or type(A.SetPlayerStyle) ~= "function" then return false end
     local okS, style = pcall(A.PlayerStyle, A)
     if not okS then return false end
-    DialogueWheelE_NarratorMigrated = true -- (une seule fois, quoi qu'il arrive ensuite)
+    DialogueWheelE_NarratorMigrated[key] = true -- (une seule fois, quoi qu'il arrive ensuite)
     local skinned = DWE.SpokenOwnStyle and DWE.SpokenOwnStyle() ~= nil
     if style ~= "minimal" or not skinned then return false end
     if not pcall(A.SetPlayerStyle, A, "storytale") then return false end

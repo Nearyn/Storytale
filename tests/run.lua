@@ -3846,6 +3846,11 @@ do
         check(N.Migrate() == true and st == "storytale" and DialogueWheelE_NarratorMigrated, "narrator: skinned small window switched once to the Theme Frame")
         st = "minimal"
         check(N.Migrate() == false and st == "minimal", "narrator: never switched a second time")
+        local oUN = UnitName
+        UnitName = function() return "Alt" end
+        check(N.Migrate() == true and st == "storytale", "narrator: another character is switched too (Spoken's style is per character)")
+        UnitName = oUN
+        st = "minimal"
         DialogueWheelE_NarratorMigrated = nil
         DWE.SpokenOwnStyle = function() return nil end
         check(N.Migrate() == false and st == "minimal", "narrator: an unskinned small window is left alone")
