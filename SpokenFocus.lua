@@ -709,9 +709,15 @@ function Focus.WatchPage(event)
         if Focus.pageSerial ~= serial or (Focus.lineSeq or 0) ~= seq then return end
         if not Focus.npc or DWE.NpcGUID() ~= guid then return end
         local name = UnitName and UnitName("npc")
-        local _, queue = Env()
-        for _, c in ipairs(queue and queue.sounds or {}) do
-            if not IsBook(c) and name and SpeakerOf(c) == name then return end
+        local api2, queue = Env()
+        -- (file en pause : une ancienne replique de ce PNJ qui attend n'empeche plus de relire la
+        -- page ; sinon reparler au meme garde ne disait rien, sa replique en pause bloquait tout,
+        -- Nearyn 07/12)
+        local okP, paused = pcall(function() return api2 and api2.IsPaused and api2:IsPaused() end)
+        if not (okP and paused) then
+            for _, c in ipairs(queue and queue.sounds or {}) do
+                if not IsBook(c) and name and SpeakerOf(c) == name then return end
+            end
         end
         local ace = LibStub and LibStub("AceAddon-3.0", true)
         local sq = ace and ace:GetAddon("SpokenQuests", true)
