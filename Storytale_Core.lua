@@ -7273,6 +7273,7 @@ function DWE.UpdateTextPanelVisuals()
         local h1 = TextHeight(textHeader, 18)
         local h2 = TextHeight(textBody, 20)
         textBox:SetHeight(h1 + h2 + 16) -- la hauteur suit toujours le texte
+        if DWE.FramedFit then DWE.FramedFit() end
         if cine then DWE.PlaceCinema(h1 + h2 + 16) end
         if DWE.bookMode then BookPosition() end
         textBox:Show()
@@ -7371,11 +7372,12 @@ function DWE.ThemePosSlotGet(create)
     if type(t) ~= "table" and create then t = {}; DialogueWheelE_ThemePos[th] = t end
     return type(t) == "table" and t or nil
 end
--- Themes en cadre : la roue est accrochee juste sous le texte (meme bord gauche, meme ecart pour
--- tous les themes ; le texte grandit vers le haut, la roue vers le bas : ils ne se chevauchent
--- jamais, Nearyn 07/12). Une seule place par theme : le coin bas gauche du texte, en unites de
--- l'ecran (UIParent). Deplacer la roue deplace le texte, la roue suit.
-DWE.FRAMED_GAP = 8
+-- Themes en cadre (Nearyn 07/12) : le texte et la roue se placent chacun ou l'on veut, chaque
+-- theme a ses places. Le texte est tenu par son coin bas gauche (il grandit vers le haut), la
+-- roue par son coin haut gauche (elle grandit vers le bas) ; s'ils se touchent, la roue est
+-- ecartee du texte (sans changer la place retenue). Places en unites de l'ecran (UIParent).
+DWE.FRAMED_GAP = 8   -- ecart visible entre les deux cadres
+DWE.FRAMED_ART = 14  -- le dessin du theme deborde de 14 autour de chaque cadre
 do
 local function UIK(f)
     local okA, a = pcall(f.GetEffectiveScale, f)
@@ -7392,58 +7394,104 @@ function DWE.FramedCorner(f, top)
     local k = UIK(f)
     return l * k, y * k
 end
-function DWE.FramedAttachWheel()
-    choiceBox:ClearAllPoints()
-    choiceBox:SetPoint("TOPLEFT", textBox, "BOTTOMLEFT", 0, -DWE.FRAMED_GAP / UIK(choiceBox))
-    DWE.SetGripCorner(choiceBox, "TOPLEFT")
+local function Size(f)
+    local okW, w = pcall(f.GetWidth, f)
+    local okH, h = pcall(f.GetHeight, f)
+    local k = UIK(f)
+    return ((okW and type(w) == "number") and w or 0) * k, ((okH and type(h) == "number") and h or 0) * k
 end
-local function FramedPut(x, y)
-    local k = UIK(textBox)
-    textBox:ClearAllPoints()
-    textBox:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x / k, y / k)
-    DWE.SetGripCorner(textBox, "BOTTOMRIGHT")
+local function Put(f, point, x, y)
+    local k = UIK(f)
+    f:ClearAllPoints()
+    f:SetPoint(point, UIParent, "BOTTOMLEFT", x / k, y / k)
 end
--- Place du theme : la sienne, sinon celle donnee par Nearyn, sinon reprise d'une ancienne place
--- (la roue posee : le texte juste au-dessus ; sinon le texte), sinon a droite du centre.
-local function FramedPlace()
-    local th = DWE.ThemeId and DWE.ThemeId()
-    local slot = DWE.ThemePosSlotGet(false)
-    local t = slot and slot.text
-    if t and t.point == "BOTTOMLEFT" and t.relPoint == "BOTTOMLEFT" and t.ui and t.x then return t.x, t.y end
-    local d = th and DWE.THEME_POS_DEFAULT[th]
+local function Screen()
     local okW, w = pcall(UIParent.GetWidth, UIParent)
     local okH, h = pcall(UIParent.GetHeight, UIParent)
-    w = (okW and type(w) == "number" and w > 0) and w or 1600
-    h = (okH and type(h) == "number" and h > 0) and h or 900
-    local wp = (slot and slot.wheel) or (not t and DialogueWheelE_Pos)
-    if wp and wp.x then
-        choiceBox:ClearAllPoints()
-        choiceBox:SetPoint(wp.point, UIParent, wp.relPoint, wp.x, wp.y)
-        local x, y = DWE.FramedCorner(choiceBox, true)
-        if x then return x, y + DWE.FRAMED_GAP end
-    end
-    local tp = t or DialogueWheelE_TextPos
-    if tp and tp.x then
-        textBox:ClearAllPoints()
-        textBox:SetPoint(tp.point, UIParent, tp.relPoint, tp.x, tp.y)
-        local x, y = DWE.FramedCorner(textBox, false)
+    return (okW and type(w) == "number" and w > 0) and w or 1600, (okH and type(h) == "number" and h > 0) and h or 900
+end
+-- Ancienne place (avant ce rangement) : posee, puis le coin voulu mesure.
+local function Convert(f, p, top)
+    f:ClearAllPoints()
+    f:SetPoint(p.point, UIParent, p.relPoint, p.x, p.y)
+    return DWE.FramedCorner(f, top)
+end
+-- Coin bas gauche du texte.
+local function TextPlace()
+    local slot = DWE.ThemePosSlotGet(false)
+    local t = slot and slot.text
+    if t and t.ui and t.x then return t.x, t.y end
+    if t and t.x then
+        local x, y = Convert(textBox, t, false)
         if x then return x, y end
     end
-    if type(d) == "table" and d.cx then return w / 2 + d.cx, h / 2 + d.cy end
-    return w / 2 + 170, h / 2 + 80 + DWE.FRAMED_GAP
+    local w, h = Screen()
+    local d = DWE.FRAMED_DEFAULT
+    return math.max(20, math.min(w / 2 + d.cx, w - 470)), h / 2 + d.cy
+end
+-- Coin haut gauche de la roue (par defaut : sous le texte, bords alignes).
+local function WheelPlace(tx, ty)
+    local slot = DWE.ThemePosSlotGet(false)
+    local p = slot and slot.wheel
+    if p and p.ui and p.x then return p.x, p.y end
+    if p and p.x then
+        local x, y = Convert(choiceBox, p, true)
+        if x then return x, y end
+    end
+    return tx, ty - 2 * DWE.FRAMED_ART - DWE.FRAMED_GAP
+end
+-- Roue a sa place, puis ecartee du texte s'ils se touchent (dessin du theme compris).
+function DWE.FramedFit()
+    if not DWE.FramedFixed() or choiceBox.dweMoving or textBox.dweMoving then return end
+    local tx, ty = DWE.FramedCorner(textBox, false)
+    if not tx then return end
+    local wx, wy = WheelPlace(tx, ty)
+    local tw, th = Size(textBox)
+    local ww, wh = Size(choiceBox)
+    local m = 2 * DWE.FRAMED_ART + DWE.FRAMED_GAP
+    local apartX = wx >= tx + tw + m or wx + ww + m <= tx
+    local apartY = wy <= ty - m or wy - wh >= ty + th + m
+    if not (apartX or apartY) then
+        -- (roue plutot en dessous du texte : poussee dessous ; sinon au-dessus)
+        if wy - wh / 2 <= ty + th / 2 then wy = ty - m else wy = ty + th + m + wh end
+    end
+    Put(choiceBox, "TOPLEFT", wx, wy)
+    DWE.SetGripCorner(choiceBox, "TOPLEFT")
 end
 function DWE.FramedRestore()
-    local x, y = FramedPlace()
-    FramedPut(x, y)
-    DWE.FramedAttachWheel()
+    local x, y = TextPlace()
+    Put(textBox, "BOTTOMLEFT", x, y)
+    DWE.SetGripCorner(textBox, "BOTTOMRIGHT")
+    local wx, wy = WheelPlace(x, y)
+    Put(choiceBox, "TOPLEFT", wx, wy)
+    DWE.FramedFit()
 end
 function DWE.FramedFixed()
     return DWE.FramedTheme and DWE.FramedTheme() and not DWE.IsCinema() and not DWE.bookMode
 end
-DWE.FramedPut = FramedPut
+-- Place retenue pour ce theme (texte : coin bas gauche ; roue : coin haut gauche).
+function DWE.FramedSave(which)
+    local f = which == "wheel" and choiceBox or textBox
+    local x, y = DWE.FramedCorner(f, which == "wheel")
+    local slot = x and DWE.ThemePosSlotGet(true)
+    if not slot then return end
+    -- (l'autre cadre garde sa place telle qu'on la voit : retenue aussi, dans le nouveau rangement)
+    local o = which == "wheel" and textBox or choiceBox
+    local ox, oy = DWE.FramedCorner(o, which ~= "wheel")
+    if which == "wheel" then
+        slot.wheel = { point = "TOPLEFT", relPoint = "BOTTOMLEFT", x = x, y = y, ui = true }
+        if ox and not (slot.text and slot.text.ui) then slot.text = { point = "BOTTOMLEFT", relPoint = "BOTTOMLEFT", x = ox, y = oy, ui = true } end
+        Put(choiceBox, "TOPLEFT", x, y)
+    else
+        slot.text = { point = "BOTTOMLEFT", relPoint = "BOTTOMLEFT", x = x, y = y, ui = true }
+        if ox and not (slot.wheel and slot.wheel.ui) then slot.wheel = { point = "TOPLEFT", relPoint = "BOTTOMLEFT", x = ox, y = oy, ui = true } end
+        Put(textBox, "BOTTOMLEFT", x, y)
+    end
+    DWE.FramedFit()
+end
 end
 function DWE.SavePosition()
-    if DWE.FramedFixed() then DWE.SaveTextPosition() return end
+    if DWE.FramedFixed() then DWE.FramedSave("wheel") return end
     local ok, point, rel, relPoint, x, y = pcall(choiceBox.GetPoint, choiceBox)
     -- (seulement une place par rapport a l'ecran : accrochee au PNJ, ce n'est pas une place fixe)
     if ok and point and (rel == nil or rel == UIParent) then
@@ -7471,26 +7519,17 @@ function DWE.RestorePosition()
 end
 
 function DWE.SaveTextPosition()
-    if DWE.FramedFixed() then
-        local x, y = DWE.FramedCorner(textBox, false)
-        local slot = x and DWE.ThemePosSlotGet(true)
-        if slot then
-            slot.text = { point = "BOTTOMLEFT", relPoint = "BOTTOMLEFT", x = x, y = y, ui = true }
-            slot.wheel = nil
-            DWE.FramedPut(x, y)
-            DWE.FramedAttachWheel()
-        end
-        return
-    end
+    if DWE.FramedFixed() then DWE.FramedSave("text") return end
     local ok, point, rel, relPoint, x, y = pcall(textBox.GetPoint, textBox)
     if ok and point and (rel == nil or rel == UIParent) then
         DialogueWheelE_TextPos = { point = point, relPoint = relPoint, x = x, y = y }
         DWE.SetGripCorner(textBox, point)
     end
 end
--- Places par defaut des themes en cadre (fournies par Nearyn) : coin bas gauche du texte, ecart
--- au centre de l'ecran { cx =, cy = }.
-DWE.THEME_POS_DEFAULT = DWE.THEME_POS_DEFAULT or {}
+-- Place par defaut des themes en cadre : coin bas gauche du texte, ecart au centre de l'ecran.
+-- (Nearyn, 07/12 : bord gauche des cadres a 1780 et bas du texte a 611 sur son ecran
+-- 2867 x 1200, d'apres ses places a la main et ses captures.)
+DWE.FRAMED_DEFAULT = { cx = 346.7, cy = 11 }
 
 -- Le cadre de texte (et la bulle, posee sur lui hors suivi du PNJ) doit toujours avoir une place.
 -- Sans position enregistree, rendre la place fixe le laissait sans aucun point : la bulle n'avait
@@ -9104,8 +9143,6 @@ function DWE.DragStart(which)
         end
         return
     end
-    -- (theme en cadre : la roue est accrochee sous le texte, c'est le texte qui se deplace)
-    if which == "wheel" and DWE.FramedFixed() then which = "text" end
     local frame = (which == "wheel") and choiceBox or textBox
     -- Position fixe : deplacee par nous, d'apres la souris (le jeu peut retirer a la roue le
     -- droit d'etre deplacee apres l'avoir vue accrochee a une plaque : IsMovable() = false,
@@ -9151,7 +9188,6 @@ function DWE.DragStop(which)
         dragging = nil
         return
     end
-    if which == "wheel" and not choiceBox.dweMoving and textBox.dweMoving then which = "text" end
     local frame = (which == "wheel") and choiceBox or textBox
     if not frame.dweMoving then return end
     frame.dweMoving = nil
@@ -10658,6 +10694,7 @@ function DWE.UpdateVisualsInner()
     -- Rail sur toute la hauteur des choix : le curseur va d'un bout a l'autre de la liste.
     scrollTrack:SetHeight(math.max(10, view - 6))
     choiceBox:SetHeight(topPad + view + bottomPad)
+    if DWE.FramedFit then DWE.FramedFit() end
     if not DWE.listDragging then AnimateScroll() end
     choiceBox:Show()
     DWE.UpdateTextPanelVisuals()

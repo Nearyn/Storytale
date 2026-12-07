@@ -1533,6 +1533,15 @@ if DWE.popupSoft then
     DWE.textBox:Show()
     DWE.Bubble.PopupText(body)
     for _ = 1, 20 do M.Fire(DWE.popupFrame, "OnUpdate", 0.05) end
+    local seen, clear = 0, true
+    for _, c in pairs(DWE.popupSoft.bands) do
+        if c.f:IsShown() then
+            seen = seen + 1
+            local _, _, _, ta = c.fs:GetTextColor()
+            if ta < 1 then clear = false end
+        end
+    end
+    check(seen > 0 and clear, "framed text: the line being written shows (its letters are not see-through)")
     check(DWE.textBody:GetAlpha() == 0, "framed text: the game's text is kept invisible while Storytale writes it")
     check(DWE.popupSoft.shown == true, "framed text: written by Storytale's smooth writer")
     DWE.Bubble.PopupInstant()
@@ -1554,39 +1563,60 @@ do
     local rawL, rawB, rawT = rawget(tb, "GetLeft"), rawget(tb, "GetBottom"), rawget(tb, "GetTop")
     tb.GetLeft, tb.GetBottom, tb.GetTop = nil, nil, nil
     local function wp() return cb._points[#cb._points] end
-    local w0 = wp()
-    check(w0 and w0[1] == "TOPLEFT" and w0[2] == tb and w0[3] == "BOTTOMLEFT", "framed theme: the wheel hangs just under the text")
+    cb:SetSize(300, 80); tb:SetSize(400, 120)
     DWE.RestorePosition(); DWE.RestoreTextPosition()
-    local tp0 = tb._points[1]
+    local tp0, w0 = tb._points[1], wp()
     check(tp0 and tp0[1] == "BOTTOMLEFT" and tp0[2] == UIParent, "framed theme: the text is held by its bottom (it grows upward)")
-    local x0, y0 = tp0[4], tp0[5]
+    check(w0 and w0[1] == "TOPLEFT" and w0[2] == UIParent, "framed theme: the wheel is held by its top (it grows downward), on its own")
+    local m = 2 * DWE.FRAMED_ART + DWE.FRAMED_GAP
+    check(math.abs(w0[4] - tp0[4]) < 0.01 and math.abs(w0[5] - (tp0[5] - m)) < 0.01, "framed theme: by default the wheel sits under the text, edges aligned, art apart")
+    local x0, y0, wx0, wy0 = tp0[4], tp0[5], w0[4], w0[5]
+    -- La roue se deplace seule
     M.cursor = { 500, 400 }
     DWE.DragStart("wheel")
-    M.cursor = { 540, 380 }
+    M.cursor = { 900, 380 }
     DWE.fixedDragDriver._scripts.OnUpdate(DWE.fixedDragDriver, 0.016)
     DWE.DragStop("wheel")
     local slot = DialogueWheelE_ThemePos and DialogueWheelE_ThemePos.parchment
-    check(slot and slot.text and math.abs(slot.text.x - (x0 + 40)) < 0.01 and math.abs(slot.text.y - (y0 - 20)) < 0.01,
-        "framed theme: dragging the wheel moves the text, its place saved for this theme")
-    local w1 = wp()
-    check(w1 and w1[2] == tb, "framed theme: after the drag the wheel still hangs under the text")
+    check(slot and slot.wheel and math.abs(slot.wheel.x - (wx0 + 400)) < 0.01 and math.abs(slot.wheel.y - (wy0 - 20)) < 0.01,
+        "framed theme: the wheel moves on its own, its place saved for this theme")
+    check(math.abs(tb._points[1][4] - x0) < 0.01 and math.abs(tb._points[1][5] - y0) < 0.01, "framed theme: moving the wheel leaves the text where it is")
+    -- Roue posee sur le texte : ecartee dessous, sa place retenue inchangee
+    slot.wheel = { point = "TOPLEFT", relPoint = "BOTTOMLEFT", x = x0 + 10, y = y0 + 60, ui = true }
+    DWE.FramedRestore()
+    check(math.abs(wp()[5] - (y0 - m)) < 0.01 and slot.wheel.y == y0 + 60, "framed theme: a wheel put on the text is moved under it, its saved place unchanged")
+    -- Le texte grandit (texte long) : la roue reste dessous
+    slot.wheel = { point = "TOPLEFT", relPoint = "BOTTOMLEFT", x = x0, y = y0 - m, ui = true }
+    DWE.FramedRestore()
+    tb:SetHeight(400); DWE.FramedFit()
+    check(math.abs(wp()[5] - (y0 - m)) < 0.01 and tb._points[1][5] == y0, "framed theme: a longer text grows upward, the wheel stays under it")
+    local wx1, wy1 = wp()[4], wp()[5]
     DWE.choiceBox:Hide(); M.RunTimers()
     -- Un autre theme en cadre garde sa propre place (Nearyn 07/12)
     DialogueWheelE_Theme = "folio"; DWE.OnThemeChanged()
     DWE.choiceBox:Show(); if onShow then onShow(DWE.choiceBox) end
-    local fp = tb._points[1]
-    check(fp and not (math.abs(fp[4] - (x0 + 40)) < 0.01 and math.abs(fp[5] - (y0 - 20)) < 0.01), "framed theme: another framed theme does not take this place")
+    slot.wheel = { point = "TOPLEFT", relPoint = "BOTTOMLEFT", x = 1200, y = 300, ui = true }
+    local fp = wp()
+    check(fp and not (math.abs(fp[4] - 1200) < 0.01), "framed theme: another framed theme does not take this place")
     DWE.choiceBox:Hide(); M.RunTimers()
     DialogueWheelE_Theme = "parchment"; DWE.OnThemeChanged()
     DWE.choiceBox:Show(); if onShow then onShow(DWE.choiceBox) end
-    local pp = tb._points[1]
-    check(pp and math.abs(pp[4] - (x0 + 40)) < 0.01 and math.abs(pp[5] - (y0 - 20)) < 0.01 and wp()[2] == tb, "framed theme: back to it, text and wheel are where they were placed")
-    -- Ancienne place de la roue (avant le 07/12) : reprise, le texte juste au-dessus
+    check(math.abs(wp()[4] - 1200) < 0.01 and math.abs(wp()[5] - 300) < 0.01, "framed theme: back to it, the wheel is where it was placed")
+    -- Ancienne place de la roue (avant ce rangement) : reprise telle qu'on la voyait
     DialogueWheelE_ThemePos.parchment = { wheel = { point = "LEFT", relPoint = "BOTTOMLEFT", x = 1000, y = 500 } }
     cb:SetHeight(80)
     DWE.RestorePosition()
-    local mp = tb._points[1]
-    check(mp and math.abs(mp[4] - 1000) < 0.01 and math.abs(mp[5] - (540 + DWE.FRAMED_GAP)) < 0.01, "framed theme: an older wheel place is kept, the text just above it")
+    check(math.abs(wp()[4] - 1000) < 0.01 and math.abs(wp()[5] - 540) < 0.01, "framed theme: an older wheel place is kept as it was seen")
+    -- Pas encore de place pour ce theme : la place par defaut, la meme pour tous
+    DialogueWheelE_ThemePos.parchment = nil
+    local oAt = DialogueWheelE_AttachNPC
+    DialogueWheelE_AttachNPC = nil
+    DWE.RestorePosition()
+    local dp = tb._points[1]
+    local ew = math.max(20, math.min(UIParent:GetWidth() / 2 + DWE.FRAMED_DEFAULT.cx, UIParent:GetWidth() - 470))
+    check(dp and math.abs(dp[4] - ew) < 0.01 and math.abs(dp[5] - (UIParent:GetHeight() / 2 + DWE.FRAMED_DEFAULT.cy)) < 0.01,
+        "framed theme: default place, the same for every framed theme")
+    DialogueWheelE_AttachNPC = oAt
     DWE.choiceBox:Hide(); M.RunTimers()
     M.MeasureRects(false)
     tb.GetLeft, tb.GetBottom, tb.GetTop = rawL, rawB, rawT

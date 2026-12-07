@@ -2713,7 +2713,10 @@ do
                 local f, size, flags = fs:GetFont()
                 if f and size then dst:SetFont(f, size, flags or "") end
             end)
-            pcall(function() dst:SetTextColor(fs:GetTextColor()) end)
+            -- (couleur sans sa transparence : le vrai texte est cache par SetAlpha(0), que le jeu
+            -- range dans la couleur du texte ; copiee telle quelle, la ligne en cours restait
+            -- invisible et le texte apparaissait ligne par ligne, Nearyn 07/12)
+            pcall(function() local r, g, b = fs:GetTextColor() dst:SetTextColor(r, g, b, 1) end)
             pcall(function() dst:SetShadowOffset(fs:GetShadowOffset()) end)
             pcall(function() dst:SetShadowColor(fs:GetShadowColor()) end)
             pcall(function() if fs.GetSpacing and dst.SetSpacing then dst:SetSpacing(fs:GetSpacing() or 0) end end)

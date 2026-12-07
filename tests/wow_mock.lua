@@ -86,7 +86,14 @@ function Object:UnregisterEvent(e) self._events[e] = nil end
 function Object:UnregisterAllEvents() self._events = {} end
 function Object:IsEventRegistered(e) return self._events[e] == true end
 function Object:SetText(t) self._text = t end
-function Object:SetTextColor(r, g, b) self._color = string.format("%.2f,%.2f,%.2f", r, g, b) end
+function Object:SetTextColor(r, g, b, a) self._color = string.format("%.2f,%.2f,%.2f", r, g, b); self._rgb = { r, g, b }; self._ta = a or 1 end
+-- (comme le jeu : la transparence d'un texte, SetAlpha, se lit dans la couleur du texte)
+function Object:GetTextColor()
+    local c = self._rgb or { 1, 1, 1 }
+    local a = self._ta or 1
+    if self._kind == "FontString" and self._alpha then a = a * self._alpha end
+    return c[1], c[2], c[3], a
+end
 function Object:SetShadowOffset(x, y) self._shadow = x; self._shadowY = y end
 function Object:GetShadowOffset() return self._shadow or 0, self._shadowY or 0 end
 if os.getenv("NOGRADIENT") ~= "1" then
