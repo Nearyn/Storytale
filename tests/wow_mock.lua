@@ -168,7 +168,10 @@ end
 function Object:GetTexture() return self._texture end
 function Object:GetFrameStrata() return self._strata or "MEDIUM" end
 function Object:SetFrameStrata(s) self._strata = s end
+local NO_CHILDREN = { Texture = true, FontString = true, MaskTexture = true }
 function Object:CreateTexture(name, layer, tmpl, sub)
+    -- (dans le jeu, une texture ou un texte ne cree rien : erreur vue le 06/12, cineBot:CreateTexture)
+    assert(not NO_CHILDREN[self._kind or self.kind or ""], "CreateTexture on a " .. tostring(self._kind or self.kind))
     if sub ~= nil then assert(sub >= -8 and sub <= 7, "texture sublevel out of range: " .. sub) end
     return new("Texture", name, self)
 end

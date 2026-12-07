@@ -575,7 +575,66 @@ DWE.UpdateTextPanelVisuals()
 check(DWE.textBox:IsShown(), "cinema: text shown")
 check(DWE.cineBars:IsShown() and DWE.cineBars.want == true, "cinema: letterbox bars shown")
 local p1 = DWE.textBox._points[#DWE.textBox._points]
-check(p1 and p1[1] == "BOTTOM" and p1[3] == "BOTTOM", "cinema: subtitle at bottom of screen")
+check(p1 and ((p1[1] == "BOTTOM" and p1[3] == "BOTTOM") or (p1[1] == "LEFT" and p1[3] == "BOTTOMLEFT")), "cinema: subtitle at bottom of screen")
+if DWE.choiceBox:IsShown() then
+    local pc = DWE.choiceBox._points[#DWE.choiceBox._points]
+    check(pc and pc[1] == "LEFT" and pc[3] == "BOTTOMLEFT" and p1[1] == "LEFT" and pc[4] > p1[4], "cinema: choices in the band, right of the line")
+end
+if DWE.choiceBox:IsShown() then
+    -- Ecran de quete : details | replique | choix, details affiches par defaut
+    local wb = DWE.wheelBottom
+    DWE.wheelBottom = DWE.objLine
+    DialogueWheelE_CineDetailsOff = nil
+    DWE.CineLayout()
+    local pc = DWE.choiceBox._points[#DWE.choiceBox._points]
+    local pt = DWE.textBox._points[#DWE.textBox._points]
+    local po = DWE.objLine._points[#DWE.objLine._points]
+    check(pc and pc[1] == "LEFT" and po and po[2] == UIParent and po[4] < pt[4] and pt[4] < pc[4], "cinema quest: details | line | choices")
+    check(DWE.objLine:GetAlpha() == 1 and DWE_CineRewards:IsShown(), "cinema quest: details shown by default, with a discreet link")
+    DWE_CineRewards._scripts.OnClick(DWE_CineRewards)
+    check(DialogueWheelE_CineDetailsOff == true and DWE.objLine:GetAlpha() == 0, "cinema quest: the link hides the details (remembered)")
+    DWE_CineRewards._scripts.OnClick(DWE_CineRewards)
+    check(DialogueWheelE_CineDetailsOff == nil and DWE.objLine:GetAlpha() == 1, "cinema quest: and shows them again")
+    -- Trop de details : hauteur bornee, la colonne defile
+    local oCap = DWE.CINE_DET_CAP
+    DWE.CINE_DET_CAP = 0.001
+    DWE.CineLayout()
+    local maxS = DWE.cineDetMax or 0
+    check(maxS > 0 and DWE_CineDetWheel:IsShown() and DWE.cineDetView <= 2, "cinema quest: too many details, the column scrolls")
+    DWE.CineDetScrollBy(1e6)
+    check(DWE.cineDetScroll == maxS, "cinema quest: details scroll stops at the end")
+    DWE.CineDetScrollBy(-1e6)
+    check(DWE.cineDetScroll == 0, "cinema quest: and back to the top")
+    DWE.CINE_DET_CAP = 1e6
+    DWE.CineLayout()
+    check(not DWE_CineDetWheel:IsShown() and DWE.objLine:GetAlpha() == 1, "cinema quest: details that fit do not scroll")
+    DWE.CINE_DET_CAP = oCap
+    -- Ancien style (option) : la roue reste accrochee au PNJ, rien dans le bandeau
+    DialogueWheelE_CineClassic = true
+    check(not DWE.CineWheelOn() and DWE.AttachEnabled() == (DialogueWheelE_AttachNPC ~= false), "cinema old style: the wheel goes back to the NPC")
+    DialogueWheelE_CineClassic = nil
+    check(DWE.CineWheelOn(), "cinema: choices in the band again without the old style")
+    -- Roue a gauche (option) : choix | replique | details
+    local oL = DWE.WheelLeft
+    DWE.WheelLeft = function() return true end
+    DWE.CineLayout()
+    local mc = DWE.choiceBox._points[#DWE.choiceBox._points]
+    local mt = DWE.textBox._points[#DWE.textBox._points]
+    local mo = DWE.objLine._points[#DWE.objLine._points]
+    check(mc[4] < mt[4] and mt[4] < mo[4], "cinema quest: wheel on the left mirrors the band")
+    DWE.WheelLeft = oL
+    -- Ecran 16:9 etroit : tout tient dans la largeur
+    local oW = UIParent.GetWidth
+    UIParent.GetWidth = function() return 1365 end
+    DWE.CineLayout()
+    po = DWE.objLine._points[#DWE.objLine._points]
+    pc = DWE.choiceBox._points[#DWE.choiceBox._points]
+    check(po[4] >= 0 and pc[4] + DWE.choiceBox:GetWidth() <= 1365, "cinema quest: three columns fit a 16:9 screen")
+    UIParent.GetWidth = oW
+    DWE.wheelBottom = wb
+    DWE.CineLayout()
+    check(DWE.objLine:GetAlpha() == 1 and not DWE_CineRewards:IsShown(), "cinema: back to a conversation, preview restored")
+end
 check(DWE.textBody:GetJustifyH() == "CENTER", "cinema: centered text")
 if not (DWE.IS_CJK or DWE.IS_CYRILLIC) then check((DWE.textBody:GetFont() or ""):find("Baskerville") ~= nil, "cinema: serif font with default font") end
 do -- l'interface s'efface pendant la cinematique et revient ensuite
@@ -1827,16 +1886,30 @@ do
         DialogueWheelE_CamViews, DialogueWheelE_CamViewActive, DialogueWheelE_CamMigrated = { ["My view"] = {} }, "My view", nil
         DWE.textBox:Show()
         DWE.UpdateCinemaBars()
-        check(table.concat(calls, ",") == "save4,set5" and cv.test_cameraOverShoulder == "-1.2", "conversation camera: the saved view while talking, character on the side away from the wheel (" .. table.concat(calls, ",") .. ")")
+        -- (le fondu des vues pose, la vue part a l'image suivante)
+        check(not table.concat(calls, ","):find("set5") or tonumber(cv.cameraViewBlendStyle) == 1, "conversation camera: the view blend is set before the view changes")
+        M.RunTimers()
+        -- (entree en douceur : le decalage de cote glisse, il n'est pas pose d'un coup)
+        local entryMid = tonumber(cv.test_cameraOverShoulder)
+        check(DWE_CamPop and DWE_CamPop:IsShown() and entryMid ~= -1.2, "conversation camera: the side offset slides in on entry (not set at once)")
+        if DWE_CamPop and DWE_CamPop:IsShown() then DWE_CamPop._scripts.OnUpdate(DWE_CamPop, 5) end
+        check(table.concat(calls, ",") == "save4,set4,set5" and tonumber(cv.test_cameraOverShoulder) == -1.2, "conversation camera: player's camera posed as a view, then the saved view while talking, character on the side away from the wheel (" .. table.concat(calls, ",") .. ")")
         DWE.UpdateCinemaBars()
-        check(#calls == 2, "conversation camera: applied once per conversation")
+        check(#calls == 3, "conversation camera: applied once per conversation")
         DWE.textBox:Hide()
         DWE.choiceBox:Hide()
         if DWE.bubble then DWE.bubble:Hide() end
         DWE.UpdateCinemaBars()
         t = t + 1
         M.RunTimers(); M.RunTimers(); M.RunTimers()
-        check(calls[3] == "set4" and cv.test_cameraOverShoulder == "0", "conversation camera: back to the player's view afterwards (" .. table.concat(calls, ",") .. ")")
+        -- (retour en douceur : le decalage de cote revient pendant que la vue glisse)
+        if DWE_CamPop and DWE_CamPop:IsShown() then
+            DWE_CamPop._scripts.OnUpdate(DWE_CamPop, 0.3)
+            local mid = tonumber(cv.test_cameraOverShoulder)
+            check(mid and mid < 0 and mid > -1.2, "conversation camera: the side offset comes back gradually")
+            DWE_CamPop._scripts.OnUpdate(DWE_CamPop, 5)
+        end
+        check(calls[4] == "set4" and tonumber(cv.test_cameraOverShoulder) == 0, "conversation camera: back to the player's view afterwards (" .. table.concat(calls, ",") .. ")")
         DialogueWheelE_ConvCam = nil
         calls = {}
         DWE.textBox:Show(); DWE.UpdateCinemaBars(); DWE.textBox:Hide(); DWE.UpdateCinemaBars()
@@ -3634,7 +3707,7 @@ do
             made.portrait = p
             return p
         end,
-        CreateControl = function(_, parent, kind) made[kind] = true; return Btn(parent) end,
+        CreateControl = function(_, parent, kind) made[kind] = Btn(parent); return made[kind] end,
         CreateActions = function(_, parent)
             local r = CreateFrame("Frame", nil, parent)
             function r:SetClip(c) self.clip = c end
@@ -3656,11 +3729,93 @@ do
     check(f:IsShown(), "narrator: shown for a line")
     check(N.header:GetText() == "Marshal Dughan" and N.label:GetText() == "A Threat Within", "narrator: speaker and title shown")
     check(made.portrait and made.portrait.clip == clip and made.actions and made.actions.clip == clip, "narrator: Spoken's portrait and line buttons get the line")
-    check(made.previous and made.pause and made.stop and made.skip, "narrator: Spoken's controls built")
+    check(made.previous and made.pause and made.stop and made.skip and made.stopall, "narrator: Spoken's controls built, stop all included")
+    check(f.dweGrip ~= nil, "narrator: has a resize grip")
+    -- Spoken reserve 8 lignes (agrandi) : le cadre epouse la replique courte
+    local oShow = Spoken.ShowCaptions
+    Spoken.ShowCaptions = function() return 160 end
+    reg.info.Update(clip)
+    check(N.captions:GetHeight() < 160, "narrator: a short line does not keep Spoken's empty rows")
+    Spoken.ShowCaptions = function() return 0 end
+    reg.info.Update(clip)
+    check(not f:IsShown(), "narrator: no empty frame when Spoken has no words to show")
+    Spoken.ShowCaptions = oShow
+    reg.info.Update(clip)
+    check(f:IsShown(), "narrator: shown again once there are words")
+    -- Notre +/- et la hauteur a la poignee (Spoken laisse choisir le nombre de lignes)
+    local oEnv, styled = SpokenEnv, nil
+    SpokenEnv = { Transcript = { SetStyle = function(_, st) styled = st end } }
+    DialogueWheelE_NarratorBig, DialogueWheelE_NarratorRowsS, DialogueWheelE_NarratorRowsL = nil, nil, nil
+    reg.info.Update(clip)
+    check(styled and styled.lines == 2 and N.expand:IsShown(), "narrator: small mode, 2 lines, our +/- button shown")
+    N.expand._scripts.OnClick(N.expand)
+    check(DialogueWheelE_NarratorBig == true and styled.lines == 8, "narrator: +/- switches to the big mode")
+    f.dweGrip.resize = nil
+    N.SetRows(5)
+    N.Relayout()
+    check(styled.lines == 5 and DialogueWheelE_NarratorRowsL == 5 and DialogueWheelE_NarratorRowsS == nil, "narrator: the grip sets the height of the mode in use")
+    N.expand._scripts.OnClick(N.expand)
+    check(styled.lines == 2, "narrator: back to the small mode, its own height")
+    DialogueWheelE_NarratorRowsS = 1
+    N.Relayout()
+    check(styled.lines == 2, "narrator: the small mode never shows less than 2 lines")
+    DialogueWheelE_NarratorRowsS = nil
+    SpokenEnv = oEnv
+    DialogueWheelE_NarratorBig, DialogueWheelE_NarratorRowsL = nil, nil
+    N.linesSet = nil
+    reg.info.Update(clip)
+    local oNW = DialogueWheelE_NarratorCW
+    DialogueWheelE_NarratorCW = 600
+    reg.info.Update(clip)
+    check(math.abs(f:GetWidth() - (600 + 2 * DWE.SPOKEN_CARD.side)) < 1, "narrator: width follows the grip")
+    DialogueWheelE_NarratorCW = oNW
+    reg.info.Update(clip)
     check(made.capW and made.capW > 100 and f:GetHeight() > 40 + 52, "narrator: captions inside, frame sized to them")
     check(N.themeId == DWE.SpokenStyleId(), "narrator: painted in the theme's style")
+    do
+        local oBM, oBS = DWE.bookMode, DWE.BookStyleNow
+        DWE.bookMode, DWE.BookStyleNow = true, function() return "addon" end
+        reg.info.Update(clip)
+        check(N.themeId == "bookpaper_dark", "narrator: dark book page while a Storytale-style book is open")
+        DWE.bookMode, DWE.BookStyleNow = oBM, oBS
+        reg.info.Update(clip)
+        check(N.themeId == DWE.SpokenStyleId(), "narrator: back to the theme when the book closes")
+        local oCW = DialogueWheelE_NarratorCW
+        DialogueWheelE_NarratorCW = nil
+        check(N.Width() == DWE.SPOKEN_CARD.width - 2 * DWE.SPOKEN_CARD.side, "narrator: default width is the card's, never Spoken's small window")
+        DialogueWheelE_NarratorCW = oCW
+    end
+    check(N.header:GetWidth() >= 40 and N.titleBox:GetWidth() >= 40, "narrator: name and title keep their room before the buttons")
+    -- Un bouton cache par Spoken ne laisse pas de trou entre les autres
+    made.pause:Hide()
+    reg.info.Update(clip)
+    local ps = made.stop._points[#made.stop._points]
+    check(ps and ps[2] == made.previous, "narrator: a hidden control leaves no gap")
+    made.pause:Show()
+    -- Disposition et tailles de la carte (petite fenetre habillee), a l'echelle de Spoken
+    local C = DWE.SPOKEN_CARD
+    check(N.TextSize() == C.wordsSize and select(2, N.label:GetFont()) == C.titleSize
+        and select(2, N.header:GetFont()) == C.nameSize, "narrator: same sizes as the Storytale card")
+    check(math.abs(f:GetScale() - N.Scale()) < 1e-6, "narrator: same scale as the card (Spoken's window size)")
     DialogueWheelE_Theme = "bubble"
     check(DWE.SpokenStyleId() ~= "parchment", "narrator: bubble theme gives its own Spoken look")
+    -- Bascule unique : petite fenetre habillee -> Cadre du theme ; une seule fois
+    do
+        local oEnv, oOwn = SpokenEnv, DWE.SpokenOwnStyle
+        local st = "minimal"
+        SpokenEnv = { Addon = { PlayerStyle = function() return st end, SetPlayerStyle = function(_, v) st = v end } }
+        DWE.SpokenOwnStyle = function() return "parchment" end
+        DialogueWheelE_NarratorMigrated = nil
+        N.registered = true
+        check(N.Migrate() == true and st == "storytale" and DialogueWheelE_NarratorMigrated, "narrator: skinned small window switched once to the Theme Frame")
+        st = "minimal"
+        check(N.Migrate() == false and st == "minimal", "narrator: never switched a second time")
+        DialogueWheelE_NarratorMigrated = nil
+        DWE.SpokenOwnStyle = function() return nil end
+        check(N.Migrate() == false and st == "minimal", "narrator: an unskinned small window is left alone")
+        SpokenEnv, DWE.SpokenOwnStyle = oEnv, oOwn
+        DialogueWheelE_NarratorMigrated = nil
+    end
     reg.info.Update(nil)
     check(not f:IsShown() and DWE.narratorClip == nil, "narrator: hidden when Spoken has nothing to show")
     Spoken, DialogueWheelE_Theme = savedSpoken, savedTheme
@@ -4306,6 +4461,8 @@ do -- livre de l'addon referme : le parchemin de DialogueUI reste cache pendant 
     end
 end
 do -- place par defaut des lecteurs de Spoken
+    local oNarReg = DWE.Narrator and DWE.Narrator.registered
+    if DWE.Narrator then DWE.Narrator.registered = nil end -- (ancien habillage : sans notre style chez Spoken)
     DWE.padUsed = false
     local layout = {}
     local oldEnv = rawget(_G, "SpokenEnv")
@@ -4341,6 +4498,7 @@ do -- place par defaut des lecteurs de Spoken
         _G.SpokenMinimalPlayerFrame = nil
     end
     _G.SpokenEnv = oldEnv
+    if DWE.Narrator then DWE.Narrator.registered = oNarReg end
 end
 do -- livre de DialogueUI : la manette appuie sur ses propres boutons (l'icone suit)
     local clicked = {}
@@ -4389,6 +4547,8 @@ do -- livre de DialogueUI (Spoken Readables) : bouton de file et manette sur ses
 end
 -- Spoken sans DialogueUI : sous-titres et petite fenetre au theme de Storytale, file d'attente.
 if withSpoken then
+    local oNarReg = DWE.Narrator and DWE.Narrator.registered
+    if DWE.Narrator then DWE.Narrator.registered = nil end -- (ancien habillage : sans notre style chez Spoken)
     local hadEnv = rawget(_G, "SpokenEnv")
     _G.SpokenEnv = hadEnv or {}
     local env = SpokenEnv
@@ -4528,6 +4688,18 @@ if withSpoken then
     DialogueWheelE_SpokenSkin = "nope"
     check(DWE.SpokenSkinPick() == nil, "an unknown picked look falls back to the current theme")
     DialogueWheelE_SpokenSkin = nil; DWE.RefreshSpoken()
+    if DWE.Narrator then
+        DWE.Narrator.registered = true
+        pcall(DWE.PaintSpokenSubtitle)
+        check(sub.shadow:GetAlpha() == 0.5, "subtitles: given back to Spoken while our Theme Frame style exists")
+        local oBM, oBS = DWE.bookMode, DWE.BookStyleNow
+        DWE.bookMode, DWE.BookStyleNow = true, function() return "addon" end
+        pcall(DWE.PaintSpokenSubtitle)
+        check(sub.shadow:GetAlpha() == 0.5 and sub.title._color == "1.00,0.82,0.00", "subtitles: no book page painted on them while given back")
+        DWE.bookMode, DWE.BookStyleNow = oBM, oBS
+        DWE.Narrator.registered = nil
+        pcall(DWE.PaintSpokenSubtitle)
+    end
     -- Option coupee : rien de Storytale.
     DialogueWheelE_Theme, DialogueWheelE_SpokenTheme = "glass", false
     DWE.RefreshSpoken(); sub:Update()
@@ -4538,6 +4710,13 @@ if withSpoken then
     mini:RefreshConfig()
     local parch = DWE.THEME_STYLES.parchment
     check(mini.paper:GetAlpha() == 0, "small window: Spoken's paper hidden under the theme")
+    if DWE.Narrator then
+        DWE.Narrator.registered = true
+        pcall(DWE.PaintSpokenMinimal)
+        check(mini.paper:GetAlpha() == 1, "small window: given back to Spoken while our Theme Frame style exists")
+        DWE.Narrator.registered = nil
+        pcall(DWE.PaintSpokenMinimal)
+    end
     check(mini.title.text._color == string.format("%.2f,%.2f,%.2f", parch.hdr[1], parch.hdr[2], parch.hdr[3]), "small window: title in the theme's colour")
     check(trStyle and trStyle.highlight == DWE.ThemeMark(parch) and trStyle.shadow == false
         and trStyle.color == parch.body, "small window: the theme's words and read-word colours")
@@ -4566,6 +4745,7 @@ if withSpoken then
     _G.SpokenSubtitleFrame, _G.SpokenMinimalPlayerFrame = nil, nil
     if not hadEnv then _G.SpokenEnv = nil end
     DWE.OnThemeChanged()
+    if DWE.Narrator then DWE.Narrator.registered = oNarReg end
 end
 -- Livres lus / commences
 DialogueWheelE_ReadBooks = nil

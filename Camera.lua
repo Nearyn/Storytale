@@ -123,7 +123,7 @@ function DWE.ConvCamFocusSync(force)
         -- Seulement en conversation : actif en permanence, la camera se tournait vers les PNJ et
         -- objets en marchant, personnage de travers (01/12). Hors conversation : reglages du jeu.
         want = DialogueWheelE_ConvCam == true and DialogueWheelE_ConvCamSaved == true and DialogueWheelE_ConvCamFocus == true
-            and (cam.on or cam.setup) and true or false
+            and (cam.on or cam.setup) and not (cam.on and cam.turn) and true or false
     end
     local need
     for k, v in pairs(FOCUS) do
@@ -205,15 +205,37 @@ local function Push(c)
     if not SetCVar then return end
     Quiet()
     local w = Wanted(c)
-    -- (la marge avant d'allumer la camera dynamique : sinon le cadre saute)
+    -- Entree en conversation : les reglages continus (cote, champ, marge) glissent en meme temps
+    -- que la vue, sur la meme duree, au lieu de sauter d'un coup au debut ("bascules brutales",
+    -- Nearyn 06/12). Les interrupteurs, et les reglages en direct (mise au point), tout de suite.
+    -- (Apply a deja mis cam.on : il le signale par cam.entering ; sans cela l'entree sautait d'un
+    -- coup, cote, marge et champ compris : video du 07/12)
+    local entering = (cam.entering or not cam.on) and not cam.setup
+    local tFrom, tTo = {}, {}
     local function Set(k, v)
         if Has(k) then
             if cam.saved[k] == nil then cam.saved[k] = CVarNum(k); DWE.CamRemember(k, v) end
-            if CVarNum(k) ~= v then pcall(SetCVar, k, tostring(v)) end
+            local cur = CVarNum(k)
+            if cur ~= v then
+                if entering and DWE.CAM_SMOOTH_KEYS and DWE.CAM_SMOOTH_KEYS[k] and cur then
+                    tFrom[k], tTo[k] = cur, v
+                else
+                    pcall(SetCVar, k, tostring(v))
+                end
+            end
         end
     end
-    for k, v in pairs(w) do if k ~= "test_cameraDynamicPitch" then Set(k, v) end end
-    if w.test_cameraDynamicPitch then Set("test_cameraDynamicPitch", w.test_cameraDynamicPitch) end
+    -- Camera dynamique allumee a l'entree : sa marge part de presque rien (aucun effet), puis glisse
+    -- vers celle de la conversation (comme au retour, a l'envers) ; l'allumer d'un coup avec la
+    -- marge du joueur faisait un saut.
+    local DPK, PADK = "test_cameraDynamicPitch", "test_cameraDynamicPitchBaseFovPad"
+    if entering and w[DPK] == 1 and CVarNum(DPK) == 0 and w[PADK] and Has(PADK) then
+        if cam.saved[PADK] == nil then cam.saved[PADK] = CVarNum(PADK); DWE.CamRemember(PADK, w[PADK]) end
+        pcall(SetCVar, PADK, "0.01")
+    end
+    for k, v in pairs(w) do if k ~= DPK then Set(k, v) end end
+    if w[DPK] then Set(DPK, w[DPK]) end
+    if next(tTo) and DWE.CamTweenTo then DWE.CamTweenTo(tFrom, tTo) end
     HidePopup()
     for k, old in pairs(cam.saved) do
         if w[k] == nil then
@@ -222,6 +244,77 @@ local function Push(c)
             if type(DialogueWheelE_CamOrig) == "table" and cam.focusSaved[k] == nil then DialogueWheelE_CamOrig[k] = nil end
         end
     end
+end
+-- Retour en douceur (Nearyn 06/12 : la camera se recadrait en deux temps a la fin) : les
+-- reglages continus (decalage de cote, champ, hauteur du cadre) reviennent progressivement
+-- pendant que la vue glisse ; les interrupteurs, a la fin.
+local SMOOTH_KEYS = { test_cameraOverShoulder = true, cameraFov = true, test_cameraDynamicPitchBaseFovPad = true,
+    test_cameraDynamicPitchBaseFovPadFlying = true, test_cameraDynamicPitchBaseFovPadDownScale = true }
+DWE.CAM_SMOOTH_KEYS = SMOOTH_KEYS
+-- (meme duree que le glissement de la vue : avec 0,9 s, cote et champ bougeaient encore apres
+-- que l'angle soit arrive, un second mouvement, Nearyn 06/12)
+DWE.CAM_BACK_TIME = 0.55
+-- Duree d'un changement de vue : celle que met la distance a arriver (le jeu ne la fait pas plus
+-- vite : ~1,1 s pour 17 de distance a la vitesse de zoom maximale, video du 07/12). Cote, marge et
+-- champ glissent sur la meme duree, pour finir ensemble.
+DWE.CAM_ZOOM_RATE = 16
+function DWE.CamMoveTime(dz)
+    dz = math.abs(tonumber(dz) or 0)
+    return math.max(DWE.CAM_BACK_TIME, math.min(1.2, dz / DWE.CAM_ZOOM_RATE))
+end
+local popper = CreateFrame("Frame", "DWE_CamPop")
+popper:Hide()
+local function PopSmooth(T)
+    popper.T = T
+    if not SetCVar then cam.saved = {} return end
+    local from, to, later = {}, {}, {}
+    for k, old in pairs(cam.saved) do
+        if SMOOTH_KEYS[k] then from[k], to[k] = CVarNum(k) or old, old else later[k] = old end
+        if type(DialogueWheelE_CamOrig) == "table" and cam.focusSaved[k] == nil then DialogueWheelE_CamOrig[k] = nil end
+    end
+    -- Camera dynamique : allumee pour la conversation, eteinte d'un coup a la fin du retour ; c'est
+    -- le recul vu en second temps (journal du 06/12 : dp 1 -> 0 a 0,9 s). Sa marge descend a 0
+    -- pendant le retour (plus aucun effet), puis on l'eteint et on rend la marge du joueur.
+    local DP, PAD = "test_cameraDynamicPitch", "test_cameraDynamicPitchBaseFovPad"
+    if later[DP] ~= nil and tonumber(later[DP]) == 0 and CVarNum(DP) == 1 and to[PAD] ~= nil then
+        popper.padBack = to[PAD]
+        to[PAD] = 0
+    else
+        popper.padBack = nil
+    end
+    cam.saved = {}
+    popper.entering = nil
+    popper.t, popper.from, popper.to, popper.later = 0, from, to, later
+    popper:Show()
+end
+popper:SetScript("OnUpdate", function(self, el)
+    -- (nouvelle conversation pendant le retour : on termine tout de suite)
+    self.t = self.t + el
+    local T = self.T or DWE.CAM_BACK_TIME
+    local done = (cam.on and not self.entering) or self.t >= T
+    local f = done and 1 or (self.t / T)
+    f = f * f * (3 - 2 * f) -- (depart et arrivee en douceur)
+    for k, b in pairs(self.to) do
+        local a = self.from[k] or b
+        pcall(SetCVar, k, tostring(a + (b - a) * f))
+    end
+    if done then
+        for k, v in pairs(self.later) do if CVarNum(k) ~= v then pcall(SetCVar, k, tostring(v)) end end
+        -- (camera dynamique eteinte : la marge du joueur revient, sans effet visible)
+        if self.padBack then pcall(SetCVar, "test_cameraDynamicPitchBaseFovPad", tostring(self.padBack)); self.padBack = nil end
+        self:Hide()
+    end
+end)
+-- Entree : glisse les reglages continus vers ceux de la conversation (meme moteur que le retour).
+function DWE.CamTweenTo(from, to, T)
+    -- (un retour encore en cours : ses interrupteurs et la marge du joueur d'abord)
+    if popper:IsShown() and not popper.entering then
+        for k, v in pairs(popper.later or {}) do if CVarNum(k) ~= v then pcall(SetCVar, k, tostring(v)) end end
+    end
+    popper.t, popper.from, popper.to, popper.later, popper.padBack = 0, from, to, {}, nil
+    popper.T = T or cam.moveT
+    popper.entering = true
+    popper:Show()
 end
 local function Pop()
     if SetCVar then
@@ -300,6 +393,7 @@ function DWE.CamViewUse(s)
     DialogueWheelE_ConvCamHeight = v.height
     DialogueWheelE_ConvCamFov = v.fov
     DialogueWheelE_ConvCamFocus = v.focus and true or nil
+    DialogueWheelE_ConvCamNpcRel = tonumber(v.npcRel)
     DialogueWheelE_ConvCamSaved = true
     DialogueWheelE_ConvCam = true
     if DWE.ConvCamFocusSync then DWE.ConvCamFocusSync() end
@@ -309,7 +403,7 @@ function DWE.CamViewStore(s, name, st)
     if not s then return end
     pcall(SaveView, s)
     Views()[s] = { name = (type(name) == "string" and name ~= "") and name or (L.CAM_MY_VIEW or "My view"),
-        side = st.side, height = st.height, fov = st.fov, focus = st.focus and true or nil }
+        side = st.side, height = st.height, fov = st.fov, focus = st.focus and true or nil, npcRel = st.npcRel }
     DWE.CamViewUse(s)
 end
 function DWE.CamViewDelete(s)
@@ -364,58 +458,193 @@ local function Apply()
     if not s then return end
     cam.on = true
     TurnHold(true)
-    do local okZ, z = pcall(GetCameraZoom); cam.zoom0 = okZ and tonumber(z) or nil end
+    -- Reparler au PNJ pendant que la camera revient : elle est a mi-chemin. La garder comme "camera
+    -- du joueur" la faisait revenir ensuite, de travers (saut de 45 degres, Nearyn 06/12). On
+    -- garde alors la camera du joueur deja enregistree (et sa distance).
+    local returning = cam.backUntil and GetTime and GetTime() < cam.backUntil
+    if not returning then
+        do local okZ, z = pcall(GetCameraZoom); cam.zoom0 = okZ and tonumber(z) or nil end
+    end
     -- (PNJ plus haut ou plus bas que le joueur, voir HeightCam.lua)
     local hc = DWE.HeightCompensation and DWE.HeightCompensation()
-    pcall(SaveView, BACK)
+    if not returning then pcall(SaveView, BACK) end
     -- Reglages (cote, hauteur, champ, suivi du PNJ) poses AVANT de passer a la vue : la camera
     -- arrive d'un coup au cadrage final, au lieu de couper vers la vue puis de se recaler vers le
     -- PNJ un instant plus tard (vu le 02/12, PNJ perche sur une caisse).
+    -- Cadrage garde par rapport au PNJ, pas a l'orientation du personnage (Nearyn 06/12 : il
+    -- changeait selon la position du joueur, et "tourner vers le PNJ" s'en ecartait) : la
+    -- camera tourne de l'ecart entre la direction du PNJ maintenant et celle du reglage. Dans ce
+    -- cas, le "tourner vers le PNJ" du jeu est laisse de cote (il recentrerait le PNJ).
+    cam.turn = nil
+    -- COUPE (06/12) : en jeu, la camera de conversation explosait et le personnage marchait de
+    -- travers ensuite (FlipCameraYaw laisse un decalage, comme pour le clic gauche). Garde pour plus tard.
+    if DWE.camNpcTurnOn and DWE.NpcBearing and FlipCameraYaw then
+        local okB, rel = pcall(DWE.NpcBearing, "npc")
+        if okB and type(rel) == "number" then
+            local d = math.deg(rel) - (tonumber(DialogueWheelE_ConvCamNpcRel) or 0)
+            d = (d + 180) % 360 - 180
+            if math.abs(d) <= 150 then cam.turn = d end
+        end
+    end
     local c = Saved()
     if hc and hc.fov then
         c.fov = math.min(FOV_LIMIT, (tonumber(c.fov) or CVarNum("cameraFov") or 72) + hc.fov)
     end
-    Push(c)
-    DWE.ConvCamFocusSync()
-    pcall(SetView, s)
-    -- Recul pour la hauteur donne dans le meme mouvement que la vue (avant : 0,8 s plus tard).
-    -- /storytale recul <s> pour essayer un delai en jeu.
-    local delay = DWE.heightZoomDelay or 0
-    if hc and hc.zoom and CameraZoomOut and delay <= 0 then pcall(CameraZoomOut, hc.zoom) end
-    if hc and hc.zoom and CameraZoomOut and delay > 0 and C_Timer and C_Timer.After then
-        C_Timer.After(delay, function()
-            if cam.on then pcall(CameraZoomOut, hc.zoom) end
+    -- Entree en glissant, comme le retour (video du 07/12 : l'entree etait une coupure nette). Le
+    -- jeu ne prend le "fondu des vues" qu'a l'image suivante (07/12 : l'angle coupait encore a
+    -- l'entree, alors que le retour, le fondu deja pose, glissait) : tout part une image apres.
+    local function Go()
+        if not cam.on or cam.setup then return end
+        local okZ0, z0 = pcall(GetCameraZoom)
+        -- Distance : la cible est connue (celle de la vue, apprise a la conversation d'avant), pas lue
+        -- juste apres SetView, qui rend encore l'ancienne distance (video du 07/12).
+        local v = DWE.CamViewData(s)
+        local target = v and tonumber(v.dist) or (s == VIEW and DWE.CONV_CAM_DEFAULT.dist) or nil
+        if target and hc and hc.zoom then target = target + hc.zoom end
+        cam.moveT = DWE.CamMoveTime(okZ0 and target and (z0 - target) or 0)
+        cam.entering = true
+        Push(c)
+        cam.entering = nil
+        DWE.ConvCamFocusSync()
+        pcall(SetView, s)
+        if okZ0 and DWE.CamZoomSync then DWE.CamZoomSync(z0, target) end
+        DWE.CamBackLogStart("in")
+        cam.inT = (cam.inT or 0) + 1
+        local inId = cam.inT
+        if C_Timer and C_Timer.After then
+            -- (vue posee : sa distance retenue pour la prochaine fois, recul pour la hauteur ote)
+            C_Timer.After(2, function()
+                if inId ~= cam.inT or not cam.on or cam.setup then return end
+                local okZ, z = pcall(GetCameraZoom)
+                local vd = DWE.CamViewData(s)
+                if okZ and tonumber(z) and vd then vd.dist = z - ((hc and hc.zoom) or 0) end
+            end)
+        end
+        if cam.turn and math.abs(cam.turn) > 2 then pcall(FlipCameraYaw, (DWE.CAM_TURN_SIGN or 1) * cam.turn) end
+        -- Recul pour la hauteur donne dans le meme mouvement que la vue (avant : 0,8 s plus tard).
+        -- /storytale recul <s> pour essayer un delai en jeu.
+        local delay = DWE.heightZoomDelay or 0
+        if hc and hc.zoom and CameraZoomOut and delay <= 0 then pcall(CameraZoomOut, hc.zoom) end
+        if hc and hc.zoom and CameraZoomOut and delay > 0 and C_Timer and C_Timer.After then
+            C_Timer.After(delay, function()
+                if cam.on then pcall(CameraZoomOut, hc.zoom) end
+            end)
+        end
+    end
+    -- Le jeu ne fait glisser que d'une vue posee a une autre : une camera bougee a la souris
+    -- passait d'un coup a la vue de conversation (test du 07/12 : coupure avec et sans la camera
+    -- dynamique, avec et sans "tourner vers le PNJ" ; le retour, lui, part d'une vue posee et
+    -- glisse). On pose d'abord la camera du joueur comme vue (elle ne bouge pas : c'est la meme),
+    -- puis la vue de conversation part a l'image suivante.
+    local changed = DWE.CamBlendOn()
+    local anchored = false
+    if not returning then anchored = pcall(SetView, BACK) end
+    if (changed or anchored) and C_Timer and C_Timer.After then C_Timer.After(0, Go) else Go() end
+end
+-- Journal du retour (06/12, pour mesurer le "deux temps" : l'angle, puis un recul) : distance et
+-- champ de vision toutes les 0,05 s pendant 2 s, garde dans DialogueWheelE_CamBackLog (lu apres
+-- un /reload). Les 3 derniers retours seulement.
+local backLog = CreateFrame("Frame")
+backLog:Hide()
+backLog:SetScript("OnUpdate", function(self, el)
+    self.t = self.t + el
+    self.acc = self.acc + el
+    if self.acc < 0.05 and self.t < 2 then return end
+    self.acc = 0
+    local okZ, z = pcall(GetCameraZoom)
+    local fov = CVarNum("cameraFov")
+    local sh = CVarNum("test_cameraOverShoulder")
+    self.rows[#self.rows + 1] = string.format("%.2f dp=%s pad=%s fe=%s fy=%s fp=%s", self.t,
+        tostring(CVarNum("test_cameraDynamicPitch")), tostring(CVarNum("test_cameraDynamicPitchBaseFovPad")),
+        tostring(CVarNum("test_cameraTargetFocusInteractEnable")), tostring(CVarNum("test_cameraTargetFocusInteractStrengthYaw")),
+        tostring(CVarNum("test_cameraTargetFocusInteractStrengthPitch")))
+    self.rows[#self.rows + 1] = string.format("%.2f z=%s fov=%s sh=%s", self.t,
+        okZ and z and string.format("%.2f", z) or "?", fov and string.format("%.1f", fov) or "?", sh and string.format("%.2f", sh) or "?")
+    if self.t >= 2 then self:Hide() end
+end)
+function DWE.CamBackLogStart(tag)
+    if type(DialogueWheelE_CamBackLog) ~= "table" then DialogueWheelE_CamBackLog = {} end
+    local rows = { (tag or "back") .. " blend=" .. tostring(CVarNum("cameraViewBlendStyle")) .. " zoom0=" .. tostring(cam.zoom0)
+        .. " speed=" .. tostring(CVarNum("cameraZoomSpeed")) .. " base=" .. tostring(cam.zoomSpeed0) .. " target=" .. tostring(cam.zoomTarget) }
+    table.insert(DialogueWheelE_CamBackLog, rows)
+    while #DialogueWheelE_CamBackLog > 6 do table.remove(DialogueWheelE_CamBackLog, 1) end
+    backLog.t, backLog.acc, backLog.rows = 0, 1, rows
+    backLog:Show()
+end
+-- Vitesse du zoom pendant un changement de vue : la distance arrive avec l'angle (duree du
+-- fondu, DWE.CAM_BLEND_TIME), puis la vitesse du joueur revient.
+local function ZoomSync(fromZ, toZ)
+    cam.zoomTarget = toZ
+    if not tonumber(toZ) then
+        local okZ, z = pcall(GetCameraZoom)
+        toZ = okZ and z or nil
+    end
+    if not (tonumber(toZ) and tonumber(fromZ) and SetCVar) then return end
+    local d = math.abs(toZ - fromZ)
+    if d < 0.2 then return end
+    local base = cam.zoomSpeed0 or CVarNum("cameraZoomSpeed")
+    if not base then return end
+    local speed = math.min(50, math.max(base, d / (DWE.CAM_BLEND_TIME or 0.6)))
+    if speed <= base then return end
+    cam.zoomSpeed0 = base
+    DWE.CamRemember("cameraZoomSpeed", speed) -- (rendue au chargement si le jeu se ferme avant)
+    pcall(SetCVar, "cameraZoomSpeed", tostring(speed))
+    cam.zoomTok = (cam.zoomTok or 0) + 1
+    local tok = cam.zoomTok
+    if C_Timer and C_Timer.After then
+        C_Timer.After(1.4, function()
+            if tok ~= cam.zoomTok or not cam.zoomSpeed0 then return end
+            pcall(SetCVar, "cameraZoomSpeed", tostring(cam.zoomSpeed0))
+            cam.zoomSpeed0 = nil
+            if type(DialogueWheelE_CamOrig) == "table" then DialogueWheelE_CamOrig.cameraZoomSpeed = nil end
         end)
     end
 end
+DWE.CamZoomSync = ZoomSync
+
 -- Retour a la camera du joueur. Une vue enregistree active coupe le suivi de la camera du jeu
 -- (le personnage parait de travers et la camera ne suit plus ses deplacements, vu le 01/12) :
 -- une fois la camera revenue, l'emplacement 4 est remis a zero, le jeu reprend son suivi normal.
+-- Fondu des vues pendant nos changements de vue (entree et retour), puis le reglage du joueur.
+function DWE.CamBlendOn()
+    if not SetCVar then return end
+    local b = CVarNum("cameraViewBlendStyle")
+    if b ~= 1 then
+        if cam.blend0 == nil then cam.blend0 = b; DWE.CamRemember("cameraViewBlendStyle", 1) end
+        pcall(SetCVar, "cameraViewBlendStyle", "1")
+        return true
+    end
+end
+function DWE.CamBlendOff()
+    if cam.blend0 == nil or not SetCVar then return end
+    pcall(SetCVar, "cameraViewBlendStyle", tostring(cam.blend0))
+    cam.blend0 = nil
+    if type(DialogueWheelE_CamOrig) == "table" then DialogueWheelE_CamOrig.cameraViewBlendStyle = nil end
+end
 local function BackToPlayer()
     -- Manette : la camera gardee au debut pouvait etre de face (01/12), et le retour instantane
     -- faisait une coupure. Ici : la vue 4 remise a zero (la camera du jeu, derriere le personnage),
     -- puis le jeu y glisse doucement ; la distance d'avant revient en douceur (zoom du jeu).
-    local pad = CVarNum("GamePadEnable") == 1
     -- (version d'avant : glissement des vues coupe, a rendre au joueur)
-    local o = type(DialogueWheelE_CamOrig) == "table" and DialogueWheelE_CamOrig.cameraViewBlendStyle
-    if o then pcall(SetCVar, "cameraViewBlendStyle", tostring(o)); DialogueWheelE_CamOrig.cameraViewBlendStyle = nil end
-    if pad and ResetView then pcall(ResetView, BACK) end
+
+    -- Retour en un seul mouvement a la camera du joueur d'avant la conversation (vue 4, gardee
+    -- au debut : orientation et distance comprises), en glissant. (06/12 : avant, a la manette,
+    -- la vue 4 etait d'abord remise a zero, camera par defaut, puis la distance corrigee 0,6 s
+    -- plus tard : deux temps, et pas la camera du joueur.)
+    DWE.CamBlendOn()
+    local okZ0, z0 = pcall(GetCameraZoom)
     pcall(SetView, BACK)
+    -- (cible connue : la distance du joueur gardee a l'entree)
+    if okZ0 then ZoomSync(z0, cam.zoom0) end
+    DWE.CamBackLogStart("back")
     cam.backT = (cam.backT or 0) + 1
+    cam.backUntil = GetTime and (GetTime() + 1.5) or nil
     local id = cam.backT
-    if pad and cam.zoom0 and C_Timer and C_Timer.After then
-        local z0 = cam.zoom0
-        C_Timer.After(0.6, function()
-            if id ~= cam.backT or cam.on or cam.setup then return end
-            local okZ, z = pcall(GetCameraZoom)
-            z = okZ and tonumber(z)
-            if not z then return end
-            if z0 > z then pcall(CameraZoomOut, z0 - z) elseif z0 < z then pcall(CameraZoomIn, z - z0) end
-        end)
-    end
     local function Free()
         if id ~= cam.backT or cam.on or cam.setup then return end
-        if ResetView then pcall(ResetView, BACK) end
+        DWE.CamBlendOff()
+        -- (plus de ResetView(BACK) ici : la vue en cours etant BACK, le jeu y sautait, a sa
+        -- position par defaut vue d'en haut, d'un coup, apres le retour en douceur ; video du 06/12)
         TurnHold(false)
     end
     if C_Timer and C_Timer.After then C_Timer.After(1.4, Free) else Free() end
@@ -424,8 +653,11 @@ DWE.CamBackToPlayer = BackToPlayer
 local function Restore()
     if not cam.on then return end
     cam.on = false
+    cam.turn = nil
+    local okZ, z = pcall(GetCameraZoom)
+    local T = DWE.CamMoveTime(okZ and cam.zoom0 and (z - cam.zoom0) or 0)
     BackToPlayer()
-    Pop()
+    PopSmooth(T)
     if DWE.ConvCamFocusSync then DWE.ConvCamFocusSync() end
 end
 DWE.ConvCamRestore = Restore
@@ -1298,7 +1530,14 @@ function DWE.CamSetupEnd(save, name)
         slot = slot or DWE.CamFreeSlot()
         if slot then
             local side = over and over.side or 0
-            DWE.CamViewStore(slot, label, { side = side ~= 0 and side or nil,
+            -- (ou etait le PNJ cible par rapport au personnage : la conversation le remettra au
+            -- meme endroit de l'image, quelle que soit la position du joueur, Nearyn 06/12)
+            local npcRel
+            if UnitExists and UnitExists("target") and not (UnitIsUnit and UnitIsUnit("target", "player")) and DWE.NpcBearing then
+                local okB, r = pcall(DWE.NpcBearing, "target")
+                if okB and type(r) == "number" then npcRel = math.floor(math.deg(r) * 10 + 0.5) / 10 end
+            end
+            DWE.CamViewStore(slot, label, { npcRel = npcRel, side = side ~= 0 and side or nil,
                 height = over and over.height and math.floor(over.height * 100 + 0.5) / 100 or nil,
                 fov = over and over.fov and math.floor(over.fov + 0.5) or nil,
                 focus = over and over.focus })

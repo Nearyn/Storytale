@@ -843,6 +843,13 @@ DWE.WHISPER_COLORS = {
 DWE.HDR_PALETTE = {
     glass = setmetatable({ selected = { 1, 0.84, 0.50 } }, { __index = WHEEL_DEFAULT }),
     inkgold = setmetatable({ selected = { 1, 0.84, 0.47 } }, { __index = WHEEL_DEFAULT }),
+    -- Cinematique : les couleurs de la replique (texte creme, titre dore), Nearyn 06/12.
+    cinema = setmetatable({
+        normal = { 0.95, 0.91, 0.82 }, selected = { 0.85, 0.66, 0.32 }, dim = { 0.72, 0.68, 0.60 },
+        goodbye = { 0.67, 0.64, 0.58 }, goodbyeSel = { 0.85, 0.52, 0.32 },
+        iconGold = { 1, 0.80, 0.42 }, iconGoodbye = { 0.90, 0.55, 0.33 },
+        hex = { hdr = "|cffd9a852", body = "|cfff2e8d1", num = "|cfff2e8d1", rep = "|cff80ff80", ok = "|cff40ff40", bad = "|cffff5555" },
+    }, { __index = WHEEL_DEFAULT }),
 }
 local LIGHT_BACKGROUND = { parchment = true, folio = true, dui_brown = true, velin = true, arcane = true, sylvan = true }
 
@@ -881,7 +888,7 @@ do
     }
     -- Cinematique : une bande noire de film, deux filets dores fins en haut et en bas.
     THEME_STYLES.spk_cinema = {
-        bg = { 0, 0, 0, 0.92 }, noBorder = true, rules = { 0.85, 0.66, 0.32, 0.55 },
+        bg = { 0, 0, 0, 0.92 }, noBorder = true, rules = { 0.85, 0.66, 0.32, 0.3 },
         hdr = { 0.85, 0.66, 0.32 }, body = { 0.95, 0.91, 0.82 }, mark = "|cffd9a852", shadow = 1,
     }
 end
@@ -1136,6 +1143,7 @@ function DWE.WheelThemeId()
 end
 
 function DWE.WheelPalette()
+    if DWE.IsCinema and DWE.IsCinema() then return DWE.HDR_PALETTE.cinema end
     local pill = DWE.WheelPillStyle()
     if pill then return DWE.BubbleSkin().palette end
     local id = DWE.WheelThemeId()
@@ -1146,19 +1154,36 @@ function DWE.WheelPalette()
 end
 
 -- Fabrique les morceaux d'un fond de theme sur `owner`. Partage par le popup et Spoken.
+-- Trait qui s'efface : de transparent a la couleur (rising), ou l'inverse, de gauche a droite.
+function DWE.FadeTexture(t, r, g, b, a, rising)
+    t:SetColorTexture(1, 1, 1, 1)
+    local mk = rawget(_G, "CreateColor")
+    local ok = false
+    if t.SetGradient and mk then
+        ok = pcall(t.SetGradient, t, "HORIZONTAL", mk(r, g, b, rising and 0 or a), mk(r, g, b, rising and a or 0))
+    end
+    if not ok and t.SetGradientAlpha then
+        ok = pcall(t.SetGradientAlpha, t, "HORIZONTAL", r, g, b, rising and 0 or a, r, g, b, rising and a or 0)
+    end
+    if not ok then t:SetColorTexture(r, g, b, a * 0.6) end
+    t:SetVertexColor(1, 1, 1, 1)
+end
 local function CreateThemeParts(owner, level)
     local parts = {
         bg = owner:CreateTexture(nil, "BACKGROUND", nil, -6),
         top = owner:CreateTexture(nil, "BACKGROUND", nil, -6),
         bot = owner:CreateTexture(nil, "BACKGROUND", nil, -6),
+        top2 = owner:CreateTexture(nil, "BACKGROUND", nil, -6),
+        bot2 = owner:CreateTexture(nil, "BACKGROUND", nil, -6),
         div = owner:CreateTexture(nil, "BORDER"),
         border = CreateFrame("Frame", nil, owner, "BackdropTemplate"),
         slice = owner:CreateTexture(nil, "BACKGROUND", nil, -6),
         decor = owner:CreateTexture(nil, "BACKGROUND", nil, -5),
     }
+    parts.owner = owner
     parts.border:SetFrameLevel(level or owner:GetFrameLevel())
     parts.border:EnableMouse(false)
-    parts.list = { parts.bg, parts.top, parts.bot, parts.div, parts.border, parts.slice, parts.decor }
+    parts.list = { parts.bg, parts.top, parts.bot, parts.top2, parts.bot2, parts.div, parts.border, parts.slice, parts.decor }
     return parts
 end
 
@@ -1209,19 +1234,37 @@ function PaintThemeParts(parts, content, divAnchor, id)
         bg:SetVertexColor(1, 1, 1, 1)
         bg:Show()
         if cfg.rules then
-            -- filets fins sur les bords haut et bas (bande de film)
-            for _, t in ipairs({ top, bot }) do
+            -- filets fins sur les bords haut et bas (bande de film) ; pales, ils s'effacent vers
+            -- les deux bouts (deux moities en degrade, comme le filet du bandeau, Nearyn 06/12)
+            -- (meme eclat que le filet du bandeau Cinematique, sans l'opacite du fond : il
+            -- disparaissait presque sur le narrateur, Nearyn 06/12)
+            -- (en morceaux d'opacite decroissante vers les bouts : le degrade de texture restait
+            -- sans effet sur la fenetre du narrateur, trait plein, 06/12)
+            local r, g, b, a = cfg.rules[1], cfg.rules[2], cfg.rules[3], DWE.CINE_SEP_ALPHA or 0.3
+            local N = 16
+            parts.seg = parts.seg or {}
+            local okW, bw = pcall(bg.GetWidth, bg)
+            bw = (okW and type(bw) == "number" and bw > 0) and bw or 400
+            local sw = bw / N
+            for k = 1, 2 * N do
+                local t = parts.seg[k]
+                if not t then
+                    t = parts.owner:CreateTexture(nil, "BACKGROUND", nil, -5)
+                    parts.seg[k] = t
+                    parts.list[#parts.list + 1] = t
+                end
+                local i = (k - 1) % N
+                local f = 1 - math.abs((i + 0.5) / N * 2 - 1) -- 0 aux bouts, 1 au milieu
                 t:ClearAllPoints()
-                t:SetHeight(1)
-                t:SetColorTexture(cfg.rules[1], cfg.rules[2], cfg.rules[3], cfg.rules[4] * op)
-                t:SetTexCoord(0, 1, 0, 1)
-                t:SetVertexColor(1, 1, 1, 1)
+                t:SetSize(sw, 1)
+                t:SetColorTexture(r, g, b, a * f)
+                if k <= N then
+                    t:SetPoint("BOTTOMLEFT", bg, "TOPLEFT", i * sw, -1)
+                else
+                    t:SetPoint("TOPLEFT", bg, "BOTTOMLEFT", i * sw, 1)
+                end
+                t:Show()
             end
-            top:SetPoint("BOTTOMLEFT", bg, "TOPLEFT", 0, -1)
-            top:SetPoint("BOTTOMRIGHT", bg, "TOPRIGHT", 0, -1)
-            bot:SetPoint("TOPLEFT", bg, "BOTTOMLEFT", 0, 1)
-            bot:SetPoint("TOPRIGHT", bg, "BOTTOMRIGHT", 0, 1)
-            top:Show(); bot:Show()
         end
         if cfg.noBorder then return cfg end
         local border = parts.border
@@ -2294,6 +2337,8 @@ function DWE.SpokenPlayersPlace()
     end
     local fr = rawget(_G, "SpokenMinimalPlayerFrame")
     if type(fr) ~= "table" or not fr.ClearAllPoints or (type(layout.Minimal) == "table" and layout.Minimal.left) then return end
+    -- (petite fenetre rendue a Spoken : sa place aussi, voir PaintMinimal)
+    if DWE.Narrator and DWE.Narrator.registered then return end
     if fr.IsDragging and fr:IsDragging() then return end
     local rel = (fr.GetEffectiveScale and UIParent.GetEffectiveScale and fr:GetEffectiveScale() / UIParent:GetEffectiveScale()) or 1
     if not rel or rel <= 0 then rel = 1 end
@@ -2780,8 +2825,10 @@ function DWE.PaintSpokenSubtitle()
     end
     local okB, base = pcall(function() return env.Addon:Profile("Transcript").SubtitleShadow end)
     base = (okB and tonumber(base)) or 0.5
-    -- Livre de l'addon ouvert : une page de grimoire sombre (comme avant).
-    if DWE.bookMode and DWE.BookStyleNow() == "addon" then
+    -- Livre de l'addon ouvert : une page de grimoire sombre (comme avant). Seulement en secours :
+    -- ce fond passe sur le Cadre du theme quand il existe (sous-titres rendus a Spoken, 07/12).
+    local given = DWE.Narrator and DWE.Narrator.registered
+    if not given and DWE.bookMode and DWE.BookStyleNow() == "addon" then
         subPaint.id, subPaint.cfg = nil, nil
         PaintThemeParts(subParts, anchor, nil, "bookpaper_dark")
         anchor:SetAlpha(base)
@@ -2789,6 +2836,9 @@ function DWE.PaintSpokenSubtitle()
         return
     end
     local id, cfg = SpokenOwnStyle()
+    -- Sous-titres rendus a Spoken (Nearyn 06/12), comme la petite fenetre : le look Storytale
+    -- passe par le Cadre du theme. L'ancien habillage reste en secours si celui-ci manque.
+    if DWE.Narrator and DWE.Narrator.registered then id = nil end
     -- Sans cadre : pas de fond ni de bandeau, le texte et son ombre (comme les conversations).
     if id then
         subPaint.id, subPaint.cfg = id, cfg
@@ -2986,6 +3036,10 @@ local function PaintMinimal()
     local id, cfg = SpokenOwnStyle()
     -- Habillage EllesmereUI choisi dans Spoken : on le laisse.
     if panel.spokenEllesmere == true then id = nil end
+    -- La petite fenetre est rendue a Spoken des que notre style "Cadre du theme" existe chez lui :
+    -- la seule fenetre de Spoken habillee par Storytale est alors celle de ce style (Nearyn 06/12).
+    -- Ancien habillage garde : il reprend si un jour Spoken n'accepte plus notre style.
+    if DWE.Narrator and DWE.Narrator.registered then id = nil end
     mp.dweThemeId = id
     if id then
         -- Le cadre du theme autour de la colonne de texte de la carte (comme sur le lecteur
@@ -2996,11 +3050,24 @@ local function PaintMinimal()
         if panel.SetBackdropBorderColor then panel:SetBackdropBorderColor(1, 1, 1, 0) end
         miniPainted = true
         CardOn(mp, env, cfg, cfg.shadow == 1)
+        -- La poignee de taille de Spoken au coin visible de notre cadre (elle restait au coin de
+        -- sa fenetre, a mi-hauteur du bord du theme ; Nearyn 06/12).
+        if mp.resizer and mp.resizer.SetPoint then
+            local gx, gy = DWE.ThemeGripPad(cfg)
+            mp.resizer:ClearAllPoints()
+            mp.resizer:SetPoint("BOTTOMRIGHT", miniArea, "BOTTOMRIGHT", gx - 4, -(gy - 4))
+            mp.dweResizerMoved = true
+        end
     elseif miniPainted then
         -- Retour au look de Spoken : il redessine lui-meme son papier, son cadre et ses couleurs.
         miniPainted = nil
         ClearThemeParts(miniParts)
         CardOff(mp, env)
+        if mp.dweResizerMoved and mp.resizer then
+            mp.resizer:ClearAllPoints()
+            mp.resizer:SetPoint("BOTTOMRIGHT", mp.frame, "BOTTOMRIGHT", -5, 12) -- (place de Spoken)
+            mp.dweResizerMoved = nil
+        end
         mp.paper:SetAlpha(1)
         local bronze = rawget(env, "Actions") and env.Actions.Bronze and env.Actions.Bronze()
         if panel.SetBackdropBorderColor then
@@ -3807,12 +3874,367 @@ local function ScreenHeight()
 end
 
 function DWE.PlaceCinema(textH)
+    DWE.cineTextH = textH
     local barH = math.max(ScreenHeight() * 0.12, textH + 36)
     cineTop:SetHeight(ScreenHeight() * 0.09)
     cineBot:SetHeight(barH)
     textBox:ClearAllPoints()
     textBox:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, math.floor((barH - textH) / 2))
+    if DWE.CineLayout then pcall(DWE.CineLayout) end
 end
+-- Theme Cinematique : les choix dans le bandeau noir du bas, a droite de la replique, separes
+-- par un filet dore ; 3 visibles, les autres a la molette (disposition validee par Nearyn, 02/12 ;
+-- la roue n'est plus accrochee au PNJ, illisible sans fond, Tiradox 01/12).
+-- Theme Cinematique, disposition en bandeau (choix et details dans la bande noire). Option
+-- "Roue pres du PNJ (ancien style)" : la roue reste accrochee au PNJ, la replique seule dans la
+-- bande, comme avant la 1.19.5 (Nearyn 06/12 : pour ceux qui preferaient l'ancien).
+function DWE.CineBand()
+    return DWE.IsCinema() and DialogueWheelE_CineClassic ~= true
+end
+function DWE.CineWheelOn()
+    return DWE.CineBand() and not DWE.bookMode and textBox:IsShown() and choiceBox:IsShown() and true or false
+end
+DWE.CINE_GAP = 56
+-- Filet entre la replique et les choix : tres pale, il s'efface vers les deux bouts (deux moities
+-- en degrade, comme le trait de la recherche des vols ; Nearyn 06/12).
+-- (deux filets : replique | choix, et details | replique ; cineBot est une texture, pas un cadre)
+cineBars.seps = {}
+for k = 1, 2 do
+    local pair = { cineBars:CreateTexture(nil, "ARTWORK"), cineBars:CreateTexture(nil, "ARTWORK") }
+    for _, t in ipairs(pair) do t:SetWidth(1); t:Hide() end
+    cineBars.seps[k] = pair
+end
+function DWE.CineSepPaint(x, mid, h, k)
+    local pair = cineBars.seps[k or 1]
+    local c = (THEME_STYLES.cinema and THEME_STYLES.cinema.hdr) or { 0.85, 0.66, 0.32 }
+    local a = DWE.CINE_SEP_ALPHA or 0.3
+    local mk = rawget(_G, "CreateColor")
+    -- (un pixel de large, pose sur un pixel entier : centre sur x, l'un tombait a cheval sur
+    -- deux pixels et paraissait deux fois plus large que l'autre, Nearyn 06/12)
+    local px = DWE.PixelSize(cineBars) or 1
+    local xl = math.floor((x - px / 2) / px + 0.5) * px
+    for i, t in ipairs(pair) do
+        t:ClearAllPoints()
+        t:SetHeight(math.max(1, h / 2))
+        t:SetWidth(px)
+        if i == 1 then t:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", xl, mid) else t:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", xl, mid) end
+        t:SetColorTexture(1, 1, 1, 1)
+        -- (vertical : le premier coloris est en bas ; le haut du filet du dessus s'efface, le bas de celui du dessous aussi)
+        local c0, c1 = c, c
+        local okG = false
+        if t.SetGradient and mk then
+            okG = pcall(t.SetGradient, t, "VERTICAL", mk(c[1], c[2], c[3], i == 1 and a or 0), mk(c[1], c[2], c[3], i == 1 and 0 or a))
+        end
+        if not okG and t.SetGradientAlpha then
+            okG = pcall(t.SetGradientAlpha, t, "VERTICAL", c[1], c[2], c[3], i == 1 and a or 0, c[1], c[2], c[3], i == 1 and 0 or a)
+        end
+        if not okG then t:SetColorTexture(c0[1], c0[2], c0[3], a * 0.6) end
+        t:Show()
+    end
+end
+function DWE.CineSepHide(k)
+    for j, pair in ipairs(cineBars.seps) do
+        if not k or k == j then pair[1]:Hide(); pair[2]:Hide() end
+    end
+end
+-- Ecrans de quete (Accepter / Refuser, Continuer, Terminer) : boutons centres sous la replique ;
+-- objectifs et recompenses caches, une fleche a droite de la replique les deroule au-dessus du
+-- bandeau ; elle brille quand il faut choisir une recompense (disposition validee le 02/12).
+-- Police de la replique sur les objectifs / recompenses en Cinematique ; la leur ailleurs.
+function DWE.CinePreviewFont(on)
+    local face = on and THEME_STYLES.cinema and THEME_STYLES.cinema.font
+    for _, r in ipairs({ DWE.objLine, DWE.rewLine, DWE.reqHeader, DWE.chooseHeader }) do
+        if r and r.SetFont and r.GetFont then
+            if face then
+                if not r.dweCineFont then
+                    local _, size = r:GetFont()
+                    SafeSetFont(r, FontPath(face), math.max(12, (size or 13) + 1))
+                    r.dweCineFont = true
+                end
+            elseif r.dweCineFont then
+                r:SetFontObject(questFontObj)
+                r.dweCineFont = nil
+            end
+        end
+    end
+end
+function DWE.CineQuestScreen()
+    return DWE.wheelBottom ~= nil and DWE.wheelBottom ~= choiceBox
+end
+function DWE.CinePreviewShown(on)
+    local a = on and 1 or 0
+    for _, r in ipairs({ DWE.objLine, DWE.rewLine, DWE.reqHeader, DWE.chooseHeader, DWE.questHost, DWE.previewPanel }) do
+        if r and r.SetAlpha then r:SetAlpha(a) end
+    end
+    for _, btn in ipairs(DWE.rewardButtonsList or {}) do
+        btn:SetAlpha(a)
+        if btn.EnableMouse then btn:EnableMouse(on and true or false) end
+    end
+end
+-- Lien discret « Masquer » / « Details » (pas de fleche : Nearyn 06/12) : details de quete
+-- affiches par defaut, le choix est retenu (DialogueWheelE_CineDetailsOff).
+cineBars.rew = CreateFrame("Button", "DWE_CineRewards", UIParent)
+cineBars.rew:SetSize(16, 16)
+-- (au-dessus de la replique : sinon le clic allait a la replique et affichait le texte entier, 06/12)
+cineBars.rew:SetFrameStrata("FULLSCREEN_DIALOG")
+cineBars.rew:SetFrameLevel(50)
+cineBars.rew:Hide()
+-- (une petite icone "i" grisee, doree au survol ; les mots "Masquer / Details" faisaient
+-- lourd, Nearyn 06/12)
+cineBars.rew.label = cineBars.rew:CreateTexture(nil, "ARTWORK")
+cineBars.rew.label:SetAllPoints()
+cineBars.rew.label:SetTexture("Interface\\FriendsFrame\\InformationIcon")
+cineBars.rew.label:SetDesaturated(true)
+function DWE.CineLinkColor(hover)
+    local st = THEME_STYLES.cinema or {}
+    local c = hover and (st.hdr or { 0.85, 0.66, 0.32 }) or { 0.55, 0.52, 0.46 }
+    cineBars.rew.label:SetVertexColor(c[1], c[2], c[3])
+end
+cineBars.rew:SetScript("OnShow", function() DWE.CineLinkColor(false) end)
+cineBars.rew:SetScript("OnClick", function()
+    DialogueWheelE_CineDetailsOff = (DialogueWheelE_CineDetailsOff ~= true) and true or nil
+    pcall(DWE.CineLayout)
+end)
+cineBars.rew:SetScript("OnEnter", function(self)
+    DWE.CineLinkColor(true)
+    if GameTooltip then
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(DialogueWheelE_CineDetailsOff == true and (L.CINE_DETAILS or "Details") or (L.CINE_HIDE or "Hide"), 1, 1, 1)
+        GameTooltip:Show()
+    end
+end)
+cineBars.rew:SetScript("OnLeave", function() DWE.CineLinkColor(false); if GameTooltip then GameTooltip:Hide() end end)
+cineBars.rew:SetScript("OnUpdate", function(self, el)
+    -- (detail masques et recompense a choisir : le mot pulse doucement)
+    if not self.glowOn then return end
+    self.t = (self.t or 0) + el
+    self.label:SetAlpha(0.55 + 0.45 * math.sin(self.t * 4))
+end)
+function DWE.CineRewardsNeedPick()
+    if DWE.lastQuestEvent ~= "QUEST_COMPLETE" then return false end
+    local ok, n = pcall(GetNumQuestChoices)
+    return ok and type(n) == "number" and n > 1
+end
+-- Colonne des details qui defile : on ne peut pas couper un texte en deux, alors chaque ligne
+-- (objectifs, titres, objets) n'est montree que si elle tient entiere dans la fenetre ; une
+-- barre fine a droite dit ou l'on est (Nearyn 06/12).
+DWE.CINE_DET_CAP = 0.28 -- (part de la hauteur de l'ecran)
+local detWheel = CreateFrame("Frame", "DWE_CineDetWheel", UIParent)
+detWheel:Hide()
+if detWheel.EnableMouseWheel then detWheel:EnableMouseWheel(true) end
+detWheel:SetScript("OnMouseWheel", function(_, delta) DWE.CineDetScrollBy(-(delta or 0) * 28) end)
+local detTrack = cineBars:CreateTexture(nil, "ARTWORK")
+detTrack:SetWidth(2); detTrack:Hide()
+local detThumb = cineBars:CreateTexture(nil, "OVERLAY")
+detThumb:SetWidth(2); detThumb:Hide()
+function DWE.CineDetScrollBy(d)
+    local m = DWE.cineDetMax or 0
+    if m <= 0 then return end
+    DWE.cineDetScroll = math.max(0, math.min(m, (DWE.cineDetScroll or 0) + d))
+    if DWE.CineLayout then pcall(DWE.CineLayout) end
+end
+local function DetItems()
+    local list = { DWE.objLine, DWE.reqHeader, DWE.rewLine, DWE.chooseHeader }
+    for _, b in ipairs(DWE.rewardButtonsList or {}) do list[#list + 1] = b end
+    return list
+end
+local function SetItemVis(it, on)
+    it:SetAlpha(on and 1 or 0)
+    if it.dweIsRewardBtn ~= false and it.EnableMouse and it.IsObjectType and it:IsObjectType("Button") then
+        it:EnableMouse(on)
+    end
+end
+-- (restore : rendre les lignes coupees ; pas quand les details sont masques, elles le restent)
+function DWE.CineDetClip(on, restore)
+    local box = DWE.cineDetBox
+    if not on or (DWE.cineDetMax or 0) <= 0 or not box then
+        if DWE.cineDetClipped and (on or restore) then
+            for _, it in ipairs(DetItems()) do if it then SetItemVis(it, true) end end
+            DWE.cineDetClipped = nil
+        end
+        detWheel:Hide(); detTrack:Hide(); detThumb:Hide()
+        if not on then DWE.cineDetScroll = 0 end
+        return
+    end
+    DWE.cineDetClipped = true
+    local view, scroll, m = DWE.cineDetView or 0, DWE.cineDetScroll or 0, DWE.cineDetMax
+    -- (fenetre lue dans les coordonnees des lignes elles-memes : sans souci d'echelle)
+    local okT, ot = pcall(DWE.objLine.GetTop, DWE.objLine)
+    if okT and type(ot) == "number" then
+        local winTop, winBot = ot - scroll, ot - scroll - view
+        for _, it in ipairs(DetItems()) do
+            if it and it:IsShown() then
+                local okA, t = pcall(it.GetTop, it)
+                local okB, b = pcall(it.GetBottom, it)
+                local vis = not (okA and okB and type(t) == "number" and type(b) == "number")
+                    or (t <= winTop + 2 and b >= winBot - 2)
+                SetItemVis(it, vis)
+            end
+        end
+    end
+    detWheel:SetFrameStrata(choiceBox:GetFrameStrata())
+    detWheel:SetFrameLevel(math.max(0, choiceBox:GetFrameLevel() - 1))
+    detWheel:ClearAllPoints()
+    detWheel:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", box.x, box.top)
+    detWheel:SetSize(math.max(1, box.w), math.max(1, view))
+    detWheel:Show()
+    local pal = DWE.WheelPalette()
+    local c, n = pal.selected or { 1, 0.82, 0 }, pal.normal or { 1, 1, 1 }
+    detTrack:SetColorTexture(n[1], n[2], n[3], 0.08)
+    detThumb:SetColorTexture(c[1], c[2], c[3], 0.6)
+    detTrack:ClearAllPoints()
+    detTrack:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", box.x + box.w + 8, box.top)
+    detTrack:SetHeight(math.max(1, view))
+    local th = math.max(16, view * view / (view + m))
+    detThumb:ClearAllPoints()
+    detThumb:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", box.x + box.w + 8, box.top - (view - th) * (scroll / m))
+    detThumb:SetHeight(th)
+    detTrack:Show(); detThumb:Show()
+end
+-- Manette : la recompense visee reste dans la fenetre.
+function DWE.CineDetReveal(btn)
+    if not (btn and (DWE.cineDetMax or 0) > 0 and DWE.CineWheelOn and DWE.CineWheelOn()) then return end
+    local okO, ot = pcall(DWE.objLine.GetTop, DWE.objLine)
+    local okT, t = pcall(btn.GetTop, btn)
+    local okB, b = pcall(btn.GetBottom, btn)
+    if not (okO and okT and okB and type(ot) == "number" and type(t) == "number" and type(b) == "number") then return end
+    local relTop, relBot = ot - t, ot - b
+    local scroll, view = DWE.cineDetScroll or 0, DWE.cineDetView or 0
+    if relTop < scroll then DWE.CineDetScrollBy(relTop - scroll - 4)
+    elseif relBot > scroll + view then DWE.CineDetScrollBy(relBot - scroll - view + 4) end
+end
+-- (poignees de la replique et des choix : aucune en Cinematique, la disposition est automatique)
+function DWE.CineGrips()
+    for _, f in ipairs({ textBox, choiceBox }) do
+        local g = f.dweGrip
+        if g then g:SetShown(not DWE.IsLocked() and not g.dweNoGrip and not DWE.GripCineOff(f)) end
+    end
+end
+function DWE.CineLayout()
+    local rew = cineBars.rew
+    DWE.CineGrips()
+    DWE.CinePreviewFont(DWE.IsCinema() and true or false)
+    if not DWE.CineWheelOn() then
+        DWE.CineDetClip(false, true)
+        DWE.CineSepHide(); rew:Hide()
+        if DWE.cinePreviewHidden then DWE.cinePreviewHidden = nil; DWE.CinePreviewShown(true) end
+        return
+    end
+    local okW, uw = pcall(UIParent.GetWidth, UIParent)
+    uw = (okW and type(uw) == "number") and uw or 1600
+    local textH = DWE.cineTextH or textBox:GetHeight() or 60
+    local tw = textBox:GetWidth() or 400
+    local cw = choiceBox:GetWidth() or 300
+    local ch = choiceBox:GetHeight() or 80
+    -- Ecran de quete : details | replique | choix, separes par deux filets identiques (Nearyn
+    -- 06/12). Details affiches par defaut ; un mot discret les masque / les rend.
+    local quest = DWE.CineQuestScreen()
+    local open = quest and DialogueWheelE_CineDetailsOff ~= true
+    if quest then
+        DWE.cinePreviewHidden = not open
+        DWE.CinePreviewShown(open)
+
+        rew.glowOn = (not open) and DWE.CineRewardsNeedPick()
+        if not rew.glowOn then rew.label:SetAlpha(1) end
+        rew:Show()
+    else
+        rew:Hide()
+        if DWE.cinePreviewHidden then DWE.cinePreviewHidden = nil; DWE.CinePreviewShown(true) end
+    end
+    -- Hauteur des details : mesuree une fois affiches, d'ou un second passage une image apres.
+    local dw, H = 0, 0
+    if open and DWE.objLine then
+        dw = DWE.AutoQuestWidth and DWE.AutoQuestWidth() or 320
+        H = DWE.cineExtra or 160
+        local okT, ot = pcall(DWE.objLine.GetTop, DWE.objLine)
+        local okW2, wb = pcall(DWE.wheelBottom.GetBottom, DWE.wheelBottom)
+        if okT and okW2 and type(ot) == "number" and type(wb) == "number" and ot - wb > 0 then H = ot - wb end
+        if H ~= DWE.cineExtra then
+            DWE.cineExtra = H
+            if C_Timer and C_Timer.After then C_Timer.After(0, function() pcall(DWE.CineLayout) end) end
+        end
+    end
+    -- Trop de details (beaucoup de recompenses) : hauteur bornee, la colonne defile (molette,
+    -- et a la manette elle suit la recompense visee). Le bandeau ne grandit plus sans fin.
+    local fullH = H
+    if open then
+        local capH = math.floor(ScreenHeight() * DWE.CINE_DET_CAP)
+        if H > capH then H = capH end
+    end
+    DWE.cineDetMax = math.max(0, fullH - H)
+    DWE.cineDetView = H
+    DWE.cineDetScroll = math.max(0, math.min(DWE.cineDetMax, DWE.cineDetScroll or 0))
+    local gap = DWE.CINE_GAP
+    local linkW = (quest and not open) and (rew:GetWidth() + gap) or 0 -- (icone + son ecart)
+    -- Ecran etroit (16:9) : si les trois colonnes ne tiennent pas, les details se resserrent,
+    -- puis les ecarts ; la replique garde sa largeur.
+    local margin = 40
+    -- Details ouverts : l'icone se met en haut a gauche, dans la marge, sur la ligne du premier
+    -- titre (Nearyn 06/12 ; en bas, elle faisait bizarre). Roue a gauche : details a droite,
+    -- l'icone tient dans l'ecart avec la replique.
+    local mirror = DWE.WheelLeft and DWE.WheelLeft()
+    local iconPad = (dw > 0 and not mirror) and (rew:GetWidth() + 8) or 0
+    local function Total() return iconPad + (dw > 0 and (dw + gap) or 0) + linkW + tw + gap + cw end
+    if Total() > uw - margin and dw > 0 then dw = math.max(220, dw - (Total() - (uw - margin))) end
+    if Total() > uw - margin then gap = math.max(24, gap - (Total() - (uw - margin)) / 2) end
+    if dw > 0 then DWE.objLine:SetWidth(dw) end
+    local barH = math.max(ScreenHeight() * 0.12, textH + 36, ch + 36, H + 36)
+    cineBot:SetHeight(barH)
+    local left = math.floor((uw - Total()) / 2)
+    local mid = math.floor(barH / 2)
+    -- Option "cote de la roue" : roue a gauche -> choix | replique | details (miroir, 06/12).
+    local cols = {}
+    if dw > 0 then cols[#cols + 1] = { kind = "details", w = dw }
+    elseif linkW > 0 then cols[#cols + 1] = { kind = "link", w = rew:GetWidth() } end
+    cols[#cols + 1] = { kind = "text", w = tw }
+    cols[#cols + 1] = { kind = "choices", w = cw }
+    if mirror then
+        local r = {}
+        for i = #cols, 1, -1 do r[#r + 1] = cols[i] end
+        cols = r
+    end
+    local x = left + iconPad
+    local seps = 0
+    local linkSide
+    DWE.CineSepHide(2)
+    for i, c in ipairs(cols) do
+        if c.kind == "details" then
+            DWE.objLine:ClearAllPoints()
+            DWE.objLine:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, mid + H / 2 + DWE.cineDetScroll)
+            DWE.cineDetBox = { x = x, top = mid + H / 2, w = c.w }
+            rew:ClearAllPoints()
+            rew:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", x - 8, mid + H / 2 - 2)
+        elseif c.kind == "link" then
+            -- (details caches : l'icone en haut, contre le texte, comme quand ils sont ouverts
+            -- elle est en haut de leur colonne ; Nearyn 06/12. Posee apres le texte, plus bas.)
+            linkSide = i == 1 and "left" or "right"
+        elseif c.kind == "text" then
+            textBox:ClearAllPoints()
+            textBox:SetPoint("LEFT", UIParent, "BOTTOMLEFT", x, mid)
+        else
+            choiceBox:ClearAllPoints()
+            choiceBox:SetPoint("LEFT", UIParent, "BOTTOMLEFT", x, mid)
+        end
+        x = x + c.w
+        local nxt = cols[i + 1]
+        if nxt then
+            -- (filet entre deux colonnes, sauf a cote de la seule icone)
+            if c.kind ~= "link" and nxt.kind ~= "link" then
+                seps = seps + 1
+                local hh = (c.kind == "details" or nxt.kind == "details") and math.max(textH, H) or math.max(textH, ch)
+                DWE.CineSepPaint(x + gap / 2, mid, hh - 6, seps)
+            end
+            x = x + gap
+        end
+    end
+    if linkSide then
+        rew:ClearAllPoints()
+        if linkSide == "left" then rew:SetPoint("TOPRIGHT", textBox, "TOPLEFT", -8, -2)
+        else rew:SetPoint("TOPLEFT", textBox, "TOPRIGHT", 8, -2) end
+    end
+    DWE.CineDetClip(open and dw > 0, open)
+end
+
 
 -- Option "Cacher l'interface" : le meme fondu que le theme Cinematique (sans ses bandes noires),
 -- avec n'importe quel theme, pendant une conversation ou un livre. Jamais en combat.
@@ -6929,8 +7351,10 @@ local followBroken = false -- le jeu a refuse l'accrochage : plus d'essai cette 
 local APPEAR_DELAY = 0.3 -- attente max de la plaque avant d'afficher la roue a sa place fixe
 
 local function AttachEnabled()
-    return DialogueWheelE_AttachNPC ~= false
+    -- (theme Cinematique : les choix sont dans le bandeau, pas pres du PNJ)
+    return DialogueWheelE_AttachNPC ~= false and not DWE.CineBand()
 end
+DWE.AttachEnabled = AttachEnabled
 
 local function Check(fn, ...)
     if not fn then return false end
@@ -7550,23 +7974,48 @@ function DWE.TextWSet(w)
 end
 -- (choisi au debut de la conversation et garde jusqu'a la fin : deplacer la roue a la souris
 -- pendant une conversation a la manette range bien la place "manette")
+-- Mode manette du jeu active : ses barres remplacent celles de Blizzard (Nearyn 06/12), donc la
+-- place manette, des le debut de la conversation.
 function DWE.LostPadMode()
-    if follow.lostPad == nil then follow.lostPad = (DWE.PadInUse and DWE.PadInUse()) and true or false end
-    return follow.lostPad
+    return (DWE.GamePadOn and DWE.GamePadOn()) and true or false
 end
+
 -- Hauteur de depart a la manette (fraction de l'ecran, depuis le bas) : au-dessus de ses barres.
-DWE.PAD_LOST_BASE = 0.6
+-- Place par defaut a la manette : celle reglee par Nearyn le 06/12 (centree au-dessus de ses
+-- barres manette, ecran de 768 de haut : bas de la roue a 0,0974 de la hauteur, ecarts ci-dessous).
+DWE.PAD_LOST_BASE = 0.0974
+DWE.PAD_LOST_OLD_BASE = 0.6 -- (premiere version du 06/12 : places deja reglees, converties)
+DWE.LOST_OFF_PAD_DEFAULT = { wx = -13, wy = 0, by = -13 }
+-- (themes en cadre a la manette : leurs ecarts du clavier, remontes comme la bulle de Nearyn)
+function DWE.LostPadDefault(tdef)
+    local t = {}
+    for k, v in pairs(tdef) do t[k] = v end
+    t.wy = (tonumber(t.wy) or 0) - (tonumber(DWE.LOST_OFF_DEFAULT.wy) or 0) + DWE.LOST_OFF_PAD_DEFAULT.wy
+    return t
+end
 function DWE.LostOffTable(inst, create)
     local function Copy(src) local t = {} for k, v in pairs(src) do t[k] = v end return t end
     local name = inst and "DialogueWheelE_InstOff" or "DialogueWheelE_LostOff"
     -- A la manette, une place a part (ses barres d'action sont au milieu de l'ecran, Nearyn 06/12) :
     -- deplacee par le joueur, elle ne change pas celle du clavier / souris, et inversement.
     if DWE.LostPadMode() then name = name .. "Pad" end
-    local def = inst and DWE.INST_OFF_DEFAULT or DWE.LOST_OFF_DEFAULT
+    local pad = DWE.LostPadMode()
+    local def = pad and DWE.LOST_OFF_PAD_DEFAULT or (inst and DWE.INST_OFF_DEFAULT or DWE.LOST_OFF_DEFAULT)
     local root = _G[name]
     if type(root) ~= "table" then
         root = nil
-        if create then root = Copy(def); root.v = 2; _G[name] = root end
+        if create then root = Copy(def); root.v = pad and 3 or 2; _G[name] = root end
+    end
+    if root and pad and root.v == 2 then
+        -- (place manette reglee sur l'ancienne hauteur de depart : meme endroit a l'ecran)
+        local h = (UIParent.GetHeight and UIParent:GetHeight()) or 768
+        if type(h) ~= "number" or h <= 0 then h = 768 end
+        local shift = h * (DWE.PAD_LOST_OLD_BASE - DWE.PAD_LOST_BASE)
+        root.wy = (tonumber(root.wy) or 0) + shift
+        for _, sub in pairs(root) do
+            if type(sub) == "table" then sub.wy = (tonumber(sub.wy) or 0) + shift end
+        end
+        root.v = 3
     end
     if root and not root.v then
         -- ancien format : la hauteur de la bulle ne suivait pas la roue
@@ -7575,6 +8024,7 @@ function DWE.LostOffTable(inst, create)
     end
     local th = DWE.ThemeGroup()
     local tdef = th and DWE.THEME_OFF_DEFAULT[th]
+    if tdef and pad then tdef = DWE.LostPadDefault(tdef) end
     if tdef then
         if root and type(root[th]) == "table" then return root[th] end
         if root and create then root[th] = Copy(tdef) return root[th] end
@@ -7593,7 +8043,8 @@ function DWE.LostLayout(inst)
     if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(true) end
     DWE.SetWheelNoTail(true)
     local base = math.max(DWE.BarsTop(), h * 0.12) + 24
-    if DWE.LostPadMode() then base = math.max(base, h * DWE.PAD_LOST_BASE) end
+    -- (a la manette : la hauteur de depart est une part de l'ecran, ses barres ne se mesurent pas)
+    if DWE.LostPadMode() then base = h * DWE.PAD_LOST_BASE end
     choiceBox:ClearAllPoints()
     choiceBox:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, base)
     DWE.SetGripCorner(choiceBox, "BOTTOM")
@@ -8118,6 +8569,11 @@ local function AnchorTo(plate)
     local mwx, mwy = DWE.ModelWheel()
     local wheelX = o.wheelX + mwx
     local wy = (o.wheelY + mwy) * k
+    -- Manette : en dezoomant, la roue descend avec le PNJ et finissait sur les barres d'action
+    -- de la manette (Nearyn 06/12). On reduit cette descente : la roue seule remonte d'autant
+    -- plus que la camera recule (rien de pres), apres son calage sous la bulle (qui annulait la
+    -- remontee) ; la bulle garde sa place. /run DWE.PAD_ZOOM_LIFT = 350 pour regler.
+    local padLift = (f < 1 and DWE.GamePadOn and DWE.GamePadOn()) and (DWE.PAD_ZOOM_LIFT or 350) * (1 - f) or 0
     -- Ce qui a servi a placer la roue : si la liste change de hauteur (nouvelle page de dialogue
     -- du meme PNJ) ou si la bulle apparait ou disparait, le suivi replace la roue (voir plus bas).
     follow.wheelH, follow.bubbleOn = DWE.WheelAnchorKey()
@@ -8202,7 +8658,7 @@ local function AnchorTo(plate)
     -- quand on tourne autour ou qu'on s'approche, car le zoom suit la camera, pas la distance.)
     local kx = f * math.min(0.7, sf)
     local cwx, cwy = co and co.wx or 0, co and co.wy or 0
-    choiceBox:SetPoint(m == 1 and "LEFT" or "RIGHT", plate, "CENTER", m * (wheelX * kx + cwx) / ws, (wy + cwy) / ws)
+    choiceBox:SetPoint(m == 1 and "LEFT" or "RIGHT", plate, "CENTER", m * (wheelX * kx + cwx) / ws, (wy + cwy + padLift) / ws)
     DWE.SnapToPixels(choiceBox)
     if not DWE.IsCinema() then
         local tp = m == 1 and "BOTTOMRIGHT" or "BOTTOMLEFT"
@@ -8543,11 +8999,19 @@ function DWE.SetGripCorner(frame, anchorPoint)
     g.dweNoGrip = frame.dweNoGrip
     -- (une poignee nait visible : creee apres le verrouillage, carnet ou bibliotheque ouverts
     -- plus tard, elle restait affichee alors que les fenetres sont verrouillees)
-    g:SetShown(not frame.dweNoGrip and not DWE.IsLocked())
+    g:SetShown(not frame.dweNoGrip and not DWE.IsLocked() and not DWE.GripCineOff(frame))
 end
 
+-- (Cinematique : pas de poignee, la disposition du bandeau est automatique ; le triangle
+-- chevauchait la replique et les choix, Nearyn 06/12)
+-- (ancien style : la roue garde sa poignee, seule la replique du bandeau n'en a pas)
+function DWE.GripCineOff(frame)
+    if frame == textBox then return DWE.IsCinema() end
+    if frame == choiceBox then return DWE.CineBand() end
+    return DWE.IsCinema()
+end
 function DWE.ApplyLock()
-    for _, g in ipairs(grips) do g:SetShown(not DWE.IsLocked() and not g.dweNoGrip) end
+    for _, g in ipairs(grips) do g:SetShown(not DWE.IsLocked() and not g.dweNoGrip and not DWE.GripCineOff(g:GetParent())) end
 end
 
 -- Poignee invisible ; visible seulement quand la souris est sur son cadre (ou sur la poignee).
@@ -9174,6 +9638,15 @@ end
 -- sinon (comme avant).
 local function ApplyWheelFont(fs, defaultObject, size, forceSize)
     local key = "default"
+    -- Cinematique : la police de la replique (Baskerville), pour les choix et les details.
+    local cine = DWE.IsCinema and DWE.IsCinema() and THEME_STYLES.cinema and THEME_STYLES.cinema.font
+    if cine then
+        key = "cine" .. size
+        if fs.dweFontKey == key then return end
+        SafeSetFont(fs, FontPath(cine), size)
+        fs.dweFontKey = key
+        return
+    end
     local sk = DWE.WheelPillStyle() and DWE.BubbleSkin()
     if sk and (sk.optFont or DWE.FontChosen()) then
         key = FontPath(DWE.ThemeFontId()) .. size
@@ -9287,7 +9760,16 @@ local function PaintRow(row, opt, selected, pillWidth, index)
         row.icon:ClearAllPoints()
         local isz = P(16)
         row.icon:SetSize(isz, isz)
-        row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", pad.left, -pad.iconTop)
+        -- Icone centree sur la premiere ligne (taille reelle de la police : avec une grande police,
+        -- comme celle du theme cinematique, une marge fixe la laissait trop basse, 06/12) ; l'icone
+        -- Goodbye a son dessin bas dans sa texture : remontee de 2 px.
+        local okF, _, fsz = pcall(row.text.GetFont, row.text)
+        local lineH = (okF and tonumber(fsz)) or 14
+        -- (Cinematique : Goodbye est notre dessin centre, pas de correction ; et 1 px plus haut
+        -- que le milieu de la ligne pour toutes : le "?" restait un peu bas, Nearyn 06/12)
+        local up = (opt.isGoodbye and not DWE.IsCinema()) and P(2 * isz / 16) or 0
+        local iTop = pill and pad.iconTop or P(pad.top + (lineH - isz) / 2 - 1)
+        row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", pad.left, -(iTop - up))
         row.icon:Show()
         row.text:SetPoint("TOPLEFT", row, "TOPLEFT", pad.iconLeft, -pad.top)
     else
@@ -9338,6 +9820,25 @@ local function PaintRow(row, opt, selected, pillWidth, index)
         end
         row.icon:SetDesaturated(dimToggle)
     end
+    -- Cinematique : icones jaunes de quete au dore du theme, Au revoir en cuivre (gris, bleus :
+    -- inchanges, ils disent l'etat de la quete ; Nearyn 06/12). Gris d'abord, puis teinte.
+    if pal.iconGold and opt.icon and not opt.disabled then
+        local ic = type(opt.icon) == "string" and opt.icon or ""
+        local tint
+        if opt.isGoodbye then tint = pal.iconGoodbye
+        elseif (ic:find("AvailableQuestIcon$") or ic:find("ActiveQuestIcon$")) and not ic:find("Daily") then tint = pal.iconGold end
+        if tint and opt.isGoodbye then
+            -- (le rouge passe en gris tres sombre une fois desature : cuivre trop sombre, 06/12 ;
+            -- notre propre dessin blanc, teinte en cuivre)
+            row.icon:SetTexture("Interface\\AddOns\\Storytale\\GoodbyeIcon")
+            row.icon:SetTexCoord(0, 1, 0, 1)
+            row.icon:SetDesaturated(false)
+            row.icon:SetVertexColor(tint[1], tint[2], tint[3])
+        elseif tint then
+            row.icon:SetDesaturated(true)
+            row.icon:SetVertexColor(tint[1], tint[2], tint[3])
+        end
+    end
     row.text:SetTextColor(color[1], color[2], color[3])
     -- (numero du choix : maintenant que la couleur du texte est connue)
     row.text:SetText(DWE.ChoiceLabel(opt, index, color))
@@ -9345,7 +9846,10 @@ local function PaintRow(row, opt, selected, pillWidth, index)
     DWE.ChoiceFont(row.text)
 end
 
-local MAX_VISIBLE = 7
+-- Choix visibles a la fois (les autres a la molette) : 7, ou 3 dans le bandeau du theme
+-- Cinematique (disposition validee par Nearyn le 02/12).
+DWE.CINE_MAX_VISIBLE = 3
+local function MaxVis() return DWE.CineWheelOn and DWE.CineWheelOn() and DWE.CINE_MAX_VISIBLE or 7 end
 local function ScrollArrow(up)
     local t = choiceBox:CreateTexture(nil, "OVERLAY")
     t:SetSize(16, 16)
@@ -9497,7 +10001,7 @@ end
 local function NearestFirst(px)
     local total = #DWE.currentOptions
     local best, bestD = 1, math.huge
-    for i = 1, math.max(1, total - MAX_VISIBLE + 1) do
+    for i = 1, math.max(1, total - MaxVis() + 1) do
         local d = math.abs((scroll.tops[i] or 0) - (scroll.tops[1] or 0) - px)
         if d < bestD then best, bestD = i, d end
     end
@@ -9507,12 +10011,12 @@ end
 -- Defile de `delta` choix (fleches, molette sur la barre...) : la cible change, la liste glisse.
 local function ScrollBy(delta)
     local total = #DWE.currentOptions
-    if total <= MAX_VISIBLE then return end
-    local first = math.max(1, math.min((DWE.wheelFirst or 1) + delta, total - MAX_VISIBLE + 1))
+    if total <= MaxVis() then return end
+    local first = math.max(1, math.min((DWE.wheelFirst or 1) + delta, total - MaxVis() + 1))
     DWE.wheelFirst = first
     -- la selection reste dans la partie visible
     if DWE.selectedIndex < first then DWE.selectedIndex = first end
-    if DWE.selectedIndex > first + MAX_VISIBLE - 1 then DWE.selectedIndex = first + MAX_VISIBLE - 1 end
+    if DWE.selectedIndex > first + MaxVis() - 1 then DWE.selectedIndex = first + MaxVis() - 1 end
     DWE.UpdateVisuals()
 end
 DWE.ScrollWheelBy = ScrollBy
@@ -9623,6 +10127,7 @@ end)
 
 function DWE.UpdateVisuals()
     DWE.UpdateVisualsInner()
+    if DWE.CineLayout then pcall(DWE.CineLayout) end
     if DWE.UpdateBookBar then DWE.UpdateBookBar() end
 end
 
@@ -9659,6 +10164,14 @@ function DWE.UpdateVisualsInner()
             auto = need and math.max(AUTO_WHEEL_MIN, math.min(AUTO_WHEEL_MAX, math.ceil(need))) or AUTO_WHEEL_MAX
             DWE.wheelNeed = need and math.ceil(need) or nil
         end
+        -- Theme Cinematique : la largeur ne bouge plus pendant qu'on fait defiler les choix (les
+        -- numeros n'etant que sur les choix visibles, elle variait de quelques pixels et tout le
+        -- bandeau se recadrait, Nearyn 06/12) : la plus grande vue pour cette conversation.
+        if DWE.CineBand() then
+            if DWE.cineOpts ~= DWE.currentOptions then DWE.cineOpts, DWE.cineAuto = DWE.currentOptions, nil end
+            auto = math.max(auto, DWE.cineAuto or 0)
+            DWE.cineAuto = auto
+        end
         if not tonumber(DialogueWheelE_WheelWidth) then DWE.autoWheelWidth = auto end
     end
 
@@ -9691,13 +10204,13 @@ function DWE.UpdateVisualsInner()
         end
     end
 
-    -- Beaucoup de choix (ex. garde de Hurlevent) : on n'en montre que MAX_VISIBLE ; la fenetre
+    -- Beaucoup de choix (ex. garde de Hurlevent) : on n'en montre que MaxVis() ; la fenetre
     -- suit la selection et la liste y glisse en douceur.
     local first = 1
-    if total > MAX_VISIBLE then
-        first = math.max(1, math.min(DWE.wheelFirst or 1, total - MAX_VISIBLE + 1))
+    if total > MaxVis() then
+        first = math.max(1, math.min(DWE.wheelFirst or 1, total - MaxVis() + 1))
         if DWE.selectedIndex < first then first = DWE.selectedIndex end
-        if DWE.selectedIndex > first + MAX_VISIBLE - 1 then first = DWE.selectedIndex - MAX_VISIBLE + 1 end
+        if DWE.selectedIndex > first + MaxVis() - 1 then first = DWE.selectedIndex - MaxVis() + 1 end
     end
     DWE.wheelFirst = first
 
@@ -9738,7 +10251,8 @@ function DWE.UpdateVisualsInner()
             row.text:SetPoint("TOPRIGHT", row.pill or row, "TOPRIGHT", -pd.right, -top)
             if opt.icon then
                 row.icon:ClearAllPoints()
-                row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", pd.left, -DWE.PixelRound(choiceBox, top + (lineH - row.icon:GetHeight()) / 2))
+                local up = opt.isGoodbye and DWE.PixelRound(choiceBox, 2 * row.icon:GetHeight() / 16) or 0
+                row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", pd.left, -(DWE.PixelRound(choiceBox, top + (lineH - row.icon:GetHeight()) / 2) - up))
             end
         end
         tops[i], heights[i] = yy, h
@@ -9746,13 +10260,13 @@ function DWE.UpdateVisualsInner()
     end
     for i = total + 1, #optionRows do optionRows[i]:Hide() end
     scroll.tops, scroll.heights = tops, heights
-    scroll.active = total > MAX_VISIBLE
+    scroll.active = total > MaxVis()
 
     local topPad, bottomPad = 4, 4
     local view
     if scroll.active then
         topPad, bottomPad = 18, 16
-        view = tops[MAX_VISIBLE + 1] - gap
+        view = tops[MaxVis() + 1] - gap
         scroll.max = (tops[total] + heights[total]) - view
         scroll.target = math.min(scroll.max, tops[first])
         -- Lignes de hauteurs differentes (choix sur deux lignes) : le choix surligne reste
@@ -9761,7 +10275,7 @@ function DWE.UpdateVisualsInner()
         if tops[sel] and heights[sel] then
             scroll.target = math.max(scroll.target, math.min(scroll.max, tops[sel] + heights[sel] - view))
         end
-        if first >= total - MAX_VISIBLE + 1 then scroll.target = scroll.max end
+        if first >= total - MaxVis() + 1 then scroll.target = scroll.max end
     else
         view = yy - gap
         scroll.max, scroll.target = 0, 0
@@ -9815,7 +10329,7 @@ function DWE.GetRow(i)
     -- Glisser la liste elle-meme (clic gauche maintenu) fait defiler, comme la barre.
     row:HookScript("OnMouseDown", function(_, button)
         DWE.listDragMoved = nil
-        if button == "LeftButton" and #DWE.currentOptions > MAX_VISIBLE then
+        if button == "LeftButton" and #DWE.currentOptions > MaxVis() then
             DWE.StartListDrag()
         end
     end)
@@ -10239,6 +10753,7 @@ choiceBox:HookScript("OnHide", function() DWE.SetQuestSharer(nil) end)
 
 -- Apres un changement de theme, d'opacite ou de l'option : popup, Spoken et roue.
 function DWE.OnThemeChanged()
+    if DWE.CineGrips then pcall(DWE.CineGrips) end
     if DWE.ApplyDUIConv then DWE.ApplyDUIConv() end
     DWE.ApplyTextTheme()
     DWE.ApplyFont()
@@ -10868,6 +11383,19 @@ function DWE.InitOptionsPanel()
     AddCheck(L.WHEEL_THEME, 16, y, function() return DialogueWheelE_WheelTheme == true end, function(self)
         DialogueWheelE_WheelTheme = self:GetChecked() and true or false
         DWE.OnThemeChanged()
+    end)
+    AddCheck(L.CINE_CLASSIC or "Cinematic: wheel next to the NPC (old style)", 290, y, function() return DialogueWheelE_CineClassic == true end, function(self)
+        DialogueWheelE_CineClassic = self:GetChecked() and true or false
+        DWE.cineAuto = nil
+        -- (decochee : la roue quitte le PNJ et revient dans le bandeau tout de suite ; cochee :
+        -- elle s'accroche au PNJ, comme l'option "Accrocher au PNJ")
+        if DWE.CineBand() then
+            if DWE.StopFollow then pcall(DWE.StopFollow) end
+        elseif DWE.EnsureFollow and DialogueWheelE_AttachNPC ~= false then
+            pcall(DWE.EnsureFollow)
+        end
+        DWE.OnThemeChanged()
+        if choiceBox:IsShown() and DWE.UpdateVisuals then pcall(DWE.UpdateVisuals) end
     end)
     -- (« Cacher l'interface » et le bouton de la mini-carte : section Interface, en bas)
     AddSlider("DWESliderOpacity", L.OPACITY_LBL, 22, y - 50, 0.2, 1, 0.05, function() return tonumber(DialogueWheelE_Opacity) or 1 end, "%.2f", function(v)
@@ -12352,7 +12880,7 @@ DWE.GuardScripts(DWE.bookFlip, "flip")
 DWE.GuardScripts(DWE.ribbonBar, "ribbon")
 
 DWE.GPS_MARGIN_RELEVE = 0.3 -- (PNJ dont la place n'est que relevee, sans visee precise)
-DWE.GPS_PLACE_ERR = 4 -- (metres : erreur possible sur la place du PNJ, voir DWE.NPCScreenX)
+DWE.GPS_PLACE_ERR = 2 -- (metres : erreur possible sur la place du PNJ, voir DWE.NPCScreenX)
 DWE.GPS_MARGIN = 0.15 -- erreur possible de l'estimation (fraction de la demi-largeur de l'ecran)
 DWE.gpsOn = true -- GPS 3D (05/12 : direction de la camera reconstituee, voir HeightCam.lua)
 -- Couche d'affichage de la roue, de la bulle et du texte. En conversation, elles passent SOUS
@@ -12371,7 +12899,10 @@ local WINDOW_STRATA = { MEDIUM = true, HIGH = true, DIALOG = true, FULLSCREEN = 
 local NOT_WINDOWS = { "^ChatFrame", "^GeneralDockManager", "^PlayerFrame$", "^TargetFrame", "^PartyMemberFrame",
     "^FocusFrame", "^PetFrame", "^Minimap", "^MainMenuBar", "^MultiBar", "^Buff", "^TemporaryEnchant",
     "^GossipFrame$", "^QuestFrame$", "^ItemTextFrame$", "^GuildRegistrarFrame$", "^DWE", "^DialogueWheelE",
-    "^Storytale", "^TomTom", "^GameTooltip", "^ItemRefTooltip", "^WorldMapFrame$" }
+    "^Storytale", "^TomTom", "^GameTooltip", "^ItemRefTooltip", "^WorldMapFrame$",
+    -- (Blessings Upon You : un cadre d'aide du HUD, pas une fenetre ; compte comme fenetre, il
+    -- faisait passer la roue et la bulle sous le portrait du joueur cible, 06/12)
+    "^BlessingsUponYou" }
 function DWE.OpenWindows()
     local out = {}
     if not (UIParent and UIParent.GetChildren) then return out end

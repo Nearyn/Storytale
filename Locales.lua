@@ -739,7 +739,18 @@ local NARRATOR = {
 }
 for loc, text in pairs(NARRATOR) do
     local dest = (loc == "enUS") and enUS or T[loc]
-    if dest then dest.NARRATOR_TITLE, dest.NARRATOR_DESC = "Storytale", text end
+    if dest then dest.NARRATOR_DESC = text end
+end
+-- Titre du style chez Spoken, qui ajoute " · Storytale" (le nom de l'addon) : "Storytale" s'y
+-- lisait deux fois (Nearyn 06/12).
+local NARRATOR_TITLE = {
+    enUS = "Theme Frame", frFR = "Cadre du thème", deDE = "Themenrahmen", esES = "Marco del tema",
+    esMX = "Marco del tema", itIT = "Cornice del tema", ptBR = "Moldura do tema", ruRU = "Рамка темы",
+    koKR = "테마 창", zhCN = "主题框", zhTW = "主題框",
+}
+for loc, text in pairs(NARRATOR_TITLE) do
+    local dest = (loc == "enUS") and enUS or T[loc]
+    if dest then dest.NARRATOR_TITLE = text end
 end
 -- Ce que "Cacher l'interface" garde visible (rien par defaut) : titre, puis discussion,
 -- mini-carte, portraits, barres d'action, effets (ameliorations), suivi des quetes.
@@ -1008,9 +1019,83 @@ local FLIGHT_KEYS = {
     zhCN = "飞行管理员：编号、列表和搜索",
     zhTW = "飛行管理員：編號、列表和搜尋",
 }
+local CINE_QUEST_INFO = {
+    enUS = "Objectives and rewards", frFR = "Objectifs et récompenses", deDE = "Ziele und Belohnungen",
+    esES = "Objetivos y recompensas", esMX = "Objetivos y recompensas", itIT = "Obiettivi e ricompense",
+    ptBR = "Objetivos e recompensas", ruRU = "Задачи и награды", koKR = "목표 및 보상",
+    zhCN = "目标和奖励", zhTW = "目標和獎勵",
+}
+local CINE_LINKS = {
+    enUS = { "Hide", "Details" }, frFR = { "Masquer", "Détails" }, deDE = { "Ausblenden", "Details" },
+    esES = { "Ocultar", "Detalles" }, esMX = { "Ocultar", "Detalles" }, itIT = { "Nascondi", "Dettagli" },
+    ptBR = { "Ocultar", "Detalhes" }, ruRU = { "Скрыть", "Подробности" }, koKR = { "숨기기", "세부 정보" },
+    zhCN = { "隐藏", "详情" }, zhTW = { "隱藏", "詳情" },
+}
+for loc, t in pairs(CINE_LINKS) do
+    local dest = (loc == "enUS") and enUS or T[loc]
+    if dest then dest.CINE_HIDE, dest.CINE_DETAILS = t[1], t[2] end
+end
+for loc, txt in pairs(CINE_QUEST_INFO) do
+    local dest = (loc == "enUS") and enUS or T[loc]
+    if dest then dest.CINE_QUEST_INFO = txt end
+end
 for loc, txt in pairs(FLIGHT_KEYS) do
     local dest = (loc == "enUS") and enUS or T[loc]
     if dest then dest.FLIGHT_KEYS = txt end
+end
+-- Bascule unique du narrateur de Spoken vers "Cadre du theme" (1.19.5).
+local NARRATOR_SWITCHED = {
+    enUS = "Spoken's narrator now uses the \"Theme Frame · Storytale\" style: same look. You can change it any time in Spoken's options.",
+    frFR = "Le narrateur de Spoken utilise maintenant le style « Cadre du thème · Storytale » : même apparence. Vous pouvez le changer à tout moment dans les options de Spoken.",
+    deDE = "Spokens Erzähler nutzt jetzt den Stil „Themenrahmen · Storytale“: gleiches Aussehen. Jederzeit in Spokens Optionen änderbar.",
+    esES = "El narrador de Spoken usa ahora el estilo «Marco del tema · Storytale»: mismo aspecto. Puedes cambiarlo cuando quieras en las opciones de Spoken.",
+    esMX = "El narrador de Spoken usa ahora el estilo «Marco del tema · Storytale»: mismo aspecto. Puedes cambiarlo cuando quieras en las opciones de Spoken.",
+    itIT = "Il narratore di Spoken ora usa lo stile «Cornice del tema · Storytale»: stesso aspetto. Puoi cambiarlo quando vuoi nelle opzioni di Spoken.",
+    ptBR = "O narrador do Spoken agora usa o estilo \"Moldura do tema · Storytale\": mesma aparência. Você pode mudar a qualquer momento nas opções do Spoken.",
+    ruRU = "Рассказчик Spoken теперь использует стиль «Рамка темы · Storytale»: тот же вид. Его можно сменить в настройках Spoken.",
+    koKR = "Spoken 내레이터가 이제 \"테마 창 · Storytale\" 스타일을 사용합니다(같은 모습). Spoken 설정에서 언제든 바꿀 수 있습니다.",
+    zhCN = "Spoken 的旁白现在使用“主题框 · Storytale”样式：外观相同。可随时在 Spoken 设置中更改。",
+    zhTW = "Spoken 的旁白現在使用「主題框 · Storytale」樣式：外觀相同。可隨時在 Spoken 設定中更改。",
+}
+for loc, t in pairs(NARRATOR_SWITCHED) do
+    local dest = (loc == "enUS") and enUS or T[loc]
+    if dest then dest.NARRATOR_SWITCHED = t end
+end
+-- Option du theme Cinematique : l'ancienne disposition (roue pres du PNJ).
+local CINE_CLASSIC = {
+    enUS = "Cinematic: wheel next to the NPC (old style)",
+    frFR = "Cinématique : roue près du PNJ (ancien style)",
+    deDE = "Kinomodus: Rad neben dem NSC (alter Stil)",
+    esES = "Cinemático: rueda junto al PNJ (estilo antiguo)",
+    esMX = "Cinemático: rueda junto al PNJ (estilo antiguo)",
+    itIT = "Cinematico: ruota accanto al PNG (vecchio stile)",
+    ptBR = "Cinemático: roda ao lado do PNJ (estilo antigo)",
+    ruRU = "Кинорежим: колесо рядом с НИП (старый стиль)",
+    koKR = "시네마틱: NPC 옆 선택지 (이전 방식)",
+    zhCN = "电影模式：选项轮在NPC旁（旧样式）",
+    zhTW = "電影模式：選項輪在NPC旁（舊樣式）",
+}
+for loc, t in pairs(CINE_CLASSIC) do
+    local dest = (loc == "enUS") and enUS or T[loc]
+    if dest then dest.CINE_CLASSIC = t end
+end
+-- Texte grise de la recherche des vols : dit que les touches marchent (Nearyn 06/12).
+local FLIGHT_HINT = {
+    enUS = { "Search · keys 1-0 to fly", "%s choose · %s fly" },
+    frFR = { "Rechercher · touches 1-0 pour voler", "%s choisir · %s voler" },
+    deDE = { "Suchen · Tasten 1-0 zum Fliegen", "%s wählen · %s fliegen" },
+    esES = { "Buscar · teclas 1-0 para volar", "%s elegir · %s volar" },
+    esMX = { "Buscar · teclas 1-0 para volar", "%s elegir · %s volar" },
+    itIT = { "Cerca · tasti 1-0 per volare", "%s scegli · %s vola" },
+    ptBR = { "Buscar · teclas 1-0 para voar", "%s escolher · %s voar" },
+    ruRU = { "Поиск · клавиши 1-0 для полета", "%s выбор · %s полет" },
+    koKR = { "검색 · 1-0 키로 비행", "%s 선택 · %s 비행" },
+    zhCN = { "搜索 · 按 1-0 飞行", "%s 选择 · %s 飞行" },
+    zhTW = { "搜尋 · 按 1-0 飛行", "%s 選擇 · %s 飛行" },
+}
+for loc, t in pairs(FLIGHT_HINT) do
+    local dest = (loc == "enUS") and enUS or T[loc]
+    if dest then dest.FLIGHT_HINT_KEYS, dest.FLIGHT_HINT_PAD = t[1], t[2] end
 end
 for loc, list in pairs(LIB_ENABLE) do
     local dest = (loc == "enUS") and enUS or T[loc]
@@ -1326,52 +1411,52 @@ local PAD_HELP = {
 local PAD_MANUAL = {
     enUS = { OPT_WINDOW_HINT = "Gamepad: {DPAD} to move, {A} to select, {B} to close, {LB} / {RB} for the previous / next category",
         PAD_HELP5 = "Bubble text: {NEXT} goes on, {PREV} goes back (the bubble then waits while you reread). With \"All at once\", they scroll the text. {A} picks an answer at any time.",
-        PAD_TIP_MANUAL = "Bubble text:  {NEXT}: go on  ·  {PREV}: go back  ·  {A}: answer",
+        PAD_TIP_MANUAL = "Bubble text:  {NEXT}: go on  ·  {PREV}: go back  ·  {A}: confirm",
         PAD_MANUAL_NEXT = "Bubble text, go on:", PAD_MANUAL_PREV = "Bubble text, go back:",
         PAD_NONE = "None", PAD_PS_NAMES = "Xbox: A, B, X, Y, LB, RB, LT, RT\nPlayStation: Cross, Circle, Square, Triangle, L1, R1, L2, R2" },
     frFR = { OPT_WINDOW_HINT = "Manette : {DPAD} pour se déplacer, {A} pour valider, {B} pour fermer, {LB} / {RB} pour la catégorie précédente / suivante",
         PAD_HELP5 = "Texte de la bulle : {NEXT} avance, {PREV} revient en arrière (la bulle attend alors que vous relisiez). En « Tout d'un coup », ils font défiler le texte. {A} choisit une réponse à tout moment.",
-        PAD_TIP_MANUAL = "Texte de la bulle :  {NEXT} : avancer  ·  {PREV} : revenir  ·  {A} : répondre",
+        PAD_TIP_MANUAL = "Texte de la bulle :  {NEXT} : avancer  ·  {PREV} : revenir  ·  {A} : valider",
         PAD_MANUAL_NEXT = "Texte de la bulle, avancer :", PAD_MANUAL_PREV = "Texte de la bulle, revenir :",
         PAD_NONE = "Aucun", PAD_PS_NAMES = "Xbox : A, B, X, Y, LB, RB, LT, RT\nPlayStation : Croix, Rond, Carré, Triangle, L1, R1, L2, R2" },
     deDE = { OPT_WINDOW_HINT = "Controller: {DPAD} zum Bewegen, {A} zum Auswählen, {B} zum Schließen, {LB} / {RB} für die vorherige / nächste Kategorie",
         PAD_HELP5 = "Blasentext: {NEXT} geht weiter, {PREV} zurück (die Blase wartet dann, während du nachliest). Bei „Alles auf einmal“ scrollen sie den Text. {A} wählt jederzeit eine Antwort.",
-        PAD_TIP_MANUAL = "Blasentext:  {NEXT}: weiter  ·  {PREV}: zurück  ·  {A}: antworten",
+        PAD_TIP_MANUAL = "Blasentext:  {NEXT}: weiter  ·  {PREV}: zurück  ·  {A}: bestätigen",
         PAD_MANUAL_NEXT = "Blasentext, weiter:", PAD_MANUAL_PREV = "Blasentext, zurück:",
         PAD_NONE = "Keine", PAD_PS_NAMES = "Xbox: A, B, X, Y, LB, RB, LT, RT\nPlayStation: Kreuz, Kreis, Quadrat, Dreieck, L1, R1, L2, R2" },
     esES = { OPT_WINDOW_HINT = "Mando: {DPAD} para moverse, {A} para elegir, {B} para cerrar, {LB} / {RB} para la categoría anterior / siguiente",
         PAD_HELP5 = "Texto del bocadillo: {NEXT} avanza, {PREV} retrocede (el bocadillo espera mientras relees). Con «Todo de una vez», desplazan el texto. {A} elige una respuesta en cualquier momento.",
-        PAD_TIP_MANUAL = "Texto del bocadillo:  {NEXT}: avanzar  ·  {PREV}: retroceder  ·  {A}: responder",
+        PAD_TIP_MANUAL = "Texto del bocadillo:  {NEXT}: avanzar  ·  {PREV}: retroceder  ·  {A}: confirmar",
         PAD_MANUAL_NEXT = "Texto del bocadillo, avanzar:", PAD_MANUAL_PREV = "Texto del bocadillo, retroceder:",
         PAD_NONE = "Ninguno", PAD_PS_NAMES = "Xbox: A, B, X, Y, LB, RB, LT, RT\nPlayStation: Equis, Círculo, Cuadrado, Triángulo, L1, R1, L2, R2" },
     itIT = { OPT_WINDOW_HINT = "Controller: {DPAD} per spostarsi, {A} per scegliere, {B} per chiudere, {LB} / {RB} per la categoria precedente / successiva",
         PAD_HELP5 = "Testo del fumetto: {NEXT} va avanti, {PREV} torna indietro (il fumetto aspetta mentre rileggi). Con «Tutto subito», scorrono il testo. {A} sceglie una risposta in qualsiasi momento.",
-        PAD_TIP_MANUAL = "Testo del fumetto:  {NEXT}: avanti  ·  {PREV}: indietro  ·  {A}: rispondi",
+        PAD_TIP_MANUAL = "Testo del fumetto:  {NEXT}: avanti  ·  {PREV}: indietro  ·  {A}: conferma",
         PAD_MANUAL_NEXT = "Testo del fumetto, avanti:", PAD_MANUAL_PREV = "Testo del fumetto, indietro:",
         PAD_NONE = "Nessuno", PAD_PS_NAMES = "Xbox: A, B, X, Y, LB, RB, LT, RT\nPlayStation: Croce, Cerchio, Quadrato, Triangolo, L1, R1, L2, R2" },
     ptBR = { OPT_WINDOW_HINT = "Controle: {DPAD} para mover, {A} para escolher, {B} para fechar, {LB} / {RB} para a categoria anterior / seguinte",
         PAD_HELP5 = "Texto do balão: {NEXT} avança, {PREV} volta (o balão espera enquanto você relê). Em \"Tudo de uma vez\", eles rolam o texto. {A} escolhe uma resposta a qualquer momento.",
-        PAD_TIP_MANUAL = "Texto do balão:  {NEXT}: avançar  ·  {PREV}: voltar  ·  {A}: responder",
+        PAD_TIP_MANUAL = "Texto do balão:  {NEXT}: avançar  ·  {PREV}: voltar  ·  {A}: confirmar",
         PAD_MANUAL_NEXT = "Texto do balão, avançar:", PAD_MANUAL_PREV = "Texto do balão, voltar:",
         PAD_NONE = "Nenhum", PAD_PS_NAMES = "Xbox: A, B, X, Y, LB, RB, LT, RT\nPlayStation: Xis, Círculo, Quadrado, Triângulo, L1, R1, L2, R2" },
     ruRU = { OPT_WINDOW_HINT = "Геймпад: {DPAD} — перемещение, {A} — выбрать, {B} — закрыть, {LB} / {RB} — предыдущая / следующая категория",
         PAD_HELP5 = "Текст облачка: {NEXT} — дальше, {PREV} — назад (облачко ждёт, пока вы перечитываете). В режиме «Сразу целиком» они прокручивают текст. {A} выбирает ответ в любой момент.",
-        PAD_TIP_MANUAL = "Текст облачка:  {NEXT}: дальше  ·  {PREV}: назад  ·  {A}: ответить",
+        PAD_TIP_MANUAL = "Текст облачка:  {NEXT}: дальше  ·  {PREV}: назад  ·  {A}: подтвердить",
         PAD_MANUAL_NEXT = "Текст облачка, дальше:", PAD_MANUAL_PREV = "Текст облачка, назад:",
         PAD_NONE = "Нет", PAD_PS_NAMES = "Xbox: A, B, X, Y, LB, RB, LT, RT\nPlayStation: Крест, Круг, Квадрат, Треугольник, L1, R1, L2, R2" },
     koKR = { OPT_WINDOW_HINT = "게임패드: {DPAD}로 이동, {A}로 선택, {B}로 닫기, {LB} / {RB}로 이전 / 다음 분류",
         PAD_HELP5 = "말풍선 텍스트: {NEXT}은 다음으로, {PREV}은 이전으로 (다시 읽는 동안 말풍선이 기다립니다). \"한 번에\"에서는 텍스트를 스크롤합니다. {A}로 언제든지 답을 고를 수 있습니다.",
-        PAD_TIP_MANUAL = "말풍선 텍스트:  {NEXT}: 다음  ·  {PREV}: 이전  ·  {A}: 대답",
+        PAD_TIP_MANUAL = "말풍선 텍스트:  {NEXT}: 다음  ·  {PREV}: 이전  ·  {A}: 확인",
         PAD_MANUAL_NEXT = "말풍선 텍스트, 다음:", PAD_MANUAL_PREV = "말풍선 텍스트, 이전:",
         PAD_NONE = "없음", PAD_PS_NAMES = "Xbox: A, B, X, Y, LB, RB, LT, RT\nPlayStation: X 버튼, 동그라미, 네모, 세모, L1, R1, L2, R2" },
     zhCN = { OPT_WINDOW_HINT = "手柄：{DPAD}移动，{A} 选择，{B} 关闭，{LB} / {RB}切换上一个 / 下一个分类",
         PAD_HELP5 = "气泡文字：{NEXT}前进，{PREV}后退（重读时气泡会等待）。“一次显示”模式下用于滚动文字。随时可按 {A} 选择回答。",
-        PAD_TIP_MANUAL = "气泡文字：{NEXT}：前进  ·  {PREV}：后退  ·  {A}：回答",
+        PAD_TIP_MANUAL = "气泡文字：{NEXT}：前进  ·  {PREV}：后退  ·  {A}：确认",
         PAD_MANUAL_NEXT = "气泡文字，前进：", PAD_MANUAL_PREV = "气泡文字，后退：",
         PAD_NONE = "无", PAD_PS_NAMES = "Xbox：A，B，X，Y，LB，RB，LT，RT\nPlayStation：叉，圆圈，方块，三角，L1，R1，L2，R2" },
     zhTW = { OPT_WINDOW_HINT = "手把：{DPAD}移動，{A} 選擇，{B} 關閉，{LB} / {RB}切換上一個 / 下一個分類",
         PAD_HELP5 = "泡泡文字：{NEXT}前進，{PREV}後退（重讀時泡泡會等待）。「一次顯示」模式下用於捲動文字。隨時可按 {A} 選擇回答。",
-        PAD_TIP_MANUAL = "泡泡文字：{NEXT}：前進  ·  {PREV}：後退  ·  {A}：回答",
+        PAD_TIP_MANUAL = "泡泡文字：{NEXT}：前進  ·  {PREV}：後退  ·  {A}：確認",
         PAD_MANUAL_NEXT = "泡泡文字，前進：", PAD_MANUAL_PREV = "泡泡文字，後退：",
         PAD_NONE = "無", PAD_PS_NAMES = "Xbox：A，B，X，Y，LB，RB，LT，RT\nPlayStation：叉，圓圈，方塊，三角，L1，R1，L2，R2" },
 }

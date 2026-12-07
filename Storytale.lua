@@ -12,7 +12,7 @@ do
     local EXTRA = { "BookAutoScroll", "BookHighlight", "BookTurnFX", "BookVoiceTurn", "BookStopOnClose",
         "BookVoiceOff", "RibbonSeen", "GamePad", "PadTipSeen", "PadTips", "DUIPos", "SpokenStyleChosen",
         "SpokenSkin", "SpokenButton", "BookSkin", "PlateSkin", "CustomColors", "CustomPresets", "HideUI", "HideKeep", "NameCVars", "ZoneArt", "ZoneArtPaper", "MinimapHide", "MinimapAngle", "DefaultsV", "SpokenTipSeen", "RoundScale", "RoundPos", "RoundRibbonSeen", "Profiles", "PlateRestore", "BubbleHighlight", "BubbleMode",
-        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound", "PadHints", "PaperOpaque", "PadHintsKeep", "ModelOffset", "ModelWheel", "BubbleProgress", "WheelWait", "ConvCam", "ConvCamSaved", "ConvCamShoulder", "ConvCamHeight", "ConvCamFocus", "ConvCamFov", "ModelHeights", "NPCSeen", "CamOrig", "CamClean", "CamViews", "CamViewActive", "CamMigrated", "LostOff", "InstOff", "CineTextW", "TextWs", "CamOff", "NpcPlaces", "FlightOff", "FlightFold", "LostOffPad", "InstOffPad" }
+        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound", "PadHints", "PaperOpaque", "PadHintsKeep", "ModelOffset", "ModelWheel", "BubbleProgress", "WheelWait", "ConvCam", "ConvCamSaved", "ConvCamShoulder", "ConvCamHeight", "ConvCamFocus", "ConvCamFov", "ModelHeights", "NPCSeen", "CamOrig", "CamClean", "CamViews", "CamViewActive", "CamMigrated", "LostOff", "InstOff", "CineTextW", "TextWs", "CamOff", "NpcPlaces", "FlightOff", "FlightFold", "LostOffPad", "InstOffPad", "CineDetailsOff", "ConvCamNpcRel", "CamBackLog", "NarratorW", "NarratorPlace", "NarratorAt", "NarratorSpot", "NarratorCW", "NarratorBig", "NarratorRowsS", "NarratorRowsL", "CineClassic", "NarratorMigrated" }
     DWE.EXTRA_VARS = EXTRA
     local me = ...
 
@@ -1965,6 +1965,7 @@ function DWE.PadRewardStep(d)
     if b.LockHighlight then b:LockHighlight() end
     DWE.hoveredRewardBtn = b
     DWE.PadRewardFill(b)
+    if DWE.CineDetReveal then DWE.CineDetReveal(b) end -- (Cinematique : colonne qui defile)
     -- Les autres addons ajoutent parfois leurs lignes un peu apres (objet pas encore connu).
     if C_Timer and C_Timer.After then
         C_Timer.After(0.3, function() if DWE.padRewardBtn == b then DWE.PadRewardFill(b) end end)
@@ -3297,6 +3298,22 @@ function DWE.GamePadOn()
     return cv ~= nil and tostring(cv) == "1"
 end
 
+-- Un bouton de la manette appuye, ou un stick pousse franchement ? (sans l'API : oui)
+function DWE.PadReallyTouched()
+    if not (C_GamePad and C_GamePad.GetActiveDeviceID and C_GamePad.GetDeviceMappedState) then return true end
+    local okI, id = pcall(C_GamePad.GetActiveDeviceID)
+    if not okI or not id then return true end
+    local okS, st = pcall(C_GamePad.GetDeviceMappedState, id)
+    if not okS or type(st) ~= "table" then return true end
+    for _, b in pairs(st.buttons or {}) do if b == true then return true end end
+    for _, a in pairs(st.sticks or {}) do
+        if type(a) == "table" and ((tonumber(a.len) or 0) > 0.35 or math.abs(tonumber(a.x) or 0) > 0.35
+            or math.abs(tonumber(a.y) or 0) > 0.35) then return true end
+    end
+    for _, t in pairs(st.axes or {}) do if math.abs(tonumber(t) or 0) > 0.35 then return true end end
+    return false
+end
+
 -- La manette est-elle ce qui sert en ce moment (et pas seulement le mode manette active) ?
 -- Derniere entree vue : un bouton de manette -> oui ; une touche du clavier -> non. Le jeu le
 -- signale aussi lui-meme (GAME_PAD_ACTIVE_CHANGED) quand il bascule entre les deux.
@@ -3318,21 +3335,59 @@ do
         sense:EnableKeyboard(true)
         if sense.SetPropagateKeyboardInput then pcall(sense.SetPropagateKeyboardInput, sense, true) end
         sense:SetScript("OnKeyDown", function(_, key)
-            DWE.padUsed = type(key) == "string" and key:find("^PAD") ~= nil
-            DWE.padActive = DWE.padUsed or nil
-            if DWE.padUsed then DWE.padUsedAt = GetTime and GetTime() or 0 end
+            local pad = type(key) == "string" and key:find("^PAD") ~= nil
+            DWE.PadModeSet(pad, pad)
         end)
     end
+    -- Le jeu dit la manette "active" des qu'un stick bouge un peu (derive, manette posee) : on
+    -- attend alors un vrai geste (bouton, stick pousse) en regardant la manette a chaque image,
+    -- tant que le jeu la dit active (06/12 : sinon les sticks ne comptaient plus du tout).
+    -- Une seule veille a chaque image : (1) attendre un vrai geste a la manette ; (2) en mode
+    -- manette, un mouvement de souris repasse au clavier/souris (06/12 : seul le clic comptait).
+    local lastX, lastY
+    local function Watch(_, el)
+        if sense.waiting then
+            if DWE.PadReallyTouched() then
+                sense.waiting = nil
+                DWE.PadModeSet(true, true)
+            end
+            return
+        end
+        if not DWE.padUsed or not GetCursorPosition then lastX = nil return end
+        local x, y = GetCursorPosition()
+        if lastX and (math.abs(x - lastX) + math.abs(y - lastY)) > 6 and not DWE.PadReallyTouched() then
+            lastX = nil
+            DWE.PadModeSet(false, false)
+            return
+        end
+        lastX, lastY = x, y
+    end
+    sense:SetScript("OnUpdate", Watch)
     pcall(sense.RegisterEvent, sense, "GAME_PAD_ACTIVE_CHANGED")
     pcall(sense.RegisterEvent, sense, "GAME_PAD_DISCONNECTED")
     pcall(sense.RegisterEvent, sense, "GLOBAL_MOUSE_DOWN")
     sense:SetScript("OnEvent", function(_, event, active)
-        if event == "GAME_PAD_ACTIVE_CHANGED" then
-            DWE.padUsed = active and true or false
-            DWE.padActive = active and true or nil
-            if active then DWE.padUsedAt = GetTime and GetTime() or 0 end
-        else DWE.padUsed, DWE.padActive = false, nil end -- un clic de souris, ou la manette debranchee
+        if event == "GAME_PAD_ACTIVE_CHANGED" and active then
+            if DWE.PadReallyTouched() then DWE.PadModeSet(true, true)
+            else sense.waiting = true end
+            return
+        end
+        -- le jeu repasse au clavier/souris, un clic, ou la manette debranchee
+        sense.waiting = nil
+        DWE.PadModeSet(false, false)
     end)
+end
+-- Passage manette <-> clavier/souris : la roue est redessinee tout de suite (numeros 1. 2. 3.),
+-- sans attendre le prochain choix (06/12).
+function DWE.PadModeSet(used, active)
+    local was = DWE.PadInUse()
+    DWE.padUsed = used and true or false
+    DWE.padActive = active and true or nil
+    if used then DWE.padUsedAt = GetTime and GetTime() or 0 end
+    if was ~= DWE.PadInUse() and DWE.UpdateVisuals and type(DWE.currentOptions) == "table"
+        and #DWE.currentOptions > 0 then
+        pcall(DWE.UpdateVisuals)
+    end
 end
 
 -- Touche d'interaction du jeu active : option "Touche d'interaction" activee (CVar

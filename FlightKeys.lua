@@ -385,6 +385,16 @@ function DWE.FlightListRefresh()
         local dc = pal.dim or pal.disabled or { 0.6, 0.6, 0.6 }
         eb.hint:SetTextColor(dc[1] or 0.6, dc[2] or 0.6, dc[3] or 0.6)
         eb.icon:SetVertexColor(dc[1] or 0.6, dc[2] or 0.6, dc[3] or 0.6)
+        -- (texte grise : dit que les touches 1-0, ou la manette, prennent un vol ; Nearyn 06/12)
+        local Lc = DWE.L or {}
+        local hint = Lc.FLIGHT_HINT_KEYS or (rawget(_G, "SEARCH") or "Search")
+        if DWE.PadInUse and DWE.PadInUse() and DWE.PadKeyText and Lc.FLIGHT_HINT_PAD then
+            local okU, up = pcall(DWE.PadKeyText, "PADDUP")
+            local okD, dn = pcall(DWE.PadKeyText, "PADDDOWN")
+            local okA, a = pcall(DWE.PadKeyText, "PAD1")
+            if okU and okD and okA and up and dn and a then hint = string.format(Lc.FLIGHT_HINT_PAD, up .. dn, a) end
+        end
+        eb.hint:SetText(hint)
         DWE.FlightFadeLine(eb.lineL, nc, true)
         DWE.FlightFadeLine(eb.lineR, nc, false)
     end
@@ -445,7 +455,7 @@ function DWE.FlightListRefresh()
             local name = e.name and e.name:match("^[^,]+") or "?"
             if DWE.ApplyWheelFont then pcall(DWE.ApplyWheelFont, row.fs, GameFontHighlightSmall, fsize, true) end
             DWE.FlightRowHi(row, row.hover or sel == k)
-            local parts = { string.format("%s%s|r  %s%s|r", cKey, k == 10 and "0" or tostring(k), cName, name) }
+            local parts = { string.format("%s%s.|r  %s%s|r", cKey, k == 10 and "0" or tostring(k), cName, name) }
             if e.yd then
                 -- (temps mesure par OpenMap : sans "~" ; estime : avec)
                 parts[#parts + 1] = cDim .. Dist(e.yd) .. "  " .. (e.measured and "" or "~") .. Time(e.sec or e.yd / DWE.FLIGHT_YD_PER_SEC) .. "|r"
@@ -459,6 +469,8 @@ function DWE.FlightListRefresh()
         end
     end
     local n = #slotOf
+    -- (la recherche commence a 46 et finit a 10 du bord : la liste s'elargit pour son texte grise)
+    if eb and eb.hint then w = math.max(w, (eb.hint:GetStringWidth() or 0) + 44) end
     for k = 1, n do if list.rows[k] then list.rows[k]:SetWidth(w + 8) end end
     list:SetSize(w + 16, SEARCH_H + math.max(1, n) * ROW_H + 12)
     list:ClearAllPoints()

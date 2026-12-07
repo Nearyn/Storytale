@@ -516,6 +516,17 @@ function DWE.NPCScreenY(top)
     return math.tan(a) / tanV
 end
 
+-- Direction du PNJ par rapport a l'orientation du personnage (radians, sens inverse des
+-- aiguilles d'une montre : positif = a sa gauche), ou nil. Pour la camera de conversation.
+function DWE.NpcBearing(unit)
+    local okD, dW, dN = pcall(NpcDelta, unit or "npc")
+    if not (okD and type(dW) == "number" and type(dN) == "number") then return nil end
+    local okF, f = pcall(GetPlayerFacing)
+    if not (okF and type(f) == "number") then return nil end
+    local a = math.atan2 and math.atan2(dW, dN) or math.atan(dW, dN)
+    return Wrap(a - f)
+end
+
 -- Journal de la camera (/storytale camlog) : pour reconstituer la direction de la camera, que le
 -- jeu ne donne pas. Dix fois par seconde, s'il y a du changement : orientation du personnage,
 -- vitesse, sticks de la manette ; et chaque barre de nom d'un PNJ connu qui apparait ou disparait,
