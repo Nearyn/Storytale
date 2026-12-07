@@ -3951,8 +3951,19 @@ if withSpoken then
         local r0, p0 = calls.resume, calls.pause
         M.FireEvent("GOSSIP_SHOW")
         check(calls.resume > r0 and gates[#gates](old) ~= nil, "paused queue: talking lifts the pause, the waiting line stays held")
-        local new = { present = { bullet = "gossip", header = "Old NPC" }, key = "n:1" } -- (le meme PNJ)
+        local new = { present = { bullet = "gossip", header = "Old NPC" }, key = "n:1", priority = "low" } -- (le meme PNJ, salutation)
         check(gates[#gates](new) == nil, "paused queue: the NPC's new line may play")
+        do
+            local oAdd = queue.Add
+            local added
+            function queue:Add(c) added = c; return c end
+            queue.dweWrapped = nil
+            DWE.SpokenFocus.installed = nil
+            DWE.SpokenFocus.Install()
+            queue:Add(new)
+            check(added == new and not new.dweManual, "paused queue: the NPC's greeting goes in, not set aside as busy behind the held line")
+            queue.Add, queue.dweWrapped = oAdd, nil
+        end
         queue.sounds = { old, new }
         if cbs.CLIP_STOPPED then cbs.CLIP_STOPPED(new, true) end
         M.RunTimers()

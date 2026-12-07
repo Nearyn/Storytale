@@ -457,7 +457,9 @@ function Focus.Install()
             end
             if IsGreeting(clip) then
                 local head = self.sounds and self.sounds[1]
-                if head then
+                -- (une ligne retenue par la pause du joueur n'occupe pas la voix : la salutation
+                -- entre et parle ; avant, elle etait mise de cote, "busy", journal du 07/12)
+                if head and not (Focus.pauseHold and Focus.pauseHold[head]) then
                     -- (Un livre en tete garde ses propres regles : la ligne entre, le livre decide.)
                     -- La salutation d'un autre PNJ (meme pas finie) cede a celle du PNJ a qui l'on
                     -- parle maintenant : on passe de l'un a l'autre sans silence.
@@ -743,7 +745,9 @@ function Focus.PauseBack()
     local api, queue = Env()
     if not (api and queue) then Focus.pauseHold = nil return end
     for _, c in ipairs(queue.sounds or {}) do
-        if not hold[c] then return end -- (le PNJ parle encore, ou attend son tour)
+        -- (le PNJ parle encore, ou attend son tour ; une ligne mise de cote, elle, ne jouera pas
+        -- seule : elle n'empeche pas la pause de revenir)
+        if not hold[c] and not c.dweManual then return end
     end
     -- (conversation encore ouverte : un autre choix peut faire parler le PNJ)
     if Focus.npc then return end
