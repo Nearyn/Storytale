@@ -3160,6 +3160,14 @@ if not DWE.IS_CJK then
     local k1 = DWE.objLine.dweFontKey
     DialogueWheelE_Font = "handwriting"; DWE.ApplyFont()
     check(k1 ~= DWE.objLine.dweFontKey and (DWE.objLine.dweFontKey or ""):find("^chosen"), "quest objectives: follow a font change at once")
+    -- Retour a Friz Quadrata (police par defaut) : la roue la reprend, posee explicitement
+    local row = DWE.GetRow(2 + OFF) and DWE.GetRow(2 + OFF).text
+    if row and not DWE.IS_CYRILLIC then
+        DialogueWheelE_Font = "handwriting"; DWE.ApplyFont(); DWE.ChoiceFont(row)
+        local hand = row._font and row._font[1]
+        DialogueWheelE_Font = "friz"; DWE.ApplyFont(); DWE.ChoiceFont(row)
+        check(row._font and row._font[1] ~= hand, "wheel: back to Friz Quadrata, the handwriting font does not stay")
+    end
     DialogueWheelE_Font = oF; DWE.ApplyFont()
 end
 DialogueWheelE_WheelTheme = false
