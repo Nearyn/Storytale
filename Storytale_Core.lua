@@ -3841,8 +3841,7 @@ DWE.ShowBackUI = ShowBack
 local function RestoreUI()
     if DWE.cineBars then DWE.cineBars.collectedAt = nil end
     ShowBack()
-    -- (conversation encore ouverte : les noms restent caches jusqu'a sa fin, voir UpdateCinemaBars)
-    if DWE.ConvOpenForNames and DWE.ConvOpenForNames() then DWE.convNames = true else RestoreNames() end
+    RestoreNames()
     wipe(protectedUI)
     wipe(plateUI)
     FadeUI(0)
@@ -4297,9 +4296,6 @@ function DWE.HideUIOn() return DialogueWheelE_HideUI == true or DWE.camSetupActi
 function DWE.ConvTalking()
     return textBox:IsShown() or choiceBox:IsShown() or (DWE.bubble and DWE.bubble:IsShown() and not DWE.catSaying) or false
 end
-function DWE.ConvOpenForNames()
-    return (textBox:IsShown() or choiceBox:IsShown() or (DWE.bubble and DWE.bubble:IsShown())) and true or false
-end
 function DWE.UpdateCinemaBars()
     local talking = textBox:IsShown() or choiceBox:IsShown() or (DWE.bubble and DWE.bubble:IsShown()) or DWE.camSetupActive == true
     if DWE.ConvCamUpdate then DWE.ConvCamUpdate(DWE.ConvTalking() and true or false) end
@@ -4307,18 +4303,6 @@ function DWE.UpdateCinemaBars()
     local hideUI = DWE.HideUIOn() and talking and not (InCombatLockdown and InCombatLockdown())
     local want = (cinema or hideUI) and true or false
     cineBars.want = want
-    -- Noms au-dessus des PNJ voisins : le jeu les dessine par-dessus notre texte et la roue. Ils
-    -- sont caches pendant toute conversation (pas seulement avec "Cacher l'interface"), puis
-    -- rendus (Nearyn 07/12 ; "Garder visible : noms" les laisse).
-    if not want and not (InCombatLockdown and InCombatLockdown()) then
-        if talking then
-            HideNames()
-            DWE.convNames = true
-        elseif DWE.convNames then
-            DWE.convNames = nil
-            RestoreNames()
-        end
-    end
     -- Bandes noires : seulement avec le theme Cinematique (gardees pendant leur fondu de sortie).
     if want then
         cineTop:SetShown(cinema and true or false)

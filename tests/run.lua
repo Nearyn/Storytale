@@ -778,7 +778,6 @@ do
         check(DWE.JoinDaylightTalk() == false, "DaylightUI absent: nothing to join")
     end
     -- noms au-dessus des personnages : caches pendant la conversation, rendus a la fin
-    DWE.RestoreNames(); DWE.convNames = nil
     M.cvars.UnitNameNPC, M.cvars.UnitNameFriendlyPlayerName, M.cvars.UnitNameOwn = "1", "1", "0"
     DialogueWheelE_HideUI = true; DWE.UpdateCinemaBars(); run()
     check(M.cvars.UnitNameNPC == "0" and M.cvars.UnitNameFriendlyPlayerName == "0", "hide UI: names above characters hidden")
@@ -788,9 +787,6 @@ do
     DWE.UpdateCinemaBars(); run()
     check(M.cvars.UnitNameNPC == "0", "hide UI: names hidden again after combat")
     DialogueWheelE_HideUI = false; DWE.UpdateCinemaBars(); run()
-    -- (option coupee en pleine conversation : les noms restent caches jusqu'a la fin, 07/12)
-    check(M.cvars.UnitNameNPC == "0", "hide UI off mid-conversation: names stay hidden until the end")
-    DWE.RestoreNames(); DWE.convNames = nil
     check(M.cvars.UnitNameNPC == "1" and M.cvars.UnitNameOwn == "0" and DialogueWheelE_NameCVars == nil, "hide UI: names restored as they were")
     DialogueWheelE_NameCVars = { UnitNameNPC = "1" }; M.cvars.UnitNameNPC = "0"
     DWE.RestoreNames() -- (ce que fait PLAYER_LOGIN)
@@ -1433,21 +1429,6 @@ do
     check(fs.alpha == 1, "neighbour names: back once the conversation is over")
     DWE.ownNames[key] = nil
     M.RunTimers()
-end
--- Noms des PNJ (reglages du jeu) caches pendant toute conversation, sans "Cacher l'interface",
--- et rendus a la fin (le nom d'un voisin passait par-dessus le texte, Nearyn 07/12).
-do
-    local oTh, oH, oK = DialogueWheelE_Theme, DialogueWheelE_HideUI, DialogueWheelE_HideKeep
-    DialogueWheelE_Theme, DialogueWheelE_HideUI, DialogueWheelE_HideKeep = "transparent", false, nil
-    DWE.OnThemeChanged()
-    M.cvars.UnitNameNPC = "1"
-    DWE.choiceBox:Show(); DWE.UpdateCinemaBars()
-    check(M.cvars.UnitNameNPC == "0", "conversation: NPC names hidden without Hide UI")
-    DWE.choiceBox:Hide(); DWE.textBox:Hide(); if DWE.bubble then DWE.bubble:Hide() end
-    M.RunTimers(); DWE.UpdateCinemaBars()
-    check(M.cvars.UnitNameNPC == "1" and DialogueWheelE_NameCVars == nil, "conversation over: NPC names back as they were")
-    DialogueWheelE_Theme, DialogueWheelE_HideUI, DialogueWheelE_HideKeep = oTh, oH, oK
-    DWE.OnThemeChanged()
 end
 -- Pendant une conversation, le survol ne recale plus la camera (la roue sautait en bougeant la
 -- souris, schtifu 07/12) ; hors conversation, si.
