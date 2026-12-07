@@ -676,16 +676,29 @@ function DWE.ConvCamUpdate(talking)
         cam.leaveAt = nil
         Apply()
     elseif cam.on and not cam.leaveAt then
-        cam.leaveAt = (GetTime and GetTime() or 0) + 0.35
+        local t0 = GetTime and GetTime() or 0
+        cam.leaveAt = t0 + 0.35
         local function Check()
             if not cam.leaveAt then return end
-            if (GetTime and GetTime() or 0) < cam.leaveAt then
+            local now = GetTime and GetTime() or 0
+            if now < cam.leaveAt then
+                if C_Timer and C_Timer.After then C_Timer.After(0.1, Check) end
+                return
+            end
+            -- Encore "en conversation" (la bulle du PNJ finit de s'effacer...) : on revoit un peu
+            -- plus tard. Avant, on abandonnait ici, et si plus rien ne relancait la verification,
+            -- la camera restait sur la vue de conversation jusqu'au /reload (Nearyn 07/12). Au
+            -- plus 5 s sans roue ni replique : retour quoi qu'il arrive.
+            local still = DWE.ConvTalking and DWE.ConvTalking()
+            local wheelOrText = (DWE.choiceBox and DWE.choiceBox:IsShown()) or (DWE.textBox and DWE.textBox:IsShown())
+            if still and DWE.ConvCamOn() and (wheelOrText or now - t0 < 5) then
+                cam.leaveAt = now + 0.2
                 if C_Timer and C_Timer.After then C_Timer.After(0.1, Check) end
                 return
             end
             cam.leaveAt = nil
-            local still = DWE.ConvTalking and DWE.ConvTalking()
-            if not (still and DWE.ConvCamOn()) then Restore() end
+            if wheelOrText and DWE.ConvCamOn() then return end
+            Restore()
         end
         if C_Timer and C_Timer.After then C_Timer.After(0.1, Check) else cam.leaveAt = nil; Restore() end
     end

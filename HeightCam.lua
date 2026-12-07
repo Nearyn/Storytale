@@ -489,6 +489,9 @@ function DWE.NPCScreenX()
     local depth = (dist or 0) * math.cos(rel)
     DWE.gpsDepth = depth
     local perr = depth > 0.5 and (DWE.GPS_PLACE_ERR or 0) / (depth * tanH) or 1
+    -- (limitee : de tout pres elle couvrait une grande part de l'ecran, et la roue passait de
+    -- l'autre cote sans raison, alors que le PNJ etait bien au centre ; Nearyn 07/12)
+    perr = math.min(perr, DWE.GPS_PLACE_ERR_MAX or 0.25)
     return x, string.format("angle %.0f, champ %d, ecran %.2f, place %s, erreur +-%.2f", math.deg(rel), fov, aspect, tostring(psrc), perr), psrc, perr
 end
 

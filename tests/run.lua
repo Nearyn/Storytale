@@ -958,7 +958,7 @@ check(DialogueWheelE_NPCOffset and math.abs(DialogueWheelE_NPCOffset.wheelX - wx
 local dp = DWE.choiceBox._points[#DWE.choiceBox._points]
 check(dp and dp[2] == plate and math.abs(dp[4] - wx * 0.7) < 0.01 and dp[5] == -190, "wheel still pinned after drag")
 -- GPS 3D : PNJ au centre -> la roue reste accrochee ; au bord droit -> elle passe a gauche ;
--- place inconnue -> elle quitte le PNJ pour sa place sans PNJ (jamais hors de l'ecran).
+-- place inconnue -> elle reste accrochee (PNJ de Forever, 07/12).
 do
     local realX, realW = DWE.NPCScreenX, UIParent.GetWidth
     UIParent.GetWidth = function() return 1835 end
@@ -980,7 +980,7 @@ do
     local p4 = At(0.95)
     check(p4 and p4[2] ~= plate, "gps: NPC at the very edge detaches the wheel")
     local p2 = At(nil)
-    check(p2 and p2[2] ~= plate, "gps: unknown NPC place detaches the wheel from the NPC")
+    check(p2 and (p2[2] == plate or p2[2] == DWE.npcSpot), "gps: unknown NPC place (Forever NPC) keeps the wheel on the NPC")
     local p3 = At(0)
     check(p3 and p3[2] == DWE.npcSpot and p3[1] == "LEFT", "gps: wheel goes back to the NPC once it fits")
     local realU = DWE.CamUnsure
