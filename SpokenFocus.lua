@@ -566,6 +566,21 @@ function Focus.Install()
             -- On parle a quelqu'un : la conversation en cours reprend la priorite sur un choix fait
             -- dans la file de lecture.
             if talking and Focus.forced and Focus.forced ~= GroupKey(clip) then Focus.forced = nil end
+            -- File en pause et on parle a quelqu'un : sa replique passe devant et se lit ; la file
+            -- reste en pause derriere (elle reprend en pause une fois la replique finie). Avant,
+            -- tout restait muet tant que la pause durait (Nearyn 07/12).
+            local okP, paused = pcall(function() return api.IsPaused and api:IsPaused() end)
+            if talking and okP and paused and C_Timer and C_Timer.After then
+                local key = GroupKey(clip)
+                C_Timer.After(0, function()
+                    local _, q = Env()
+                    if not (q and GroupQueued(q, key)) then return end
+                    Focus.pauseAfter = key
+                    Log("paused queue, new conversation plays: " .. tostring(key))
+                    pcall(Focus.PlayGroup, key)
+                end)
+                return
+            end
             if not Focus.Smart() then return end
             local _, queue = Env()
             if not queue then return end
@@ -596,6 +611,26 @@ function Focus.Install()
         end)
         -- Repliques ecoutees jusqu'au bout : retenues d'une session a l'autre.
         pcall(api.RegisterCallback, api, "CLIP_STOPPED", function(clip, finished)
+            -- Replique passee devant une file en pause : finie, la file retrouve sa pause.
+            if Focus.pauseAfter and type(clip) == "table" and GroupKey(clip) == Focus.pauseAfter then
+                local key = Focus.pauseAfter
+                local _, q = Env()
+                local more = false
+                for _, c in ipairs(q and q.sounds or {}) do
+                    if c ~= clip and GroupKey(c) == key then more = true break end
+                end
+                if not more then
+                    Focus.pauseAfter = nil
+                    if Focus.forced == key then Focus.forced = nil end
+                    local function Repause()
+                        local _, q2 = Env()
+                        if q2 and q2.sounds and #q2.sounds > 0 and not (api.IsPaused and api:IsPaused()) then
+                            pcall(api.Pause, api)
+                        end
+                    end
+                    if C_Timer and C_Timer.After then C_Timer.After(0, Repause) else Repause() end
+                end
+            end
             if finished and IsBook(clip) and DWE.BookPageDone then
                 pcall(DWE.BookPageDone, Focus.PageNumber(clip))
             end

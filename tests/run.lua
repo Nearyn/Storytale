@@ -3934,6 +3934,36 @@ if withSpoken then
         "mute: book lines dropped when the book closes, voice stays off for the next book")
     DWE.SpokenFocus.SetBookMuted(false)
     check(not DWE.SpokenFocus.bookMuted and DialogueWheelE_BookVoiceOff == nil, "unmute: voice back on and remembered")
+    -- File en pause : une nouvelle conversation se lit quand meme, puis la file retrouve sa pause
+    do
+        local cbs = {}
+        local oSpk, oSeq = DWE.SpokenFocus.speaker, DWE.SpokenFocus.lineSeq
+        local oReg, oPaused = api.RegisterCallback, api.IsPaused
+        function api:RegisterCallback(name, fn) cbs[name] = fn end
+        local isPaused = true
+        function api:IsPaused() return isPaused end
+        local oRes = api.Resume
+        function api:Resume() calls.resume = calls.resume + 1; isPaused = false end
+        DWE.SpokenFocus.installed = nil
+        M.FireEvent("GOSSIP_SHOW")
+        local old = { present = { bullet = "gossip", header = "Old NPC" }, key = "o:1" }
+        local new = { present = { bullet = "gossip", header = "New NPC" }, key = "n:1" }
+        queue.sounds = { old, new }
+        local r0, p0 = calls.resume, calls.pause
+        if cbs.CLIP_QUEUED then cbs.CLIP_QUEUED(new) end
+        M.RunTimers()
+        check(calls.resume > r0 and DWE.SpokenFocus.pauseAfter ~= nil, "paused queue: a new conversation is read anyway")
+        queue.sounds = { old }
+        if cbs.CLIP_STOPPED then cbs.CLIP_STOPPED(new, true) end
+        M.RunTimers()
+        check(calls.pause > p0 and DWE.SpokenFocus.pauseAfter == nil, "paused queue: paused again once that line is over")
+        M.FireEvent("GOSSIP_CLOSED"); M.RunTimers()
+        api.RegisterCallback, api.IsPaused, api.Resume = oReg, oPaused, oRes
+        DWE.SpokenFocus.forced = nil
+        DWE.SpokenFocus.speaker, DWE.SpokenFocus.lineSeq = oSpk, oSeq
+        DWE.SpokenFocus.installed = nil
+        queue.sounds = { book }
+    end
     -- File : ce que nos regles coupaient reste dans la file, en attente manuelle.
     do
         local heardGreet = { priority = "low", present = { bullet = "gossip", header = "Old NPC" }, key = "g:heard" }

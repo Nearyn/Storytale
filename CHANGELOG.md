@@ -10,6 +10,7 @@
 - The wheel switches side less often when you stand very close to an NPC.
 - Dwarves: the wheel sits better next to them.
 - NPC places noted in Ironforge are included (Storytale Heights).
+- Spoken paused: talking to an NPC still reads their line, then the rest of the queue stays paused.
 
 ### Fixed
 - The wheel and the bubble left NPCs that are new to Forever, even when they were in the middle of the screen.
@@ -17,6 +18,7 @@
 - Conversation camera: talking again while the camera was coming back could leave it offset until a /reload.
 - Conversation camera: it could stay on the conversation view after a conversation.
 - Spoken: your other characters also switch once to the "Theme Frame · Storytale" narrator.
+- Spoken: the queue button stayed on screen with the interface hidden in a conversation.
 
 ---
 
@@ -28,6 +30,7 @@
 - La roue change moins souvent de côté quand vous êtes tout près d'un PNJ.
 - Nains : la roue se place mieux à côté d'eux.
 - Les places de PNJ relevées à Forgefer sont incluses (Storytale Heights).
+- Spoken en pause : parler à un PNJ lit quand même sa réplique, puis le reste de la file reste en pause.
 
 ### Corrections
 - La roue et la bulle quittaient les PNJ propres à Forever, même au milieu de l'écran.
@@ -35,6 +38,7 @@
 - Caméra de conversation : reparler pendant son retour pouvait la laisser décalée jusqu'à un /reload.
 - Caméra de conversation : elle pouvait rester sur la vue de conversation après la fin d'une conversation.
 - Spoken : vos autres personnages passent eux aussi, une fois, au narrateur « Cadre du thème · Storytale ».
+- Spoken : le bouton de la file restait à l'écran avec l'interface cachée en conversation.
 
 ## 1.19.5
 
