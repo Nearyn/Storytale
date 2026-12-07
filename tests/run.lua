@@ -1391,14 +1391,16 @@ do
     DWE.PaintWheelTheme()
     check(DWE.choiceBox.dweGripX == nil, "wheel shade: no background by default when the theme is not on the wheel")
     DialogueWheelE_WheelShade = true; DWE.OnThemeChanged(); DWE.PaintWheelTheme()
-    check(DWE.WheelShadeId() == "dark" and DWE.choiceBox.dweGripX ~= nil, "wheel shade: dark background drawn behind the choices")
+    check(DWE.WheelShadeId() == "wheel_veil" and DWE.choiceBox.dweGripX ~= nil, "wheel shade: plain dark veil, no border, behind the choices")
     DialogueWheelE_WheelTheme = true; DialogueWheelE_ThemeFrames = true; DWE.OnThemeChanged()
     check(DWE.WheelShadeId() == nil, "wheel shade: a theme's own wheel background wins")
     DialogueWheelE_ThemeFrames = nil
     DialogueWheelE_Theme, DialogueWheelE_CineClassic = "cinema", nil; DWE.OnThemeChanged()
     check(DWE.WheelShadeId() == nil, "wheel shade: not in the Cinematic band, already dark")
     DialogueWheelE_CineClassic = true; DWE.OnThemeChanged()
-    check(DWE.WheelShadeId() == "dark", "wheel shade: Cinematic old style (wheel next to the NPC) gets it")
+    check(DWE.WheelShadeId() == "spk_cinema", "wheel shade: Cinematic old style wears the narrator's band (black, thin gold rules)")
+    DWE.PaintWheelTheme()
+    check(DWE.choiceBox.dweGripX ~= nil, "wheel shade: the Cinematic band is drawn behind the wheel")
     DialogueWheelE_WheelShade = nil
     DialogueWheelE_Theme, DialogueWheelE_WheelTheme, DialogueWheelE_CineClassic = oTh, oWT, oCl; DWE.OnThemeChanged()
 end

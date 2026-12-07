@@ -711,6 +711,12 @@ local THEME_STYLES = {
     },
 }
 DWE.THEME_STYLES = THEME_STYLES
+-- Fond sombre de la roue (option), hors Cinematique : un voile noir sans contour, neutre, qui va
+-- avec tous les themes (Nearyn 07/12 : le cadre Voile, avec son contour, faisait tache).
+THEME_STYLES.wheel_veil = {
+    bg = { 0, 0, 0, 0.72 }, noBorder = true,
+    hdr = { 1, 0.82, 0 }, body = { 1, 1, 1 }, mark = "|cffffd100", shadow = 1,
+}
 for id, m in pairs({ parchment = "|cff9c1a1a", folio = "|cff9c1a1a", dui_brown = "|cff9c1a1a",
     velin = "|cffa8280f", arcane = "|cff2a55c8", sylvan = "|cff3f7d0c" }) do
     if THEME_STYLES[id] then THEME_STYLES[id].lightMark = m end
@@ -1142,15 +1148,17 @@ function DWE.WheelThemeId()
     return THEME_STYLES[t] and t or nil
 end
 
--- Fond sombre de la roue (option) : le cadre du theme Voile ("dark") derriere des choix qui
--- n'ont aucun fond. Ni sur les bulles de choix, ni dans le bandeau Cinematique (deja sombre).
+-- Fond sombre de la roue (option) derriere des choix qui n'ont aucun fond. Ni sur les bulles de
+-- choix, ni dans le bandeau Cinematique (deja sombre).
 function DWE.WheelShadeId()
     if DialogueWheelE_WheelShade ~= true or DWE.WheelPillStyle() then return nil end
     -- (un theme "none" ne dessine rien derriere la roue : Cinematique a l'ancienne)
     local own = DWE.WheelThemeId()
     if own and not (THEME_STYLES[own] and THEME_STYLES[own].none) then return nil end
     if DWE.CineBand and DWE.CineBand() then return nil end
-    return "dark"
+    -- Cinematique a l'ancienne : l'habillage du narrateur (bande noire, filets dores fins).
+    if DWE.IsCinema and DWE.IsCinema() then return "spk_cinema" end
+    return "wheel_veil"
 end
 
 function DWE.WheelPalette()
