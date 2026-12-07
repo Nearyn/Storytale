@@ -11,6 +11,7 @@
 - New option "Coin on the reward worth the most at a vendor" (Placement), and the coin's tooltip now says what it means: the reward that sells for the most, not necessarily the best item for you.
 
 ### Changed
+- Gilded Vellum, Arcane, Sylvan and Starlit Night: the shadow around the paper now fades out, instead of a flat dark band that looked like a grey frame.
 - Framed themes (bubbles off): the wheel and the text no longer stick to the NPC, whose big frames covered it. They stay at their own place, which you can move by holding right-click (with "Lock windows" off), and each framed theme keeps its own place. The text and the wheel still move separately, but they can no longer overlap: the text grows upward, the wheel downward, and a wheel placed on the text is moved just under it. The framed text is now written with Storytale's smooth fade, like the bubbles, instead of the game's letter-by-letter fade.
 - Wheel side: new "Automatic" choice (Placement). With Right or Left, the wheel and the bubble now stay where you put them, as before 1.19.5; only Automatic moves them to the other side or off the NPC to stay on screen.
 - Hide the interface: it disappears almost at once when a conversation opens (about 0.1 s), and the Cinematic black bands leave just as fast. The game's interface still comes back with a soft fade.
@@ -37,6 +38,7 @@
 - Nouvelle option « Pièce d'or sur la récompense qui se revend le plus cher » (Placement), et l'infobulle de la pièce explique désormais ce qu'elle indique : la récompense qui se revend le plus cher, pas forcément le meilleur objet pour vous.
 
 ### Changements
+- Vélin doré, Arcane, Sylvestre et Nuit étoilée : l'ombre autour du papier s'efface maintenant en douceur, au lieu d'une bande sombre uniforme qui faisait un cadre gris.
 - Thèmes en cadre (bulles décochées) : la roue et le texte ne collent plus au PNJ, que leurs grands cadres couvraient. Ils restent à leur place, que vous déplacez au clic droit maintenu (avec « Verrouiller les fenêtres » décoché), et chaque thème en cadre garde sa propre place. Le texte et la roue se déplacent toujours séparément, mais ne peuvent plus se chevaucher : le texte grandit vers le haut, la roue vers le bas, et une roue posée sur le texte est décalée juste dessous. Le texte des cadres s'écrit maintenant avec le fondu doux de Storytale, comme les bulles, au lieu du fondu lettre par lettre du jeu.
 - Côté de la roue : nouveau choix « Automatique » (Placement). À droite ou à gauche, la roue et la bulle restent désormais où vous les avez mises, comme avant la 1.19.5 ; seul Automatique les fait changer de côté ou quitter le PNJ pour rester à l'écran.
 - Cacher l'interface : elle disparaît presque instantanément à l'ouverture d'une conversation (environ 0,1 s), et les bandes noires du thème Cinématique partent aussi vite. L'interface du jeu revient toujours en fondu doux.
