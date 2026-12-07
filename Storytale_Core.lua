@@ -11524,7 +11524,7 @@ function DWE.InitOptionsPanel()
     end)
     -- Fond sombre derriere les choix quand la roue n'a pas de fond (theme pas applique a la roue,
     -- Transparent, Cinematique a l'ancienne) : demande de Tiradox (CurseForge), 07/12.
-    AddCheck(L.WHEEL_SHADE or "Dark background behind the choices", 290, y - 72, function() return DialogueWheelE_WheelShade == true end, function(self)
+    AddCheck(L.WHEEL_SHADE or "Dark background behind the wheel", 290, y - 72, function() return DialogueWheelE_WheelShade == true end, function(self)
         DialogueWheelE_WheelShade = self:GetChecked() and true or nil
         DWE.OnThemeChanged()
         if choiceBox:IsShown() and DWE.UpdateVisuals then DWE.UpdateVisuals() end
