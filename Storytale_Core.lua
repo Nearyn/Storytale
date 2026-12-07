@@ -7355,17 +7355,36 @@ end
 -- Positions
 --------------------------------------------------------------------------------
 
+-- Place fixe propre a chaque theme en cadre (Nearyn 07/12 : une place commune alignait un theme
+-- et decalait l'autre). Les autres cas (roue decrochee par l'option) gardent la place commune.
+-- DialogueWheelE_ThemePos[theme] = { wheel = {...}, text = {...} }
+function DWE.ThemePosSlotGet(create)
+    if not (DWE.FramedTheme and DWE.FramedTheme()) then return nil end
+    local th = DWE.ThemeId and DWE.ThemeId()
+    if not th then return nil end
+    if type(DialogueWheelE_ThemePos) ~= "table" then
+        if not create then return nil end
+        DialogueWheelE_ThemePos = {}
+    end
+    local t = DialogueWheelE_ThemePos[th]
+    if type(t) ~= "table" and create then t = {}; DialogueWheelE_ThemePos[th] = t end
+    return type(t) == "table" and t or nil
+end
 function DWE.SavePosition()
-    local ok, point, _, relPoint, x, y = pcall(choiceBox.GetPoint, choiceBox)
-    if ok and point then
-        DialogueWheelE_Pos = { point = point, relPoint = relPoint, x = x, y = y }
+    local ok, point, rel, relPoint, x, y = pcall(choiceBox.GetPoint, choiceBox)
+    -- (seulement une place par rapport a l'ecran : accrochee au PNJ, ce n'est pas une place fixe)
+    if ok and point and (rel == nil or rel == UIParent) then
+        local pos = { point = point, relPoint = relPoint, x = x, y = y }
+        local slot = DWE.ThemePosSlotGet(true)
+        if slot then slot.wheel = pos else DialogueWheelE_Pos = pos end
         DWE.SetGripCorner(choiceBox, point)
     end
 end
 
 function DWE.RestorePosition()
     choiceBox:ClearAllPoints()
-    local p = DialogueWheelE_Pos
+    local slot = DWE.ThemePosSlotGet(false)
+    local p = (slot and slot.wheel) or DWE.ThemeDefaultPos("wheel") or DialogueWheelE_Pos
     if p and p.x then
         choiceBox:SetPoint(p.point, UIParent, p.relPoint, p.x, p.y)
     else
@@ -7379,11 +7398,22 @@ function DWE.RestorePosition()
 end
 
 function DWE.SaveTextPosition()
-    local ok, point, _, relPoint, x, y = pcall(textBox.GetPoint, textBox)
-    if ok and point then
-        DialogueWheelE_TextPos = { point = point, relPoint = relPoint, x = x, y = y }
+    local ok, point, rel, relPoint, x, y = pcall(textBox.GetPoint, textBox)
+    if ok and point and (rel == nil or rel == UIParent) then
+        local pos = { point = point, relPoint = relPoint, x = x, y = y }
+        local slot = DWE.ThemePosSlotGet(true)
+        if slot then slot.text = pos else DialogueWheelE_TextPos = pos end
         DWE.SetGripCorner(textBox, point)
     end
+end
+-- Places par defaut des themes en cadre (fournies par Nearyn ; vide tant qu'il ne les a pas
+-- donnees : la place commune sert alors).
+DWE.THEME_POS_DEFAULT = DWE.THEME_POS_DEFAULT or {}
+function DWE.ThemeDefaultPos(which)
+    if not (DWE.FramedTheme and DWE.FramedTheme()) then return nil end
+    local th = DWE.ThemeId and DWE.ThemeId()
+    local d = th and DWE.THEME_POS_DEFAULT[th]
+    return type(d) == "table" and d[which] or nil
 end
 
 -- Le cadre de texte (et la bulle, posee sur lui hors suivi du PNJ) doit toujours avoir une place.
@@ -7396,7 +7426,8 @@ function DWE.EnsureTextPlaced()
     end
 end
 function DWE.RestoreTextPosition()
-    local p = DialogueWheelE_TextPos
+    local slot = DWE.ThemePosSlotGet(false)
+    local p = (slot and slot.text) or DWE.ThemeDefaultPos("text") or DialogueWheelE_TextPos
     if p and p.x and not DWE.IsCinema() then
         textBox:ClearAllPoints()
         textBox:SetPoint(p.point, UIParent, p.relPoint, p.x, p.y)
@@ -9116,6 +9147,7 @@ function DWE.ResetNPCOffset()
     -- et ce bouton les effacait toutes, perdues le 01/12)
     DialogueWheelE_BookPos = nil
     DialogueWheelE_DUIPos = nil
+    DialogueWheelE_ThemePos = nil
     if DWE.DUIToLeft then DWE.DUIToLeft() end
     DialogueWheelE_BookScale, DialogueWheelE_NoteScale = nil, nil
     DialogueWheelE_RoundScale, DialogueWheelE_RoundPos = nil, nil
@@ -9458,6 +9490,12 @@ local function StartFollow()
         -- Roue et bulle decrochees (position fixe) : pas de pointes, elles ne montrent personne.
         if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(true) end
         DWE.SetWheelNoTail(true)
+        -- Theme en cadre : la place de ce theme (chacun la sienne, Nearyn 07/12).
+        if DWE.FramedTheme() then
+            pcall(DWE.RestorePosition)
+            pcall(DWE.RestoreTextPosition)
+            pcall(DWE.EnsureTextPlaced)
+        end
         -- Theme Cinematique (choix dans le bandeau) : pas de suivi, mais la plaque du PNJ est
         -- quand meme activee et masquee, comme sous la bulle : un PNJ qui a une plaque n'a plus
         -- son nom au-dessus de la tete (le nom de la cible restait affiche en Cinematique).
@@ -10992,6 +11030,11 @@ choiceBox:HookScript("OnHide", function() DWE.SetQuestSharer(nil) end)
 -- (theme change en pleine conversation : accroche ou decroche tout de suite)
 function DWE.SyncAttach()
     if not (DWE.choiceBox and DWE.choiceBox:IsShown()) then return end
+    -- (theme en cadre choisi en pleine conversation : sa propre place tout de suite)
+    if not AttachEnabled() and not (DWE.FollowerRunning and DWE.FollowerRunning()) and DWE.FramedTheme() then
+        pcall(DWE.RestorePosition)
+        if DWE.RestoreTextPosition then pcall(DWE.RestoreTextPosition) end
+    end
     if AttachEnabled() then
         if DWE.EnsureFollow then pcall(DWE.EnsureFollow) end
     elseif DWE.FollowerRunning and DWE.FollowerRunning() and DWE.StopFollow then

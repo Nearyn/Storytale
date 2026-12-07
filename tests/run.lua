@@ -1538,8 +1538,21 @@ do
     M.cursor = { 540, 380 }
     DWE.fixedDragDriver._scripts.OnUpdate(DWE.fixedDragDriver, 0.016)
     DWE.DragStop("wheel")
-    check(DialogueWheelE_Pos and DialogueWheelE_Pos.x == 210 and DialogueWheelE_Pos.y == 60, "framed theme: the wheel is moved with the mouse and its place saved")
+    local slot = DialogueWheelE_ThemePos and DialogueWheelE_ThemePos.parchment
+    check(slot and slot.wheel and slot.wheel.x == 210 and slot.wheel.y == 60, "framed theme: the wheel is moved with the mouse and its place saved for this theme")
     DWE.choiceBox:Hide(); M.RunTimers()
+    -- Un autre theme en cadre garde sa propre place (Nearyn 07/12)
+    DialogueWheelE_Theme = "folio"; DWE.OnThemeChanged()
+    DWE.choiceBox:Show(); if onShow then onShow(DWE.choiceBox) end
+    local fp = DWE.choiceBox._points[#DWE.choiceBox._points]
+    check(fp and not (fp[4] == 210 and fp[5] == 60), "framed theme: another framed theme does not take this place")
+    DWE.choiceBox:Hide(); M.RunTimers()
+    DialogueWheelE_Theme = "parchment"; DWE.OnThemeChanged()
+    DWE.choiceBox:Show(); if onShow then onShow(DWE.choiceBox) end
+    local pp = DWE.choiceBox._points[#DWE.choiceBox._points]
+    check(pp and pp[4] == 210 and pp[5] == 60, "framed theme: back to it, the wheel is where it was placed")
+    DWE.choiceBox:Hide(); M.RunTimers()
+    DialogueWheelE_ThemePos = nil
     DialogueWheelE_Theme, DialogueWheelE_ThemeFrames, DialogueWheelE_Locked, DialogueWheelE_Pos = oTh, oF, oL, oP
     DWE.OnThemeChanged()
 end
