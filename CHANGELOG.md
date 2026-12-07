@@ -6,7 +6,7 @@
 
 ### Added
 - Flight master: a sort button beside the search sorts the list by distance, price or name. Keys 1-0 follow the list, so cheap routes are one key away.
-- New option "Dark background behind the wheel" (Themes), for a wheel that has none: in the Cinematic old style, the same black band with thin gold rules as the narrator; elsewhere (Frameless, theme not applied to the wheel), a plain dark veil.
+- New option "Dark background behind the wheel" (Themes), for a wheel that has none: in the Cinematic old style, the same black band with thin gold rules as the narrator; elsewhere (Frameless, theme not applied to the wheel), a dark veil with soft edges.
 - New option "Coin on the reward worth the most at a vendor" (Placement), and the coin's tooltip now says what it means: the reward that sells for the most, not necessarily the best item for you.
 
 ### Changed
@@ -25,7 +25,7 @@
 
 ### Ajouts
 - Maître de vol : un bouton à côté de la recherche trie la liste par distance, prix ou nom. Les touches 1-0 suivent la liste : les trajets bon marché sont à une touche.
-- Nouvelle option « Fond sombre derrière la roue » (Thèmes), pour une roue qui n'a pas de fond : en Cinématique à l'ancienne, la même bande noire aux filets dorés fins que le narrateur ; ailleurs (Sans cadre, thème non appliqué à la roue), un simple voile sombre.
+- Nouvelle option « Fond sombre derrière la roue » (Thèmes), pour une roue qui n'a pas de fond : en Cinématique à l'ancienne, la même bande noire aux filets dorés fins que le narrateur ; ailleurs (Sans cadre, thème non appliqué à la roue), un voile sombre aux bords fondus.
 - Nouvelle option « Pièce d'or sur la récompense qui se revend le plus cher » (Placement), et l'infobulle de la pièce explique désormais ce qu'elle indique : la récompense qui se revend le plus cher, pas forcément le meilleur objet pour vous.
 
 ### Changements

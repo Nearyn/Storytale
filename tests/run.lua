@@ -1398,6 +1398,15 @@ do
     DWE.textBox.IsVisible = function() return true end
     check(DWE.OverOurUI(Fake(250, 650, 300, 40, true)) == true, "neighbour name: hidden when it lies over our text")
     check(DWE.OverOurUI(Fake(1200, 100, 300, 40, true)) == false, "neighbour name: kept when it touches nothing of ours")
+    -- (revu sans attendre que la plaque soit redessinee : notre texte apparait apres elle)
+    local fs = Fake(250, 650, 300, 40, true)
+    fs.IsShown = function() return true end
+    fs.alpha = 1
+    fs.GetAlpha = function(self) return self.alpha end
+    fs.SetAlpha = function(self, a) self.alpha = a end
+    DWE.ownNames[{}] = fs
+    DWE.nearNameDriver._scripts.OnUpdate(DWE.nearNameDriver, 0.1)
+    check(fs.alpha == 0, "neighbour name: faded by the watcher once our text shows over it")
     DWE.textBox.GetLeft, DWE.textBox.GetBottom, DWE.textBox.GetWidth, DWE.textBox.GetHeight, DWE.textBox.IsVisible = oL, oB, oW, oH, oV
 end
 -- Fond sombre derriere les choix (option, Tiradox) : seulement quand la roue n'a aucun fond.
@@ -1411,7 +1420,10 @@ do
     do -- l'opacite du fond s'applique aussi au voile
         local seen = {}
         for _, r in ipairs(DWE.choiceBox._regions) do
-            if r._kind == "Texture" then r.SetColorTexture = function(self, rr, gg, bb, aa) seen[#seen + 1] = aa end end
+            if r._kind == "Texture" then
+                r.SetColorTexture = function(self, rr, gg, bb, aa) seen[#seen + 1] = aa end
+                r.SetVertexColor = function(self, rr, gg, bb, aa) if aa and aa < 1 then seen[#seen + 1] = aa end end
+            end
         end
         local oOp = DialogueWheelE_Opacity
         DialogueWheelE_Opacity = 0.3; DWE.PaintWheelTheme()

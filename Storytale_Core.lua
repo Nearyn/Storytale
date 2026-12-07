@@ -713,8 +713,10 @@ local THEME_STYLES = {
 DWE.THEME_STYLES = THEME_STYLES
 -- Fond sombre de la roue (option), hors Cinematique : un voile noir sans contour, neutre, qui va
 -- avec tous les themes (Nearyn 07/12 : le cadre Voile, avec son contour, faisait tache).
+-- (bords en fondu doux, sans coins carres : image WheelVeil.png decoupee en 9 ; Nearyn 07/12)
 THEME_STYLES.wheel_veil = {
-    bg = { 0, 0, 0, 0.72 }, noBorder = true,
+    tex = ADDON_PATH .. "WheelVeil.png", slice = { 44, 44, 44, 44 }, pad = { 34, 26, 34, 26 },
+    tint = { 1, 1, 1, 0.8 },
     hdr = { 1, 0.82, 0 }, body = { 1, 1, 1 }, mark = "|cffffd100", shadow = 1,
 }
 for id, m in pairs({ parchment = "|cff9c1a1a", folio = "|cff9c1a1a", dui_brown = "|cff9c1a1a",
@@ -7631,6 +7633,27 @@ function DWE.OverOurUI(fs)
         end
     end
     return false
+end
+
+-- Revu 20 fois par seconde : le nom n'est redessine qu'a l'arrivee de sa plaque, avant que notre
+-- texte n'apparaisse (il restait par-dessus, Nearyn 07/12).
+do
+    local drv, acc = CreateFrame("Frame"), 0
+    drv:SetScript("OnUpdate", function(_, dt)
+        acc = acc + dt
+        if acc < 0.05 then return end
+        acc = 0
+        for _, fs in pairs(DWE.ownNames or {}) do
+            local okS, shown = pcall(fs.IsShown, fs)
+            if okS and shown then
+                local want = (DWE.NamesHidden and DWE.NamesHidden()) and 0 or 1
+                if want == 1 and DWE.OverOurUI(fs) then want = 0 end
+                local okA, a = pcall(fs.GetAlpha, fs)
+                if okA and a ~= want then pcall(fs.SetAlpha, fs, want) end
+            end
+        end
+    end)
+    DWE.nearNameDriver = drv
 end
 
 -- Taille du nom imitant le nom habituel des PNJ (reglable : /run DWE.NEAR_NAME_SIZE = 40).
