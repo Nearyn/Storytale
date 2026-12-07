@@ -3934,34 +3934,37 @@ if withSpoken then
         "mute: book lines dropped when the book closes, voice stays off for the next book")
     DWE.SpokenFocus.SetBookMuted(false)
     check(not DWE.SpokenFocus.bookMuted and DialogueWheelE_BookVoiceOff == nil, "unmute: voice back on and remembered")
-    -- File en pause : une nouvelle conversation se lit quand meme, puis la file retrouve sa pause
+    -- File en pause : une conversation se lit quand meme, puis la file retrouve sa pause
     do
         local cbs = {}
         local oSpk, oSeq = DWE.SpokenFocus.speaker, DWE.SpokenFocus.lineSeq
-        local oReg, oPaused = api.RegisterCallback, api.IsPaused
+        local oReg, oPaused, oRes, oPause = api.RegisterCallback, api.IsPaused, api.Resume, api.Pause
         function api:RegisterCallback(name, fn) cbs[name] = fn end
         local isPaused = true
         function api:IsPaused() return isPaused end
-        local oRes = api.Resume
         function api:Resume() calls.resume = calls.resume + 1; isPaused = false end
+        function api:Pause() calls.pause = calls.pause + 1; isPaused = true end
         DWE.SpokenFocus.installed = nil
-        M.FireEvent("GOSSIP_SHOW")
+        DWE.SpokenFocus.npc = false
         local old = { present = { bullet = "gossip", header = "Old NPC" }, key = "o:1" }
-        local new = { present = { bullet = "gossip", header = "Old NPC" }, key = "n:1" } -- (meme nom : un autre garde)
-        queue.sounds = { old, new }
-        local r0, p0 = calls.resume, calls.pause
-        if cbs.CLIP_QUEUED then cbs.CLIP_QUEUED(new) end
-        M.RunTimers()
-        check(calls.resume > r0 and DWE.SpokenFocus.pauseClip == new and queue.sounds[1] == new, "paused queue: the new line goes first and is read")
         queue.sounds = { old }
+        local r0, p0 = calls.resume, calls.pause
+        M.FireEvent("GOSSIP_SHOW")
+        check(calls.resume > r0 and gates[#gates](old) ~= nil, "paused queue: talking lifts the pause, the waiting line stays held")
+        local new = { present = { bullet = "gossip", header = "Old NPC" }, key = "n:1" } -- (le meme PNJ)
+        check(gates[#gates](new) == nil, "paused queue: the NPC's new line may play")
+        queue.sounds = { old, new }
         if cbs.CLIP_STOPPED then cbs.CLIP_STOPPED(new, true) end
         M.RunTimers()
-        check(calls.pause > p0 and DWE.SpokenFocus.pauseClip == nil and not old.dweManual, "paused queue: paused again once that line is over, the old line still waits in the queue")
-        M.FireEvent("GOSSIP_CLOSED"); M.RunTimers()
-        api.RegisterCallback, api.IsPaused, api.Resume = oReg, oPaused, oRes
+        check(calls.pause == p0, "paused queue: not paused again while the conversation is open")
+        queue.sounds = { old }
+        M.FireEvent("GOSSIP_CLOSED"); M.RunTimers(); M.RunTimers()
+        check(calls.pause > p0 and DWE.SpokenFocus.pauseHold == nil and gates[#gates](old) == nil, "paused queue: paused again after the conversation, the old line waits there")
+        api.RegisterCallback, api.IsPaused, api.Resume, api.Pause = oReg, oPaused, oRes, oPause
         DWE.SpokenFocus.forced = nil
         DWE.SpokenFocus.speaker, DWE.SpokenFocus.lineSeq = oSpk, oSeq
         DWE.SpokenFocus.installed = nil
+        DWE.SpokenFocus.npc = false
         queue.sounds = { book }
     end
     -- File : ce que nos regles coupaient reste dans la file, en attente manuelle.
