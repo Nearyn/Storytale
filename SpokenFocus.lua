@@ -570,14 +570,21 @@ function Focus.Install()
             -- reste en pause derriere (elle reprend en pause une fois la replique finie). Avant,
             -- tout restait muet tant que la pause durait (Nearyn 07/12).
             local okP, paused = pcall(function() return api.IsPaused and api:IsPaused() end)
+            -- (cette replique-la, pas son groupe : un garde de Hurlevent en pause et un autre garde
+            -- a qui l'on parle ont le meme nom, et c'est l'ancienne qui reprenait, video du 07/12)
             if talking and okP and paused and C_Timer and C_Timer.After then
-                local key = GroupKey(clip)
                 C_Timer.After(0, function()
                     local _, q = Env()
-                    if not (q and GroupQueued(q, key)) then return end
-                    Focus.pauseAfter = key
-                    Log("paused queue, new conversation plays: " .. tostring(key))
-                    pcall(Focus.PlayGroup, key)
+                    local at
+                    for i, c in ipairs(q and q.sounds or {}) do if c == clip then at = i break end end
+                    if not at then return end
+                    Focus.pauseClip = clip
+                    Focus.forcedClip = clip
+                    Log("paused queue, new line plays: " .. tostring(SpeakerOf(clip)))
+                    -- (en tete de file : rien ne joue, la file est en pause)
+                    if at > 1 then table.remove(q.sounds, at); table.insert(q.sounds, 1, clip) end
+                    if api.Resume then pcall(api.Resume, api) end
+                    Wake()
                 end)
                 return
             end
@@ -612,16 +619,10 @@ function Focus.Install()
         -- Repliques ecoutees jusqu'au bout : retenues d'une session a l'autre.
         pcall(api.RegisterCallback, api, "CLIP_STOPPED", function(clip, finished)
             -- Replique passee devant une file en pause : finie, la file retrouve sa pause.
-            if Focus.pauseAfter and type(clip) == "table" and GroupKey(clip) == Focus.pauseAfter then
-                local key = Focus.pauseAfter
-                local _, q = Env()
-                local more = false
-                for _, c in ipairs(q and q.sounds or {}) do
-                    if c ~= clip and GroupKey(c) == key then more = true break end
-                end
-                if not more then
-                    Focus.pauseAfter = nil
-                    if Focus.forced == key then Focus.forced = nil end
+            if Focus.pauseClip and clip == Focus.pauseClip then
+                do
+                    Focus.pauseClip = nil
+                    if Focus.forcedClip == clip then Focus.forcedClip = nil end
                     local function Repause()
                         local _, q2 = Env()
                         if q2 and q2.sounds and #q2.sounds > 0 and not (api.IsPaused and api:IsPaused()) then
@@ -648,6 +649,10 @@ function Focus.Install()
             end
         end)
         pcall(api.RegisterCallback, api, "CLIP_DROPPED", function(clip, reason)
+            if Focus.pauseClip and clip == Focus.pauseClip then
+                Focus.pauseClip = nil
+                if Focus.forcedClip == clip then Focus.forcedClip = nil end
+            end
             Log("DROPPED book=" .. tostring(IsBook(clip)) .. " src=" .. SourceName(clip) .. " why=" .. tostring(reason))
             if not IsBook(clip) then Focus.lineSeq = (Focus.lineSeq or 0) + 1 end
         end)

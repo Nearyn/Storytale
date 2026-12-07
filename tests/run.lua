@@ -3947,16 +3947,16 @@ if withSpoken then
         DWE.SpokenFocus.installed = nil
         M.FireEvent("GOSSIP_SHOW")
         local old = { present = { bullet = "gossip", header = "Old NPC" }, key = "o:1" }
-        local new = { present = { bullet = "gossip", header = "New NPC" }, key = "n:1" }
+        local new = { present = { bullet = "gossip", header = "Old NPC" }, key = "n:1" } -- (meme nom : un autre garde)
         queue.sounds = { old, new }
         local r0, p0 = calls.resume, calls.pause
         if cbs.CLIP_QUEUED then cbs.CLIP_QUEUED(new) end
         M.RunTimers()
-        check(calls.resume > r0 and DWE.SpokenFocus.pauseAfter ~= nil, "paused queue: a new conversation is read anyway")
+        check(calls.resume > r0 and DWE.SpokenFocus.pauseClip == new and queue.sounds[1] == new, "paused queue: the new line goes first and is read")
         queue.sounds = { old }
         if cbs.CLIP_STOPPED then cbs.CLIP_STOPPED(new, true) end
         M.RunTimers()
-        check(calls.pause > p0 and DWE.SpokenFocus.pauseAfter == nil, "paused queue: paused again once that line is over")
+        check(calls.pause > p0 and DWE.SpokenFocus.pauseClip == nil and not old.dweManual, "paused queue: paused again once that line is over, the old line still waits in the queue")
         M.FireEvent("GOSSIP_CLOSED"); M.RunTimers()
         api.RegisterCallback, api.IsPaused, api.Resume = oReg, oPaused, oRes
         DWE.SpokenFocus.forced = nil
