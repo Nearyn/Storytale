@@ -241,6 +241,10 @@ choiceBox:SetFrameStrata("DIALOG")
 choiceBox:SetMovable(true)
 choiceBox:SetClampedToScreen(true)
 choiceBox:EnableMouse(true)
+-- (le bord de la roue, entre les choix, la deplace aussi : seuls les choix le faisaient)
+choiceBox:RegisterForDrag("LeftButton", "RightButton")
+choiceBox:SetScript("OnDragStart", function() if DWE.DragStart then DWE.DragStart("wheel") end end)
+choiceBox:SetScript("OnDragStop", function() if DWE.DragStop then DWE.DragStop("wheel") end end)
 choiceBox:Hide()
 DWE.choiceBox = choiceBox
 
@@ -8939,8 +8943,11 @@ end
 function DWE.DragStart(which)
     if DWE.IsLocked() then return end
     DWE.dragActive = true
+    -- (suivi arrete, place fixe : un reste de la conversation precedente ne doit pas envoyer le
+    -- deplacement vers le suivi, qui ne tourne plus ; la roue restait coincee, Nearyn 07/12)
+    local live = follower:IsShown()
     -- Disposition sans PNJ a l'ecran : on deplace la roue ou la bulle de cette disposition.
-    if not follow.plate and follow.lostLaid and not DWE.bookMode then
+    if live and not follow.plate and follow.lostLaid and not DWE.bookMode then
         local off = DWE.LostOffTable(follow.layInst, true)
         local cx, cy = CursorUI()
         local w = which == "wheel"
@@ -8948,7 +8955,7 @@ function DWE.DragStart(which)
             ox = tonumber(off.wx) or 0, oy = tonumber(off[w and "wy" or "by"]) or 0 }
         return
     end
-    if follow.plate and not (DWE.bookMode and which == "text") and DWE.CamOffOn() then
+    if live and follow.plate and not (DWE.bookMode and which == "text") and DWE.CamOffOn() then
         -- Camera de conversation : son propre ecart, rien d'autre ne bouge.
         local co = DWE.CamOffTable(true)
         local cx, cy = CursorUI()
@@ -8956,7 +8963,7 @@ function DWE.DragStart(which)
         dragging = { which = which, cam = p, cx = cx, cy = cy, ox = co[p .. "x"], oy = co[p .. "y"] }
         return
     end
-    if follow.plate and not (DWE.bookMode and which == "text") then
+    if live and follow.plate and not (DWE.bookMode and which == "text") then
         local o = NPCOffset()
         local cx, cy = CursorUI()
         dragging = { which = which, cx = cx, cy = cy, ox = o[which .. "X"], oy = o[which .. "Y"] }
