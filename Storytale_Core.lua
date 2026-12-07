@@ -12239,7 +12239,7 @@ function DWE.InitOptionsPanel()
     AddGroup({
         { id = "right", label = L.SIDE_RIGHT },
         { id = "left", label = L.SIDE_LEFT },
-        { id = "auto", label = L.SIDE_AUTO or "Automatic (moves to stay on screen)" },
+        { id = "auto", label = L.SIDE_AUTO or "Automatic" },
     }, 300, y - 88, 26, function() return (DialogueWheelE_WheelSide == "left" or DialogueWheelE_WheelSide == "auto") and DialogueWheelE_WheelSide or "right" end, function(id)
         DialogueWheelE_WheelSide = (id == "left" or id == "auto") and id or nil
         follow.flipped, DWE.wheelSideShown = nil, nil
