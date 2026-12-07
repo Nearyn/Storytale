@@ -4036,6 +4036,15 @@ if withSpoken then
             queue.sounds = { done }
             ui.UpdateNotice()
             check(ui.NoticeShown() and DWE.spokenHeldHide, "held only: Spoken's player hidden, discreet button shown")
+            do
+                local ow = DWE.cineBars.want
+                DWE.cineBars.want = true
+                ui.UpdateNotice()
+                check(not ui.NoticeShown(), "queue button: stays hidden with the interface hidden in a conversation")
+                DWE.cineBars.want = ow
+                ui.UpdateNotice()
+                check(ui.NoticeShown(), "queue button: back once the interface comes back")
+            end
             -- Le bouton se place a cote du lecteur de Spoken, a une place fixe a l'ecran : il ne le
             -- suit plus quand on deplace le lecteur, et ne couvre pas son portrait.
             do
