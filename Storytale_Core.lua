@@ -3427,6 +3427,19 @@ cineBot:SetColorTexture(0, 0, 0, 1)
 cineBot:SetPoint("BOTTOMLEFT")
 cineBot:SetPoint("BOTTOMRIGHT")
 cineBars.alpha = 0
+-- Les bandes noires arretent la souris : l'interface effacee dessous (barres d'action, menu du
+-- jeu) se cliquait a travers (sorts, objets, menus ; Nearyn 07/12). Au-dessus du jeu, sous nos
+-- cadres (roue, replique, details en DIALOG et plus).
+cineBars.blocks = {}
+for i, tex in ipairs({ cineTop, cineBot }) do
+    local b = CreateFrame("Frame", "DWE_CineBlock" .. i, cineBars)
+    b:SetFrameStrata("HIGH")
+    b:SetAllPoints(tex)
+    b:EnableMouse(true)
+    if b.EnableMouseWheel then b:EnableMouseWheel(true) end
+    b:Hide()
+    cineBars.blocks[i] = b
+end
 
 -- Pendant une cinematique, le reste de l'interface s'efface en fondu avec les bandes et revient
 -- a la fin. On ne touche qu'a l'opacite (jamais Hide/Show), et rien n'est efface en combat.
@@ -3829,6 +3842,12 @@ function DWE.RefreshHideUI()
 end
 
 cineBars:SetScript("OnUpdate", function(self, dt)
+    for i, b in ipairs(self.blocks) do
+        local tex = i == 1 and cineTop or cineBot
+        -- (une fenetre ouverte, sac ou marchand, garde la souris : la roue passe alors sous elle)
+        local on = (self.want and tex:IsShown() and not DWE.windowOpen) and true or false
+        if b:IsShown() ~= on then b:SetShown(on) end
+    end
     local target = self.want and 1 or 0
     local a = self.alpha + (target - self.alpha) * math.min(1, dt * 6)
     if math.abs(target - a) < 0.01 then a = target end
@@ -6498,6 +6517,11 @@ do
         local a = choiceBox.dweSpeakHidden and 0 or (k or 1)
         if rw:GetAlpha() ~= a then rw:SetAlpha(a) end
         rw:EnableMouse(not choiceBox.dweSpeakHidden)
+        -- (les filets de part et d'autre de la replique aussi : ils separent des colonnes encore
+        -- vides, Nearyn 07/12)
+        for _, pair in ipairs(DWE.cineBars.seps or {}) do
+            for _, t in ipairs(pair) do if t:GetAlpha() ~= a then t:SetAlpha(a) end end
+        end
     end
     DWE.CineRewSync = RewSync
     drv:SetScript("OnUpdate", function(_, el)
@@ -8626,7 +8650,10 @@ local function AnchorTo(plate)
                 -- un PNJ bien visible.
                 if follow.flipped then m = -m end
             elseif not DWE.gpsX then
-                detach = true
+                -- Place du PNJ inconnue (PNJ propre a Forever, absent des donnees et pas encore
+                -- releve) : la roue reste accrochee, comme pour la camera incertaine. Elle se
+                -- decrochait chez tous ces PNJ, pourtant bien visibles (Nearyn 07/12).
+                if follow.flipped then m = -m end
             else
                 local half = UIParent:GetWidth() / 2
                 local kx0 = f * math.min(0.7, sf)

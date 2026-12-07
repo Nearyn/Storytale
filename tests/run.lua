@@ -591,6 +591,18 @@ if DWE.choiceBox:IsShown() then
     local po = DWE.objLine._points[#DWE.objLine._points]
     check(pc and pc[1] == "LEFT" and po and po[2] == UIParent and po[4] < pt[4] and pt[4] < pc[4], "cinema quest: details | line | choices")
     check(DWE.objLine:GetAlpha() == 1 and DWE_CineRewards:IsShown(), "cinema quest: details shown by default, with a discreet link")
+    do
+        local cb = DWE.cineBars
+        local ow, owin = cb.want, DWE.windowOpen
+        cb.want, DWE.windowOpen = true, nil
+        cb._scripts.OnUpdate(cb, 0.016)
+        check(DWE_CineBlock1:IsShown() and DWE_CineBlock2:IsShown() and DWE_CineBlock2:IsMouseEnabled(), "cinema: the black bands stop the mouse (no clicks on the faded bars)")
+        DWE.windowOpen = true
+        cb._scripts.OnUpdate(cb, 0.016)
+        check(not DWE_CineBlock2:IsShown(), "cinema: an open window (bags, vendor) keeps the mouse over the bands")
+        cb.want, DWE.windowOpen = ow, owin
+        cb._scripts.OnUpdate(cb, 0.016)
+    end
     DWE_CineRewards._scripts.OnClick(DWE_CineRewards)
     check(DialogueWheelE_CineDetailsOff == true and DWE.objLine:GetAlpha() == 0, "cinema quest: the link hides the details (remembered)")
     DWE_CineRewards._scripts.OnClick(DWE_CineRewards)
@@ -628,10 +640,10 @@ if DWE.choiceBox:IsShown() then
     -- Choix apres la replique (option) : l'icone des details attend avec eux
     DWE.choiceBox.dweSpeakHidden = true
     DWE.CineRewSync()
-    check(DWE_CineRewards:GetAlpha() == 0, "cinema: details icon hidden while the choices wait for the NPC")
+    check(DWE_CineRewards:GetAlpha() == 0 and DWE.cineBars.seps[1][1]:GetAlpha() == 0, "cinema: details icon and separators hidden while the choices wait for the NPC")
     DWE.choiceBox.dweSpeakHidden = nil
     DWE.CineRewSync()
-    check(DWE_CineRewards:GetAlpha() == 1, "cinema: details icon back with the choices")
+    check(DWE_CineRewards:GetAlpha() == 1 and DWE.cineBars.seps[1][1]:GetAlpha() == 1, "cinema: details icon and separators back with the choices")
     -- Ecran 16:9 etroit : tout tient dans la largeur
     local oW = UIParent.GetWidth
     UIParent.GetWidth = function() return 1365 end
