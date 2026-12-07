@@ -401,7 +401,7 @@ function DWE.SizeQuestInfo()
     if w <= (choiceBox:GetWidth() or 0) then
         -- Pas plus large que les choix : centre sous eux.
         objLine:SetPoint("TOP", choiceBox, "BOTTOM", 1, -18)
-    elseif DWE.WheelLeft and DWE.WheelLeft() then
+    elseif DWE.WheelMirrorNow and DWE.WheelMirrorNow() then
         objLine:SetPoint("TOPRIGHT", choiceBox, "BOTTOMRIGHT", -4, -18)
     else
         objLine:SetPoint("TOPLEFT", choiceBox, "BOTTOMLEFT", 6, -18)
@@ -4223,7 +4223,7 @@ function DWE.CineLayout()
     -- Details ouverts : l'icone se met en haut a gauche, dans la marge, sur la ligne du premier
     -- titre (Nearyn 06/12 ; en bas, elle faisait bizarre). Roue a gauche : details a droite,
     -- l'icone tient dans l'ecart avec la replique.
-    local mirror = DWE.WheelLeft and DWE.WheelLeft()
+    local mirror = DWE.WheelMirrorNow and DWE.WheelMirrorNow()
     -- (roue a gauche : details a droite, l'icone en haut a droite de leur colonne, Nearyn 07/12)
     local iconPad = (dw > 0) and (rew:GetWidth() + 8) or 0
     local function Total() return iconPad + (dw > 0 and (dw + gap) or 0) + linkW + tw + gap + cw end
@@ -7414,6 +7414,13 @@ local maskedFrames = {}  -- plaques rendues invisibles par l'addon
 -- wheelY : milieu de la roue (au niveau du bras). v : version du format des ecarts.
 -- Cote de la roue par rapport au PNJ (option) : droite par defaut.
 function DWE.WheelLeft() return DialogueWheelE_WheelSide == "left" end
+-- Cote ou la roue est vraiment affichee : le GPS peut la passer de l'autre cote du PNJ (bord de
+-- l'ecran). Ses encoches, son ascenseur et ses details suivent ce cote, pas seulement l'option
+-- (roue a gauche mais dessinee pour la droite, Nearyn 07/12).
+function DWE.WheelMirrorNow()
+    if DWE.wheelSideShown ~= nil then return DWE.wheelSideShown == -1 end
+    return DWE.WheelLeft()
+end
 local NPC_OFFSET_DEFAULT = { wheelX = 130, wheelY = -150, textX = -45, textY = -70, bubbleX = 0, bubbleY = -5, v = 4 }
 local function NPCOffset()
     local o = DialogueWheelE_NPCOffset
@@ -8165,6 +8172,7 @@ function DWE.LostLayout(inst)
     local wx, wy, bx, by = tonumber(off.wx) or 0, tonumber(off.wy) or 0, tonumber(off.bx) or 0, tonumber(off.by) or 0
     follow.instLaid = true
     follow.lostLaid = true
+    if DWE.wheelSideShown ~= nil then DWE.wheelSideShown = nil; if DWE.UpdateVisuals then pcall(DWE.UpdateVisuals) end end
     if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(true) end
     DWE.SetWheelNoTail(true)
     local base = math.max(DWE.BarsTop(), h * 0.12) + 24
@@ -8782,6 +8790,11 @@ local function AnchorTo(plate)
     end
     follow.gpsDetached = nil
     DWE.wheelSideNow = m
+    -- (cote change : la roue est redessinee en miroir tout de suite)
+    if DWE.wheelSideShown ~= m then
+        DWE.wheelSideShown = m
+        if DWE.UpdateVisuals then pcall(DWE.UpdateVisuals) end
+    end
     if DWE.gpsOn and DWE.gpsSpotOn and not follow.camOn then
         if DWE.gpsX then DWE.PlaceNpcSpot(DWE.gpsX, sf) end
         -- (camera tournee au clic gauche, place inconnue : le point reste ou il etait)
@@ -9498,6 +9511,7 @@ function DWE.StopCinePlates()
 end
 
 local function StopFollow()
+    DWE.wheelSideShown = nil -- (place fixe : le cote de l'option)
     if not follower:IsShown() then
         if DWE.cinePlates then DWE.StopCinePlates() end
         return
@@ -9746,7 +9760,7 @@ local function SkinPill(frame, style, selected, tail)
     local shapeId = (tail == false and "none") or (tail and "left") or "down"
     local shape = PILL_SHAPES[shapeId]
     -- Roue a gauche du PNJ : encoches tournees vers la droite (images en miroir, suffixe R).
-    local mirror = shapeId ~= "none" and DWE.WheelLeft()
+    local mirror = shapeId ~= "none" and DWE.WheelMirrorNow()
     local tex = PILL_TEX[style]
     local suffix = shape.suffix .. (mirror and "R" or "")
     local function Place(t, name)
@@ -10108,7 +10122,7 @@ local function PositionRows()
             row:ClearAllPoints()
             -- Roue a gauche du PNJ : encoches a droite et barre de defilement a gauche (miroir).
             local barGap = scroll.active and DWE.SCROLL_BAR.gap or 4
-            if DWE.WheelLeft() then
+            if DWE.WheelMirrorNow() then
                 row:SetPoint("TOPLEFT", listClip, "TOPLEFT", barGap, y)
                 row:SetPoint("TOPRIGHT", listClip, "TOPRIGHT", -(LIST_PAD + 4), y)
             else
@@ -10474,7 +10488,7 @@ function DWE.UpdateVisualsInner()
         scroll.px = scroll.target
     end
 
-    local mirrored = DWE.WheelLeft()
+    local mirrored = DWE.WheelMirrorNow()
     listClip:ClearAllPoints()
     topPad = DWE.PixelRound(choiceBox, topPad) -- (choix sur des pixels entiers, voir SnapToPixels)
     listClip:SetPoint("TOPLEFT", choiceBox, "TOPLEFT", mirrored and 0 or -LIST_PAD, -topPad)
@@ -10745,7 +10759,7 @@ function DWE.PaintWheelTheme()
     local bottom = DWE.wheelBottom or choiceBox
     -- Apercu de quete plus large que la roue : le cadre englobe sa largeur.
     local quest = bottom ~= choiceBox
-    local left = DWE.WheelLeft and DWE.WheelLeft()
+    local left = DWE.WheelMirrorNow and DWE.WheelMirrorNow()
     -- Apercu plus etroit que la roue (centre dessous) : le cadre suit la roue.
     local wide = quest and (objLine:GetWidth() or 0) > (choiceBox:GetWidth() or 0)
     wheelArea:ClearAllPoints()

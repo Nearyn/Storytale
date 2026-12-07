@@ -997,8 +997,11 @@ do
     check(p0 and p0[2] == DWE.npcSpot and p0[1] == "LEFT", "gps: centered NPC keeps the wheel on its right")
     local p1 = At(0.6)
     check(p1 and p1[2] == DWE.npcSpot and p1[1] == "RIGHT", "gps: NPC near the right edge puts the wheel on its left")
+    -- (07/12 : passee a gauche, la roue est aussi dessinee pour la gauche : encoches en miroir)
+    check(DWE.WheelMirrorNow() == true and DialogueWheelE_WheelSide ~= "left", "gps: wheel moved to the left is drawn mirrored too")
     local p6 = At(0.3)
     check(p6 and p6[2] == DWE.npcSpot and p6[1] == "LEFT", "gps: the player's side is kept while it fits")
+    check(DWE.WheelMirrorNow() == false, "gps: back on the right, drawn for the right")
     local sp = DWE.npcSpot._points and DWE.npcSpot._points[#DWE.npcSpot._points]
     check(sp and sp[2] == UIParent and math.abs(sp[4] - 0.3 * 1835 / 2) < 0.5, "gps: the NPC spot follows the GPS place on screen")
     local p4 = At(0.95)
