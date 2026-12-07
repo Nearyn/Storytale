@@ -4083,11 +4083,13 @@ function DWE.CineDetClip(on, restore)
     detTrack:SetColorTexture(n[1], n[2], n[3], 0.08)
     detThumb:SetColorTexture(c[1], c[2], c[3], 0.6)
     detTrack:ClearAllPoints()
-    detTrack:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", box.x + box.w + 8, box.top)
+    -- (miroir : l'icone est a droite des details, la barre passe a gauche)
+    local tx = box.mirror and (box.x - 10) or (box.x + box.w + 8)
+    detTrack:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", tx, box.top)
     detTrack:SetHeight(math.max(1, view))
     local th = math.max(16, view * view / (view + m))
     detThumb:ClearAllPoints()
-    detThumb:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", box.x + box.w + 8, box.top - (view - th) * (scroll / m))
+    detThumb:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", tx, box.top - (view - th) * (scroll / m))
     detThumb:SetHeight(th)
     detTrack:Show(); detThumb:Show()
 end
@@ -4173,7 +4175,8 @@ function DWE.CineLayout()
     -- titre (Nearyn 06/12 ; en bas, elle faisait bizarre). Roue a gauche : details a droite,
     -- l'icone tient dans l'ecart avec la replique.
     local mirror = DWE.WheelLeft and DWE.WheelLeft()
-    local iconPad = (dw > 0 and not mirror) and (rew:GetWidth() + 8) or 0
+    -- (roue a gauche : details a droite, l'icone en haut a droite de leur colonne, Nearyn 07/12)
+    local iconPad = (dw > 0) and (rew:GetWidth() + 8) or 0
     local function Total() return iconPad + (dw > 0 and (dw + gap) or 0) + linkW + tw + gap + cw end
     if Total() > uw - margin and dw > 0 then dw = math.max(220, dw - (Total() - (uw - margin))) end
     if Total() > uw - margin then gap = math.max(24, gap - (Total() - (uw - margin)) / 2) end
@@ -4193,7 +4196,7 @@ function DWE.CineLayout()
         for i = #cols, 1, -1 do r[#r + 1] = cols[i] end
         cols = r
     end
-    local x = left + iconPad
+    local x = left + (mirror and 0 or iconPad)
     local seps = 0
     local linkSide
     DWE.CineSepHide(2)
@@ -4201,9 +4204,10 @@ function DWE.CineLayout()
         if c.kind == "details" then
             DWE.objLine:ClearAllPoints()
             DWE.objLine:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, mid + H / 2 + DWE.cineDetScroll)
-            DWE.cineDetBox = { x = x, top = mid + H / 2, w = c.w }
+            DWE.cineDetBox = { x = x, top = mid + H / 2, w = c.w, mirror = mirror }
             rew:ClearAllPoints()
-            rew:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", x - 8, mid + H / 2 - 2)
+            if mirror then rew:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x + c.w + 8, mid + H / 2 - 2)
+            else rew:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", x - 8, mid + H / 2 - 2) end
         elseif c.kind == "link" then
             -- (details caches : l'icone en haut, contre le texte, comme quand ils sont ouverts
             -- elle est en haut de leur colonne ; Nearyn 06/12. Posee apres le texte, plus bas.)
@@ -6486,7 +6490,18 @@ do
         return textBox:IsShown() and DWE.PopupProgress and DWE.PopupProgress() ~= nil or false
     end
     local acc = 0
+    -- Icone des details (Cinematique) : cachee avec les choix tant que le PNJ parle, revient avec
+    -- eux (Nearyn 07/12).
+    local function RewSync(k)
+        local rw = DWE.cineBars and DWE.cineBars.rew
+        if not rw then return end
+        local a = choiceBox.dweSpeakHidden and 0 or (k or 1)
+        if rw:GetAlpha() ~= a then rw:SetAlpha(a) end
+        rw:EnableMouse(not choiceBox.dweSpeakHidden)
+    end
+    DWE.CineRewSync = RewSync
     drv:SetScript("OnUpdate", function(_, el)
+        RewSync(fade and math.min(1, (fade.t + el) / 0.3) or nil)
         if fade then
             fade.t = fade.t + el
             local k = math.min(1, fade.t / 0.3)

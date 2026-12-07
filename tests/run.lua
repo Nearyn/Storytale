@@ -622,7 +622,16 @@ if DWE.choiceBox:IsShown() then
     local mt = DWE.textBox._points[#DWE.textBox._points]
     local mo = DWE.objLine._points[#DWE.objLine._points]
     check(mc[4] < mt[4] and mt[4] < mo[4], "cinema quest: wheel on the left mirrors the band")
+    local mr = DWE_CineRewards._points[#DWE_CineRewards._points]
+    check(mr[1] == "TOPLEFT" and mr[4] > mo[4], "cinema quest mirrored: details icon at the top right of the details")
     DWE.WheelLeft = oL
+    -- Choix apres la replique (option) : l'icone des details attend avec eux
+    DWE.choiceBox.dweSpeakHidden = true
+    DWE.CineRewSync()
+    check(DWE_CineRewards:GetAlpha() == 0, "cinema: details icon hidden while the choices wait for the NPC")
+    DWE.choiceBox.dweSpeakHidden = nil
+    DWE.CineRewSync()
+    check(DWE_CineRewards:GetAlpha() == 1, "cinema: details icon back with the choices")
     -- Ecran 16:9 etroit : tout tient dans la largeur
     local oW = UIParent.GetWidth
     UIParent.GetWidth = function() return 1365 end
