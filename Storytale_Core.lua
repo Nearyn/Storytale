@@ -1267,8 +1267,68 @@ local function ClearThemeParts(parts)
 end
 DWE.ClearThemeParts = ClearThemeParts
 
+-- Trait sous le titre : fondu aux deux bouts (comme le filet du theme Cinematique), avec un peu
+-- d'air au-dessus et en dessous (Nearyn 08/12 ; avant : trait plein colle au titre et au texte).
+DWE.TITLE_RULE_UP, DWE.TITLE_RULE_DOWN = 4, 5
+-- Couleur du trait : celle du titre (le trait lui appartient) ; plus marque sur les parchemins,
+-- ou le fondu le rendait presque invisible (Nearyn 08/12).
+DWE.TITLE_RULE_ALPHA = { velin = 0.85, arcane = 0.8, sylvan = 0.8, parchment = 0.7, folio = 0.75 }
+function DWE.PaintTitleRule(parts, content, divAnchor, cfg)
+    local d = cfg.div
+    local h = cfg.hdr or d
+    local a0 = d[4] or 1
+    local color = { h[1], h[2], h[3], a0 > 0 and (DWE.TITLE_RULE_ALPHA[parts.lastId] or a0) or 0 }
+    local div = parts.div
+    div:ClearAllPoints()
+    div:SetHeight(1)
+    div:SetPoint("LEFT", content, "LEFT", 0, 0)
+    div:SetPoint("RIGHT", content, "RIGHT", 0, 0)
+    div:SetPoint("TOP", divAnchor, "BOTTOM", 0, -4 - DWE.TITLE_RULE_UP)
+    div:SetColorTexture(0, 0, 0, 0)
+    div:Show()
+    local r, g, b, a = color[1], color[2], color[3], color[4] or 1
+    local N = 24
+    parts.divSeg = parts.divSeg or {}
+    parts.ruleContent = content
+    -- (la largeur du cadre change apres coup, selon le texte : les morceaux suivent)
+    if not parts.ruleHooked and content.HookScript then
+        parts.ruleHooked = true
+        content:HookScript("OnSizeChanged", function() if parts.ruleOn then DWE.LayoutTitleRule(parts) end end)
+    end
+    for i = 1, N do
+        local t = parts.divSeg[i]
+        if not t then
+            t = parts.owner:CreateTexture(nil, "ARTWORK")
+            parts.divSeg[i] = t
+            parts.list[#parts.list + 1] = t
+        end
+        -- 0 aux bouts, plein sur le milieu (comme l'apercu valide par Nearyn)
+        local f = math.min(1, (1 - math.abs((i - 0.5) / N * 2 - 1)) * 1.6)
+        t:SetColorTexture(r, g, b, a * f)
+        t:SetShown(a > 0)
+    end
+    parts.ruleOn = a > 0
+    DWE.LayoutTitleRule(parts)
+end
+function DWE.LayoutTitleRule(parts)
+    local segs, content = parts.divSeg, parts.ruleContent
+    if not (segs and content) then return end
+    local okW, cw = pcall(content.GetWidth, content)
+    cw = (okW and type(cw) == "number" and cw > 0) and cw or 300
+    local sw = cw / #segs
+    for i, t in ipairs(segs) do
+        t:ClearAllPoints()
+        t:SetSize(sw, 1)
+        t:SetPoint("TOPLEFT", parts.div, "TOPLEFT", (i - 1) * sw, 0)
+    end
+end
+-- Ecart entre le titre et le texte du cadre : plus grand quand le trait est dessine.
+function DWE.TitleGap()
+    return 8 + ((DWE.titleRuleOn and not textBox.dweBook) and (DWE.TITLE_RULE_UP + DWE.TITLE_RULE_DOWN) or 0)
+end
 function PaintThemeParts(parts, content, divAnchor, id)
     parts.lastId, parts.lastDiv = id, divAnchor
+    parts.ruleOn = nil
     for _, r in ipairs(parts.list) do r:Hide() end
     if parts.nine then parts.nine:Hide() end
     parts.border:SetAlpha(1)
@@ -1452,13 +1512,7 @@ function PaintThemeParts(parts, content, divAnchor, id)
         end
         WatchSize(parts, content)
         if divAnchor then
-            div:ClearAllPoints()
-            div:SetHeight(1)
-            div:SetPoint("LEFT", content, "LEFT", 0, 0)
-            div:SetPoint("RIGHT", content, "RIGHT", 0, 0)
-            div:SetPoint("TOP", divAnchor, "BOTTOM", 0, -4)
-            div:SetColorTexture(unpack(cfg.div))
-            div:Show()
+            DWE.PaintTitleRule(parts, content, divAnchor, cfg)
         end
         return cfg
     end
@@ -1506,13 +1560,7 @@ function PaintThemeParts(parts, content, divAnchor, id)
     bg:Show()
 
     if divAnchor then
-        div:ClearAllPoints()
-        div:SetHeight(1)
-        div:SetPoint("LEFT", content, "LEFT", 0, 0)
-        div:SetPoint("RIGHT", content, "RIGHT", 0, 0)
-        div:SetPoint("TOP", divAnchor, "BOTTOM", 0, -4)
-        div:SetColorTexture(unpack(cfg.div))
-        div:Show()
+        DWE.PaintTitleRule(parts, content, divAnchor, cfg)
     end
     return cfg
 end
@@ -1561,7 +1609,11 @@ function DWE.ThemeGripPad(cfg)
 end
 function DWE.ApplyTextTheme()
     local cfg = PaintThemeParts(textParts, textBox, textHeader, CurrentTheme())
+    DWE.titleRuleOn = textParts.ruleOn and true or nil
     if not textBox.dweBook then
+        textBody:ClearAllPoints()
+        textBody:SetPoint("TOPLEFT", textHeader, "BOTTOMLEFT", 0, -DWE.TitleGap())
+        textBody:SetPoint("TOPRIGHT", textHeader, "BOTTOMRIGHT", 0, -DWE.TitleGap())
         textBox.dweGripX, textBox.dweGripY = DWE.ThemeGripPad(cfg)
         textBox.dweGripAnchor, textBox.dweNoGrip = nil, nil
         if DWE.SetGripCorner then DWE.SetGripCorner(textBox, "BOTTOMRIGHT") end
@@ -5036,8 +5088,8 @@ local function RestoreTextAnchors()
     textHeader:SetPoint("TOPLEFT", textBox, "TOPLEFT", 0, -2)
     textHeader:SetPoint("TOPRIGHT", textBox, "TOPRIGHT", 0, -2)
     textBody:ClearAllPoints()
-    textBody:SetPoint("TOPLEFT", textHeader, "BOTTOMLEFT", 0, -8)
-    textBody:SetPoint("TOPRIGHT", textHeader, "BOTTOMRIGHT", 0, -8)
+    textBody:SetPoint("TOPLEFT", textHeader, "BOTTOMLEFT", 0, -DWE.TitleGap())
+    textBody:SetPoint("TOPRIGHT", textHeader, "BOTTOMRIGHT", 0, -DWE.TitleGap())
     bookL:Hide()
     bookR:Hide()
     noteBg:Hide()
@@ -7301,7 +7353,7 @@ function DWE.UpdateTextPanelVisuals()
         end
         local h1 = TextHeight(textHeader, 18)
         local h2 = TextHeight(textBody, 20)
-        textBox:SetHeight(h1 + h2 + 16) -- la hauteur suit toujours le texte
+        textBox:SetHeight(h1 + h2 + 8 + DWE.TitleGap()) -- la hauteur suit toujours le texte
         if DWE.FramedFit then DWE.FramedFit() end
         if cine then DWE.PlaceCinema(h1 + h2 + 16) end
         if DWE.bookMode then BookPosition() end

@@ -11,6 +11,7 @@
 - New option "Coin on the reward worth the most at a vendor" (Placement), and the coin's tooltip now says what it means: the reward that sells for the most, not necessarily the best item for you.
 
 ### Changed
+- Framed themes: the line under the title now fades out at both ends, takes the title's colour and has a little space above and below it.
 - Framed themes: quest objectives and rewards under the wheel now start under the choice icons, on one left edge, and the wheel frame fits its content with the same margin on both sides (fewer lines, no empty space).
 - Gilded Vellum, Arcane, Sylvan and Starlit Night: the shadow around the paper now fades out, instead of a flat dark band that looked like a grey frame.
 - Framed themes (bubbles off): the wheel and the text no longer stick to the NPC, whose big frames covered it. They stay at their own place, which you can move by holding right-click (with "Lock windows" off), and each framed theme keeps its own place. The text and the wheel still move separately, but they can no longer overlap: the text grows upward, the wheel downward, and a wheel placed on the text is moved just under it. The framed text is now written with Storytale's smooth fade, like the bubbles, instead of the game's letter-by-letter fade, with the same lines, line spacing and empty lines between paragraphs as the finished text.
@@ -40,6 +41,7 @@
 - Nouvelle option « Pièce d'or sur la récompense qui se revend le plus cher » (Placement), et l'infobulle de la pièce explique désormais ce qu'elle indique : la récompense qui se revend le plus cher, pas forcément le meilleur objet pour vous.
 
 ### Changements
+- Thèmes en cadre : le trait sous le titre s'efface maintenant en douceur aux deux bouts, prend la couleur du titre et a un peu d'espace au-dessus et en dessous.
 - Thèmes en cadre : les objectifs et récompenses de quête sous la roue commencent maintenant sous les icônes des choix, sur un même bord gauche, et le cadre de la roue s'ajuste à son contenu avec la même marge des deux côtés (moins de lignes, plus de vide).
 - Vélin doré, Arcane, Sylvestre et Nuit étoilée : l'ombre autour du papier s'efface maintenant en douceur, au lieu d'une bande sombre uniforme qui faisait un cadre gris.
 - Thèmes en cadre (bulles décochées) : la roue et le texte ne collent plus au PNJ, que leurs grands cadres couvraient. Ils restent à leur place, que vous déplacez au clic droit maintenu (avec « Verrouiller les fenêtres » décoché), et chaque thème en cadre garde sa propre place. Le texte et la roue se déplacent toujours séparément, mais ne peuvent plus se chevaucher : le texte grandit vers le haut, la roue vers le bas, et une roue posée sur le texte est décalée juste dessous. Le texte des cadres s'écrit maintenant avec le fondu doux de Storytale, comme les bulles, au lieu du fondu lettre par lettre du jeu, avec les mêmes lignes, le même espacement et les mêmes lignes vides entre paragraphes que le texte terminé.

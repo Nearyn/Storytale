@@ -1522,6 +1522,20 @@ do
     DialogueWheelE_WheelShade = nil
     DialogueWheelE_Theme, DialogueWheelE_WheelTheme, DialogueWheelE_CineClassic = oTh, oWT, oCl; DWE.OnThemeChanged()
 end
+-- Trait sous le titre : fondu aux deux bouts, couleur du titre, de l'air autour (Nearyn 08/12)
+do
+    local oTh, oF = DialogueWheelE_Theme, DialogueWheelE_ThemeFrames
+    DialogueWheelE_Theme, DialogueWheelE_ThemeFrames = "velin", true
+    DWE.OnThemeChanged(); DWE.ApplyTextTheme()
+    local bp = DWE.textBody._points[1]
+    check(DWE.titleRuleOn and bp and bp[5] == -(8 + DWE.TITLE_RULE_UP + DWE.TITLE_RULE_DOWN), "title line: more space between title and text when the line is drawn")
+    DialogueWheelE_Theme = "halo"
+    DWE.OnThemeChanged(); DWE.ApplyTextTheme()
+    bp = DWE.textBody._points[1]
+    check(not DWE.titleRuleOn and bp and bp[5] == -8, "title line: no line (Shadow Halo), usual space")
+    DialogueWheelE_Theme, DialogueWheelE_ThemeFrames = oTh, oF
+    DWE.OnThemeChanged(); DWE.ApplyTextTheme()
+end
 -- Cadre de texte (themes sans bulle) : ecriture de Storytale, pas le fondu du jeu (Nearyn 07/12).
 if DWE.popupSoft then
     local oSp = rawget(_G, "Spoken")
