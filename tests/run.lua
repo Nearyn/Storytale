@@ -1626,8 +1626,8 @@ do
     DialogueWheelE_QuestAuto = nil
     DWE.SizeQuestInfo()
     local op = DWE.objLine._points[#DWE.objLine._points]
-    check(op and op[1] == "TOPLEFT" and op[2] == cb and op[4] > 0 and op[4] < 80 and DWE.objLine:GetWidth() >= 420 - op[4] - 8,
-        "framed theme: quest details start with the choice text and reach the right edge")
+    check(op and op[1] == "TOPLEFT" and op[2] == cb and op[4] == DWE.FramedIconX() and DWE.objLine:GetWidth() <= 420 - op[4] - 8,
+        "framed theme: quest details start under the choice icons, within the frame")
     DialogueWheelE_QuestAuto = oQA
     -- Pas encore de place pour ce theme : la place par defaut, la meme pour tous
     DialogueWheelE_ThemePos.parchment = nil

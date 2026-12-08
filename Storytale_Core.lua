@@ -373,7 +373,19 @@ DWE.chooseHeader = chooseHeader
 -- L'apercu de quete n'est plus aussi etroit que les bulles de choix : au moins QUEST_MIN_W,
 -- etendu du cote oppose au PNJ (vers la droite, ou la gauche si la roue est a gauche).
 DWE.QUEST_MIN_W, DWE.QUEST_MAX_W, DWE.QUEST_LINES = 320, 460, 6
-DWE.FRAMED_DETAILS_X = 28 -- debut du texte des choix dans la roue (themes en cadre)
+DWE.FRAMED_DETAILS_X = 6 -- bord gauche des icones des choix dans la roue (themes en cadre)
+-- Bord gauche du contenu de la roue (icone du 1er choix, sinon son texte), mesure si possible.
+function DWE.FramedIconX()
+    local x = DWE.FRAMED_DETAILS_X
+    local row = DWE.GetRow and DWE.GetRow(1)
+    if row and row:IsShown() then
+        local r = (row.icon and row.icon:IsShown()) and row.icon or row.text
+        local okR, rl = pcall(r.GetLeft, r)
+        local okB, bl = pcall(choiceBox.GetLeft, choiceBox)
+        if okR and okB and type(rl) == "number" and type(bl) == "number" and rl - bl >= 0 and rl - bl < 80 then x = rl - bl end
+    end
+    return x
+end
 -- Largeur automatique selon le texte : peu de texte -> aussi etroit que la roue ; beaucoup ->
 -- s'elargit (jusqu'a QUEST_MAX_W) pour tenir en environ QUEST_LINES lignes.
 function DWE.AutoQuestWidth()
@@ -407,19 +419,15 @@ function DWE.SizeQuestInfo()
     local framed = auto and DWE.FramedFixed and DWE.FramedFixed() and not (DWE.WheelMirrorNow and DWE.WheelMirrorNow())
         and not (DWE.WheelPillStyle and DWE.WheelPillStyle())
     if framed then
-        -- Theme en cadre : details alignes sur le texte des choix (apres l'icone), jusqu'au bord
-        -- droit du cadre ; moins de lignes, pas de vide autour (Nearyn 08/12).
-        local x = DWE.FRAMED_DETAILS_X
-        local row = DWE.GetRow and DWE.GetRow(1)
-        if row and row.text and row:IsShown() then
-            local okR, rl = pcall(row.text.GetLeft, row.text)
-            local okB, bl = pcall(choiceBox.GetLeft, choiceBox)
-            if okR and okB and type(rl) == "number" and type(bl) == "number" and rl - bl > 0 and rl - bl < 80 then x = rl - bl end
-        end
+        -- Theme en cadre : details alignes sur les icones des choix (un seul bord gauche), sur la
+        -- largeur du cadre, resserres sur leur plus longue ligne (Nearyn 08/12).
+        local x = DWE.FramedIconX()
         local bw = choiceBox:GetWidth() or 0
+        local maxW = math.max(bw - x - 8, w)
         objLine:SetPoint("TOPLEFT", choiceBox, "BOTTOMLEFT", x, -18)
-        -- (roue etroite : au moins la largeur automatique des details, le cadre s'elargit alors)
-        objLine:SetWidth(math.max(bw - x - 8, w))
+        objLine:SetWidth(maxW)
+        local fw = DWE.FitWrapWidth and DWE.FitWrapWidth(objLine, maxW, 160)
+        if fw and fw < maxW then objLine:SetWidth(fw) end
         return
     end
     if w <= (choiceBox:GetWidth() or 0) then
@@ -10985,12 +10993,23 @@ function DWE.PaintWheelTheme()
     local wide = quest and (objLine:GetWidth() or 0) > (choiceBox:GetWidth() or 0)
     wheelArea:ClearAllPoints()
     wheelArea:SetPoint("TOP", choiceBox, "TOP", 0, 0)
-    if wide and left then
+    local framed = DWE.FramedFixed and DWE.FramedFixed() and not left and not DWE.WheelPillStyle()
+    if framed then
+        -- Theme en cadre : le cadre epouse son contenu, avec la meme marge des deux cotes que le
+        -- cadre du texte (des icones au plus long choix ou a la plus longue ligne des details).
+        local x = DWE.FramedIconX()
+        local right = DWE.wheelNeed and (4 + DWE.wheelNeed - 24) or (choiceBox:GetWidth() or 0)
+        if quest then right = math.max(right, x + (objLine:GetWidth() or 0)) end
+        right = math.min(right, math.max(choiceBox:GetWidth() or 0, x + (objLine:GetWidth() or 0)))
+        wheelArea:SetPoint("LEFT", choiceBox, "LEFT", x, 0)
+        wheelArea:SetPoint("RIGHT", choiceBox, "LEFT", math.max(x + 60, right), 0)
+    elseif wide and left then
         wheelArea:SetPoint("LEFT", objLine, "LEFT", -6, 0)
     else
         wheelArea:SetPoint("LEFT", choiceBox, "LEFT", 0, 0)
     end
-    if wide and not left then
+    if framed then
+    elseif wide and not left then
         wheelArea:SetPoint("RIGHT", objLine, "RIGHT", 4, 0)
     else
         wheelArea:SetPoint("RIGHT", choiceBox, "RIGHT", 0, 0)
