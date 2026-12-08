@@ -141,10 +141,8 @@ local function Build(api)
 end
 
 local function Theme()
+    -- (livre ou plaque ouvert : le theme choisi aussi, pas de fond a part)
     local id = DWE.SpokenStyleId and DWE.SpokenStyleId() or DialogueWheelE_Theme
-    -- Livre au style de Storytale ouvert : la page de grimoire sombre (avant, sur les sous-titres
-    -- de Spoken ; Nearyn 07/12). Le thème revient quand le livre se ferme (Signature change).
-    if DWE.bookMode and DWE.BookStyleNow and DWE.BookStyleNow() == "addon" then id = "bookpaper_dark" end
     local cfg = DWE.THEME_STYLES and DWE.THEME_STYLES[id]
     return id, cfg
 end

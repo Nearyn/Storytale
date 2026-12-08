@@ -4228,7 +4228,7 @@ do
         local oBM, oBS = DWE.bookMode, DWE.BookStyleNow
         DWE.bookMode, DWE.BookStyleNow = true, function() return "addon" end
         reg.info.Update(clip)
-        check(N.themeId == "bookpaper_dark", "narrator: dark book page while a Storytale-style book is open")
+        check(N.themeId == DWE.SpokenStyleId(), "narrator: keeps the theme while a Storytale-style book or plaque is open")
         DWE.bookMode, DWE.BookStyleNow = oBM, oBS
         reg.info.Update(clip)
         check(N.themeId == DWE.SpokenStyleId(), "narrator: back to the theme when the book closes")

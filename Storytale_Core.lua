@@ -2924,16 +2924,6 @@ function DWE.PaintSpokenSubtitle()
     end
     local okB, base = pcall(function() return env.Addon:Profile("Transcript").SubtitleShadow end)
     base = (okB and tonumber(base)) or 0.5
-    -- Livre de l'addon ouvert : une page de grimoire sombre (comme avant). Seulement en secours :
-    -- ce fond passe sur le Cadre du theme quand il existe (sous-titres rendus a Spoken, 07/12).
-    local given = DWE.Narrator and DWE.Narrator.registered
-    if not given and DWE.bookMode and DWE.BookStyleNow() == "addon" then
-        subPaint.id, subPaint.cfg = nil, nil
-        PaintThemeParts(subParts, anchor, nil, "bookpaper_dark")
-        anchor:SetAlpha(base)
-        if subPaint.inked then subPaint.inked = nil; InkSubtitle(sub, nil); PlaceSubControls(sub, 0) end
-        return
-    end
     local id, cfg = SpokenOwnStyle()
     -- Sous-titres rendus a Spoken (Nearyn 06/12), comme la petite fenetre : le look Storytale
     -- passe par le Cadre du theme. L'ancien habillage reste en secours si celui-ci manque.
