@@ -3398,6 +3398,10 @@ function DWE.ManualVoiceCheck()
     if not (api and type(api.GetNowPlaying) == "function" and type(api.Skip) == "function") then return false end
     local ok, clip = pcall(api.GetNowPlaying, api)
     if not ok or type(clip) ~= "table" or clip.textOnly or rawequal(clip, mutedClip) then return false end
+    -- (livre, plaque : jamais coupes, l'avance manuelle ne concerne que les dialogues ; une plaque
+    -- s'affiche dans la bulle et etait coupee apres un mot)
+    local f = DWE.SpokenFocus
+    if f and f.IsBook and f.IsBook(clip) then return false end
     -- le texte ouvert le plus recemment (bulle ou cadre de texte)
     local st = state
     if pop.setAt and (not st.setAt or pop.setAt > st.setAt) then st = pop end
