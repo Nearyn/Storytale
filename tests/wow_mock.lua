@@ -110,9 +110,15 @@ end
 function Object:GetStringHeight()
     if not self._text then return 0 end
     local w = self._w or 300
-    local lines = math.max(1, math.ceil((VisibleLen(self._text) * 7) / math.max(w, 1)))
-    return 16 * lines
+    -- (comme le jeu : chaque paragraphe sur ses lignes, l'espace entre les lignes compte)
+    local lines = 0
+    for para in (tostring(self._text) .. "\n"):gmatch("([^\n]*)\n") do
+        lines = lines + math.max(1, math.ceil((VisibleLen(para) * 7) / math.max(w, 1)))
+    end
+    return 16 * lines + (lines - 1) * (self._sp or 0)
 end
+function Object:SetSpacing(v) self._sp = v end
+function Object:GetSpacing() return self._sp or 0 end
 function Object:GetUnboundedStringWidth() return self._text and VisibleLen(self._text) * 7 or 0 end
 function Object:GetStringWidth() return self._text and math.min(VisibleLen(self._text) * 7, self._w or 300) or 0 end
 function Object:SetFont(path, size, flags)

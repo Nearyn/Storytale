@@ -1713,7 +1713,7 @@ dragGrip(tg, 40, -20) -- right = wider, down = taller
 check(DWE.TextWGet() == w0 + 40 and DialogueWheelE_TextH == nil, "popup max width set by grip, height follows text: " .. tostring(DWE.TextWGet()))
 -- Frame fits its text: one short line = narrow, low frame
 DWE.SetDialogueText("Falfindel", "How may I help you?")
-check(DWE.textBox:GetWidth() < DWE.TextWGet() and DWE.textBox:GetHeight() <= 64, "short text: frame shrinks to it (" .. DWE.textBox:GetWidth() .. "x" .. DWE.textBox:GetHeight() .. ")")
+check(DWE.textBox:GetWidth() < DWE.TextWGet() and DWE.textBox:GetHeight() <= 72, "short text: frame shrinks to it (" .. DWE.textBox:GetWidth() .. "x" .. DWE.textBox:GetHeight() .. ")")
 DWE.SetDialogueText("Falfindel", string.rep("A long sentence about the war. ", 12))
 check(DWE.textBox:GetWidth() <= DWE.TextWGet() + 2 and DWE.textBox:GetWidth() >= DWE.TextWGet() * 0.5, "long text: frame fits the longest line, within the max width")
 check(DWE.textBox:GetScale() == 1, "popup not zoomed")

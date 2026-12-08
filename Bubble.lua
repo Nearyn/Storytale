@@ -2779,19 +2779,54 @@ do
             o.key = key
             Look(measure)
             local rows, line, lineStart, pos, eats = {}, "", 1, 1, {}
-            local cur = {}
+            -- Retours a la ligne demandes AU JEU : le texte jusqu'a chaque mot est pose dans un
+            -- texte cache de la meme largeur, et son nombre de lignes dit ou le jeu coupe (nos
+            -- propres mesures differaient parfois d'un mot : « a » changeait de ligne a la fin,
+            -- vu en video le 08/12).
+            local wrapFS = o.wrapFS
+            if not wrapFS then
+                wrapFS = holder:CreateFontString(nil, "OVERLAY")
+                wrapFS:Hide()
+                wrapFS:SetJustifyH("LEFT")
+                if wrapFS.SetWordWrap then wrapFS:SetWordWrap(true) end
+                o.wrapFS = wrapFS
+            end
+            Look(wrapFS)
+            local okS, sp = pcall(function() return fs:GetSpacing() end)
+            sp = (okS and type(sp) == "number") and sp or (fs.dweSpacing or 0)
+            if wrapFS.SetSpacing then pcall(wrapFS.SetSpacing, wrapFS, sp) end
+            wrapFS:SetWidth(width)
+            local pitch = LineH()
+            wrapFS:SetText("Ag")
+            local okH, h1 = pcall(wrapFS.GetStringHeight, wrapFS)
+            local function GameLines(t)
+                if not (okH and type(h1) == "number" and h1 > 0 and pitch > 0) then return nil end
+                wrapFS:SetText(t)
+                local ok, h = pcall(wrapFS.GetStringHeight, wrapFS)
+                if not (ok and type(h) == "number" and h > 0) then return nil end
+                return 1 + math.max(0, math.floor((h - h1) / pitch + 0.5))
+            end
+            local useGame = GameLines("Ag") == 1
+            local shownRows = 1
             for at, word, after in seg:gmatch("()(%S+)()") do
                 local gap = seg:sub(pos, at - 1)
+                local acc = 0
                 for pi, piece in ipairs(CJKPieces(word)) do
                     local sep = pi == 1 and gap or ""
+                    acc = acc + #piece
                     local cand = line == "" and piece or (line .. sep .. piece)
-                    -- (largeur exacte, comme le jeu : avec la marge de la bulle, un mot de plus
-                    -- tenait sur la ligne puis sautait a la ligne suivante a la fin, 08/12)
                     local nl = select(2, sep:gsub("\n", ""))
-                    if line ~= "" and (Width(cand) > width or nl > 0) then
+                    local brk, blanks = false, nl - 1
+                    if line ~= "" and useGame then
+                        local n = GameLines(seg:sub(1, at - 1 + acc))
+                        if n and n > shownRows then brk, blanks = true, n - shownRows - 1; shownRows = n end
+                    elseif line ~= "" then
+                        brk = Width(cand) > width or nl > 0
+                    end
+                    if brk then
                         rows[#rows + 1] = { text = line, eat = Utf8Len(sep) }
                         -- (lignes vides entre deux paragraphes : gardees, 08/12)
-                        for _ = 2, nl do rows[#rows + 1] = { text = "", eat = 0 } end
+                        for _ = 1, blanks do rows[#rows + 1] = { text = "", eat = 0 } end
                         line = piece
                     else
                         line = cand
