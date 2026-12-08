@@ -1596,7 +1596,9 @@ do
     check(tp0 and tp0[1] == "BOTTOMLEFT" and tp0[2] == UIParent, "framed theme: the text is held by its bottom (it grows upward)")
     check(w0 and w0[1] == "TOPLEFT" and w0[2] == UIParent, "framed theme: the wheel is held by its top (it grows downward), on its own")
     local m = 2 * DWE.FRAMED_ART + DWE.FRAMED_GAP
-    check(math.abs(w0[4] - tp0[4]) < 0.01 and math.abs(w0[5] - (tp0[5] - m)) < 0.01, "framed theme: by default the wheel sits under the text, edges aligned, art apart")
+    local pd = DWE.THEME_POS_DEFAULT.parchment
+    check(math.abs(w0[4] - (tp0[4] - (pd.tx - pd.wx))) < 0.01 and math.abs(w0[5] - (tp0[5] - (pd.ty - pd.wy))) < 0.01,
+        "framed theme: by default the wheel sits under the text as in Nearyn's layout, drawn edges aligned")
     local x0, y0, wx0, wy0 = tp0[4], tp0[5], w0[4], w0[5]
     -- La roue se deplace seule
     M.cursor = { 500, 400 }
@@ -1650,9 +1652,10 @@ do
     DialogueWheelE_AttachNPC = nil
     DWE.RestorePosition()
     local dp = tb._points[1]
-    local ew = math.max(20, math.min(UIParent:GetWidth() / 2 + DWE.FRAMED_DEFAULT.cx, UIParent:GetWidth() - 470))
-    check(dp and math.abs(dp[4] - ew) < 0.01 and math.abs(dp[5] - (UIParent:GetHeight() / 2 + DWE.FRAMED_DEFAULT.cy)) < 0.01,
-        "framed theme: default place, the same for every framed theme")
+    local pdd = DWE.THEME_POS_DEFAULT.parchment
+    local ew = math.max(20, math.min(UIParent:GetWidth() / 2 + pdd.tx, UIParent:GetWidth() - 470))
+    check(dp and math.abs(dp[4] - ew) < 0.01 and math.abs(dp[5] - (UIParent:GetHeight() / 2 + pdd.ty)) < 0.01,
+        "framed theme: default place of this theme (Nearyn's layout)")
     DialogueWheelE_AttachNPC = oAt
     DWE.choiceBox:Hide(); M.RunTimers()
     M.MeasureRects(false)
@@ -3206,6 +3209,9 @@ if not DWE.IS_CJK then
         check(row._font and row._font[1] ~= hand, "wheel: back to Friz Quadrata, the handwriting font does not stay")
         -- (details de quete : a la taille de police choisie, pas a celle de la police du jeu)
         check(DWE.objLine._font and DWE.objLine._font[2] == (tonumber(DialogueWheelE_FontSize) or 13), "quest details: back to Friz Quadrata, the chosen size is kept")
+        -- (apres Cinematique, autre theme : la taille choisie, pas celle de la police du jeu)
+        DWE.CinePreviewFont(true); DWE.CinePreviewFont(false)
+        check(DWE.objLine._font and DWE.objLine._font[2] == (tonumber(DialogueWheelE_FontSize) or 13), "quest details: after the Cinematic theme, back to the chosen size")
     end
     DialogueWheelE_Font = oF; DWE.ApplyFont()
 end

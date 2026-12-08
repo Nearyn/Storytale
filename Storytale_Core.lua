@@ -827,7 +827,8 @@ local WHEEL_DEFAULT = {
 }
 local WHEEL_INK = {
     normal = { 0.16, 0.09, 0.03 }, selected = { 0.55, 0.20, 0.0 }, disabled = { 0.42, 0.36, 0.30 },
-    goodbye = { 0.36, 0.27, 0.19 }, goodbyeSel = { 0.62, 0.08, 0.05 }, dim = { 0.34, 0.27, 0.19 },
+    -- (« Au revoir » plus fonce : trop pale, il ne se lisait plus sur les parchemins sombres, 08/12)
+    goodbye = { 0.25, 0.18, 0.12 }, goodbyeSel = { 0.62, 0.08, 0.05 }, dim = { 0.34, 0.27, 0.19 },
     common = { 0.16, 0.09, 0.03 }, qualityDim = 0.80, shadow = 0,
     hex = { hdr = "|cff8c3300", body = "|cff0a0400", num = "|cff2b1a0b", rep = "|cff7a5214", ok = "|cff8a4b14", bad = "|cff9e1b1b" },
     ink = true,
@@ -1579,6 +1580,15 @@ end
 
 -- Ecart entre le contenu et le coin visible du cadre d'un theme (la poignee de taille s'y pose).
 -- gripIn : partie du bord qui reste presque transparente (halo flou), la poignee la saute.
+-- Debord du dessin d'un theme autour de son cadre (gauche, haut, droite, bas).
+function DWE.ThemeArtPad(cfg)
+    if not cfg or cfg.none then return 0, 0, 0, 0 end
+    if cfg.pad then return cfg.pad[1], cfg.pad[2], cfg.pad[3], cfg.pad[4] end
+    if cfg.bg then return 14, 14, 14, 14 end
+    if cfg.inset then return cfg.inset[1], (cfg.cap or 0) + cfg.inset[2], cfg.inset[3], (cfg.cap or 0) + cfg.inset[4] end
+    if cfg.margin then return cfg.margin[1], cfg.margin[2], cfg.margin[1], cfg.margin[2] end
+    return 0, 0, 0, 0
+end
 function DWE.ThemeGripPad(cfg)
     local pad = cfg and (cfg.pad or (cfg.bg and { 11, 11, 11, 11 }) or (cfg.inset and { 0, 0, cfg.inset[3], (cfg.cap or 0) }))
     if not pad then return 0, 0 end
@@ -1594,6 +1604,12 @@ function DWE.ApplyTextTheme()
         textBody:SetPoint("TOPRIGHT", textHeader, "BOTTOMRIGHT", 0, -DWE.TitleGap())
         textBox.dweGripX, textBox.dweGripY = DWE.ThemeGripPad(cfg)
         textBox.dweGripAnchor, textBox.dweNoGrip = nil, nil
+        -- Tout le cadre dessine se prend a la souris, bords compris (avant : seule la zone du
+        -- texte, le clic sur le bord passait au travers, Nearyn 08/12).
+        if textBox.SetHitRectInsets then
+            local l, t, r, b = DWE.ThemeArtPad(cfg)
+            textBox:SetHitRectInsets(-l, -r, -t, -b)
+        end
         if DWE.SetGripCorner then DWE.SetGripCorner(textBox, "BOTTOMRIGHT") end
     end
     local just = (cfg and cfg.center) and "CENTER" or "LEFT"
@@ -4057,6 +4073,7 @@ end
 -- Police de la replique sur les objectifs / recompenses en Cinematique ; la leur ailleurs.
 function DWE.CinePreviewFont(on)
     local face = on and THEME_STYLES.cinema and THEME_STYLES.cinema.font
+    local left
     for _, r in ipairs({ DWE.objLine, DWE.rewLine, DWE.reqHeader, DWE.chooseHeader }) do
         if r and r.SetFont and r.GetFont then
             if face then
@@ -4064,13 +4081,20 @@ function DWE.CinePreviewFont(on)
                     local _, size = r:GetFont()
                     SafeSetFont(r, FontPath(face), math.max(12, (size or 13) + 1))
                     r.dweCineFont = true
+                    r.dweFontKey = nil
                 end
             elseif r.dweCineFont then
+                -- (en quittant Cinematique : la police et la taille choisies, pas la taille propre
+                -- de la police du jeu ; la memoire de police est oubliee pour etre refaite, sinon
+                -- les details de quete restaient trop gros, Nearyn 08/12)
                 r:SetFontObject(questFontObj)
                 r.dweCineFont = nil
+                r.dweFontKey = nil
+                left = true
             end
         end
     end
+    if left and DWE.QuestLineFonts then DWE.QuestLineFonts() end
 end
 function DWE.CineQuestScreen()
     return DWE.wheelBottom ~= nil and DWE.wheelBottom ~= choiceBox
@@ -7421,6 +7445,9 @@ end
 -- DialogueWheelE_ThemePos[theme] = { wheel = {...}, text = {...} }
 function DWE.ThemePosSlotGet(create)
     if not (DWE.FramedTheme and DWE.FramedTheme()) then return nil end
+    -- (une fois : les places essayees pendant la mise au point sont remplacees par les places
+    -- par defaut, alignees au pixel, 08/12)
+    if DialogueWheelE_ThemePosV ~= 2 then DialogueWheelE_ThemePos, DialogueWheelE_ThemePosV = nil, 2 end
     local th = DWE.ThemeId and DWE.ThemeId()
     if not th then return nil end
     if type(DialogueWheelE_ThemePos) ~= "table" then
@@ -7485,6 +7512,9 @@ local function TextPlace()
         if x then return x, y end
     end
     local w, h = Screen()
+    local th = DWE.ThemeId and DWE.ThemeId()
+    local td = th and DWE.THEME_POS_DEFAULT[th]
+    if td then return math.max(20, math.min(w / 2 + td.tx, w - 470)), h / 2 + td.ty end
     local d = DWE.FRAMED_DEFAULT
     return math.max(20, math.min(w / 2 + d.cx, w - 470)), h / 2 + d.cy
 end
@@ -7497,6 +7527,10 @@ local function WheelPlace(tx, ty)
         local x, y = Convert(choiceBox, p, true)
         if x then return x, y end
     end
+    -- (place par defaut du theme : meme ecart au texte que dans la disposition de Nearyn)
+    local th = DWE.ThemeId and DWE.ThemeId()
+    local td = th and DWE.THEME_POS_DEFAULT[th]
+    if td and not (slot and slot.text) then return tx - (td.tx - td.wx), ty - (td.ty - td.wy) end
     return tx, ty - 2 * DWE.FRAMED_ART - DWE.FRAMED_GAP
 end
 -- Roue a sa place, puis ecartee du texte s'ils se touchent (dessin du theme compris).
@@ -7589,6 +7623,24 @@ end
 -- (Nearyn, 07/12 : bord gauche des cadres a 1780 et bas du texte a 611 sur son ecran
 -- 2867 x 1200, d'apres ses places a la main et ses captures.)
 DWE.FRAMED_DEFAULT = { cx = 346.7, cy = 11 }
+-- Places par defaut de chaque theme en cadre, d'apres la disposition de Nearyn (08/12), en ecart
+-- au centre de l'ecran : texte (coin bas gauche) et roue (coin haut gauche), bords gauches
+-- dessines alignes au pixel (roue = texte - 6 : son cadre commence 6 a droite de la roue).
+DWE.THEME_POS_DEFAULT = {
+    arcane = { tx = 345.0, ty = 89.3, wx = 339.0, wy = 34.2 },
+    custom = { tx = 329.2, ty = 71.8, wx = 323.2, wy = 35.8 },
+    dark = { tx = 326.7, ty = 51.8, wx = 320.7, wy = 16.7 },
+    folio = { tx = 342.5, ty = 96.8, wx = 336.5, wy = 28.3 },
+    folio_dark = { tx = 344.2, ty = 94.3, wx = 338.2, wy = 31.7 },
+    glass = { tx = 344.2, ty = 61.0, wx = 338.2, wy = 25.8 },
+    halo = { tx = 345.9, ty = 75.2, wx = 339.9, wy = 23.3 },
+    inkgold = { tx = 345.0, ty = 32.7, wx = 339.0, wy = 11.7 },
+    parchment = { tx = 346.7, ty = 95.2, wx = 340.7, wy = 39.2 },
+    parchment_dark = { tx = 342.5, ty = 14.3, wx = 336.5, wy = -25.8 },
+    starry = { tx = 344.2, ty = 116.0, wx = 338.2, wy = 60.8 },
+    sylvan = { tx = 345.0, ty = 59.3, wx = 339.0, wy = 6.7 },
+    velin = { tx = 341.7, ty = 110.2, wx = 335.7, wy = 54.2 },
+}
 
 -- Le cadre de texte (et la bulle, posee sur lui hors suivi du PNJ) doit toujours avoir une place.
 -- Sans position enregistree, rendre la place fixe le laissait sans aucun point : la bulle n'avait
@@ -8788,13 +8840,13 @@ DWE.MODEL_WHEEL = DWE.MODEL_WHEEL or {
     [119369] = { pts = { { z = 0.45, x = 6.3, y = -197.6 }, { z = 0.60, x = 5.4, y = -108.1 }, { z = 1.01, x = -28.3, y = -39.9 }, { z = 2.40, x = -36.0, y = -75.8 } } },
     [119376] = { pts = { { z = 0.45, x = 31.1, y = -120.5 }, { z = 0.65, x = 7.9, y = -138.6 }, { z = 1.20, x = -16.8, y = -68.5 }, { z = 2.40, x = -25.9, y = -115.5 } } },
     [123961] = { pts = { { z = 0.45, x = 133.6, y = -247.8 }, { z = 0.81, x = 253.0, y = -145.1 }, { z = 1.06, x = 228.5, y = -123.6 }, { z = 2.40, x = 203.9, y = -26.8 } } },
-    [878772] = { pts = { { z = 0.48, x = 170.6, y = -120.9 }, { z = 0.71, x = 145.6, y = -49.8 }, { z = 0.93, x = 89.7, y = -255.2 }, { z = 1.33, x = 102.7, y = -156.9 }, { z = 1.88, x = 84.2, y = -102.3 } } },
+    [878772] = { pts = { { z = 0.48, x = 170.6, y = -120.9 }, { z = 0.70, x = 172.3, y = -305.4 }, { z = 0.84, x = 137.1, y = -226.4 }, { z = 1.14, x = 150.0, y = -238.3 }, { z = 2.40, x = 147.4, y = -120.6 } } },
     [900914] = { pts = { { z = 0.71, x = 62.5, y = -243.4 }, { z = 1.03, x = 38.3, y = -195.7 }, { z = 2.40, x = 24.1, y = -189.0 } } },
     [917116] = { pts = { { z = 0.45, x = 15.5, y = 4.5 }, { z = 0.72, x = 16.6, y = 42.0 }, { z = 1.06, x = 5.5, y = 55.7 }, { z = 1.38, x = -7.4, y = 65.3 }, { z = 2.40, x = -14.8, y = 74.4 } } },
-    [921844] = { pts = { { z = 0.54, x = 33.5, y = 16.7 }, { z = 0.71, x = 16.6, y = 23.2 }, { z = 1.34, x = -16.9, y = 36.2 }, { z = 2.00, x = -31.0, y = 65.7 }, { z = 2.40, x = -17.0, y = 47.8 } } },
+    [921844] = { pts = { { z = 0.48, x = 37.3, y = -14.9 }, { z = 1.06, x = 18.9, y = 8.6 }, { z = 1.38, x = 2.1, y = 24.4 }, { z = 2.00, x = -20.3, y = 46.5 }, { z = 2.40, x = -7.6, y = 40.0 } } },
     [940356] = { pts = { { z = 0.49, x = 4.4, y = -248.5 }, { z = 0.86, x = -0.6, y = -190.1 }, { z = 2.40, x = -17.6, y = -161.8 } } },
     [949470] = { pts = { { z = 0.46, x = -26.8, y = 104.9 }, { z = 0.86, x = -52.3, y = 54.7 } } },
-    [950080] = { pts = { { z = 0.86, x = -16.2, y = -94.1 }, { z = 1.38, x = -26.3, y = -57.0 }, { z = 2.00, x = -34.6, y = -34.0 }, { z = 2.40, x = -30.0, y = -47.9 } } },
+    [950080] = { pts = { { z = 0.46, x = 54.4, y = -349.6 }, { z = 0.84, x = 35.5, y = -234.7 }, { z = 1.38, x = 13.9, y = -155.2 }, { z = 2.00, x = -9.1, y = -122.5 }, { z = 2.40, x = 6.0, y = -135.3 } } },
     [959310] = { pts = { { z = 0.45, x = -24.8, y = -285.0 }, { z = 0.69, x = -38.3, y = -153.1 }, { z = 1.00, x = -45.2, y = -72.5 }, { z = 1.79, x = -56.7, y = 9.3 }, { z = 2.40, x = -53.6, y = -17.8 } } },
     [968705] = { pts = { { z = 0.51, x = 81.5, y = -50.3 }, { z = 0.85, x = 39.9, y = -40.8 }, { z = 1.07, x = 45.0, y = -37.8 }, { z = 2.40, x = 28.3, y = 14.2 } } },
     [974343] = { pts = { { z = 0.71, x = 3.0, y = 23.2 } } },
@@ -10104,7 +10156,7 @@ local function ApplyWheelFont(fs, defaultObject, size, forceSize)
         -- (une police posee avec SetFont reste prioritaire sur SetFontObject : la police du jeu
         -- est reposee explicitement, sinon la police choisie restait sur la roue apres « Default
         -- all », Nearyn 08/12)
-        if fs.dweFontKey then
+        do
             fs:SetFontObject(defaultObject)
             -- (a la taille voulue, comme les autres polices : la taille propre de la police du
             -- jeu grossissait les details de quete apres un changement de theme, Nearyn 08/12)
@@ -11057,6 +11109,26 @@ function DWE.PaintWheelTheme()
     -- Poignee de taille : au coin du cadre dessine (choix et apercu compris), pas au coin de la
     -- zone des choix, qui tombait au milieu du bord droit (01/12).
     choiceBox.dweGripAnchor = wheelArea
+    -- Tout le cadre dessine de la roue se prend a la souris, details de quete et bords compris :
+    -- avant, seule la zone des choix, et un clic maintenu sur les details ou le bord passait au
+    -- travers (le cadre ne bougeait pas, Nearyn 08/12). Les boutons des recompenses restent
+    -- au-dessus (bulle d'aide, choix).
+    if choiceBox.SetHitRectInsets then
+        local l, t, r, b = 0, 0, 0, 0
+        if wcfg and DWE.FramedFixed and DWE.FramedFixed() then
+            l, t, r, b = DWE.ThemeArtPad(wcfg)
+            local okA, al = pcall(wheelArea.GetLeft, wheelArea)
+            local okR, ar = pcall(wheelArea.GetRight, wheelArea)
+            local okB, ab = pcall(wheelArea.GetBottom, wheelArea)
+            local okL, bl = pcall(choiceBox.GetLeft, choiceBox)
+            local okRR, br = pcall(choiceBox.GetRight, choiceBox)
+            local okBB, bb = pcall(choiceBox.GetBottom, choiceBox)
+            if okA and okL and type(al) == "number" and type(bl) == "number" then l = l - (al - bl) end
+            if okR and okRR and type(ar) == "number" and type(br) == "number" then r = r + (ar - br) end
+            if okB and okBB and type(ab) == "number" and type(bb) == "number" then b = b + (bb - ab) end
+        end
+        choiceBox:SetHitRectInsets(-l, -r, -t, -b)
+    end
     if wcfg then choiceBox.dweGripX, choiceBox.dweGripY = DWE.ThemeGripPad(wcfg)
     else choiceBox.dweGripX, choiceBox.dweGripY = nil, nil end
     DWE.SetGripCorner(choiceBox)

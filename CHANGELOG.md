@@ -11,6 +11,7 @@
 - New option "Coin on the reward worth the most at a vendor" (Placement), and the coin's tooltip now says what it means: the reward that sells for the most, not necessarily the best item for you.
 
 ### Changed
+- Framed themes: each one has its own default place for the text and the wheel, with their drawn edges aligned.
 - Light themes: each one has a single accent colour. Old Parchment, Folio, Gilded Vellum and DialogueUI brown titles are now in the wheel's red ink; on Arcane and Sylvan, the wheel highlight and quest labels take the blue or green of their title.
 - Framed themes: the line under the title now fades out at both ends, takes the title's colour and has a little space above and below it.
 - Framed themes: quest objectives and rewards under the wheel now start under the choice icons, on one left edge, and the wheel frame fits its content with the same margin on both sides (fewer lines, no empty space).
@@ -22,6 +23,10 @@
 - Spoken: the narrator disappears at once when its line is over, instead of emptying and shrinking first.
 
 ### Fixed
+- Framed themes: the whole drawn frame of the text and of the wheel (edges and quest details included) can now be grabbed to move it; clicks on the edges or the details used to go through.
+- Framed themes: the wheel frame keeps the same left edge in every dialogue, so it stays aligned with the text frame.
+- Quest details no longer stay too big after leaving the Cinematic theme.
+- "Goodbye" is darker on light parchments, where it was hard to read.
 - Quest details under the wheel no longer grow bigger than the rest after changing theme.
 - Wheel: going back to Friz Quadrata (the default font, also with "Default all") now changes the choices too; the previous font stayed on them.
 - Quest objectives and rewards under the wheel now take a new font at once, without reopening the conversation.
@@ -43,6 +48,7 @@
 - Nouvelle option « Pièce d'or sur la récompense qui se revend le plus cher » (Placement), et l'infobulle de la pièce explique désormais ce qu'elle indique : la récompense qui se revend le plus cher, pas forcément le meilleur objet pour vous.
 
 ### Changements
+- Thèmes en cadre : chacun a sa propre place par défaut pour le texte et la roue, avec leurs bords dessinés alignés.
 - Thèmes clairs : une seule couleur d'accent par thème. Les titres de Vieux parchemin, Folio, Vélin doré et DialogueUI brun passent au rouge de la roue ; sur Arcane et Sylvestre, la surbrillance et les intitulés de quête de la roue prennent le bleu ou le vert de leur titre.
 - Thèmes en cadre : le trait sous le titre s'efface maintenant en douceur aux deux bouts, prend la couleur du titre et a un peu d'espace au-dessus et en dessous.
 - Thèmes en cadre : les objectifs et récompenses de quête sous la roue commencent maintenant sous les icônes des choix, sur un même bord gauche, et le cadre de la roue s'ajuste à son contenu avec la même marge des deux côtés (moins de lignes, plus de vide).
@@ -54,6 +60,10 @@
 - Spoken : le narrateur disparaît d'un coup à la fin de sa réplique, au lieu de se vider puis de rétrécir.
 
 ### Corrections
+- Thèmes en cadre : tout le cadre dessiné du texte et de la roue (bords et détails de quête compris) se prend maintenant à la souris pour le déplacer ; un clic sur les bords ou les détails passait au travers.
+- Thèmes en cadre : le cadre de la roue garde le même bord gauche dans tous les dialogues, et reste donc aligné sur le cadre du texte.
+- Les détails de quête ne restent plus trop gros après avoir quitté le thème Cinématique.
+- « Au revoir » est plus foncé sur les parchemins clairs, où il se lisait mal.
 - Les détails de quête sous la roue ne grossissent plus par rapport au reste après un changement de thème.
 - Roue : revenir à Friz Quadrata (la police par défaut, aussi avec « Default all ») change maintenant aussi les choix ; l'ancienne police y restait.
 - Les objectifs et récompenses de quête sous la roue prennent tout de suite une nouvelle police, sans rouvrir la conversation.
