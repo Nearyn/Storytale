@@ -2785,8 +2785,13 @@ do
                 for pi, piece in ipairs(CJKPieces(word)) do
                     local sep = pi == 1 and gap or ""
                     local cand = line == "" and piece or (line .. sep .. piece)
-                    if line ~= "" and (Width(cand) > width + 3 or sep:find("\n", 1, true)) then
+                    -- (largeur exacte, comme le jeu : avec la marge de la bulle, un mot de plus
+                    -- tenait sur la ligne puis sautait a la ligne suivante a la fin, 08/12)
+                    local nl = select(2, sep:gsub("\n", ""))
+                    if line ~= "" and (Width(cand) > width or nl > 0) then
                         rows[#rows + 1] = { text = line, eat = Utf8Len(sep) }
+                        -- (lignes vides entre deux paragraphes : gardees, 08/12)
+                        for _ = 2, nl do rows[#rows + 1] = { text = "", eat = 0 } end
                         line = piece
                     else
                         line = cand

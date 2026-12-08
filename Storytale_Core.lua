@@ -373,6 +373,7 @@ DWE.chooseHeader = chooseHeader
 -- L'apercu de quete n'est plus aussi etroit que les bulles de choix : au moins QUEST_MIN_W,
 -- etendu du cote oppose au PNJ (vers la droite, ou la gauche si la roue est a gauche).
 DWE.QUEST_MIN_W, DWE.QUEST_MAX_W, DWE.QUEST_LINES = 320, 460, 6
+DWE.FRAMED_DETAILS_X = 28 -- debut du texte des choix dans la roue (themes en cadre)
 -- Largeur automatique selon le texte : peu de texte -> aussi etroit que la roue ; beaucoup ->
 -- s'elargit (jusqu'a QUEST_MAX_W) pour tenir en environ QUEST_LINES lignes.
 function DWE.AutoQuestWidth()
@@ -403,6 +404,24 @@ function DWE.SizeQuestInfo()
     -- Largeur automatique : pas de poignee ; decochee : poignee pour la regler a la main.
     if DWE.questHost then DWE.questHost.dweNoGrip = auto or nil end
     objLine:ClearAllPoints()
+    local framed = auto and DWE.FramedFixed and DWE.FramedFixed() and not (DWE.WheelMirrorNow and DWE.WheelMirrorNow())
+        and not (DWE.WheelPillStyle and DWE.WheelPillStyle())
+    if framed then
+        -- Theme en cadre : details alignes sur le texte des choix (apres l'icone), jusqu'au bord
+        -- droit du cadre ; moins de lignes, pas de vide autour (Nearyn 08/12).
+        local x = DWE.FRAMED_DETAILS_X
+        local row = DWE.GetRow and DWE.GetRow(1)
+        if row and row.text and row:IsShown() then
+            local okR, rl = pcall(row.text.GetLeft, row.text)
+            local okB, bl = pcall(choiceBox.GetLeft, choiceBox)
+            if okR and okB and type(rl) == "number" and type(bl) == "number" and rl - bl > 0 and rl - bl < 80 then x = rl - bl end
+        end
+        local bw = choiceBox:GetWidth() or 0
+        objLine:SetPoint("TOPLEFT", choiceBox, "BOTTOMLEFT", x, -18)
+        -- (roue etroite : au moins la largeur automatique des details, le cadre s'elargit alors)
+        objLine:SetWidth(math.max(bw - x - 8, w))
+        return
+    end
     if w <= (choiceBox:GetWidth() or 0) then
         -- Pas plus large que les choix : centre sous eux.
         objLine:SetPoint("TOP", choiceBox, "BOTTOM", 1, -18)

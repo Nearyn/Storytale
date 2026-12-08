@@ -1544,6 +1544,16 @@ if DWE.popupSoft then
     check(seen > 0 and clear, "framed text: the line being written shows (its letters are not see-through)")
     check(DWE.textBody:GetAlpha() == 0, "framed text: the game's text is kept invisible while Storytale writes it")
     check(DWE.popupSoft.shown == true, "framed text: written by Storytale's smooth writer")
+    -- Ligne vide entre deux paragraphes : gardee pendant l'ecriture (Nearyn 08/12)
+    local two = "First paragraph here.\n\nSecond one."
+    DWE.textBody:SetText(two); DWE.Bubble.PopupText(two)
+    for _ = 1, 3 do M.Fire(DWE.popupFrame, "OnUpdate", 0.05) end
+    local rr = DWE.popupSoft.rows or {}
+    local blank = false
+    for i = 1, #rr - 1 do if rr[i].text == "" and rr[i + 1].text:find("^Second") then blank = true end end
+    check(blank, "framed text: the empty line between paragraphs is kept while writing")
+    DWE.textBody:SetText(body); DWE.Bubble.PopupText(body)
+    for _ = 1, 20 do M.Fire(DWE.popupFrame, "OnUpdate", 0.05) end
     local rows = DWE.popupSoft.rows or {}
     check(rows[2] and DWE.popupSoft.lh and math.abs(rows[2].y + DWE.popupSoft.lh) < 0.01 and DWE.popupSoft.lh >= 16 + 5,
         "framed text: lines being written keep the game's spacing between lines")
@@ -1610,6 +1620,15 @@ do
     cb:SetHeight(80)
     DWE.RestorePosition()
     check(math.abs(wp()[4] - 1000) < 0.01 and math.abs(wp()[5] - 540) < 0.01, "framed theme: an older wheel place is kept as it was seen")
+    -- Details de quete : alignes sur le texte des choix, jusqu'au bord droit (Nearyn 08/12)
+    cb:SetWidth(420)
+    local oQA = DialogueWheelE_QuestAuto
+    DialogueWheelE_QuestAuto = nil
+    DWE.SizeQuestInfo()
+    local op = DWE.objLine._points[#DWE.objLine._points]
+    check(op and op[1] == "TOPLEFT" and op[2] == cb and op[4] > 0 and op[4] < 80 and DWE.objLine:GetWidth() >= 420 - op[4] - 8,
+        "framed theme: quest details start with the choice text and reach the right edge")
+    DialogueWheelE_QuestAuto = oQA
     -- Pas encore de place pour ce theme : la place par defaut, la meme pour tous
     DialogueWheelE_ThemePos.parchment = nil
     local oAt = DialogueWheelE_AttachNPC
