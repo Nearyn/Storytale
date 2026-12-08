@@ -2719,7 +2719,6 @@ do
             pcall(function() local r, g, b = fs:GetTextColor() dst:SetTextColor(r, g, b, 1) end)
             pcall(function() dst:SetShadowOffset(fs:GetShadowOffset()) end)
             pcall(function() dst:SetShadowColor(fs:GetShadowColor()) end)
-            pcall(function() if fs.GetSpacing and dst.SetSpacing then dst:SetSpacing(fs:GetSpacing() or 0) end end)
         end
         local function Width(t)
             if t == "" then return 0 end
@@ -2727,14 +2726,20 @@ do
             local ok, w = pcall(measure.GetUnboundedStringWidth or measure.GetStringWidth, measure)
             return (ok and type(w) == "number") and w or 0
         end
+        -- Hauteur d'une ligne + l'espace du jeu entre les lignes (SetSpacing du vrai texte : sans
+        -- lui, les lignes en cours d'ecriture etaient serrees puis s'ecartaient a la fin, 08/12).
         local function LineH()
+            if measure.SetSpacing then pcall(measure.SetSpacing, measure, 0) end
             measure:SetText("Ag")
             local ok1, h1 = pcall(measure.GetStringHeight, measure)
             measure:SetText("Ag\nAg")
             local ok2, h2 = pcall(measure.GetStringHeight, measure)
             h1, h2 = ok1 and h1 or 14, ok2 and h2 or 30
             local lh = (h2 or 0) - (h1 or 0)
-            return (lh > 4) and lh or (h1 or 14)
+            if lh <= 4 then lh = h1 or 14 end
+            local okS, sp = pcall(function() return fs:GetSpacing() end)
+            sp = (okS and type(sp) == "number") and sp or (fs.dweSpacing or 0)
+            return lh + sp
         end
         local function Line(i)
             local l = o.lines[i]

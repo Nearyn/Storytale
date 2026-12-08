@@ -1544,6 +1544,9 @@ if DWE.popupSoft then
     check(seen > 0 and clear, "framed text: the line being written shows (its letters are not see-through)")
     check(DWE.textBody:GetAlpha() == 0, "framed text: the game's text is kept invisible while Storytale writes it")
     check(DWE.popupSoft.shown == true, "framed text: written by Storytale's smooth writer")
+    local rows = DWE.popupSoft.rows or {}
+    check(rows[2] and DWE.popupSoft.lh and math.abs(rows[2].y + DWE.popupSoft.lh) < 0.01 and DWE.popupSoft.lh >= 16 + 5,
+        "framed text: lines being written keep the game's spacing between lines")
     DWE.Bubble.PopupInstant()
     check(DWE.textBody:GetAlpha() == 1 and DWE.popupSoft.Lines() == 0, "framed text: whole text back once written")
     DialogueWheelE_BubbleMode = oMode

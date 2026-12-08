@@ -332,6 +332,7 @@ textBody:SetFontObject(questFontObj)
 textBody:SetPoint("TOPLEFT", textHeader, "BOTTOMLEFT", 0, -8)
 textBody:SetPoint("TOPRIGHT", textHeader, "BOTTOMRIGHT", 0, -8)
 textBody:SetSpacing(5)
+textBody.dweSpacing = 5 -- (lu par l'ecriture de Storytale si le jeu ne donne pas GetSpacing)
 StyleText(textBody, 0.95, 0.92, 0.85)
 DWE.textBody = textBody
 
