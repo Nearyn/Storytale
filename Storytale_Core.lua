@@ -9592,7 +9592,7 @@ DWE.MakeResizeGrip(textBox, {
             DWE.bookRelayoutT = nil; DWE.UpdateTextPanelVisuals()
         end
     end,
-    set = function(w)
+    set = function(w, h)
         if textBox.dweBook == "note" then
             local sc = DWE.RoundNow() and Clamp(w / (textBox.dweOuter or NOTE_W), DWE.RoundMinScale(), 2) or Clamp(w / NOTE_W, 0.6, 2)
             sc = math.floor(sc * 100 + 0.5) / 100
