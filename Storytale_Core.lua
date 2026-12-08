@@ -374,17 +374,11 @@ DWE.chooseHeader = chooseHeader
 -- etendu du cote oppose au PNJ (vers la droite, ou la gauche si la roue est a gauche).
 DWE.QUEST_MIN_W, DWE.QUEST_MAX_W, DWE.QUEST_LINES = 320, 460, 6
 DWE.FRAMED_DETAILS_X = 6 -- bord gauche des icones des choix dans la roue (themes en cadre)
--- Bord gauche du contenu de la roue (icone du 1er choix, sinon son texte), mesure si possible.
+-- Bord gauche du contenu de la roue : une valeur fixe, jamais mesuree sur les choix (mesure,
+-- le bord du cadre bougeait de quelques pixels d'un dialogue a l'autre selon les icones, et le
+-- cadre ne restait plus aligne sur celui du texte, Nearyn 08/12).
 function DWE.FramedIconX()
-    local x = DWE.FRAMED_DETAILS_X
-    local row = DWE.GetRow and DWE.GetRow(1)
-    if row and row:IsShown() then
-        local r = (row.icon and row.icon:IsShown()) and row.icon or row.text
-        local okR, rl = pcall(r.GetLeft, r)
-        local okB, bl = pcall(choiceBox.GetLeft, choiceBox)
-        if okR and okB and type(rl) == "number" and type(bl) == "number" and rl - bl >= 0 and rl - bl < 80 then x = rl - bl end
-    end
-    return x
+    return DWE.FRAMED_DETAILS_X
 end
 -- Largeur automatique selon le texte : peu de texte -> aussi etroit que la roue ; beaucoup ->
 -- s'elargit (jusqu'a QUEST_MAX_W) pour tenir en environ QUEST_LINES lignes.
