@@ -7558,6 +7558,28 @@ function DWE.FramedRestore()
     Put(choiceBox, "TOPLEFT", wx, wy)
     DWE.FramedFit()
 end
+-- Largeur par defaut de la roue en theme en cadre (celle du cadre du texte), ou nil si le joueur
+-- a regle la sienne ou si le texte n'est pas affiche.
+function DWE.FramedSameWidth()
+    if tonumber(DialogueWheelE_WheelWidth) or not (DWE.FramedFixed and DWE.FramedFixed()) then return nil end
+    if (DWE.WheelPillStyle and DWE.WheelPillStyle()) or not textBox:IsShown() then return nil end
+    local okT, tw = pcall(textBox.GetWidth, textBox)
+    if not (okT and type(tw) == "number" and tw > 100) then return nil end
+    return tw + DWE.FRAMED_DETAILS_X
+end
+if textBox.HookScript then
+    textBox:HookScript("OnSizeChanged", function()
+        local want = DWE.FramedSameWidth and DWE.FramedSameWidth()
+        if not want or not choiceBox:IsShown() then return end
+        local okC, cw = pcall(choiceBox.GetWidth, choiceBox)
+        if okC and type(cw) == "number" and math.abs(want - cw) > 0.5 then
+            choiceBox:SetWidth(want)
+            if DWE.SizeQuestInfo then pcall(DWE.SizeQuestInfo) end
+            if DWE.FramedFit then pcall(DWE.FramedFit) end
+            if DWE.PaintWheelTheme then pcall(DWE.PaintWheelTheme) end
+        end
+    end)
+end
 function DWE.FramedFixed()
     return DWE.FramedTheme and DWE.FramedTheme() and not DWE.IsCinema() and not DWE.bookMode
 end
@@ -10727,6 +10749,9 @@ function DWE.UpdateVisualsInner()
     if not pillWidth and DWE.wheelNeed and tonumber(DialogueWheelE_WheelWidth) then
         boxW = math.min(boxW, math.max(AUTO_WHEEL_MIN, DWE.wheelNeed + DWE.WHEEL_SLACK))
     end
+    -- (theme en cadre, largeur de roue jamais reglee : par defaut, le cadre de la roue a la
+    -- largeur de celui du texte, symetrique ; la poignee de la roue reste libre, 08/12)
+    if not pillWidth and DWE.FramedSameWidth() then boxW = DWE.FramedSameWidth() end
     choiceBox:SetWidth(pillWidth and (pillWidth + 8) or boxW)
     DWE.wheelBoxW = pillWidth and (pillWidth + 8) or boxW
     DWE.SizeQuestInfo()
