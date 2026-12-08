@@ -325,12 +325,15 @@ local function NpcDelta(unit)
         local pl = rawget(_G, "StorytaleHeightsPlaces")
         local ps = type(pl) == "table" and pl[id]
         if type(ps) == "string" then
+            -- (plusieurs places possibles par carte : un PNJ par lieu sous le meme numero, comme les
+            -- gardes ou les emissaires ; la plus proche du joueur, a portee de conversation)
+            local bd, ba, bb
             for m, a, b in ps:gmatch("(%d+) (%-?[%d%.]+) (%-?[%d%.]+)") do
                 a, b = tonumber(a), tonumber(b)
-                -- (une seule place par carte, mais plusieurs PNJ peuvent porter ce numero, comme les
-                -- gardes : elle ne vaut que pres du joueur, sinon c'est un autre PNJ)
-                if tonumber(m) == map and (a - p1) ^ 2 + (b - p2) ^ 2 <= 25 * 25 then return -(a - p1), b - p2, "places" end
+                local d = (a - p1) ^ 2 + (b - p2) ^ 2
+                if tonumber(m) == map and d <= 25 * 25 and (not bd or d < bd) then bd, ba, bb = d, a, b end
             end
+            if ba then return -(ba - p1), bb - p2, "places" end
         end
         local e1, e2, how = DWE.NpcPlaceEstimate and DWE.NpcPlaceEstimate(id, map, p1, p2)
         if not e1 then return nil, "PNJ " .. id .. " absent" end

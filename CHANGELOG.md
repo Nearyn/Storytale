@@ -24,6 +24,7 @@
 - Spoken: the narrator disappears at once when its line is over, instead of emptying and shrinking first.
 
 ### Fixed
+- Several NPCs sharing one number (guards, Silverwing Emissaries...) now each use the place noted nearest to you, instead of the first one found.
 - Light bubbles (Illuminated Bubble, Gilded Vellum, Arcane, Sylvan, Old Parchment, Folio): the progress dots above the bubble take the colour of its paper, and the current one the theme's accent, instead of the dark ink that was hard to see on the scenery.
 - Framed themes: the whole drawn frame of the text and of the wheel (edges and quest details included) can now be grabbed to move it; clicks on the edges or the details used to go through.
 - Framed themes: the wheel frame keeps the same left edge in every dialogue, so a wheel aligned with the text frame stays aligned.
@@ -63,6 +64,7 @@
 - Spoken : le narrateur disparaît d'un coup à la fin de sa réplique, au lieu de se vider puis de rétrécir.
 
 ### Corrections
+- Plusieurs PNJ sous un même numéro (gardes, émissaires d'Aile-argent...) : chacun utilise maintenant la place relevée la plus proche de vous, au lieu de la première trouvée.
 - Bulles claires (Bulle enluminée, Vélin doré, Arcane, Sylvestre, Vieux parchemin, Folio) : les points de progression au-dessus de la bulle prennent la couleur de son papier, et celui en cours l'accent du thème, au lieu de l'encre foncée qui se voyait mal sur le décor.
 - Thèmes en cadre : tout le cadre dessiné du texte et de la roue (bords et détails de quête compris) se prend maintenant à la souris pour le déplacer ; un clic sur les bords ou les détails passait au travers.
 - Thèmes en cadre : le cadre de la roue garde le même bord gauche dans tous les dialogues ; une roue alignée sur le cadre du texte le reste.
