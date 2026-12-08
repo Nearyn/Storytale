@@ -625,7 +625,7 @@ local THEME_STYLES = {
         inset = { 30, 0, 30, 0 },
         tint = { 1, 1, 1, 1 },
         div = { 0.36, 0.22, 0.09, 0.45 },
-        hdr = { 0.24, 0.12, 0.03 },
+        hdr = { 0.55, 0.20, 0.0 }, -- (rouge de la roue : titres a l'encre rouge, Nearyn 08/12)
         body = { 0.13, 0.08, 0.03 },
         shadow = 0,
     },
@@ -635,7 +635,7 @@ local THEME_STYLES = {
     velin = {
         tex = ADDON_PATH .. "ThemeVelin.png", slice = { 44, 44, 44, 44 }, pad = { 30, 26, 30, 26 },
         tint = { 1, 1, 1, 1 }, div = { 0.62, 0.45, 0.15, 0.6 },
-        hdr = { 0.43, 0.20, 0.03 }, body = { 0.17, 0.10, 0.04 }, shadow = 0,
+        hdr = { 0.55, 0.20, 0.0 }, body = { 0.17, 0.10, 0.04 }, shadow = 0,
     },
     arcane = {
         tex = ADDON_PATH .. "ThemeArcane.png", slice = { 44, 44, 44, 44 }, pad = { 30, 26, 30, 26 },
@@ -707,7 +707,7 @@ local THEME_STYLES = {
         tex = ADDON_PATH .. "Folio.png",
         bands = { 0, 96 / 512, 416 / 512, 1 }, cap = 34, inset = { 30, 0, 30, 0 },
         tint = { 1, 1, 1, 1 }, div = { 0.42, 0.27, 0.13, 0.5 },
-        hdr = { 0.16, 0.10, 0.05 }, body = { 0.16, 0.10, 0.05 }, shadow = 0,
+        hdr = { 0.55, 0.20, 0.0 }, body = { 0.16, 0.10, 0.05 }, shadow = 0,
     },
     folio_dark = {
         tex = ADDON_PATH .. "FolioDark.png",
@@ -724,7 +724,7 @@ local THEME_STYLES = {
         margin = { 24, 20 },
         tint = { 1, 1, 1, 0.98 },
         div = { 0.35, 0.22, 0.10, 0.45 },
-        hdr = { 0.16, 0.08, 0.02 },
+        hdr = { 0.55, 0.20, 0.0 },
         body = { 0.10, 0.05, 0.02 },
         shadow = 0,
     },
@@ -836,7 +836,20 @@ local WHEEL_INK = {
     goodbye = { 0.36, 0.27, 0.19 }, goodbyeSel = { 0.62, 0.08, 0.05 }, dim = { 0.34, 0.27, 0.19 },
     common = { 0.16, 0.09, 0.03 }, qualityDim = 0.80, shadow = 0,
     hex = { hdr = "|cff8c3300", body = "|cff0a0400", num = "|cff2b1a0b", rep = "|cff7a5214", ok = "|cff8a4b14", bad = "|cff9e1b1b" },
+    ink = true,
 }
+-- Arcane et Sylvestre : la surbrillance et les intitulés de la roue dans la couleur de leur
+-- titre (bleu, vert) plutot que le rouge des autres parchemins (Nearyn 08/12).
+DWE.INK_BY = {}
+for id, col in pairs({ arcane = { 0.16, 0.24, 0.47 }, sylvan = { 0.24, 0.31, 0.08 } }) do
+    local p = {}
+    for k, v in pairs(WHEEL_INK) do p[k] = v end
+    p.selected = col
+    p.hex = {}
+    for k, v in pairs(WHEEL_INK.hex) do p.hex[k] = v end
+    p.hex.hdr = string.format("|cff%02x%02x%02x", math.floor(col[1] * 255 + 0.5), math.floor(col[2] * 255 + 0.5), math.floor(col[3] * 255 + 0.5))
+    DWE.INK_BY[id] = p
+end
 -- Murmure : couleurs des chuchotements du jeu (rose / violet).
 local WHEEL_WHISPER = {
     normal = { 0.96, 0.88, 0.98 }, selected = { 1, 0.62, 1 }, disabled = { 0.55, 0.48, 0.58 },
@@ -954,7 +967,7 @@ local BUBBLE_ART = {
 }
 for id, art in pairs(BUBBLE_ART) do
     BUBBLE_SKINS[id] = { bubble = id, pill = art, art = art, optFont = true,
-        palette = LIGHT_BACKGROUND[id] and WHEEL_INK or DWE.HDR_PALETTE[id] or WHEEL_DEFAULT }
+        palette = LIGHT_BACKGROUND[id] and (DWE.INK_BY[id] or WHEEL_INK) or DWE.HDR_PALETTE[id] or WHEEL_DEFAULT }
 end
 DWE.BUBBLE_SKINS = BUBBLE_SKINS
 
@@ -1127,7 +1140,7 @@ do
     function DWE.CustomFromTheme(id)
         local f = FROM[id]
         local sk = BUBBLE_SKINS[id]
-        local pal = (sk and sk.palette) or (LIGHT_BACKGROUND[id] and WHEEL_INK) or DWE.HDR_PALETTE[id] or WHEEL_DEFAULT
+        local pal = (sk and sk.palette) or (LIGHT_BACKGROUND[id] and (DWE.INK_BY[id] or WHEEL_INK)) or DWE.HDR_PALETTE[id] or WHEEL_DEFAULT
         if id == "custom" then return end
         DialogueWheelE_CustomColors = {
             bg = f and f[1] or DWE.CUSTOM_DEFAULT.bg, border = f and f[2] or DWE.CUSTOM_DEFAULT.border,
@@ -1203,7 +1216,7 @@ function DWE.WheelPalette()
     -- Personnalise en cadre : ses couleurs aussi (avant, surbrillance et barre restaient en or).
     if id == "custom" then return DWE.CUSTOM_PALETTE end
     if id and DWE.HDR_PALETTE[id] then return DWE.HDR_PALETTE[id] end
-    return (id and LIGHT_BACKGROUND[id]) and WHEEL_INK or WHEEL_DEFAULT
+    return (id and LIGHT_BACKGROUND[id]) and (DWE.INK_BY[id] or WHEEL_INK) or WHEEL_DEFAULT
 end
 
 -- Fabrique les morceaux d'un fond de theme sur `owner`. Partage par le popup et Spoken.
@@ -10099,8 +10112,10 @@ local function ApplyWheelFont(fs, defaultObject, size, forceSize)
         -- all », Nearyn 08/12)
         if fs.dweFontKey then
             fs:SetFontObject(defaultObject)
+            -- (a la taille voulue, comme les autres polices : la taille propre de la police du
+            -- jeu grossissait les details de quete apres un changement de theme, Nearyn 08/12)
             local ok, path, sz, flags = pcall(function() return defaultObject:GetFont() end)
-            if ok and path and sz then SafeSetFont(fs, path, sz, flags) end
+            if ok and path and sz then SafeSetFont(fs, path, size or sz, flags) end
         end
     elseif sk and (sk.optFont or DWE.FontChosen()) then
         SafeSetFont(fs, FontPath(DWE.ThemeFontId()), size)
@@ -10389,9 +10404,9 @@ local function PositionRows()
     local busy = scrollThumb.dragY or scrollThumb.dweHover or (DWE.scrollAnim and DWE.scrollAnim:IsShown()) or DWE.listDragging
     local k = busy and 1 or 0.6
     DWE.scrollBusy = busy and true or false
-    if skin and skin.palette == WHEEL_INK then
+    if skin and skin.palette and skin.palette.ink then
         -- Bulles claires (Bulle enluminee...) : cuivre de la surbrillance.
-        local ink = WHEEL_INK.selected
+        local ink = skin.palette.selected
         c = ink
         scrollThumb.tex:SetColorTexture(ink[1], ink[2], ink[3], 0.75 * k)
         scrollTrack.bg:SetColorTexture(ink[1], ink[2], ink[3], 0.07)
@@ -11074,7 +11089,7 @@ function DWE.PaintWheelTheme()
         if previewPanel.dweTex then
             local k = pill == "custom" and DWE.CustomColor("bg") or { 1, 1, 1 }
             local sk = DWE.BubbleSkin and DWE.BubbleSkin()
-            local f = (sk and sk.palette == WHEEL_INK) and 0.88 or 0.62
+            local f = (sk and sk.palette and sk.palette.ink) and 0.88 or 0.62
             DWE.previewShade = f
             previewPanel.dweTex:SetVertexColor(f * k[1], f * k[2], f * k[3])
             previewPanel.dweTex:SetAlpha(0.85 * (tonumber(DialogueWheelE_Opacity) or 1))
@@ -11154,7 +11169,7 @@ end
 function DWE.PaintSharer()
     if not sharerInfo then sharer:Hide() return end
     local pill = DWE.WheelPillStyle()
-    local light = DWE.WheelPalette() == WHEEL_INK
+    local light = DWE.WheelPalette().ink == true
     if pill then
         if sharer.SetBackdrop then sharer:SetBackdrop(nil) end
         SkinPill(sharer, pill, false, false) -- annonce du jeu : pas d'encoche

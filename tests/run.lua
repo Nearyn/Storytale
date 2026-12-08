@@ -3203,6 +3203,8 @@ if not DWE.IS_CJK then
         local hand = row._font and row._font[1]
         DialogueWheelE_Font = "friz"; DWE.ApplyFont(); DWE.ChoiceFont(row)
         check(row._font and row._font[1] ~= hand, "wheel: back to Friz Quadrata, the handwriting font does not stay")
+        -- (details de quete : a la taille de police choisie, pas a celle de la police du jeu)
+        check(DWE.objLine._font and DWE.objLine._font[2] == (tonumber(DialogueWheelE_FontSize) or 13), "quest details: back to Friz Quadrata, the chosen size is kept")
     end
     DialogueWheelE_Font = oF; DWE.ApplyFont()
 end
@@ -3237,7 +3239,9 @@ for id, sk in pairs(DWE.BUBBLE_SKINS) do
         local sp = DWE.GetRow(DWE.selectedIndex).pill
         check(sp.dweTex._texture and sp.dweTex._texture:find("Pill" .. sk.art .. "Sel"), "bubble mode " .. id .. ": theme art on choices")
         local light = id == "parchment" or id == "dui_brown" or id == "folio" or id == "velin" or id == "arcane" or id == "sylvan"
-        check((DWE.GetRow(2 + OFF).text._color == "0.55,0.20,0.00") == light, "bubble mode " .. id .. ": text color fits the background")
+        -- (Arcane et Sylvestre : la couleur de leur titre, bleu et vert, 08/12)
+        local want = id == "arcane" and "0.16,0.24,0.47" or id == "sylvan" and "0.24,0.31,0.08" or "0.55,0.20,0.00"
+        check((DWE.GetRow(2 + OFF).text._color == want) == light, "bubble mode " .. id .. ": text color fits the background")
     end
 end
 DialogueWheelE_Theme = "cinema"
