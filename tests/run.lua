@@ -1732,25 +1732,6 @@ check(wgp and wgp[1] == "BOTTOMRIGHT", "wheel grip is bottom-right")
 dragGrip(tg, 40, -20) -- right = wider, down = taller
 check(DWE.TextWGet() == w0 + 40, "popup max width set by grip: " .. tostring(DWE.TextWGet()))
 DialogueWheelE_TextH = nil
--- La poignee du texte regle aussi la hauteur (Nearyn 08/12)
-do
-    local g = DWE.textBox.dweGrip
-    if g and g._scripts.OnMouseDown then
-        DialogueWheelE_TextH = nil
-        M.cursor = { 500, 400 }
-        g._scripts.OnMouseDown(g, "LeftButton")
-        M.cursor = { 520, 300 }
-        if g._scripts.OnUpdate then g._scripts.OnUpdate(g, 0.016) end
-        if g._scripts.OnMouseUp then g._scripts.OnMouseUp(g, "LeftButton") end
-        check(tonumber(DialogueWheelE_TextH) ~= nil, "text grip: dragging down sets a height")
-        DialogueWheelE_TextH = nil
-    end
-end
--- Hauteur choisie a la poignee : le cadre du texte la garde (jamais plus bas que son texte)
-DialogueWheelE_TextH = 300
-DWE.SetDialogueText("Falfindel", "How may I help you?")
-check(DWE.textBox:GetHeight() >= 300, "text frame: the height chosen with the grip is kept")
-DialogueWheelE_TextH = nil
 -- Frame fits its text: one short line = narrow, low frame
 DWE.SetDialogueText("Falfindel", "How may I help you?")
 check(DWE.textBox:GetWidth() < DWE.TextWGet() and DWE.textBox:GetHeight() <= 72, "short text: frame shrinks to it (" .. DWE.textBox:GetWidth() .. "x" .. DWE.textBox:GetHeight() .. ")")

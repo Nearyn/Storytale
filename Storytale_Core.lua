@@ -7356,9 +7356,7 @@ function DWE.UpdateTextPanelVisuals()
         local h2 = TextHeight(textBody, 20)
         -- La hauteur suit le texte, ou celle choisie a la poignee si elle est plus grande (le
         -- texte n'est jamais coupe ; Nearyn 08/12 : « je veux regler la hauteur »).
-        local needH = h1 + h2 + 8 + DWE.TitleGap()
-        local userH = not cine and tonumber(DialogueWheelE_TextH)
-        textBox:SetHeight(math.max(needH, userH or 0))
+        textBox:SetHeight(h1 + h2 + 8 + DWE.TitleGap()) -- la hauteur suit toujours le texte
         if DWE.FramedFit then DWE.FramedFit() end
         if cine then DWE.PlaceCinema(h1 + h2 + 16) end
         if DWE.bookMode then BookPosition() end
@@ -8416,7 +8414,10 @@ function DWE.TextWGet()
         DialogueWheelE_TextW, DialogueWheelE_CineTextW = nil, nil
     end
     local g = DWE.ThemeGroup() or "frame"
-    return tonumber(DialogueWheelE_TextWs[g]) or tonumber(DialogueWheelE_TextWs.all) or DWE.TEXTW_DEFAULT[g]
+    local v = tonumber(DialogueWheelE_TextWs[g]) or tonumber(DialogueWheelE_TextWs.all) or DWE.TEXTW_DEFAULT[g]
+    -- (cadres : jamais plus large que le maximum, meme une largeur deja enregistree, 08/12)
+    if v and g ~= "cinema" and DWE.FRAME_MAX_W then v = math.min(v, DWE.FRAME_MAX_W) end
+    return v
 end
 function DWE.TextWSet(w)
     DWE.TextWGet()
@@ -9562,16 +9563,17 @@ function DWE.MakeResizeGrip(frame, spec)
 end
 
 local function Clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
+DWE.FRAME_MAX_W = 720 -- largeur max des cadres a la poignee
 
--- Roue : largeur libre, et hauteur libre (au moins celle de son contenu) en theme en cadre.
+-- Roue : largeur libre (la hauteur suit le nombre de choix).
 DWE.MakeResizeGrip(choiceBox, {
     get = function()
         local ok, w = pcall(choiceBox.GetWidth, choiceBox)
         return (ok and type(w) == "number" and w > 0) and w or DWE.WheelWidth(), DWE.WheelFrameH and DWE.WheelFrameH() or 0
     end,
     set = function(w, h)
-        DialogueWheelE_WheelWidth = math.floor(Clamp(w, 160, 900))
-        if h and h > 0 and DWE.FramedFixed and DWE.FramedFixed() then DialogueWheelE_WheelH = math.floor(Clamp(h, 40, 1200)) end
+        DialogueWheelE_WheelWidth = math.floor(Clamp(w, 160, DWE.FRAME_MAX_W))
+        DialogueWheelE_WheelH = nil
         DWE.UpdateVisuals()
     end,
 })
@@ -9621,20 +9623,9 @@ DWE.MakeResizeGrip(textBox, {
             end
             return
         end
-        -- (largeur de la roue par defaut, calee sur le texte : figee a ce qu'on voit, pour que
-        -- chaque cadre garde ensuite sa propre largeur)
-        if DWE.FramedSameWidth and DWE.FramedSameWidth() then
-            local okC, cw = pcall(choiceBox.GetWidth, choiceBox)
-            if okC and type(cw) == "number" and cw > 0 then DialogueWheelE_WheelWidth = math.floor(cw + 0.5) end
-        end
-        DWE.TextWSet(math.floor(Clamp(w, 160, 1200)))
-        if h and h > 0 and not DWE.IsCinema() then
-            local oldH = textBox:GetHeight() or 0
-            local newH = math.floor(Clamp(h, 40, 1200))
-            DialogueWheelE_TextH = newH
-            -- (cadre tenu par son bas en theme en cadre : le bas suit la souris, le haut reste)
-            if DWE.FramedFixed and DWE.FramedFixed() and DWE.FramedMoveText then DWE.FramedMoveText(0, -(math.max(newH, oldH) - oldH)) end
-        end
+        -- (largeur bornee : au-dela, les cadres s'etiraient sans fin, Nearyn 08/12)
+        DWE.TextWSet(math.floor(Clamp(w, 160, DWE.FRAME_MAX_W)))
+        DialogueWheelE_TextH = nil
         DWE.UpdateTextPanelVisuals()
     end,
 })
@@ -10231,7 +10222,9 @@ DWE.WHEEL_SLACK = 80 -- marge max a droite du plus long choix quand on agrandit 
 
 -- Largeur de la roue : celle choisie a la poignee, sinon calculee sur les choix affiches.
 function DWE.WheelWidth()
-    return tonumber(DialogueWheelE_WheelWidth) or DWE.autoWheelWidth or AUTO_WHEEL_MAX
+    local v = tonumber(DialogueWheelE_WheelWidth)
+    if v and DWE.FRAME_MAX_W then v = math.min(v, DWE.FRAME_MAX_W) end
+    return v or DWE.autoWheelWidth or AUTO_WHEEL_MAX
 end
 
 -- Icone d'une option : planche (atlas) ou decoupe recopiees de la fenetre du jeu, sinon fichier.
@@ -11154,7 +11147,7 @@ function DWE.PaintWheelTheme()
     wheelArea:SetPoint("BOTTOM", bottom, "BOTTOM", 0, quest and -4 or 0)
     -- Hauteur choisie a la poignee (theme en cadre) : le cadre descend jusque-la s'il est plus
     -- haut que son contenu.
-    if framed and tonumber(DialogueWheelE_WheelH) then
+    if false and framed and tonumber(DialogueWheelE_WheelH) then
         local okT, ct = pcall(choiceBox.GetTop, choiceBox)
         local okB, wb = pcall(wheelArea.GetBottom, wheelArea)
         if okT and okB and type(ct) == "number" and type(wb) == "number" and ct - wb < DialogueWheelE_WheelH then

@@ -5,13 +5,13 @@
 **English**
 
 ### Added
-- Framed themes: the grips of the text frame and of the wheel now set the height too, not only the width (never smaller than the content). Each frame keeps its own width.
 - Flight master: a sort button beside the search sorts the list by distance, price or name. Keys 1-0 follow the list, so cheap routes are one key away.
 - New option "Dark background behind the wheel" (Themes), for a wheel that has none: in the Cinematic old style, the same black band with thin gold rules as the narrator; elsewhere (Frameless, theme not applied to the wheel), a dark veil with soft edges.
 - New option "Hide names during conversations" (Interface): the names above characters are hidden during a conversation even without Hide the interface, and come back after.
 - New option "Coin on the reward worth the most at a vendor" (Placement), and the coin's tooltip now says what it means: the reward that sells for the most, not necessarily the best item for you.
 
 ### Changed
+- Framed themes: by default the wheel frame has the width of the text frame, until you set the wheel's own width with its grip. Frames can no longer be stretched endlessly.
 - Framed themes: each one has its own default place for the text and the wheel, with their drawn edges aligned.
 - Light themes: each one has a single accent colour. Old Parchment, Folio, Gilded Vellum and DialogueUI brown titles are now in the wheel's red ink; on Arcane and Sylvan, the wheel highlight and quest labels take the blue or green of their title.
 - Framed themes: the line under the title now fades out at both ends, takes the title's colour and has a little space above and below it.
@@ -43,13 +43,13 @@
 **Français**
 
 ### Ajouts
-- Thèmes en cadre : les poignées du cadre du texte et de la roue règlent maintenant aussi la hauteur, plus seulement la largeur (jamais plus petit que le contenu). Chaque cadre garde sa propre largeur.
 - Maître de vol : un bouton à côté de la recherche trie la liste par distance, prix ou nom. Les touches 1-0 suivent la liste : les trajets bon marché sont à une touche.
 - Nouvelle option « Fond sombre derrière la roue » (Thèmes), pour une roue qui n'a pas de fond : en Cinématique à l'ancienne, la même bande noire aux filets dorés fins que le narrateur ; ailleurs (Sans cadre, thème non appliqué à la roue), un voile sombre aux bords fondus.
 - Nouvelle option « Cacher les noms pendant les conversations » (Interface) : les noms au-dessus des personnages sont cachés pendant une conversation, même sans Cacher l'interface, et reviennent ensuite.
 - Nouvelle option « Pièce d'or sur la récompense qui se revend le plus cher » (Placement), et l'infobulle de la pièce explique désormais ce qu'elle indique : la récompense qui se revend le plus cher, pas forcément le meilleur objet pour vous.
 
 ### Changements
+- Thèmes en cadre : par défaut, le cadre de la roue a la largeur du cadre du texte, jusqu'à ce que vous régliez la largeur de la roue avec sa poignée. Les cadres ne s'étirent plus sans fin.
 - Thèmes en cadre : chacun a sa propre place par défaut pour le texte et la roue, avec leurs bords dessinés alignés.
 - Thèmes clairs : une seule couleur d'accent par thème. Les titres de Vieux parchemin, Folio, Vélin doré et DialogueUI brun passent au rouge de la roue ; sur Arcane et Sylvestre, la surbrillance et les intitulés de quête de la roue prennent le bleu ou le vert de leur titre.
 - Thèmes en cadre : le trait sous le titre s'efface maintenant en douceur aux deux bouts, prend la couleur du titre et a un peu d'espace au-dessus et en dessous.
