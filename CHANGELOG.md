@@ -24,9 +24,9 @@
 
 ### Fixed
 - Framed themes: the whole drawn frame of the text and of the wheel (edges and quest details included) can now be grabbed to move it; clicks on the edges or the details used to go through.
-- Framed themes: the wheel frame keeps the same left edge in every dialogue, so it stays aligned with the text frame.
+- Framed themes: the wheel frame now has exactly the left and right edges of the text frame, in every dialogue (one column); only its height is chosen when moving it.
 - Quest details no longer stay too big after leaving the Cinematic theme.
-- "Goodbye" is darker on light parchments, where it was hard to read.
+- "Goodbye" is easier to read on light parchments, while staying distinct from the other choices.
 - Quest details under the wheel no longer grow bigger than the rest after changing theme.
 - Wheel: going back to Friz Quadrata (the default font, also with "Default all") now changes the choices too; the previous font stayed on them.
 - Quest objectives and rewards under the wheel now take a new font at once, without reopening the conversation.
@@ -61,9 +61,9 @@
 
 ### Corrections
 - Thèmes en cadre : tout le cadre dessiné du texte et de la roue (bords et détails de quête compris) se prend maintenant à la souris pour le déplacer ; un clic sur les bords ou les détails passait au travers.
-- Thèmes en cadre : le cadre de la roue garde le même bord gauche dans tous les dialogues, et reste donc aligné sur le cadre du texte.
+- Thèmes en cadre : le cadre de la roue a maintenant exactement les bords gauche et droit du cadre du texte, dans tous les dialogues (une seule colonne) ; en le déplaçant, on ne choisit que sa hauteur.
 - Les détails de quête ne restent plus trop gros après avoir quitté le thème Cinématique.
-- « Au revoir » est plus foncé sur les parchemins clairs, où il se lisait mal.
+- « Au revoir » se lit mieux sur les parchemins clairs, tout en restant distinct des autres choix.
 - Les détails de quête sous la roue ne grossissent plus par rapport au reste après un changement de thème.
 - Roue : revenir à Friz Quadrata (la police par défaut, aussi avec « Default all ») change maintenant aussi les choix ; l'ancienne police y restait.
 - Les objectifs et récompenses de quête sous la roue prennent tout de suite une nouvelle police, sans rouvrir la conversation.

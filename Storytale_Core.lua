@@ -418,10 +418,12 @@ function DWE.SizeQuestInfo()
         local x = DWE.FramedIconX()
         local bw = choiceBox:GetWidth() or 0
         local maxW = math.max(bw - x - 8, w)
+        if textBox:IsShown() then
+            local okT, tw = pcall(textBox.GetWidth, textBox)
+            if okT and type(tw) == "number" and tw > 100 then maxW = tw end
+        end
         objLine:SetPoint("TOPLEFT", choiceBox, "BOTTOMLEFT", x, -18)
         objLine:SetWidth(maxW)
-        local fw = DWE.FitWrapWidth and DWE.FitWrapWidth(objLine, maxW, 160)
-        if fw and fw < maxW then objLine:SetWidth(fw) end
         return
     end
     if w <= (choiceBox:GetWidth() or 0) then
@@ -827,8 +829,9 @@ local WHEEL_DEFAULT = {
 }
 local WHEEL_INK = {
     normal = { 0.16, 0.09, 0.03 }, selected = { 0.55, 0.20, 0.0 }, disabled = { 0.42, 0.36, 0.30 },
-    -- (« Au revoir » plus fonce : trop pale, il ne se lisait plus sur les parchemins sombres, 08/12)
-    goodbye = { 0.25, 0.18, 0.12 }, goodbyeSel = { 0.62, 0.08, 0.05 }, dim = { 0.34, 0.27, 0.19 },
+    -- (« Au revoir » : gris-brun, plus fonce qu'avant pour les parchemins sombres, mais distinct
+    -- de l'encre des autres choix, 08/12)
+    goodbye = { 0.34, 0.29, 0.25 }, goodbyeSel = { 0.62, 0.08, 0.05 }, dim = { 0.34, 0.27, 0.19 },
     common = { 0.16, 0.09, 0.03 }, qualityDim = 0.80, shadow = 0,
     hex = { hdr = "|cff8c3300", body = "|cff0a0400", num = "|cff2b1a0b", rep = "|cff7a5214", ok = "|cff8a4b14", bad = "|cff9e1b1b" },
     ink = true,
@@ -7522,7 +7525,8 @@ end
 local function WheelPlace(tx, ty)
     local slot = DWE.ThemePosSlotGet(false)
     local p = slot and slot.wheel
-    if p and p.ui and p.x then return p.x, p.y end
+    -- (bord gauche toujours celui du texte : seule la hauteur de la roue se choisit, 08/12)
+    if p and p.ui and p.x then return tx - DWE.FramedIconX(), p.y end
     if p and p.x then
         local x, y = Convert(choiceBox, p, true)
         if x then return x, y end
@@ -7530,8 +7534,8 @@ local function WheelPlace(tx, ty)
     -- (place par defaut du theme : meme ecart au texte que dans la disposition de Nearyn)
     local th = DWE.ThemeId and DWE.ThemeId()
     local td = th and DWE.THEME_POS_DEFAULT[th]
-    if td and not (slot and slot.text) then return tx - (td.tx - td.wx), ty - (td.ty - td.wy) end
-    return tx, ty - 2 * DWE.FRAMED_ART - DWE.FRAMED_GAP
+    if td and not (slot and slot.text) then return tx - DWE.FramedIconX(), ty - (td.ty - td.wy) end
+    return tx - DWE.FramedIconX(), ty - 2 * DWE.FRAMED_ART - DWE.FRAMED_GAP
 end
 -- Roue a sa place, puis ecartee du texte s'ils se touchent (dessin du theme compris).
 function DWE.FramedFit()
@@ -7558,6 +7562,19 @@ function DWE.FramedRestore()
     local wx, wy = WheelPlace(x, y)
     Put(choiceBox, "TOPLEFT", wx, wy)
     DWE.FramedFit()
+end
+-- (la largeur du cadre du texte change apres coup, selon le texte : la roue suit)
+if textBox.HookScript then
+    textBox:HookScript("OnSizeChanged", function()
+        if not (DWE.FramedFixed and DWE.FramedFixed()) or DWE.WheelPillStyle() or not choiceBox:IsShown() then return end
+        local okT, tw = pcall(textBox.GetWidth, textBox)
+        local okC, cw = pcall(choiceBox.GetWidth, choiceBox)
+        if okT and okC and type(tw) == "number" and type(cw) == "number" and tw > 100 and math.abs(tw - cw) > 0.5 then
+            choiceBox:SetWidth(tw)
+            if DWE.SizeQuestInfo then pcall(DWE.SizeQuestInfo) end
+            if DWE.FramedFit then pcall(DWE.FramedFit) end
+        end
+    end)
 end
 function DWE.FramedFixed()
     return DWE.FramedTheme and DWE.FramedTheme() and not DWE.IsCinema() and not DWE.bookMode
@@ -10728,6 +10745,11 @@ function DWE.UpdateVisualsInner()
     if not pillWidth and DWE.wheelNeed and tonumber(DialogueWheelE_WheelWidth) then
         boxW = math.min(boxW, math.max(AUTO_WHEEL_MIN, DWE.wheelNeed + DWE.WHEEL_SLACK))
     end
+    -- (theme en cadre : la roue a la largeur du cadre du texte, une seule colonne, 08/12)
+    if not pillWidth and DWE.FramedFixed and DWE.FramedFixed() and textBox:IsShown() then
+        local okT, tw = pcall(textBox.GetWidth, textBox)
+        if okT and type(tw) == "number" and tw > 100 then boxW = tw end
+    end
     choiceBox:SetWidth(pillWidth and (pillWidth + 8) or boxW)
     DWE.wheelBoxW = pillWidth and (pillWidth + 8) or boxW
     DWE.SizeQuestInfo()
@@ -11077,10 +11099,14 @@ function DWE.PaintWheelTheme()
     local wide = quest and (objLine:GetWidth() or 0) > (choiceBox:GetWidth() or 0)
     wheelArea:ClearAllPoints()
     wheelArea:SetPoint("TOP", choiceBox, "TOP", 0, 0)
-    local framed = DWE.FramedFixed and DWE.FramedFixed() and not left and not DWE.WheelPillStyle()
-    if framed then
-        -- Theme en cadre : le cadre epouse son contenu, avec la meme marge des deux cotes que le
-        -- cadre du texte (des icones au plus long choix ou a la plus longue ligne des details).
+    local framed = DWE.FramedFixed and DWE.FramedFixed() and not DWE.WheelPillStyle()
+    if framed and textBox:IsShown() then
+        -- Theme en cadre, texte affiche : le cadre de la roue a exactement les bords gauche et
+        -- droit du cadre du texte, une seule colonne, quel que soit le dialogue (Nearyn 08/12 :
+        -- bords decales d'un dialogue ou d'un theme a l'autre).
+        wheelArea:SetPoint("LEFT", textBox, "LEFT", 0, 0)
+        wheelArea:SetPoint("RIGHT", textBox, "RIGHT", 0, 0)
+    elseif framed then
         local x = DWE.FramedIconX()
         local right = DWE.wheelNeed and (4 + DWE.wheelNeed - 24) or (choiceBox:GetWidth() or 0)
         if quest then right = math.max(right, x + (objLine:GetWidth() or 0)) end
