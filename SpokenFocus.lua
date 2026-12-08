@@ -909,6 +909,20 @@ function Focus.PlayGroup(key)
     Reorder(queue)
 end
 -- Fermer ce groupe : ses lignes quittent la file (celle qui parle s'arrete).
+
+-- Le texte `text` avec les mots aux octets `spans` (tries) dans la couleur `color`. (Spoken ne le
+-- donne plus : depuis 3.14.0, WordMarks est Public sans Wrap, qui reste interne a Spoken.)
+local function MarkSpans(text, spans, color)
+    local out, from = {}, 1
+    for _, span in ipairs(spans) do
+        out[#out + 1] = string.sub(text, from, span.first - 1)
+        out[#out + 1] = color .. string.sub(text, span.first, span.last) .. "|r"
+        from = span.last + 1
+    end
+    out[#out + 1] = string.sub(text, from)
+    return table.concat(out)
+end
+
 function Focus.CloseGroup(key)
     local _, queue = Env()
     if not queue or type(queue.RemoveSoundFromQueue) ~= "function" then return end
@@ -1181,7 +1195,7 @@ do
             local want = st.base
             if list then
                 table.sort(list, function(a, b) return a.first < b.first end)
-                want = Marks.Wrap(st.base, list, list.color)
+                want = MarkSpans(st.base, list, list.color)
             end
             if want ~= st.now then
                 fs:SetText(want)
