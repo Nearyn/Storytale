@@ -418,10 +418,6 @@ function DWE.SizeQuestInfo()
         local x = DWE.FramedIconX()
         local bw = choiceBox:GetWidth() or 0
         local maxW = math.max(bw - x - 8, w)
-        if textBox:IsShown() then
-            local okT, tw = pcall(textBox.GetWidth, textBox)
-            if okT and type(tw) == "number" and tw > 100 then maxW = tw end
-        end
         objLine:SetPoint("TOPLEFT", choiceBox, "BOTTOMLEFT", x, -18)
         objLine:SetWidth(maxW)
         return
@@ -7525,8 +7521,7 @@ end
 local function WheelPlace(tx, ty)
     local slot = DWE.ThemePosSlotGet(false)
     local p = slot and slot.wheel
-    -- (bord gauche toujours celui du texte : seule la hauteur de la roue se choisit, 08/12)
-    if p and p.ui and p.x then return tx - DWE.FramedIconX(), p.y end
+    if p and p.ui and p.x then return p.x, p.y end
     if p and p.x then
         local x, y = Convert(choiceBox, p, true)
         if x then return x, y end
@@ -7562,19 +7557,6 @@ function DWE.FramedRestore()
     local wx, wy = WheelPlace(x, y)
     Put(choiceBox, "TOPLEFT", wx, wy)
     DWE.FramedFit()
-end
--- (la largeur du cadre du texte change apres coup, selon le texte : la roue suit)
-if textBox.HookScript then
-    textBox:HookScript("OnSizeChanged", function()
-        if not (DWE.FramedFixed and DWE.FramedFixed()) or DWE.WheelPillStyle() or not choiceBox:IsShown() then return end
-        local okT, tw = pcall(textBox.GetWidth, textBox)
-        local okC, cw = pcall(choiceBox.GetWidth, choiceBox)
-        if okT and okC and type(tw) == "number" and type(cw) == "number" and tw > 100 and math.abs(tw - cw) > 0.5 then
-            choiceBox:SetWidth(tw)
-            if DWE.SizeQuestInfo then pcall(DWE.SizeQuestInfo) end
-            if DWE.FramedFit then pcall(DWE.FramedFit) end
-        end
-    end)
 end
 function DWE.FramedFixed()
     return DWE.FramedTheme and DWE.FramedTheme() and not DWE.IsCinema() and not DWE.bookMode
@@ -10745,11 +10727,6 @@ function DWE.UpdateVisualsInner()
     if not pillWidth and DWE.wheelNeed and tonumber(DialogueWheelE_WheelWidth) then
         boxW = math.min(boxW, math.max(AUTO_WHEEL_MIN, DWE.wheelNeed + DWE.WHEEL_SLACK))
     end
-    -- (theme en cadre : la roue a la largeur du cadre du texte, une seule colonne, 08/12)
-    if not pillWidth and DWE.FramedFixed and DWE.FramedFixed() and textBox:IsShown() then
-        local okT, tw = pcall(textBox.GetWidth, textBox)
-        if okT and type(tw) == "number" and tw > 100 then boxW = tw end
-    end
     choiceBox:SetWidth(pillWidth and (pillWidth + 8) or boxW)
     DWE.wheelBoxW = pillWidth and (pillWidth + 8) or boxW
     DWE.SizeQuestInfo()
@@ -11100,19 +11077,12 @@ function DWE.PaintWheelTheme()
     wheelArea:ClearAllPoints()
     wheelArea:SetPoint("TOP", choiceBox, "TOP", 0, 0)
     local framed = DWE.FramedFixed and DWE.FramedFixed() and not DWE.WheelPillStyle()
-    if framed and textBox:IsShown() then
-        -- Theme en cadre, texte affiche : le cadre de la roue a exactement les bords gauche et
-        -- droit du cadre du texte, une seule colonne, quel que soit le dialogue (Nearyn 08/12 :
-        -- bords decales d'un dialogue ou d'un theme a l'autre).
-        wheelArea:SetPoint("LEFT", textBox, "LEFT", 0, 0)
-        wheelArea:SetPoint("RIGHT", textBox, "RIGHT", 0, 0)
-    elseif framed then
-        local x = DWE.FramedIconX()
-        local right = DWE.wheelNeed and (4 + DWE.wheelNeed - 24) or (choiceBox:GetWidth() or 0)
-        if quest then right = math.max(right, x + (objLine:GetWidth() or 0)) end
-        right = math.min(right, math.max(choiceBox:GetWidth() or 0, x + (objLine:GetWidth() or 0)))
-        wheelArea:SetPoint("LEFT", choiceBox, "LEFT", x, 0)
-        wheelArea:SetPoint("RIGHT", choiceBox, "LEFT", math.max(x + 60, right), 0)
+    if framed then
+        -- Theme en cadre : le cadre va du debut du contenu de la roue (bord fixe) a son bord
+        -- droit ; largeur, hauteur et place sont celles que le joueur choisit (Nearyn 08/12 :
+        -- « n'enleve jamais le choix a un joueur »).
+        wheelArea:SetPoint("LEFT", choiceBox, "LEFT", DWE.FramedIconX(), 0)
+        wheelArea:SetPoint("RIGHT", choiceBox, "RIGHT", 0, 0)
     elseif wide and left then
         wheelArea:SetPoint("LEFT", objLine, "LEFT", -6, 0)
     else

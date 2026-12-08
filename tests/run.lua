@@ -1630,8 +1630,8 @@ do
     DWE.choiceBox:Hide(); M.RunTimers()
     DialogueWheelE_Theme = "parchment"; DWE.OnThemeChanged()
     DWE.choiceBox:Show(); if onShow then onShow(DWE.choiceBox) end
-    check(math.abs(wp()[4] - (tb._points[1][4] - DWE.FramedIconX())) < 0.01 and math.abs(wp()[5] - 50) < 0.01,
-        "framed theme: back to it, the wheel is at its height, its left edge on the text's")
+    check(math.abs(wp()[4] - 1200) < 0.01 and math.abs(wp()[5] - 50) < 0.01,
+        "framed theme: back to it, the wheel is where the player put it (free place)")
     -- Ancienne place de la roue (avant ce rangement) : reprise telle qu'on la voyait
     DialogueWheelE_ThemePos.parchment = { wheel = { point = "LEFT", relPoint = "BOTTOMLEFT", x = 1000, y = 500 } }
     cb:SetHeight(80)
@@ -1644,8 +1644,8 @@ do
     DWE.SizeQuestInfo()
     local op = DWE.objLine._points[#DWE.objLine._points]
     local tW = DWE.textBox:IsShown() and DWE.textBox:GetWidth() or (420 - op[4] - 8)
-    check(op and op[1] == "TOPLEFT" and op[2] == cb and op[4] == DWE.FramedIconX() and math.abs(DWE.objLine:GetWidth() - tW) < 0.01,
-        "framed theme: quest details start under the choice icons, across the width of the text column")
+    check(op and op[1] == "TOPLEFT" and op[2] == cb and op[4] == DWE.FramedIconX() and DWE.objLine:GetWidth() <= tW + 0.01,
+        "framed theme: quest details start under the choice icons, never wider than the text frame")
     check(DWE.FramedIconX() == DWE.FRAMED_DETAILS_X, "framed theme: the wheel frame's left edge does not depend on the choices shown")
     DialogueWheelE_QuestAuto = oQA
     -- Pas encore de place pour ce theme : la place par defaut, la meme pour tous

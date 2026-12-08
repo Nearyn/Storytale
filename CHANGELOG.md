@@ -14,7 +14,7 @@
 - Framed themes: each one has its own default place for the text and the wheel, with their drawn edges aligned.
 - Light themes: each one has a single accent colour. Old Parchment, Folio, Gilded Vellum and DialogueUI brown titles are now in the wheel's red ink; on Arcane and Sylvan, the wheel highlight and quest labels take the blue or green of their title.
 - Framed themes: the line under the title now fades out at both ends, takes the title's colour and has a little space above and below it.
-- Framed themes: quest objectives and rewards under the wheel now start under the choice icons, on one left edge, and the wheel frame fits its content with the same margin on both sides (fewer lines, no empty space).
+- Framed themes: quest objectives and rewards under the wheel now start under the choice icons, on one left edge, across the width of the wheel (fewer lines).
 - Gilded Vellum, Arcane, Sylvan and Starlit Night: the shadow around the paper now fades out, instead of a flat dark band that looked like a grey frame.
 - Framed themes (bubbles off): the wheel and the text no longer stick to the NPC, whose big frames covered it. They stay at their own place, which you can move by holding right-click (with "Lock windows" off), and each framed theme keeps its own place. The text and the wheel still move separately, but they can no longer overlap: the text grows upward, the wheel downward, and a wheel placed on the text is moved just under it. The framed text is now written with Storytale's smooth fade, like the bubbles, instead of the game's letter-by-letter fade, with the same lines, line spacing and empty lines between paragraphs as the finished text.
 - Wheel side: new "Automatic" choice (Placement). With Right or Left, the wheel and the bubble now stay where you put them, as before 1.19.5; only Automatic moves them to the other side or off the NPC to stay on screen.
@@ -24,7 +24,7 @@
 
 ### Fixed
 - Framed themes: the whole drawn frame of the text and of the wheel (edges and quest details included) can now be grabbed to move it; clicks on the edges or the details used to go through.
-- Framed themes: the wheel frame now has exactly the left and right edges of the text frame, in every dialogue (one column); only its height is chosen when moving it.
+- Framed themes: the wheel frame keeps the same left edge in every dialogue, so a wheel aligned with the text frame stays aligned.
 - Quest details no longer stay too big after leaving the Cinematic theme.
 - "Goodbye" is easier to read on light parchments, while staying distinct from the other choices.
 - Quest details under the wheel no longer grow bigger than the rest after changing theme.
@@ -51,7 +51,7 @@
 - Thèmes en cadre : chacun a sa propre place par défaut pour le texte et la roue, avec leurs bords dessinés alignés.
 - Thèmes clairs : une seule couleur d'accent par thème. Les titres de Vieux parchemin, Folio, Vélin doré et DialogueUI brun passent au rouge de la roue ; sur Arcane et Sylvestre, la surbrillance et les intitulés de quête de la roue prennent le bleu ou le vert de leur titre.
 - Thèmes en cadre : le trait sous le titre s'efface maintenant en douceur aux deux bouts, prend la couleur du titre et a un peu d'espace au-dessus et en dessous.
-- Thèmes en cadre : les objectifs et récompenses de quête sous la roue commencent maintenant sous les icônes des choix, sur un même bord gauche, et le cadre de la roue s'ajuste à son contenu avec la même marge des deux côtés (moins de lignes, plus de vide).
+- Thèmes en cadre : les objectifs et récompenses de quête sous la roue commencent maintenant sous les icônes des choix, sur un même bord gauche, sur toute la largeur de la roue (moins de lignes).
 - Vélin doré, Arcane, Sylvestre et Nuit étoilée : l'ombre autour du papier s'efface maintenant en douceur, au lieu d'une bande sombre uniforme qui faisait un cadre gris.
 - Thèmes en cadre (bulles décochées) : la roue et le texte ne collent plus au PNJ, que leurs grands cadres couvraient. Ils restent à leur place, que vous déplacez au clic droit maintenu (avec « Verrouiller les fenêtres » décoché), et chaque thème en cadre garde sa propre place. Le texte et la roue se déplacent toujours séparément, mais ne peuvent plus se chevaucher : le texte grandit vers le haut, la roue vers le bas, et une roue posée sur le texte est décalée juste dessous. Le texte des cadres s'écrit maintenant avec le fondu doux de Storytale, comme les bulles, au lieu du fondu lettre par lettre du jeu, avec les mêmes lignes, le même espacement et les mêmes lignes vides entre paragraphes que le texte terminé.
 - Côté de la roue : nouveau choix « Automatique » (Placement). À droite ou à gauche, la roue et la bulle restent désormais où vous les avez mises, comme avant la 1.19.5 ; seul Automatique les fait changer de côté ou quitter le PNJ pour rester à l'écran.
@@ -61,7 +61,7 @@
 
 ### Corrections
 - Thèmes en cadre : tout le cadre dessiné du texte et de la roue (bords et détails de quête compris) se prend maintenant à la souris pour le déplacer ; un clic sur les bords ou les détails passait au travers.
-- Thèmes en cadre : le cadre de la roue a maintenant exactement les bords gauche et droit du cadre du texte, dans tous les dialogues (une seule colonne) ; en le déplaçant, on ne choisit que sa hauteur.
+- Thèmes en cadre : le cadre de la roue garde le même bord gauche dans tous les dialogues ; une roue alignée sur le cadre du texte le reste.
 - Les détails de quête ne restent plus trop gros après avoir quitté le thème Cinématique.
 - « Au revoir » se lit mieux sur les parchemins clairs, tout en restant distinct des autres choix.
 - Les détails de quête sous la roue ne grossissent plus par rapport au reste après un changement de thème.
