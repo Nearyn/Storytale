@@ -3328,6 +3328,12 @@ end
 -- Plus de BUBBLE_DOTS_MAX morceaux : une barre a crans. Rien pour un seul morceau.
 -- Option (decochee par defaut) : DialogueWheelE_BubbleProgress. (Idee de Tiradox, 01/12.)
 DWE.BUBBLE_DOTS_MAX = 6
+-- Couleur du papier des bulles claires (points de progression).
+DWE.BUBBLE_PAPER = {
+    default = { 0.93, 0.86, 0.70 }, bubble_fantasy = { 0.93, 0.85, 0.66 }, velin = { 0.93, 0.84, 0.64 },
+    arcane = { 0.97, 0.92, 0.79 }, sylvan = { 0.95, 0.90, 0.72 }, parchment = { 0.91, 0.77, 0.57 },
+    folio = { 0.86, 0.72, 0.55 }, dui_brown = { 0.91, 0.77, 0.57 },
+}
 do
     local prog = CreateFrame("Frame", nil, bubble)
     prog:SetPoint("BOTTOMLEFT", bubble, "TOPLEFT", 14, 7)
@@ -3386,6 +3392,18 @@ do
         if not Wanted() then self:Hide() return end
         local n, i, cur = DWE.BubbleProgress()
         local r, g, b = text:GetTextColor()
+        -- Bulles claires : les points sont sur le decor, pas sur le papier ; l'encre du texte s'y
+        -- voyait a peine. Couleur du papier de la bulle, et l'accent du theme pour le morceau en
+        -- cours (Nearyn 08/12).
+        local pal = DWE.WheelPalette and DWE.WheelPalette()
+        local ar, ag, ab
+        if pal and pal.ink then
+            local th = DWE.ThemeId and DWE.ThemeId()
+            local paper = DWE.BUBBLE_PAPER[th] or DWE.BUBBLE_PAPER.default
+            r, g, b = paper[1], paper[2], paper[3]
+            local acc = pal.selected or paper
+            ar, ag, ab = acc[1], acc[2], acc[3]
+        end
         local bar = n > DWE.BUBBLE_DOTS_MAX
         local k = n .. (bar and "b" or "d")
         if k ~= key then
@@ -3417,13 +3435,13 @@ do
             if bar then
                 local c = cells[j]
                 c.back:SetVertexColor(r, g, b, 0.25)
-                c.fill:SetVertexColor(r, g, b, 0.9)
+                if ar and j == i then c.fill:SetVertexColor(ar, ag, ab, 1) else c.fill:SetVertexColor(r, g, b, 0.9) end
                 c.fill:SetWidth(math.max(0.01, c:GetWidth() * part))
                 c.fill:SetShown(part > 0)
             else
                 local d = dots[j]
                 d.back:SetVertexColor(r, g, b, 0.85)
-                d.fill:SetVertexColor(r, g, b, 0.95)
+                if ar and j == i then d.fill:SetVertexColor(ar, ag, ab, 1) else d.fill:SetVertexColor(r, g, b, 0.95) end
                 -- l'anneau se remplit depuis le centre
                 local sz = math.max(0.01, DOT * part)
                 d.fill:SetSize(sz, sz)
