@@ -6,6 +6,25 @@ local DWE = DWE
 if not DWE then return end
 
 DWE.FLIGHT_KEYS_MAX = 10
+-- Tri de la liste des vols : nil = distance (par defaut), "cost" = prix, "name" = nom.
+local SORTS = { "dist", "cost", "name" }
+function DWE.FlightSortMode()
+    local m = DialogueWheelE_FlightSort
+    return (m == "cost" or m == "name") and m or "dist"
+end
+function DWE.FlightSortNext()
+    local cur = DWE.FlightSortMode()
+    for i, m in ipairs(SORTS) do
+        if m == cur then
+            local nx = SORTS[i % #SORTS + 1]
+            DialogueWheelE_FlightSort = (nx ~= "dist") and nx or nil
+            break
+        end
+    end
+    pcall(DWE.FlightKeysBuild)
+    pcall(DWE.FlightKeysBadges)
+    pcall(DWE.FlightListRefresh)
+end
 local keyOf = {}   -- [numero de la destination] = 1..10
 local slotOf = {}  -- [1..10] = numero de la destination
 
@@ -47,11 +66,27 @@ function DWE.FlightKeysBuild()
         end
     end
     -- Les plus proches d'abord (longueur du trajet ; Nearyn 06/12), sinon les moins chers.
-    table.sort(all, function(a, b)
+    -- Bouton de tri de la liste (Meta1337, 07/12) : par prix (trajets "discount", ex. Hurlevent ->
+    -- Forgefer) ou par nom. Les touches 1 a 0 suivent l'ordre de la liste.
+    local mode = DWE.FlightSortMode()
+    local function ByDist(a, b)
         if a.yd and b.yd and a.yd ~= b.yd then return a.yd < b.yd end
         if (a.yd ~= nil) ~= (b.yd ~= nil) then return a.yd ~= nil end
-        if a.cost ~= b.cost then return a.cost < b.cost end
-        return a.name < b.name
+    end
+    table.sort(all, function(a, b)
+        if mode == "cost" then
+            if a.cost ~= b.cost then return a.cost < b.cost end
+            local d = ByDist(a, b)
+            if d ~= nil then return d end
+        elseif mode == "name" then
+            if a.name ~= b.name then return a.name < b.name end
+        else
+            local d = ByDist(a, b)
+            if d ~= nil then return d end
+            if a.cost ~= b.cost then return a.cost < b.cost end
+        end
+        if a.name ~= b.name then return a.name < b.name end
+        return a.slot < b.slot
     end)
     return DWE.FlightKeysApplyFilter()
 end
@@ -186,9 +221,9 @@ local fr = (GetLocale and GetLocale() or "enUS") == "frFR"
 local function Dist(yd)
     if fr then
         local m = yd * 0.9144
-        return m >= 1000 and string.format("%.1f km", m / 1000) or string.format("%d m", m)
+        return m >= 1000 and string.format("%.1f km", m / 1000) or string.format("%d m", math.floor(m + 0.5))
     end
-    return string.format("%d yd", yd)
+    return string.format("%d yd", math.floor(yd + 0.5))
 end
 local function Time(sec)
     sec = math.floor(sec + 0.5)
@@ -206,7 +241,7 @@ function DWE.FlightMoney(copper)
     end
     return table.concat(out, " ")
 end
-local SEARCH_H
+local SEARCH_H, SORT_W
 local ROW_H = 21 -- (hauteur d'une ligne : la liste respire, Nearyn 06/12 ; suit la police)
 -- Taille du texte : celle des choix de la roue moins 2 (15 -> 13), entre 11 et 16 (Nearyn 06/12).
 function DWE.FlightFontSize()
@@ -289,12 +324,13 @@ end)
 -- Champ de recherche, leger : loupe, texte d'invite discret et un fin trait, aux couleurs du theme.
 -- Le texte tape filtre la liste et les numeros de la carte.
 SEARCH_H = 26
+SORT_W = 70
 do
     local eb = CreateFrame("EditBox", "DWE_FlightSearch", list)
     eb:SetAutoFocus(false)
     eb:SetHeight(18)
     eb:SetPoint("TOPLEFT", list, "TOPLEFT", 46, -6)
-    eb:SetPoint("TOPRIGHT", list, "TOPRIGHT", -10, -6)
+    eb:SetPoint("TOPRIGHT", list, "TOPRIGHT", -10 - SORT_W, -6)
     if eb.SetFontObject then eb:SetFontObject("GameFontHighlightSmall") end
     if eb.SetTextInsets then eb:SetTextInsets(0, 0, 0, 0) end
     eb.icon = eb:CreateTexture(nil, "ARTWORK")
@@ -336,6 +372,30 @@ do
         self:ClearFocus()
     end)
     list.search = eb
+    -- Bouton de tri, a droite de la recherche : son texte dit le tri actuel, un clic passe au
+    -- suivant (distance, prix, nom).
+    local sb = CreateFrame("Button", "DWE_FlightSort", list)
+    sb:SetSize(SORT_W - 6, 18)
+    sb:SetPoint("LEFT", eb, "RIGHT", 6, 0)
+    sb.fs = sb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    sb.fs:SetPoint("RIGHT", sb, "RIGHT", 0, 0)
+    sb.fs:SetJustifyH("RIGHT")
+    sb:SetScript("OnClick", function() DWE.FlightSortNext() end)
+    sb:SetScript("OnEnter", function(self)
+        self.hover = true
+        pcall(DWE.FlightListRefresh)
+        if GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText((DWE.L or {}).FLIGHT_SORT_TIP or "Sort: distance, price or name")
+            GameTooltip:Show()
+        end
+    end)
+    sb:SetScript("OnLeave", function(self)
+        self.hover = nil
+        pcall(DWE.FlightListRefresh)
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+    list.sort = sb
 end
 
 function DWE.FlightRowHi(row, on)
@@ -397,6 +457,18 @@ function DWE.FlightListRefresh()
         eb.hint:SetText(hint)
         DWE.FlightFadeLine(eb.lineL, nc, true)
         DWE.FlightFadeLine(eb.lineR, nc, false)
+    end
+    local sb = list.sort
+    if sb then
+        local Lc = DWE.L or {}
+        local m = DWE.FlightSortMode()
+        local label = (m == "cost" and (Lc.FLIGHT_SORT_COST or "Price")) or (m == "name" and (Lc.FLIGHT_SORT_NAME or "Name"))
+            or (Lc.FLIGHT_SORT_DIST or "Distance")
+        if DWE.ApplyWheelFont then pcall(DWE.ApplyWheelFont, sb.fs, GameFontHighlightSmall, fsize, true) end
+        local sc = sb.hover and (pal.selected or { 1, 0.82, 0 }) or (pal.dim or pal.disabled or { 0.6, 0.6, 0.6 })
+        sb.fs:SetTextColor(sc[1] or 1, sc[2] or 1, sc[3] or 1)
+        sb.fs:SetText(label)
+        sb:SetWidth(math.max(SORT_W - 6, (sb.fs:GetStringWidth() or 0) + 2))
     end
     local cName = Hex(pal.normal or { 1, 1, 1 })
     local cKey = Hex(pal.selected or { 1, 0.82, 0 })
@@ -470,7 +542,7 @@ function DWE.FlightListRefresh()
     end
     local n = #slotOf
     -- (la recherche commence a 46 et finit a 10 du bord : la liste s'elargit pour son texte grise)
-    if eb and eb.hint then w = math.max(w, (eb.hint:GetStringWidth() or 0) + 44) end
+    if eb and eb.hint then w = math.max(w, (eb.hint:GetStringWidth() or 0) + 44 + SORT_W) end
     for k = 1, n do if list.rows[k] then list.rows[k]:SetWidth(w + 8) end end
     list:SetSize(w + 16, SEARCH_H + math.max(1, n) * ROW_H + 12)
     list:ClearAllPoints()

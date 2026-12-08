@@ -2692,18 +2692,267 @@ end
 -- texte est d'un seul bloc). Sans Spoken : texte affiche d'un coup, comme avant.
 -- Clic gauche sur le popup : afficher tout le texte.
 
+-- Ecriture fluide de Storytale pour le cadre de texte des themes sans bulle (Nearyn 07/12 :
+-- « on utilise le fondu Storytale PARTOUT »). Avant, le cadre gardait le fondu du jeu
+-- (SetAlphaGradient), qui avance lettre par lettre (texte saccade). Meme principe que la bulle :
+-- chaque ligne est un texte ordinaire, la ligne en cours est devoilee au pixel pres et son bord
+-- adouci par des bandes de plus en plus transparentes. Le vrai texte reste en place, invisible,
+-- pour la taille du cadre ; il revient a la fin de l'ecriture.
+do
+    local BANDS, EDGE = 6, 26
+    function DWE.NewSoftWriter(fs, parent)
+        local o = { lines = {}, bands = {} }
+        local holder = CreateFrame("Frame", nil, parent)
+        holder:SetAllPoints(parent)
+        if holder.SetFrameLevel and parent.GetFrameLevel then holder:SetFrameLevel((parent:GetFrameLevel() or 0) + 2) end
+        local measure = holder:CreateFontString(nil, "OVERLAY")
+        measure:Hide()
+        if measure.SetWordWrap then measure:SetWordWrap(false) end
+        local function Look(dst)
+            pcall(function()
+                local f, size, flags = fs:GetFont()
+                if f and size then dst:SetFont(f, size, flags or "") end
+            end)
+            -- (couleur sans sa transparence : le vrai texte est cache par SetAlpha(0), que le jeu
+            -- range dans la couleur du texte ; copiee telle quelle, la ligne en cours restait
+            -- invisible et le texte apparaissait ligne par ligne, Nearyn 07/12)
+            pcall(function() local r, g, b = fs:GetTextColor() dst:SetTextColor(r, g, b, 1) end)
+            pcall(function() dst:SetShadowOffset(fs:GetShadowOffset()) end)
+            pcall(function() dst:SetShadowColor(fs:GetShadowColor()) end)
+        end
+        local function Width(t)
+            if t == "" then return 0 end
+            measure:SetText(t)
+            local ok, w = pcall(measure.GetUnboundedStringWidth or measure.GetStringWidth, measure)
+            return (ok and type(w) == "number") and w or 0
+        end
+        -- Hauteur d'une ligne + l'espace du jeu entre les lignes (SetSpacing du vrai texte : sans
+        -- lui, les lignes en cours d'ecriture etaient serrees puis s'ecartaient a la fin, 08/12).
+        local function LineH()
+            if measure.SetSpacing then pcall(measure.SetSpacing, measure, 0) end
+            measure:SetText("Ag")
+            local ok1, h1 = pcall(measure.GetStringHeight, measure)
+            measure:SetText("Ag\nAg")
+            local ok2, h2 = pcall(measure.GetStringHeight, measure)
+            h1, h2 = ok1 and h1 or 14, ok2 and h2 or 30
+            local lh = (h2 or 0) - (h1 or 0)
+            if lh <= 4 then lh = h1 or 14 end
+            local okS, sp = pcall(function() return fs:GetSpacing() end)
+            sp = (okS and type(sp) == "number") and sp or (fs.dweSpacing or 0)
+            return lh + sp
+        end
+        local function Line(i)
+            local l = o.lines[i]
+            if not l then
+                l = holder:CreateFontString(nil, "OVERLAY")
+                l:SetJustifyH("LEFT")
+                l:SetJustifyV("TOP")
+                if l.SetWordWrap then l:SetWordWrap(false) end
+                o.lines[i] = l
+            end
+            return l
+        end
+        local function Band(i)
+            local c = o.bands[i]
+            if not c then
+                local f = CreateFrame("Frame", nil, holder)
+                if f.SetClipsChildren then f:SetClipsChildren(true) end
+                local t = f:CreateFontString(nil, "OVERLAY")
+                t:SetJustifyH("LEFT")
+                t:SetJustifyV("TOP")
+                if t.SetWordWrap then t:SetWordWrap(false) end
+                c = { f = f, fs = t }
+                o.bands[i] = c
+            end
+            return c
+        end
+        -- Lignes (memes coupures que le jeu : retour a la ligne quand le mot ne tient plus).
+        local function Setup(seg)
+            local okW, width = pcall(fs.GetWidth, fs)
+            width = (okW and type(width) == "number" and width > 0) and width or 300
+            local okF, face, size = pcall(fs.GetFont, fs)
+            local okC, r, g, b = pcall(fs.GetTextColor, fs)
+            local just = (fs.GetJustifyH and fs:GetJustifyH()) or "LEFT"
+            local key = seg .. "\0" .. math.floor(width) .. "\0" .. tostring(okF and face) .. tostring(okF and size)
+                .. "\0" .. (okC and string.format("%.2f%.2f%.2f", r or 0, g or 0, b or 0) or "") .. just
+            if o.key == key then return end
+            o.key = key
+            Look(measure)
+            local rows, line, lineStart, pos, eats = {}, "", 1, 1, {}
+            -- Retours a la ligne demandes AU JEU : le texte jusqu'a chaque mot est pose dans un
+            -- texte cache de la meme largeur, et son nombre de lignes dit ou le jeu coupe (nos
+            -- propres mesures differaient parfois d'un mot : « a » changeait de ligne a la fin,
+            -- vu en video le 08/12).
+            local wrapFS = o.wrapFS
+            if not wrapFS then
+                wrapFS = holder:CreateFontString(nil, "OVERLAY")
+                wrapFS:Hide()
+                wrapFS:SetJustifyH("LEFT")
+                if wrapFS.SetWordWrap then wrapFS:SetWordWrap(true) end
+                o.wrapFS = wrapFS
+            end
+            Look(wrapFS)
+            local okS, sp = pcall(function() return fs:GetSpacing() end)
+            sp = (okS and type(sp) == "number") and sp or (fs.dweSpacing or 0)
+            if wrapFS.SetSpacing then pcall(wrapFS.SetSpacing, wrapFS, sp) end
+            wrapFS:SetWidth(width)
+            local pitch = LineH()
+            wrapFS:SetText("Ag")
+            local okH, h1 = pcall(wrapFS.GetStringHeight, wrapFS)
+            local function GameLines(t)
+                if not (okH and type(h1) == "number" and h1 > 0 and pitch > 0) then return nil end
+                wrapFS:SetText(t)
+                local ok, h = pcall(wrapFS.GetStringHeight, wrapFS)
+                if not (ok and type(h) == "number" and h > 0) then return nil end
+                return 1 + math.max(0, math.floor((h - h1) / pitch + 0.5))
+            end
+            local useGame = GameLines("Ag") == 1
+            local shownRows = 1
+            for at, word, after in seg:gmatch("()(%S+)()") do
+                local gap = seg:sub(pos, at - 1)
+                local acc = 0
+                for pi, piece in ipairs(CJKPieces(word)) do
+                    local sep = pi == 1 and gap or ""
+                    acc = acc + #piece
+                    local cand = line == "" and piece or (line .. sep .. piece)
+                    local nl = select(2, sep:gsub("\n", ""))
+                    local brk, blanks = false, nl - 1
+                    if line ~= "" and useGame then
+                        local n = GameLines(seg:sub(1, at - 1 + acc))
+                        if n and n > shownRows then brk, blanks = true, n - shownRows - 1; shownRows = n end
+                    elseif line ~= "" then
+                        brk = Width(cand) > width or nl > 0
+                    end
+                    if brk then
+                        rows[#rows + 1] = { text = line, eat = Utf8Len(sep) }
+                        -- (lignes vides entre deux paragraphes : gardees, 08/12)
+                        for _ = 1, blanks do rows[#rows + 1] = { text = "", eat = 0 } end
+                        line = piece
+                    else
+                        line = cand
+                    end
+                end
+                pos = after
+            end
+            rows[#rows + 1] = { text = line, eat = 0 }
+            -- (texte qui commence par des espaces : la premiere ligne commence apres elles)
+            local lead = Utf8Len(seg:match("^%s*") or "")
+            local lh = LineH()
+            local start = lead + 1
+            local okT, tw = pcall(fs.GetWidth, fs)
+            for i, rw in ipairs(rows) do
+                local l = Line(i)
+                Look(l)
+                l:SetText(rw.text)
+                l:Hide()
+                rw.chars = Utf8Len(rw.text)
+                rw.start = start
+                rw.y = -(i - 1) * lh
+                start = start + rw.chars + rw.eat
+                rw.cum = { [0] = 0 }
+                local k = 0
+                for ch in rw.text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+                    k = k + 1
+                    rw.cum[k] = Width(Utf8Prefix(rw.text, k))
+                end
+                local full = (okT and type(tw) == "number") and tw or 0
+                local lw = rw.cum[rw.chars] or 0
+                rw.x = (just == "CENTER" and full > lw) and math.floor((full - lw) / 2 + 0.5)
+                    or ((just == "RIGHT" and full > lw) and (full - lw) or 0)
+                l:ClearAllPoints()
+                l:SetPoint("TOPLEFT", fs, "TOPLEFT", rw.x, rw.y)
+            end
+            for j = #rows + 1, #o.lines do o.lines[j]:Hide() end
+            for bi = 1, 2 * BANDS + 2 do Look(Band(bi).fs) end
+            o.rows, o.lh = rows, lh
+        end
+        local function Edge(c, row, x0, x1, a)
+            if x1 - x0 < 0.5 or a <= 0.02 then c.f:Hide() return end
+            c.f:ClearAllPoints()
+            c.f:SetPoint("TOPLEFT", fs, "TOPLEFT", x0 + row.x, row.y + 2)
+            c.f:SetSize(x1 - x0, o.lh + 4)
+            c.fs:ClearAllPoints()
+            c.fs:SetPoint("TOPLEFT", fs, "TOPLEFT", row.x, row.y)
+            if c.fs:GetText() ~= row.text then c.fs:SetText(row.text) end
+            c.f:SetAlpha(a)
+            c.f:Show()
+            c.fs:Show()
+        end
+        -- pos : lettres deja ecrites (avec la part de la lettre en cours) ; limit : derniere lettre
+        -- que le bord adouci peut toucher.
+        function o.Show(seg, pos, limit)
+            Setup(seg)
+            local rows = o.rows
+            local ri, row
+            for i, r in ipairs(rows) do
+                if pos < r.start + r.chars + r.eat or i == #rows then ri, row = i, r break end
+            end
+            if not row then return end
+            for i, r in ipairs(rows) do
+                local l = o.lines[i]
+                if i < ri then l:SetAlpha(1) l:Show() else l:Hide() end
+            end
+            local col = math.max(0, math.min(row.chars, pos - row.start + 1))
+            local c0 = math.floor(col)
+            local x = row.cum[c0] + (col - c0) * ((row.cum[math.min(row.chars, c0 + 1)] or row.cum[c0]) - row.cum[c0])
+            local lc = math.max(0, math.min(row.chars, (limit or math.huge) - row.start + 1))
+            local xmax = math.max(x, row.cum[math.floor(lc)] or x)
+            local bw = EDGE / BANDS
+            for bi = 1, BANDS + 1 do
+                local x0, x1, a
+                if bi == 1 then x0, x1, a = 0, x, 1
+                else
+                    x0 = x + (bi - 2) * bw
+                    x1 = x0 + bw
+                    a = 1 - (bi - 1.5) / BANDS
+                end
+                Edge(Band(bi), row, x0, math.min(x1, xmax), a)
+            end
+            -- Fin de ligne : le bord continue au debut de la ligne suivante.
+            local nxt = rows[ri + 1]
+            local rowW = row.cum[row.chars] or 0
+            local xmax2 = 0
+            if nxt and limit then
+                local lc2 = math.max(0, math.min(nxt.chars, limit - nxt.start + 1))
+                xmax2 = nxt.cum[math.floor(lc2)] or 0
+            end
+            for bi = 2, BANDS + 1 do
+                local c = Band(BANDS + bi)
+                if not nxt then c.f:Hide()
+                else
+                    local x0 = x + (bi - 2) * bw - rowW - (row.eat > 0 and Width(" ") or 0)
+                    Edge(c, nxt, math.max(0, x0), math.min(x0 + bw, xmax2), 1 - (bi - 1.5) / BANDS)
+                end
+            end
+            o.shown = true
+        end
+        function o.Hide()
+            for _, l in pairs(o.lines) do l:Hide() end
+            for _, c in pairs(o.bands) do c.f:Hide() end
+            o.shown = nil
+        end
+        function o.Lines() local n = 0 for _, l in pairs(o.lines) do if l:IsShown() then n = n + 1 end end return n end
+        return o
+    end
+end
+
 local POPUP_SPEED = 45
 local textBody = DWE.textBody
 local popupHasGradient = textBody.SetAlphaGradient ~= nil
 local pop = { phase = "idle" }
 local popFrame = CreateFrame("Frame")
 popFrame:Hide()
+local popSoft = DWE.NewSoftWriter(textBody, DWE.textBox)
+DWE.popupFrame = popFrame
+DWE.popupSoft = popSoft
 
 local function PopupShowAll()
     pop.phase = "idle"
     popFrame:Hide()
     -- Tout visible, quel que soit le texte affiche (ex. "(Aucun texte disponible)").
     if popupHasGradient then textBody:SetAlphaGradient(100000, 1) end
+    popSoft.Hide()
+    textBody:SetAlpha(1)
 end
 
 function DWE.Bubble.PopupText(s)
@@ -2720,7 +2969,10 @@ function DWE.Bubble.PopupText(s)
     local whole = DialogueWheelE_BubbleMode == "page" or DialogueWheelE_BubbleMode == "manual"
     -- (texte retenu meme affiche d'un coup : l'avance manuelle s'en sert pour couper la voix)
     pop.norm = (type(s) == "string" and not IsSecret(s)) and Normalize(s) or nil
-    if whole or not popupHasGradient or not SpokenInstalled() or IsSecret(s) or pop.len == 0 then
+    -- (sans le fondu du jeu, versions Classic : l'ecriture de Storytale suffit ; seul un texte
+    -- avec ses propres codes, qui en a besoin, se montre alors d'un coup)
+    if whole or not SpokenInstalled() or IsSecret(s) or pop.len == 0
+        or (not popupHasGradient and s:find("|", 1, true)) then
         PopupShowAll()
         return
     end
@@ -2729,7 +2981,17 @@ function DWE.Bubble.PopupText(s)
     AddLineBreaks(pop.words, s)
     pop.wmap, pop.posW = BuildMap(pop.words, pop.len), nil
     pop.typed, pop.phase, pop.shownN = 0, "typing", 0
-    GradientAt(textBody, 0)
+    -- Ecriture de Storytale (sans le fondu du jeu) ; le texte avec ses propres codes (couleur,
+    -- lien) garde l'ancien fondu, ses codes ne se coupent pas en lignes.
+    pop.soft = not s:find("|", 1, true) or nil
+    if pop.soft then
+        if popupHasGradient then textBody:SetAlphaGradient(100000, 1) end
+        textBody:SetAlpha(0)
+        popSoft.Hide()
+    else
+        textBody:SetAlpha(1)
+        GradientAt(textBody, 0)
+    end
     popFrame:Show()
     DWE.PerfTypingStarted()
 end
@@ -2759,6 +3021,13 @@ popFrame:SetScript("OnUpdate", DWE.Prof("texte progressif", function(_, elapsed)
     end
     if pop.typed >= pop.len then
         PopupShowAll()
+    elseif pop.soft then
+        -- (le cadre montre un autre texte, livre, note : tout de suite en entier)
+        if textBody:GetText() ~= pop.raw then PopupShowAll() return end
+        if not textBody:IsVisible() then popSoft.Hide() return end
+        local n = math.floor(pop.typed)
+        pop.shownN = n
+        popSoft.Show(pop.raw, pop.typed, n + FADE_LETTERS)
     else
         local n = math.floor(pop.typed)
         if n ~= pop.shownN then
@@ -3059,6 +3328,12 @@ end
 -- Plus de BUBBLE_DOTS_MAX morceaux : une barre a crans. Rien pour un seul morceau.
 -- Option (decochee par defaut) : DialogueWheelE_BubbleProgress. (Idee de Tiradox, 01/12.)
 DWE.BUBBLE_DOTS_MAX = 6
+-- Couleur du papier des bulles claires (points de progression).
+DWE.BUBBLE_PAPER = {
+    default = { 0.93, 0.86, 0.70 }, bubble_fantasy = { 0.93, 0.85, 0.66 }, velin = { 0.93, 0.84, 0.64 },
+    arcane = { 0.97, 0.92, 0.79 }, sylvan = { 0.95, 0.90, 0.72 }, parchment = { 0.91, 0.77, 0.57 },
+    folio = { 0.86, 0.72, 0.55 }, dui_brown = { 0.91, 0.77, 0.57 },
+}
 do
     local prog = CreateFrame("Frame", nil, bubble)
     prog:SetPoint("BOTTOMLEFT", bubble, "TOPLEFT", 14, 7)
@@ -3117,6 +3392,18 @@ do
         if not Wanted() then self:Hide() return end
         local n, i, cur = DWE.BubbleProgress()
         local r, g, b = text:GetTextColor()
+        -- Bulles claires : les points sont sur le decor, pas sur le papier ; l'encre du texte s'y
+        -- voyait a peine. Couleur du papier de la bulle, et l'accent du theme pour le morceau en
+        -- cours (Nearyn 08/12).
+        local pal = DWE.WheelPalette and DWE.WheelPalette()
+        local ar, ag, ab
+        if pal and pal.ink then
+            local th = DWE.ThemeId and DWE.ThemeId()
+            local paper = DWE.BUBBLE_PAPER[th] or DWE.BUBBLE_PAPER.default
+            r, g, b = paper[1], paper[2], paper[3]
+            local acc = pal.selected or paper
+            ar, ag, ab = acc[1], acc[2], acc[3]
+        end
         local bar = n > DWE.BUBBLE_DOTS_MAX
         local k = n .. (bar and "b" or "d")
         if k ~= key then
@@ -3148,13 +3435,13 @@ do
             if bar then
                 local c = cells[j]
                 c.back:SetVertexColor(r, g, b, 0.25)
-                c.fill:SetVertexColor(r, g, b, 0.9)
+                if ar and j == i then c.fill:SetVertexColor(ar, ag, ab, 1) else c.fill:SetVertexColor(r, g, b, 0.9) end
                 c.fill:SetWidth(math.max(0.01, c:GetWidth() * part))
                 c.fill:SetShown(part > 0)
             else
                 local d = dots[j]
                 d.back:SetVertexColor(r, g, b, 0.85)
-                d.fill:SetVertexColor(r, g, b, 0.95)
+                if ar and j == i then d.fill:SetVertexColor(ar, ag, ab, 1) else d.fill:SetVertexColor(r, g, b, 0.95) end
                 -- l'anneau se remplit depuis le centre
                 local sz = math.max(0.01, DOT * part)
                 d.fill:SetSize(sz, sz)

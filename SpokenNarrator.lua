@@ -420,6 +420,16 @@ end)
 local function Hidden()
     return DWE.ShouldHideCore and DWE.ShouldHideCore(false, frame) and true or false
 end
+-- Replique mise de cote dans la file (elle ne reprend que si on la choisit) et retenue en tete :
+-- pas de narrateur pour elle, seule l'icone de la file d'attente reste (Nearyn 07/12).
+function N.HeldManual(clip)
+    if type(clip) ~= "table" or not clip.dweManual then return false end
+    local env = rawget(_G, "SpokenEnv")
+    local Q = type(env) == "table" and rawget(env, "SoundQueue")
+    if not (Q and Q.GetHeldReason) then return false end
+    local ok, why = pcall(Q.GetHeldReason, Q, clip)
+    return ok and why ~= nil and why ~= false and why ~= "" or false
+end
 
 function N.Relayout()
     if not N.clip then return end
@@ -441,13 +451,37 @@ function N.Update(clip)
     if not placed or N.placedDefault then Place(); placed = true end
     InkCaptions()
     Layout(clip)
-    frame:SetShown(not Hidden() and not N.empty)
+    frame:SetShown(not Hidden() and not N.empty and not N.HeldManual(clip) and not N.LineOver(clip))
 end
 
 -- Theme change, police, dialogue ouvert ou ferme : redessine et revoit s'il faut se cacher.
 local acc = 0
+-- Replique terminee : le cadre disparait d'un coup, sans se vider d'abord (les mots s'effacaient,
+-- puis il retrecissait au seul intitule avant de partir ; Nearyn 07/12). Seulement pour une
+-- replique qu'on a vue jouer (au debut, Spoken nous la donne avant de la lancer).
+function N.LineOver(clip)
+    if type(clip) ~= "table" then return false end
+    local env = rawget(_G, "SpokenEnv")
+    local Q = type(env) == "table" and rawget(env, "SoundQueue")
+    if not (Q and Q.IsPlaying) then return false end
+    local okP, on = pcall(Q.IsPlaying, Q, clip)
+    if okP and on then N.sawPlaying = clip return false end
+    if N.sawPlaying ~= clip then return false end
+    if Q.IsPaused then
+        local okZ, paused = pcall(Q.IsPaused, Q)
+        if okZ and paused then return false end
+    end
+    if Q.GetHeldReason then
+        local okH, why = pcall(Q.GetHeldReason, Q, clip)
+        if okH and why ~= nil and why ~= false and why ~= "" then return false end
+    end
+    return true
+end
 local watcher = CreateFrame("Frame")
+N.watcher = watcher
 watcher:SetScript("OnUpdate", function(_, dt)
+    -- (a chaque image, pas tous les 0,2 s : la fin d'une replique se voit tout de suite)
+    if N.clip and frame:IsShown() and N.LineOver(N.clip) then frame:Hide() end
     acc = acc + dt
     if acc < 0.2 then return end
     acc = 0
@@ -476,13 +510,13 @@ watcher:SetScript("OnUpdate", function(_, dt)
                 playing = okG and on and true or false
             end
             if okS and st == "storytale" and okC and type(cur) == "table" and ((okP and paused) or playing)
-                and type(txt) == "string" and txt ~= "" then N.Update(cur) end
+                and type(txt) == "string" and txt ~= "" and not N.HeldManual(cur) then N.Update(cur) end
         end
         return
     end
     -- (sans mots : on revoit a chaque tour si Spoken en a maintenant)
     if N.empty and not Hidden() then Layout(N.clip) end
-    local hide = Hidden() or N.empty
+    local hide = Hidden() or N.empty or N.HeldManual(N.clip) or N.LineOver(N.clip)
     if hide then
         if frame:IsShown() then frame:Hide() end
         return

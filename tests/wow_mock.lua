@@ -86,7 +86,14 @@ function Object:UnregisterEvent(e) self._events[e] = nil end
 function Object:UnregisterAllEvents() self._events = {} end
 function Object:IsEventRegistered(e) return self._events[e] == true end
 function Object:SetText(t) self._text = t end
-function Object:SetTextColor(r, g, b) self._color = string.format("%.2f,%.2f,%.2f", r, g, b) end
+function Object:SetTextColor(r, g, b, a) self._color = string.format("%.2f,%.2f,%.2f", r, g, b); self._rgb = { r, g, b }; self._ta = a or 1 end
+-- (comme le jeu : la transparence d'un texte, SetAlpha, se lit dans la couleur du texte)
+function Object:GetTextColor()
+    local c = self._rgb or { 1, 1, 1 }
+    local a = self._ta or 1
+    if self._kind == "FontString" and self._alpha then a = a * self._alpha end
+    return c[1], c[2], c[3], a
+end
 function Object:SetShadowOffset(x, y) self._shadow = x; self._shadowY = y end
 function Object:GetShadowOffset() return self._shadow or 0, self._shadowY or 0 end
 if os.getenv("NOGRADIENT") ~= "1" then
@@ -103,9 +110,15 @@ end
 function Object:GetStringHeight()
     if not self._text then return 0 end
     local w = self._w or 300
-    local lines = math.max(1, math.ceil((VisibleLen(self._text) * 7) / math.max(w, 1)))
-    return 16 * lines
+    -- (comme le jeu : chaque paragraphe sur ses lignes, l'espace entre les lignes compte)
+    local lines = 0
+    for para in (tostring(self._text) .. "\n"):gmatch("([^\n]*)\n") do
+        lines = lines + math.max(1, math.ceil((VisibleLen(para) * 7) / math.max(w, 1)))
+    end
+    return 16 * lines + (lines - 1) * (self._sp or 0)
 end
+function Object:SetSpacing(v) self._sp = v end
+function Object:GetSpacing() return self._sp or 0 end
 function Object:GetUnboundedStringWidth() return self._text and VisibleLen(self._text) * 7 or 0 end
 function Object:GetStringWidth() return self._text and math.min(VisibleLen(self._text) * 7, self._w or 300) or 0 end
 function Object:SetFont(path, size, flags)
@@ -191,6 +204,44 @@ M.Restricted = Restricted
 function Object:IsMouseOver()
     if Restricted(self) then error("Action[FrameMeasurement] failed because[Can't measure restricted regions]") end
     return false
+end
+-- Rectangle d'un cadre d'apres son premier point (UIParent : 1600 x 900).
+local PTX = { TOPLEFT = 0, LEFT = 0, BOTTOMLEFT = 0, TOP = 0.5, CENTER = 0.5, BOTTOM = 0.5, TOPRIGHT = 1, RIGHT = 1, BOTTOMRIGHT = 1 }
+local PTY = { TOPLEFT = 1, TOP = 1, TOPRIGHT = 1, LEFT = 0.5, CENTER = 0.5, RIGHT = 0.5, BOTTOMLEFT = 0, BOTTOM = 0, BOTTOMRIGHT = 0 }
+local function MockRect(o, depth)
+    depth = depth or 0
+    if depth > 20 then return nil end
+    if o == _G.UIParent or o._name == "UIParent" then return 0, 0, o._w or 1600, o._h or 900 end
+    local p = o._points and o._points[1]
+    if not p then return nil end
+    local point, rel, relPoint, x, y
+    if type(p[2]) == "number" then point, rel, relPoint, x, y = p[1], o._parent, p[1], p[2], p[3]
+    else point, rel, relPoint, x, y = p[1], p[2] or o._parent, p[3] or p[1], p[4] or 0, p[5] or 0 end
+    if not rel then return nil end
+    local rl, rb, rw, rh = MockRect(rel, depth + 1)
+    if not rl then return nil end
+    local ax, ay = rl + rw * (PTX[relPoint] or 0.5) + x, rb + rh * (PTY[relPoint] or 0.5) + y
+    local w, h = o._w or 0, o._h or 0
+    return ax - w * (PTX[point] or 0.5), ay - h * (PTY[point] or 0.5), w, h
+end
+M.MockRect = MockRect
+local function MockGetLeft(self)
+    if Restricted(self) then error("Action[FrameMeasurement] failed because[Can't measure restricted regions]") end
+    local l = MockRect(self) return l
+end
+local function MockGetBottom(self)
+    if Restricted(self) then error("Action[FrameMeasurement] failed because[Can't measure restricted regions]") end
+    local _, b = MockRect(self) return b
+end
+local function MockGetTop(self)
+    if Restricted(self) then error("Action[FrameMeasurement] failed because[Can't measure restricted regions]") end
+    local _, b, _, h = MockRect(self) return b and b + h
+end
+-- (mesures seulement a la demande d'un test : d'autres tests comptent sur leur absence)
+function M.MeasureRects(on)
+    Object.GetLeft = on and MockGetLeft or nil
+    Object.GetBottom = on and MockGetBottom or nil
+    Object.GetTop = on and MockGetTop or nil
 end
 function Object:GetScale() return self._scale or 1 end
 function Object:SetScale(v) self._scale = v end

@@ -1,5 +1,85 @@
 # Changelog / Journal des versions
 
+## 1.19.7
+
+**English**
+
+### Added
+- Flight master: a sort button beside the search sorts the list by distance, price or name. Keys 1-0 follow the list, so cheap routes are one key away.
+- New option "Dark background behind the wheel" (Themes), for a wheel that has none: in the Cinematic old style, the same black band with thin gold rules as the narrator; elsewhere (Frameless, theme not applied to the wheel), a dark veil with soft edges.
+- New option "Hide names during conversations" (Interface): the names above characters are hidden during a conversation even without Hide the interface, and come back after.
+- New option "Coin on the reward worth the most at a vendor" (Placement), and the coin's tooltip now says what it means: the reward that sells for the most, not necessarily the best item for you.
+
+### Changed
+- Framed themes: by default the wheel frame has the width of the text frame, until you set the wheel's own width with its grip. Frames can no longer be stretched endlessly.
+- Framed themes: each one has its own default place for the text and the wheel, with their drawn edges aligned.
+- Light themes: each one has a single accent colour. Old Parchment, Folio, Gilded Vellum and DialogueUI brown titles are now in the wheel's red ink; on Arcane and Sylvan, the wheel highlight and quest labels take the blue or green of their title.
+- Framed themes: the line under the title now fades out at both ends, takes the title's colour and has a little space above and below it.
+- Framed themes: quest objectives and rewards under the wheel now start under the choice icons, on one left edge, across the width of the wheel (fewer lines).
+- Gilded Vellum, Arcane, Sylvan and Starlit Night: the shadow around the paper now fades out, instead of a flat dark band that looked like a grey frame.
+- Framed themes (bubbles off): the wheel and the text no longer stick to the NPC, whose big frames covered it. They stay at their own place, which you can move by holding right-click (with "Lock windows" off), and each framed theme keeps its own place. The text and the wheel still move separately, but they can no longer overlap: the text grows upward, the wheel downward, and a wheel placed on the text is moved just under it. The framed text is now written with Storytale's smooth fade, like the bubbles, instead of the game's letter-by-letter fade, with the same lines, line spacing and empty lines between paragraphs as the finished text.
+- Wheel side: new "Automatic" choice (Placement). With Right or Left, the wheel and the bubble now stay where you put them, as before 1.19.5; only Automatic moves them to the other side or off the NPC to stay on screen.
+- Hide the interface: it disappears almost at once when a conversation opens (about 0.1 s), and the Cinematic black bands leave just as fast. The game's interface still comes back with a soft fade.
+- Spoken: a line set aside in the queue no longer shows the narrator, only the queue icon.
+- Spoken: the narrator disappears at once when its line is over, instead of emptying and shrinking first.
+
+### Fixed
+- Several NPCs sharing one number (guards, Silverwing Emissaries...) now each use the place noted nearest to you, instead of the first one found.
+- Light bubbles (Illuminated Bubble, Gilded Vellum, Arcane, Sylvan, Old Parchment, Folio): the progress dots above the bubble take the colour of its paper, and the current one the theme's accent, instead of the dark ink that was hard to see on the scenery.
+- Framed themes: the whole drawn frame of the text and of the wheel (edges and quest details included) can now be grabbed to move it; clicks on the edges or the details used to go through.
+- Framed themes: the wheel frame keeps the same left edge in every dialogue, so a wheel aligned with the text frame stays aligned.
+- Quest details no longer stay too big after leaving the Cinematic theme.
+- "Goodbye" is easier to read on light parchments, while staying distinct from the other choices.
+- Quest details under the wheel no longer grow bigger than the rest after changing theme.
+- Wheel: going back to Friz Quadrata (the default font, also with "Default all") now changes the choices too; the previous font stayed on them.
+- Quest objectives and rewards under the wheel now take a new font at once, without reopening the conversation.
+- Automatic side: when the wheel moves to the other side of the NPC to stay on screen, it is now drawn for that side (its notches pointed the wrong way).
+- The wheel could jump around when moving the mouse during a conversation (since 1.19.5).
+- After a conversation in the Cinematic theme (or with the wheel detached), the bubble sometimes lost its tail.
+- Cinematic theme: the NPC's name no longer stays above its head.
+- The wheel now uses the font chosen in the options in every theme (Frameless, Cinematic and framed themes kept the game's font).
+- Without a speech bubble (Cinematic, Frameless, framed themes), the wheel sits at the same height as with one, instead of higher.
+
+---
+
+**Français**
+
+### Ajouts
+- Maître de vol : un bouton à côté de la recherche trie la liste par distance, prix ou nom. Les touches 1-0 suivent la liste : les trajets bon marché sont à une touche.
+- Nouvelle option « Fond sombre derrière la roue » (Thèmes), pour une roue qui n'a pas de fond : en Cinématique à l'ancienne, la même bande noire aux filets dorés fins que le narrateur ; ailleurs (Sans cadre, thème non appliqué à la roue), un voile sombre aux bords fondus.
+- Nouvelle option « Cacher les noms pendant les conversations » (Interface) : les noms au-dessus des personnages sont cachés pendant une conversation, même sans Cacher l'interface, et reviennent ensuite.
+- Nouvelle option « Pièce d'or sur la récompense qui se revend le plus cher » (Placement), et l'infobulle de la pièce explique désormais ce qu'elle indique : la récompense qui se revend le plus cher, pas forcément le meilleur objet pour vous.
+
+### Changements
+- Thèmes en cadre : par défaut, le cadre de la roue a la largeur du cadre du texte, jusqu'à ce que vous régliez la largeur de la roue avec sa poignée. Les cadres ne s'étirent plus sans fin.
+- Thèmes en cadre : chacun a sa propre place par défaut pour le texte et la roue, avec leurs bords dessinés alignés.
+- Thèmes clairs : une seule couleur d'accent par thème. Les titres de Vieux parchemin, Folio, Vélin doré et DialogueUI brun passent au rouge de la roue ; sur Arcane et Sylvestre, la surbrillance et les intitulés de quête de la roue prennent le bleu ou le vert de leur titre.
+- Thèmes en cadre : le trait sous le titre s'efface maintenant en douceur aux deux bouts, prend la couleur du titre et a un peu d'espace au-dessus et en dessous.
+- Thèmes en cadre : les objectifs et récompenses de quête sous la roue commencent maintenant sous les icônes des choix, sur un même bord gauche, sur toute la largeur de la roue (moins de lignes).
+- Vélin doré, Arcane, Sylvestre et Nuit étoilée : l'ombre autour du papier s'efface maintenant en douceur, au lieu d'une bande sombre uniforme qui faisait un cadre gris.
+- Thèmes en cadre (bulles décochées) : la roue et le texte ne collent plus au PNJ, que leurs grands cadres couvraient. Ils restent à leur place, que vous déplacez au clic droit maintenu (avec « Verrouiller les fenêtres » décoché), et chaque thème en cadre garde sa propre place. Le texte et la roue se déplacent toujours séparément, mais ne peuvent plus se chevaucher : le texte grandit vers le haut, la roue vers le bas, et une roue posée sur le texte est décalée juste dessous. Le texte des cadres s'écrit maintenant avec le fondu doux de Storytale, comme les bulles, au lieu du fondu lettre par lettre du jeu, avec les mêmes lignes, le même espacement et les mêmes lignes vides entre paragraphes que le texte terminé.
+- Côté de la roue : nouveau choix « Automatique » (Placement). À droite ou à gauche, la roue et la bulle restent désormais où vous les avez mises, comme avant la 1.19.5 ; seul Automatique les fait changer de côté ou quitter le PNJ pour rester à l'écran.
+- Cacher l'interface : elle disparaît presque instantanément à l'ouverture d'une conversation (environ 0,1 s), et les bandes noires du thème Cinématique partent aussi vite. L'interface du jeu revient toujours en fondu doux.
+- Spoken : une réplique mise de côté dans la file n'affiche plus le narrateur, seulement l'icône de la file.
+- Spoken : le narrateur disparaît d'un coup à la fin de sa réplique, au lieu de se vider puis de rétrécir.
+
+### Corrections
+- Plusieurs PNJ sous un même numéro (gardes, émissaires d'Aile-argent...) : chacun utilise maintenant la place relevée la plus proche de vous, au lieu de la première trouvée.
+- Bulles claires (Bulle enluminée, Vélin doré, Arcane, Sylvestre, Vieux parchemin, Folio) : les points de progression au-dessus de la bulle prennent la couleur de son papier, et celui en cours l'accent du thème, au lieu de l'encre foncée qui se voyait mal sur le décor.
+- Thèmes en cadre : tout le cadre dessiné du texte et de la roue (bords et détails de quête compris) se prend maintenant à la souris pour le déplacer ; un clic sur les bords ou les détails passait au travers.
+- Thèmes en cadre : le cadre de la roue garde le même bord gauche dans tous les dialogues ; une roue alignée sur le cadre du texte le reste.
+- Les détails de quête ne restent plus trop gros après avoir quitté le thème Cinématique.
+- « Au revoir » se lit mieux sur les parchemins clairs, tout en restant distinct des autres choix.
+- Les détails de quête sous la roue ne grossissent plus par rapport au reste après un changement de thème.
+- Roue : revenir à Friz Quadrata (la police par défaut, aussi avec « Default all ») change maintenant aussi les choix ; l'ancienne police y restait.
+- Les objectifs et récompenses de quête sous la roue prennent tout de suite une nouvelle police, sans rouvrir la conversation.
+- Côté automatique : quand la roue passe de l'autre côté du PNJ pour rester à l'écran, elle est maintenant dessinée pour ce côté (ses encoches pointaient dans le mauvais sens).
+- La roue pouvait sauter d'un endroit à l'autre en bougeant la souris pendant une conversation (depuis la 1.19.5).
+- Après une conversation en thème Cinématique (ou avec la roue décrochée), la bulle perdait parfois sa pointe.
+- Thème Cinématique : le nom du PNJ ne reste plus affiché au-dessus de sa tête.
+- La roue prend maintenant la police choisie dans les options avec tous les thèmes (Sans cadre, Cinématique et les thèmes en cadre gardaient la police du jeu).
+- Sans bulle (Cinématique, Sans cadre, thèmes en cadre), la roue se place à la même hauteur qu'avec une bulle, au lieu de plus haut.
+
 ## 1.19.6
 
 **English**

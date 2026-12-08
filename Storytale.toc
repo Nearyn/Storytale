@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Storytale
 ## IconTexture: Interface\AddOns\Storytale\LogoSquare
-## Version: 1.19.6
+## Version: 1.19.7
 ## Notes: Immersive NPC dialogue and quests: a dialogue wheel, speech bubbles, illustrated books and other readables, a library, a conversation camera and full gamepad support. Works alone or with Spoken, DialogueUI, GW2 UI and DaylightUI.
 ## Notes-frFR: Dialogues et quêtes immersifs : roue de dialogue, bulles, livres illustrés et autres écrits, bibliothèque, caméra de conversation et prise en charge complète de la manette. Fonctionne seul ou avec Spoken, DialogueUI, GW2 UI et DaylightUI.
 ## OptionalDeps: DialogueUI, Spoken, StorytaleHeights, StorytaleData

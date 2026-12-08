@@ -241,6 +241,10 @@ choiceBox:SetFrameStrata("DIALOG")
 choiceBox:SetMovable(true)
 choiceBox:SetClampedToScreen(true)
 choiceBox:EnableMouse(true)
+-- (le bord de la roue, entre les choix, la deplace aussi : seuls les choix le faisaient)
+choiceBox:RegisterForDrag("LeftButton", "RightButton")
+choiceBox:SetScript("OnDragStart", function() if DWE.DragStart then DWE.DragStart("wheel") end end)
+choiceBox:SetScript("OnDragStop", function() if DWE.DragStop then DWE.DragStop("wheel") end end)
 choiceBox:Hide()
 DWE.choiceBox = choiceBox
 
@@ -328,6 +332,7 @@ textBody:SetFontObject(questFontObj)
 textBody:SetPoint("TOPLEFT", textHeader, "BOTTOMLEFT", 0, -8)
 textBody:SetPoint("TOPRIGHT", textHeader, "BOTTOMRIGHT", 0, -8)
 textBody:SetSpacing(5)
+textBody.dweSpacing = 5 -- (lu par l'ecriture de Storytale si le jeu ne donne pas GetSpacing)
 StyleText(textBody, 0.95, 0.92, 0.85)
 DWE.textBody = textBody
 
@@ -368,6 +373,13 @@ DWE.chooseHeader = chooseHeader
 -- L'apercu de quete n'est plus aussi etroit que les bulles de choix : au moins QUEST_MIN_W,
 -- etendu du cote oppose au PNJ (vers la droite, ou la gauche si la roue est a gauche).
 DWE.QUEST_MIN_W, DWE.QUEST_MAX_W, DWE.QUEST_LINES = 320, 460, 6
+DWE.FRAMED_DETAILS_X = 6 -- bord gauche des icones des choix dans la roue (themes en cadre)
+-- Bord gauche du contenu de la roue : une valeur fixe, jamais mesuree sur les choix (mesure,
+-- le bord du cadre bougeait de quelques pixels d'un dialogue a l'autre selon les icones, et le
+-- cadre ne restait plus aligne sur celui du texte, Nearyn 08/12).
+function DWE.FramedIconX()
+    return DWE.FRAMED_DETAILS_X
+end
 -- Largeur automatique selon le texte : peu de texte -> aussi etroit que la roue ; beaucoup ->
 -- s'elargit (jusqu'a QUEST_MAX_W) pour tenir en environ QUEST_LINES lignes.
 function DWE.AutoQuestWidth()
@@ -398,10 +410,22 @@ function DWE.SizeQuestInfo()
     -- Largeur automatique : pas de poignee ; decochee : poignee pour la regler a la main.
     if DWE.questHost then DWE.questHost.dweNoGrip = auto or nil end
     objLine:ClearAllPoints()
+    local framed = auto and DWE.FramedFixed and DWE.FramedFixed() and not (DWE.WheelMirrorNow and DWE.WheelMirrorNow())
+        and not (DWE.WheelPillStyle and DWE.WheelPillStyle())
+    if framed then
+        -- Theme en cadre : details alignes sur les icones des choix (un seul bord gauche), sur la
+        -- largeur du cadre, resserres sur leur plus longue ligne (Nearyn 08/12).
+        local x = DWE.FramedIconX()
+        local bw = choiceBox:GetWidth() or 0
+        local maxW = math.max(bw - x - 8, w)
+        objLine:SetPoint("TOPLEFT", choiceBox, "BOTTOMLEFT", x, -18)
+        objLine:SetWidth(maxW)
+        return
+    end
     if w <= (choiceBox:GetWidth() or 0) then
         -- Pas plus large que les choix : centre sous eux.
         objLine:SetPoint("TOP", choiceBox, "BOTTOM", 1, -18)
-    elseif DWE.WheelLeft and DWE.WheelLeft() then
+    elseif DWE.WheelMirrorNow and DWE.WheelMirrorNow() then
         objLine:SetPoint("TOPRIGHT", choiceBox, "BOTTOMRIGHT", -4, -18)
     else
         objLine:SetPoint("TOPLEFT", choiceBox, "BOTTOMLEFT", 6, -18)
@@ -593,7 +617,7 @@ local THEME_STYLES = {
         inset = { 30, 0, 30, 0 },
         tint = { 1, 1, 1, 1 },
         div = { 0.36, 0.22, 0.09, 0.45 },
-        hdr = { 0.24, 0.12, 0.03 },
+        hdr = { 0.55, 0.20, 0.0 }, -- (rouge de la roue : titres a l'encre rouge, Nearyn 08/12)
         body = { 0.13, 0.08, 0.03 },
         shadow = 0,
     },
@@ -603,7 +627,7 @@ local THEME_STYLES = {
     velin = {
         tex = ADDON_PATH .. "ThemeVelin.png", slice = { 44, 44, 44, 44 }, pad = { 30, 26, 30, 26 },
         tint = { 1, 1, 1, 1 }, div = { 0.62, 0.45, 0.15, 0.6 },
-        hdr = { 0.43, 0.20, 0.03 }, body = { 0.17, 0.10, 0.04 }, shadow = 0,
+        hdr = { 0.55, 0.20, 0.0 }, body = { 0.17, 0.10, 0.04 }, shadow = 0,
     },
     arcane = {
         tex = ADDON_PATH .. "ThemeArcane.png", slice = { 44, 44, 44, 44 }, pad = { 30, 26, 30, 26 },
@@ -675,7 +699,7 @@ local THEME_STYLES = {
         tex = ADDON_PATH .. "Folio.png",
         bands = { 0, 96 / 512, 416 / 512, 1 }, cap = 34, inset = { 30, 0, 30, 0 },
         tint = { 1, 1, 1, 1 }, div = { 0.42, 0.27, 0.13, 0.5 },
-        hdr = { 0.16, 0.10, 0.05 }, body = { 0.16, 0.10, 0.05 }, shadow = 0,
+        hdr = { 0.55, 0.20, 0.0 }, body = { 0.16, 0.10, 0.05 }, shadow = 0,
     },
     folio_dark = {
         tex = ADDON_PATH .. "FolioDark.png",
@@ -692,7 +716,7 @@ local THEME_STYLES = {
         margin = { 24, 20 },
         tint = { 1, 1, 1, 0.98 },
         div = { 0.35, 0.22, 0.10, 0.45 },
-        hdr = { 0.16, 0.08, 0.02 },
+        hdr = { 0.55, 0.20, 0.0 },
         body = { 0.10, 0.05, 0.02 },
         shadow = 0,
     },
@@ -711,6 +735,14 @@ local THEME_STYLES = {
     },
 }
 DWE.THEME_STYLES = THEME_STYLES
+-- Fond sombre de la roue (option), hors Cinematique : un voile noir sans contour, neutre, qui va
+-- avec tous les themes (Nearyn 07/12 : le cadre Voile, avec son contour, faisait tache).
+-- (bords en fondu doux, sans coins carres : image WheelVeil.png decoupee en 9 ; Nearyn 07/12)
+THEME_STYLES.wheel_veil = {
+    tex = ADDON_PATH .. "WheelVeil.png", slice = { 44, 44, 44, 44 }, pad = { 34, 26, 34, 26 },
+    tint = { 1, 1, 1, 0.8 },
+    hdr = { 1, 0.82, 0 }, body = { 1, 1, 1 }, mark = "|cffffd100", shadow = 1,
+}
 for id, m in pairs({ parchment = "|cff9c1a1a", folio = "|cff9c1a1a", dui_brown = "|cff9c1a1a",
     velin = "|cffa8280f", arcane = "|cff2a55c8", sylvan = "|cff3f7d0c" }) do
     if THEME_STYLES[id] then THEME_STYLES[id].lightMark = m end
@@ -793,10 +825,25 @@ local WHEEL_DEFAULT = {
 }
 local WHEEL_INK = {
     normal = { 0.16, 0.09, 0.03 }, selected = { 0.55, 0.20, 0.0 }, disabled = { 0.42, 0.36, 0.30 },
-    goodbye = { 0.36, 0.27, 0.19 }, goodbyeSel = { 0.62, 0.08, 0.05 }, dim = { 0.34, 0.27, 0.19 },
+    -- (« Au revoir » : gris-brun, plus fonce qu'avant pour les parchemins sombres, mais distinct
+    -- de l'encre des autres choix, 08/12)
+    goodbye = { 0.34, 0.29, 0.25 }, goodbyeSel = { 0.62, 0.08, 0.05 }, dim = { 0.34, 0.27, 0.19 },
     common = { 0.16, 0.09, 0.03 }, qualityDim = 0.80, shadow = 0,
     hex = { hdr = "|cff8c3300", body = "|cff0a0400", num = "|cff2b1a0b", rep = "|cff7a5214", ok = "|cff8a4b14", bad = "|cff9e1b1b" },
+    ink = true,
 }
+-- Arcane et Sylvestre : la surbrillance et les intitulés de la roue dans la couleur de leur
+-- titre (bleu, vert) plutot que le rouge des autres parchemins (Nearyn 08/12).
+DWE.INK_BY = {}
+for id, col in pairs({ arcane = { 0.16, 0.24, 0.47 }, sylvan = { 0.24, 0.31, 0.08 } }) do
+    local p = {}
+    for k, v in pairs(WHEEL_INK) do p[k] = v end
+    p.selected = col
+    p.hex = {}
+    for k, v in pairs(WHEEL_INK.hex) do p.hex[k] = v end
+    p.hex.hdr = string.format("|cff%02x%02x%02x", math.floor(col[1] * 255 + 0.5), math.floor(col[2] * 255 + 0.5), math.floor(col[3] * 255 + 0.5))
+    DWE.INK_BY[id] = p
+end
 -- Murmure : couleurs des chuchotements du jeu (rose / violet).
 local WHEEL_WHISPER = {
     normal = { 0.96, 0.88, 0.98 }, selected = { 1, 0.62, 1 }, disabled = { 0.55, 0.48, 0.58 },
@@ -914,7 +961,7 @@ local BUBBLE_ART = {
 }
 for id, art in pairs(BUBBLE_ART) do
     BUBBLE_SKINS[id] = { bubble = id, pill = art, art = art, optFont = true,
-        palette = LIGHT_BACKGROUND[id] and WHEEL_INK or DWE.HDR_PALETTE[id] or WHEEL_DEFAULT }
+        palette = LIGHT_BACKGROUND[id] and (DWE.INK_BY[id] or WHEEL_INK) or DWE.HDR_PALETTE[id] or WHEEL_DEFAULT }
 end
 DWE.BUBBLE_SKINS = BUBBLE_SKINS
 
@@ -1087,7 +1134,7 @@ do
     function DWE.CustomFromTheme(id)
         local f = FROM[id]
         local sk = BUBBLE_SKINS[id]
-        local pal = (sk and sk.palette) or (LIGHT_BACKGROUND[id] and WHEEL_INK) or DWE.HDR_PALETTE[id] or WHEEL_DEFAULT
+        local pal = (sk and sk.palette) or (LIGHT_BACKGROUND[id] and (DWE.INK_BY[id] or WHEEL_INK)) or DWE.HDR_PALETTE[id] or WHEEL_DEFAULT
         if id == "custom" then return end
         DialogueWheelE_CustomColors = {
             bg = f and f[1] or DWE.CUSTOM_DEFAULT.bg, border = f and f[2] or DWE.CUSTOM_DEFAULT.border,
@@ -1142,6 +1189,19 @@ function DWE.WheelThemeId()
     return THEME_STYLES[t] and t or nil
 end
 
+-- Fond sombre de la roue (option) derriere des choix qui n'ont aucun fond. Ni sur les bulles de
+-- choix, ni dans le bandeau Cinematique (deja sombre).
+function DWE.WheelShadeId()
+    if DialogueWheelE_WheelShade ~= true or DWE.WheelPillStyle() then return nil end
+    -- (un theme "none" ne dessine rien derriere la roue : Cinematique a l'ancienne)
+    local own = DWE.WheelThemeId()
+    if own and not (THEME_STYLES[own] and THEME_STYLES[own].none) then return nil end
+    if DWE.CineBand and DWE.CineBand() then return nil end
+    -- Cinematique a l'ancienne : l'habillage du narrateur (bande noire, filets dores fins).
+    if DWE.IsCinema and DWE.IsCinema() then return "spk_cinema" end
+    return "wheel_veil"
+end
+
 function DWE.WheelPalette()
     if DWE.IsCinema and DWE.IsCinema() then return DWE.HDR_PALETTE.cinema end
     local pill = DWE.WheelPillStyle()
@@ -1150,7 +1210,7 @@ function DWE.WheelPalette()
     -- Personnalise en cadre : ses couleurs aussi (avant, surbrillance et barre restaient en or).
     if id == "custom" then return DWE.CUSTOM_PALETTE end
     if id and DWE.HDR_PALETTE[id] then return DWE.HDR_PALETTE[id] end
-    return (id and LIGHT_BACKGROUND[id]) and WHEEL_INK or WHEEL_DEFAULT
+    return (id and LIGHT_BACKGROUND[id]) and (DWE.INK_BY[id] or WHEEL_INK) or WHEEL_DEFAULT
 end
 
 -- Fabrique les morceaux d'un fond de theme sur `owner`. Partage par le popup et Spoken.
@@ -1214,8 +1274,39 @@ local function ClearThemeParts(parts)
 end
 DWE.ClearThemeParts = ClearThemeParts
 
+-- Trait sous le titre : fondu aux deux bouts (comme le filet du theme Cinematique), avec un peu
+-- d'air au-dessus et en dessous (Nearyn 08/12 ; avant : trait plein colle au titre et au texte).
+DWE.TITLE_RULE_UP, DWE.TITLE_RULE_DOWN = 4, 5
+-- Couleur du trait : celle du titre (le trait lui appartient) ; plus marque sur les parchemins,
+-- ou le fondu le rendait presque invisible (Nearyn 08/12).
+DWE.TITLE_RULE_ALPHA = { velin = 0.85, arcane = 0.8, sylvan = 0.8, parchment = 0.7, folio = 0.75 }
+function DWE.PaintTitleRule(parts, content, divAnchor, cfg)
+    local d = cfg.div
+    local h = cfg.hdr or d
+    local a0 = d[4] or 1
+    local color = { h[1], h[2], h[3], a0 > 0 and (DWE.TITLE_RULE_ALPHA[parts.lastId] or a0) or 0 }
+    local div = parts.div
+    div:ClearAllPoints()
+    div:SetHeight(1)
+    div:SetPoint("LEFT", content, "LEFT", 0, 0)
+    div:SetPoint("RIGHT", content, "RIGHT", 0, 0)
+    div:SetPoint("TOP", divAnchor, "BOTTOM", 0, -4 - DWE.TITLE_RULE_UP)
+    -- (une image en degrade, teintee : un vrai fondu continu ; en morceaux, on voyait les
+    -- marches, Nearyn 08/12)
+    local r, g, b, a = color[1], color[2], color[3], color[4] or 1
+    div:SetTexture(ADDON_PATH .. "TitleRule.png")
+    div:SetTexCoord(0, 1, 0, 1)
+    div:SetVertexColor(r, g, b, a)
+    div:SetShown(a > 0)
+    parts.ruleOn = a > 0
+end
+-- Ecart entre le titre et le texte du cadre : plus grand quand le trait est dessine.
+function DWE.TitleGap()
+    return 8 + ((DWE.titleRuleOn and not textBox.dweBook) and (DWE.TITLE_RULE_UP + DWE.TITLE_RULE_DOWN) or 0)
+end
 function PaintThemeParts(parts, content, divAnchor, id)
     parts.lastId, parts.lastDiv = id, divAnchor
+    parts.ruleOn = nil
     for _, r in ipairs(parts.list) do r:Hide() end
     if parts.nine then parts.nine:Hide() end
     parts.border:SetAlpha(1)
@@ -1399,13 +1490,7 @@ function PaintThemeParts(parts, content, divAnchor, id)
         end
         WatchSize(parts, content)
         if divAnchor then
-            div:ClearAllPoints()
-            div:SetHeight(1)
-            div:SetPoint("LEFT", content, "LEFT", 0, 0)
-            div:SetPoint("RIGHT", content, "RIGHT", 0, 0)
-            div:SetPoint("TOP", divAnchor, "BOTTOM", 0, -4)
-            div:SetColorTexture(unpack(cfg.div))
-            div:Show()
+            DWE.PaintTitleRule(parts, content, divAnchor, cfg)
         end
         return cfg
     end
@@ -1453,13 +1538,7 @@ function PaintThemeParts(parts, content, divAnchor, id)
     bg:Show()
 
     if divAnchor then
-        div:ClearAllPoints()
-        div:SetHeight(1)
-        div:SetPoint("LEFT", content, "LEFT", 0, 0)
-        div:SetPoint("RIGHT", content, "RIGHT", 0, 0)
-        div:SetPoint("TOP", divAnchor, "BOTTOM", 0, -4)
-        div:SetColorTexture(unpack(cfg.div))
-        div:Show()
+        DWE.PaintTitleRule(parts, content, divAnchor, cfg)
     end
     return cfg
 end
@@ -1500,6 +1579,15 @@ end
 
 -- Ecart entre le contenu et le coin visible du cadre d'un theme (la poignee de taille s'y pose).
 -- gripIn : partie du bord qui reste presque transparente (halo flou), la poignee la saute.
+-- Debord du dessin d'un theme autour de son cadre (gauche, haut, droite, bas).
+function DWE.ThemeArtPad(cfg)
+    if not cfg or cfg.none then return 0, 0, 0, 0 end
+    if cfg.pad then return cfg.pad[1], cfg.pad[2], cfg.pad[3], cfg.pad[4] end
+    if cfg.bg then return 14, 14, 14, 14 end
+    if cfg.inset then return cfg.inset[1], (cfg.cap or 0) + cfg.inset[2], cfg.inset[3], (cfg.cap or 0) + cfg.inset[4] end
+    if cfg.margin then return cfg.margin[1], cfg.margin[2], cfg.margin[1], cfg.margin[2] end
+    return 0, 0, 0, 0
+end
 function DWE.ThemeGripPad(cfg)
     local pad = cfg and (cfg.pad or (cfg.bg and { 11, 11, 11, 11 }) or (cfg.inset and { 0, 0, cfg.inset[3], (cfg.cap or 0) }))
     if not pad then return 0, 0 end
@@ -1508,9 +1596,19 @@ function DWE.ThemeGripPad(cfg)
 end
 function DWE.ApplyTextTheme()
     local cfg = PaintThemeParts(textParts, textBox, textHeader, CurrentTheme())
+    DWE.titleRuleOn = textParts.ruleOn and true or nil
     if not textBox.dweBook then
+        textBody:ClearAllPoints()
+        textBody:SetPoint("TOPLEFT", textHeader, "BOTTOMLEFT", 0, -DWE.TitleGap())
+        textBody:SetPoint("TOPRIGHT", textHeader, "BOTTOMRIGHT", 0, -DWE.TitleGap())
         textBox.dweGripX, textBox.dweGripY = DWE.ThemeGripPad(cfg)
         textBox.dweGripAnchor, textBox.dweNoGrip = nil, nil
+        -- Tout le cadre dessine se prend a la souris, bords compris (avant : seule la zone du
+        -- texte, le clic sur le bord passait au travers, Nearyn 08/12).
+        if textBox.SetHitRectInsets then
+            local l, t, r, b = DWE.ThemeArtPad(cfg)
+            textBox:SetHitRectInsets(-l, -r, -t, -b)
+        end
         if DWE.SetGripCorner then DWE.SetGripCorner(textBox, "BOTTOMRIGHT") end
     end
     local just = (cfg and cfg.center) and "CENTER" or "LEFT"
@@ -1572,6 +1670,7 @@ function DWE.ApplyFont()
     local sz = tonumber(DialogueWheelE_FontSize) or 13
     SafeSetFont(textHeader, path, sz + 3)
     SafeSetFont(textBody, path, sz)
+    if DWE.QuestLineFonts then DWE.QuestLineFonts() end
     -- Police ou taille changee dialogue ouvert : bulle, cadre du texte et choix suivent tout de suite.
     if choiceBox:IsShown() then
         DWE.UpdateVisuals()
@@ -3625,10 +3724,11 @@ local function RestoreNames()
     DialogueWheelE_NameCVars = nil
 end
 DWE.RestoreNames = RestoreNames
-local function HideNames()
+local function HideNames(fromOption)
     if type(DialogueWheelE_NameCVars) == "table" then return end
     if not (GetCVar and SetCVar) or (InCombatLockdown and InCombatLockdown()) then return end
-    if not DWE.camSetupActive and type(DialogueWheelE_HideKeep) == "table" and DialogueWheelE_HideKeep.names then return end
+    -- ("Garder visible : noms" vaut pour "Cacher l'interface" ; l'option des noms, elle, les cache)
+    if not fromOption and not DWE.camSetupActive and type(DialogueWheelE_HideKeep) == "table" and DialogueWheelE_HideKeep.names then return end
     local saved = {}
     for _, k in ipairs(NAME_CVARS) do
         local ok, v = pcall(GetCVar, k)
@@ -3820,7 +3920,8 @@ DWE.ShowBackUI = ShowBack
 local function RestoreUI()
     if DWE.cineBars then DWE.cineBars.collectedAt = nil end
     ShowBack()
-    RestoreNames()
+    -- (option des noms, conversation encore ouverte : ils restent caches jusqu'a la fin)
+    if DialogueWheelE_HideNames == true and DWE.ConvOpenForNames() then DWE.convNames = true else RestoreNames() end
     wipe(protectedUI)
     wipe(plateUI)
     FadeUI(0)
@@ -3849,10 +3950,18 @@ cineBars:SetScript("OnUpdate", function(self, dt)
         if b:IsShown() ~= on then b:SetShown(on) end
     end
     local target = self.want and 1 or 0
-    local a = self.alpha + (target - self.alpha) * math.min(1, dt * 6)
+    -- Entree presque instantanee (~0,1 s) : l'interface ne deborde plus dans la conversation
+    -- (Nearyn 07/12). Le retour de l'interface garde son fondu doux.
+    local speed = (target > self.alpha) and 25 or 6
+    local a = self.alpha + (target - self.alpha) * math.min(1, dt * speed)
     if math.abs(target - a) < 0.01 then a = target end
     self.alpha = a
-    self:SetAlpha(a)
+    -- Bandes noires (et ce qui est pose dessus) : leur propre fondu, rapide dans les deux sens
+    -- (~0,1 s) ; seule l'interface du jeu revient en fondu doux (Nearyn 07/12).
+    local b = (self.barA or 0) + (target - (self.barA or 0)) * math.min(1, dt * 25)
+    if math.abs(target - b) < 0.01 then b = target end
+    self.barA = b
+    self:SetAlpha(b)
     -- Pendant le fondu a chaque image ; ensuite dix fois par seconde (si un autre addon
     -- remontre un cadre ou change son opacite, comme le fondu d'un chat, il repart).
     self.tick = (self.tick or 0) + dt
@@ -3963,6 +4072,7 @@ end
 -- Police de la replique sur les objectifs / recompenses en Cinematique ; la leur ailleurs.
 function DWE.CinePreviewFont(on)
     local face = on and THEME_STYLES.cinema and THEME_STYLES.cinema.font
+    local left
     for _, r in ipairs({ DWE.objLine, DWE.rewLine, DWE.reqHeader, DWE.chooseHeader }) do
         if r and r.SetFont and r.GetFont then
             if face then
@@ -3970,13 +4080,20 @@ function DWE.CinePreviewFont(on)
                     local _, size = r:GetFont()
                     SafeSetFont(r, FontPath(face), math.max(12, (size or 13) + 1))
                     r.dweCineFont = true
+                    r.dweFontKey = nil
                 end
             elseif r.dweCineFont then
+                -- (en quittant Cinematique : la police et la taille choisies, pas la taille propre
+                -- de la police du jeu ; la memoire de police est oubliee pour etre refaite, sinon
+                -- les details de quete restaient trop gros, Nearyn 08/12)
                 r:SetFontObject(questFontObj)
                 r.dweCineFont = nil
+                r.dweFontKey = nil
+                left = true
             end
         end
     end
+    if left and DWE.QuestLineFonts then DWE.QuestLineFonts() end
 end
 function DWE.CineQuestScreen()
     return DWE.wheelBottom ~= nil and DWE.wheelBottom ~= choiceBox
@@ -4194,7 +4311,7 @@ function DWE.CineLayout()
     -- Details ouverts : l'icone se met en haut a gauche, dans la marge, sur la ligne du premier
     -- titre (Nearyn 06/12 ; en bas, elle faisait bizarre). Roue a gauche : details a droite,
     -- l'icone tient dans l'ecart avec la replique.
-    local mirror = DWE.WheelLeft and DWE.WheelLeft()
+    local mirror = DWE.WheelMirrorNow and DWE.WheelMirrorNow()
     -- (roue a gauche : details a droite, l'icone en haut a droite de leur colonne, Nearyn 07/12)
     local iconPad = (dw > 0) and (rew:GetWidth() + 8) or 0
     local function Total() return iconPad + (dw > 0 and (dw + gap) or 0) + linkW + tw + gap + cw end
@@ -4267,6 +4384,9 @@ function DWE.HideUIOn() return DialogueWheelE_HideUI == true or DWE.camSetupActi
 function DWE.ConvTalking()
     return textBox:IsShown() or choiceBox:IsShown() or (DWE.bubble and DWE.bubble:IsShown() and not DWE.catSaying) or false
 end
+function DWE.ConvOpenForNames()
+    return (textBox:IsShown() or choiceBox:IsShown() or (DWE.bubble and DWE.bubble:IsShown())) and true or false
+end
 function DWE.UpdateCinemaBars()
     local talking = textBox:IsShown() or choiceBox:IsShown() or (DWE.bubble and DWE.bubble:IsShown()) or DWE.camSetupActive == true
     if DWE.ConvCamUpdate then DWE.ConvCamUpdate(DWE.ConvTalking() and true or false) end
@@ -4274,6 +4394,17 @@ function DWE.UpdateCinemaBars()
     local hideUI = DWE.HideUIOn() and talking and not (InCombatLockdown and InCombatLockdown())
     local want = (cinema or hideUI) and true or false
     cineBars.want = want
+    -- Option "Cacher les noms pendant les conversations" (Nearyn 07/12) : seule, le reste de
+    -- l'interface reste visible ; noms rendus tels quels a la fin (et apres un plantage).
+    if not (InCombatLockdown and InCombatLockdown()) then
+        if talking and DialogueWheelE_HideNames == true then
+            HideNames(true)
+            DWE.convNames = true
+        elseif DWE.convNames and not want then
+            DWE.convNames = nil
+            RestoreNames()
+        end
+    end
     -- Bandes noires : seulement avec le theme Cinematique (gardees pendant leur fondu de sortie).
     if want then
         cineTop:SetShown(cinema and true or false)
@@ -4295,7 +4426,7 @@ function DWE.UpdateCinemaBars()
     if want and not cineBars:IsShown() then
         cineTop:SetHeight(ScreenHeight() * 0.09)
         if (cineBot:GetHeight() or 0) <= 0 then cineBot:SetHeight(ScreenHeight() * 0.12) end
-        cineBars.alpha = 0
+        cineBars.alpha, cineBars.barA = 0, 0
         cineBars:SetAlpha(0)
         cineBars:Show()
     end
@@ -4958,8 +5089,8 @@ local function RestoreTextAnchors()
     textHeader:SetPoint("TOPLEFT", textBox, "TOPLEFT", 0, -2)
     textHeader:SetPoint("TOPRIGHT", textBox, "TOPRIGHT", 0, -2)
     textBody:ClearAllPoints()
-    textBody:SetPoint("TOPLEFT", textHeader, "BOTTOMLEFT", 0, -8)
-    textBody:SetPoint("TOPRIGHT", textHeader, "BOTTOMRIGHT", 0, -8)
+    textBody:SetPoint("TOPLEFT", textHeader, "BOTTOMLEFT", 0, -DWE.TitleGap())
+    textBody:SetPoint("TOPRIGHT", textHeader, "BOTTOMRIGHT", 0, -DWE.TitleGap())
     bookL:Hide()
     bookR:Hide()
     noteBg:Hide()
@@ -7215,14 +7346,18 @@ function DWE.UpdateTextPanelVisuals()
                 if fw then textBox:SetWidth(fw) end
             end
         end
-        if not cine and not (DialogueWheelE_TextPos and DialogueWheelE_TextPos.x) and not DWE.IsFollowingNPC() then
+        if not cine and not (DialogueWheelE_TextPos and DialogueWheelE_TextPos.x) and not DWE.IsFollowingNPC()
+            and not DWE.FramedFixed() then
             textBox:ClearAllPoints()
             textBox:SetPoint("TOPRIGHT", choiceBox, "TOPLEFT", long and -230 or -125, long and 125 or 110)
             DWE.SetGripCorner(textBox, "TOPRIGHT")
         end
         local h1 = TextHeight(textHeader, 18)
         local h2 = TextHeight(textBody, 20)
-        textBox:SetHeight(h1 + h2 + 16) -- la hauteur suit toujours le texte
+        -- La hauteur suit le texte, ou celle choisie a la poignee si elle est plus grande (le
+        -- texte n'est jamais coupe ; Nearyn 08/12 : « je veux regler la hauteur »).
+        textBox:SetHeight(h1 + h2 + 8 + DWE.TitleGap()) -- la hauteur suit toujours le texte
+        if DWE.FramedFit then DWE.FramedFit() end
         if cine then DWE.PlaceCinema(h1 + h2 + 16) end
         if DWE.bookMode then BookPosition() end
         textBox:Show()
@@ -7306,15 +7441,192 @@ end
 -- Positions
 --------------------------------------------------------------------------------
 
+-- Place fixe propre a chaque theme en cadre (Nearyn 07/12 : une place commune alignait un theme
+-- et decalait l'autre). Les autres cas (roue decrochee par l'option) gardent la place commune.
+-- DialogueWheelE_ThemePos[theme] = { wheel = {...}, text = {...} }
+function DWE.ThemePosSlotGet(create)
+    if not (DWE.FramedTheme and DWE.FramedTheme()) then return nil end
+    -- (une fois : les places essayees pendant la mise au point sont remplacees par les places
+    -- par defaut, alignees au pixel, 08/12)
+    if DialogueWheelE_ThemePosV ~= 2 then DialogueWheelE_ThemePos, DialogueWheelE_ThemePosV = nil, 2 end
+    local th = DWE.ThemeId and DWE.ThemeId()
+    if not th then return nil end
+    if type(DialogueWheelE_ThemePos) ~= "table" then
+        if not create then return nil end
+        DialogueWheelE_ThemePos = {}
+    end
+    local t = DialogueWheelE_ThemePos[th]
+    if type(t) ~= "table" and create then t = {}; DialogueWheelE_ThemePos[th] = t end
+    return type(t) == "table" and t or nil
+end
+-- Themes en cadre (Nearyn 07/12) : le texte et la roue se placent chacun ou l'on veut, chaque
+-- theme a ses places. Le texte est tenu par son coin bas gauche (il grandit vers le haut), la
+-- roue par son coin haut gauche (elle grandit vers le bas) ; s'ils se touchent, la roue est
+-- ecartee du texte (sans changer la place retenue). Places en unites de l'ecran (UIParent).
+DWE.FRAMED_GAP = 8   -- ecart visible entre les deux cadres
+DWE.FRAMED_ART = 14  -- le dessin du theme deborde de 14 autour de chaque cadre
+do
+local function UIK(f)
+    local okA, a = pcall(f.GetEffectiveScale, f)
+    local okB, b = pcall(UIParent.GetEffectiveScale, UIParent)
+    a = (okA and type(a) == "number" and a > 0) and a or 1
+    b = (okB and type(b) == "number" and b > 0) and b or 1
+    return a / b
+end
+-- Coin d'un cadre en unites de l'ecran (nil s'il ne se mesure pas).
+function DWE.FramedCorner(f, top)
+    local okL, l = pcall(f.GetLeft, f)
+    local okY, y = pcall(top and f.GetTop or f.GetBottom, f)
+    if not (okL and okY and type(l) == "number" and type(y) == "number") then return nil end
+    local k = UIK(f)
+    return l * k, y * k
+end
+local function Size(f)
+    local okW, w = pcall(f.GetWidth, f)
+    local okH, h = pcall(f.GetHeight, f)
+    local k = UIK(f)
+    return ((okW and type(w) == "number") and w or 0) * k, ((okH and type(h) == "number") and h or 0) * k
+end
+local function Put(f, point, x, y)
+    local k = UIK(f)
+    f:ClearAllPoints()
+    f:SetPoint(point, UIParent, "BOTTOMLEFT", x / k, y / k)
+end
+local function Screen()
+    local okW, w = pcall(UIParent.GetWidth, UIParent)
+    local okH, h = pcall(UIParent.GetHeight, UIParent)
+    return (okW and type(w) == "number" and w > 0) and w or 1600, (okH and type(h) == "number" and h > 0) and h or 900
+end
+-- Ancienne place (avant ce rangement) : posee, puis le coin voulu mesure.
+local function Convert(f, p, top)
+    f:ClearAllPoints()
+    f:SetPoint(p.point, UIParent, p.relPoint, p.x, p.y)
+    return DWE.FramedCorner(f, top)
+end
+-- Coin bas gauche du texte.
+local function TextPlace()
+    local slot = DWE.ThemePosSlotGet(false)
+    local t = slot and slot.text
+    if t and t.ui and t.x then return t.x, t.y end
+    if t and t.x then
+        local x, y = Convert(textBox, t, false)
+        if x then return x, y end
+    end
+    local w, h = Screen()
+    local th = DWE.ThemeId and DWE.ThemeId()
+    local td = th and DWE.THEME_POS_DEFAULT[th]
+    if td then return math.max(20, math.min(w / 2 + td.tx, w - 470)), h / 2 + td.ty end
+    local d = DWE.FRAMED_DEFAULT
+    return math.max(20, math.min(w / 2 + d.cx, w - 470)), h / 2 + d.cy
+end
+-- Coin haut gauche de la roue (par defaut : sous le texte, bords alignes).
+local function WheelPlace(tx, ty)
+    local slot = DWE.ThemePosSlotGet(false)
+    local p = slot and slot.wheel
+    if p and p.ui and p.x then return p.x, p.y end
+    if p and p.x then
+        local x, y = Convert(choiceBox, p, true)
+        if x then return x, y end
+    end
+    -- (place par defaut du theme : meme ecart au texte que dans la disposition de Nearyn)
+    local th = DWE.ThemeId and DWE.ThemeId()
+    local td = th and DWE.THEME_POS_DEFAULT[th]
+    if td and not (slot and slot.text) then return tx - DWE.FramedIconX(), ty - (td.ty - td.wy) end
+    return tx - DWE.FramedIconX(), ty - 2 * DWE.FRAMED_ART - DWE.FRAMED_GAP
+end
+-- Roue a sa place, puis ecartee du texte s'ils se touchent (dessin du theme compris).
+function DWE.FramedFit()
+    if not DWE.FramedFixed() or choiceBox.dweMoving or textBox.dweMoving then return end
+    local tx, ty = DWE.FramedCorner(textBox, false)
+    if not tx then return end
+    local wx, wy = WheelPlace(tx, ty)
+    local tw, th = Size(textBox)
+    local ww, wh = Size(choiceBox)
+    local m = 2 * DWE.FRAMED_ART + DWE.FRAMED_GAP
+    local apartX = wx >= tx + tw + m or wx + ww + m <= tx
+    local apartY = wy <= ty - m or wy - wh >= ty + th + m
+    if not (apartX or apartY) then
+        -- (roue plutot en dessous du texte : poussee dessous ; sinon au-dessus)
+        if wy - wh / 2 <= ty + th / 2 then wy = ty - m else wy = ty + th + m + wh end
+    end
+    Put(choiceBox, "TOPLEFT", wx, wy)
+    DWE.SetGripCorner(choiceBox, "TOPLEFT")
+end
+-- Decale la place du texte (theme en cadre) et la retient.
+function DWE.FramedMoveText(dx, dy)
+    local x, y = DWE.FramedCorner(textBox, false)
+    if not x then return end
+    Put(textBox, "BOTTOMLEFT", x + dx, y + dy)
+    DWE.FramedSave("text")
+end
+function DWE.FramedRestore()
+    local x, y = TextPlace()
+    Put(textBox, "BOTTOMLEFT", x, y)
+    DWE.SetGripCorner(textBox, "BOTTOMRIGHT")
+    local wx, wy = WheelPlace(x, y)
+    Put(choiceBox, "TOPLEFT", wx, wy)
+    DWE.FramedFit()
+end
+-- Largeur par defaut de la roue en theme en cadre (celle du cadre du texte), ou nil si le joueur
+-- a regle la sienne ou si le texte n'est pas affiche.
+function DWE.FramedSameWidth()
+    if tonumber(DialogueWheelE_WheelWidth) or not (DWE.FramedFixed and DWE.FramedFixed()) then return nil end
+    if (DWE.WheelPillStyle and DWE.WheelPillStyle()) or not textBox:IsShown() then return nil end
+    local okT, tw = pcall(textBox.GetWidth, textBox)
+    if not (okT and type(tw) == "number" and tw > 100) then return nil end
+    return tw + DWE.FRAMED_DETAILS_X
+end
+if textBox.HookScript then
+    textBox:HookScript("OnSizeChanged", function()
+        local want = DWE.FramedSameWidth and DWE.FramedSameWidth()
+        if not want or not choiceBox:IsShown() then return end
+        local okC, cw = pcall(choiceBox.GetWidth, choiceBox)
+        if okC and type(cw) == "number" and math.abs(want - cw) > 0.5 then
+            choiceBox:SetWidth(want)
+            if DWE.SizeQuestInfo then pcall(DWE.SizeQuestInfo) end
+            if DWE.FramedFit then pcall(DWE.FramedFit) end
+            if DWE.PaintWheelTheme then pcall(DWE.PaintWheelTheme) end
+        end
+    end)
+end
+function DWE.FramedFixed()
+    return DWE.FramedTheme and DWE.FramedTheme() and not DWE.IsCinema() and not DWE.bookMode
+end
+-- Place retenue pour ce theme (texte : coin bas gauche ; roue : coin haut gauche).
+function DWE.FramedSave(which)
+    local f = which == "wheel" and choiceBox or textBox
+    local x, y = DWE.FramedCorner(f, which == "wheel")
+    local slot = x and DWE.ThemePosSlotGet(true)
+    if not slot then return end
+    -- (l'autre cadre garde sa place telle qu'on la voit : retenue aussi, dans le nouveau rangement)
+    local o = which == "wheel" and textBox or choiceBox
+    local ox, oy = DWE.FramedCorner(o, which ~= "wheel")
+    if which == "wheel" then
+        slot.wheel = { point = "TOPLEFT", relPoint = "BOTTOMLEFT", x = x, y = y, ui = true }
+        if ox and not (slot.text and slot.text.ui) then slot.text = { point = "BOTTOMLEFT", relPoint = "BOTTOMLEFT", x = ox, y = oy, ui = true } end
+        Put(choiceBox, "TOPLEFT", x, y)
+    else
+        slot.text = { point = "BOTTOMLEFT", relPoint = "BOTTOMLEFT", x = x, y = y, ui = true }
+        if ox and not (slot.wheel and slot.wheel.ui) then slot.wheel = { point = "TOPLEFT", relPoint = "BOTTOMLEFT", x = ox, y = oy, ui = true } end
+        Put(textBox, "BOTTOMLEFT", x, y)
+    end
+    DWE.FramedFit()
+end
+end
 function DWE.SavePosition()
-    local ok, point, _, relPoint, x, y = pcall(choiceBox.GetPoint, choiceBox)
-    if ok and point then
-        DialogueWheelE_Pos = { point = point, relPoint = relPoint, x = x, y = y }
+    if DWE.FramedFixed() then DWE.FramedSave("wheel") return end
+    local ok, point, rel, relPoint, x, y = pcall(choiceBox.GetPoint, choiceBox)
+    -- (seulement une place par rapport a l'ecran : accrochee au PNJ, ce n'est pas une place fixe)
+    if ok and point and (rel == nil or rel == UIParent) then
+        local pos = { point = point, relPoint = relPoint, x = x, y = y }
+        local slot = DWE.ThemePosSlotGet(true)
+        if slot then slot.wheel = pos else DialogueWheelE_Pos = pos end
         DWE.SetGripCorner(choiceBox, point)
     end
 end
 
 function DWE.RestorePosition()
+    if DWE.FramedFixed() then DWE.FramedRestore() return end
     choiceBox:ClearAllPoints()
     local p = DialogueWheelE_Pos
     if p and p.x then
@@ -7330,23 +7642,48 @@ function DWE.RestorePosition()
 end
 
 function DWE.SaveTextPosition()
-    local ok, point, _, relPoint, x, y = pcall(textBox.GetPoint, textBox)
-    if ok and point then
+    if DWE.FramedFixed() then DWE.FramedSave("text") return end
+    local ok, point, rel, relPoint, x, y = pcall(textBox.GetPoint, textBox)
+    if ok and point and (rel == nil or rel == UIParent) then
         DialogueWheelE_TextPos = { point = point, relPoint = relPoint, x = x, y = y }
         DWE.SetGripCorner(textBox, point)
     end
 end
+-- Place par defaut des themes en cadre : coin bas gauche du texte, ecart au centre de l'ecran.
+-- (Nearyn, 07/12 : bord gauche des cadres a 1780 et bas du texte a 611 sur son ecran
+-- 2867 x 1200, d'apres ses places a la main et ses captures.)
+DWE.FRAMED_DEFAULT = { cx = 346.7, cy = 11 }
+-- Places par defaut de chaque theme en cadre, d'apres la disposition de Nearyn (08/12), en ecart
+-- au centre de l'ecran : texte (coin bas gauche) et roue (coin haut gauche), bords gauches
+-- dessines alignes au pixel (roue = texte - 6 : son cadre commence 6 a droite de la roue).
+DWE.THEME_POS_DEFAULT = {
+    arcane = { tx = 345.0, ty = 89.3, wx = 339.0, wy = 34.2 },
+    custom = { tx = 329.2, ty = 71.8, wx = 323.2, wy = 35.8 },
+    dark = { tx = 326.7, ty = 51.8, wx = 320.7, wy = 16.7 },
+    folio = { tx = 342.5, ty = 96.8, wx = 336.5, wy = 28.3 },
+    folio_dark = { tx = 344.2, ty = 94.3, wx = 338.2, wy = 31.7 },
+    glass = { tx = 344.2, ty = 61.0, wx = 338.2, wy = 25.8 },
+    halo = { tx = 345.9, ty = 75.2, wx = 339.9, wy = 23.3 },
+    inkgold = { tx = 345.0, ty = 32.7, wx = 339.0, wy = 11.7 },
+    parchment = { tx = 346.7, ty = 95.2, wx = 340.7, wy = 39.2 },
+    parchment_dark = { tx = 342.5, ty = 14.3, wx = 336.5, wy = -25.8 },
+    starry = { tx = 344.2, ty = 116.0, wx = 338.2, wy = 60.8 },
+    sylvan = { tx = 345.0, ty = 59.3, wx = 339.0, wy = 6.7 },
+    velin = { tx = 341.7, ty = 110.2, wx = 335.7, wy = 54.2 },
+}
 
 -- Le cadre de texte (et la bulle, posee sur lui hors suivi du PNJ) doit toujours avoir une place.
 -- Sans position enregistree, rendre la place fixe le laissait sans aucun point : la bulle n'avait
 -- plus de position et disparaissait (vu a la manette, en prenant une quete).
 function DWE.EnsureTextPlaced()
+    if textBox:GetNumPoints() == 0 and DWE.FramedFixed() then DWE.FramedRestore() return end
     if textBox:GetNumPoints() == 0 then
         textBox:SetPoint("TOPRIGHT", choiceBox, "TOPLEFT", -125, 110)
         DWE.SetGripCorner(textBox, "TOPRIGHT")
     end
 end
 function DWE.RestoreTextPosition()
+    if DWE.FramedFixed() then DWE.FramedRestore() return end
     local p = DialogueWheelE_TextPos
     if p and p.x and not DWE.IsCinema() then
         textBox:ClearAllPoints()
@@ -7385,6 +7722,13 @@ local maskedFrames = {}  -- plaques rendues invisibles par l'addon
 -- wheelY : milieu de la roue (au niveau du bras). v : version du format des ecarts.
 -- Cote de la roue par rapport au PNJ (option) : droite par defaut.
 function DWE.WheelLeft() return DialogueWheelE_WheelSide == "left" end
+-- Cote ou la roue est vraiment affichee : le GPS peut la passer de l'autre cote du PNJ (bord de
+-- l'ecran). Ses encoches, son ascenseur et ses details suivent ce cote, pas seulement l'option
+-- (roue a gauche mais dessinee pour la droite, Nearyn 07/12).
+function DWE.WheelMirrorNow()
+    if DWE.wheelSideShown ~= nil then return DWE.wheelSideShown == -1 end
+    return DWE.WheelLeft()
+end
 local NPC_OFFSET_DEFAULT = { wheelX = 130, wheelY = -150, textX = -45, textY = -70, bubbleX = 0, bubbleY = -5, v = 4 }
 local function NPCOffset()
     local o = DialogueWheelE_NPCOffset
@@ -7399,9 +7743,17 @@ local dragging -- deplacement en cours pendant le suivi : { which, cx, cy, ox, o
 local followBroken = false -- le jeu a refuse l'accrochage : plus d'essai cette session
 local APPEAR_DELAY = 0.3 -- attente max de la plaque avant d'afficher la roue a sa place fixe
 
+-- Themes en cadre (bulles decochees, ni Sans cadre ni Cinematique) : leurs grands cadres
+-- ecrasaient le PNJ. Ils sont decroches : roue et texte a leur place fixe, que le joueur deplace
+-- au clic droit maintenu (Nearyn 07/12 ; place par defaut fournie par Nearyn).
+function DWE.FramedTheme()
+    if DWE.bookMode or (DWE.IsBubbleTheme and DWE.IsBubbleTheme()) then return false end
+    local th = DWE.ThemeId and DWE.ThemeId()
+    return th ~= nil and th ~= "transparent" and th ~= "cinema"
+end
 local function AttachEnabled()
     -- (theme Cinematique : les choix sont dans le bandeau, pas pres du PNJ)
-    return DialogueWheelE_AttachNPC ~= false and not DWE.CineBand()
+    return DialogueWheelE_AttachNPC ~= false and not DWE.CineBand() and not DWE.FramedTheme()
 end
 DWE.AttachEnabled = AttachEnabled
 
@@ -7583,6 +7935,50 @@ function DWE.NPCTitle(token)
     return line
 end
 
+-- Un texte pose sur une plaque touche-t-il notre texte, la roue, la bulle ou le narrateur ?
+-- (comparaison en pixels d'ecran : la plaque n'a pas l'echelle de l'interface)
+function DWE.ScreenRect(f)
+    local okL, l, b, w, h = pcall(function() return f:GetLeft(), f:GetBottom(), f:GetWidth(), f:GetHeight() end)
+    if not (okL and l and b and w and h) then return nil end
+    local okS, sc = pcall(f.GetEffectiveScale, f)
+    sc = (okS and type(sc) == "number" and sc > 0) and sc or 1
+    return l * sc, b * sc, (l + w) * sc, (b + h) * sc
+end
+function DWE.OverOurUI(fs)
+    local l1, b1, r1, t1 = DWE.ScreenRect(fs)
+    if not l1 then return false end
+    local narr = rawget(_G, "StorytaleNarratorFrame")
+    for _, f in ipairs({ textBox, choiceBox, DWE.bubble, narr }) do
+        local okV, vis = pcall(function() return f and f:IsVisible() and (f:GetEffectiveAlpha() or 0) > 0.05 end)
+        if okV and vis then
+            local l2, b2, r2, t2 = DWE.ScreenRect(f)
+            if l2 and l1 < r2 and r1 > l2 and b1 < t2 and t1 > b2 then return true end
+        end
+    end
+    return false
+end
+
+-- Revu 20 fois par seconde : le nom n'est redessine qu'a l'arrivee de sa plaque, avant que notre
+-- texte n'apparaisse (il restait par-dessus, Nearyn 07/12).
+do
+    local drv, acc = CreateFrame("Frame"), 0
+    drv:SetScript("OnUpdate", function(_, dt)
+        acc = acc + dt
+        if acc < 0.05 then return end
+        acc = 0
+        for _, fs in pairs(DWE.ownNames or {}) do
+            local okS, shown = pcall(fs.IsShown, fs)
+            if okS and shown then
+                local want = (DWE.NamesHidden and DWE.NamesHidden()) and 0 or 1
+                if want == 1 and DWE.OverOurUI(fs) then want = 0 end
+                local okA, a = pcall(fs.GetAlpha, fs)
+                if okA and a ~= want then pcall(fs.SetAlpha, fs, want) end
+            end
+        end
+    end)
+    DWE.nearNameDriver = drv
+end
+
 -- Taille du nom imitant le nom habituel des PNJ (reglable : /run DWE.NEAR_NAME_SIZE = 40).
 DWE.NEAR_NAME_SIZE = 40
 DWE.NEAR_NAME_Y = -26 -- decalage vertical (reglable : /run DWE.NEAR_NAME_Y = -20)
@@ -7665,6 +8061,9 @@ function DWE.PlateNameStyle(parts, token)
     if not fs:IsShown() then fs:Show() end
     -- "Cacher l'interface" : notre nom (qui ignore la transparence de la plaque) s'efface aussi.
     local want = (DWE.NamesHidden and DWE.NamesHidden()) and 0 or 1
+    -- (le nom d'un PNJ voisin passait par-dessus notre texte ou la roue : la plaque est dessinee
+    -- au-dessus de l'interface. Il s'efface quand il les touche ; Nearyn 07/12)
+    if want == 1 and DWE.OverOurUI and DWE.OverOurUI(fs) then want = 0 end
     if fs:GetAlpha() ~= want then pcall(fs.SetAlpha, fs, want) end
     -- Journal : de quoi caler la taille sur la distance de la camera (le nom habituel en depend).
     if DWE.followLog and parts.loggedFor ~= token then
@@ -8015,7 +8414,10 @@ function DWE.TextWGet()
         DialogueWheelE_TextW, DialogueWheelE_CineTextW = nil, nil
     end
     local g = DWE.ThemeGroup() or "frame"
-    return tonumber(DialogueWheelE_TextWs[g]) or tonumber(DialogueWheelE_TextWs.all) or DWE.TEXTW_DEFAULT[g]
+    local v = tonumber(DialogueWheelE_TextWs[g]) or tonumber(DialogueWheelE_TextWs.all) or DWE.TEXTW_DEFAULT[g]
+    -- (cadres : jamais plus large que le maximum, meme une largeur deja enregistree, 08/12)
+    if v and g ~= "cinema" and DWE.FRAME_MAX_W then v = math.min(v, DWE.FRAME_MAX_W) end
+    return v
 end
 function DWE.TextWSet(w)
     DWE.TextWGet()
@@ -8089,6 +8491,7 @@ function DWE.LostLayout(inst)
     local wx, wy, bx, by = tonumber(off.wx) or 0, tonumber(off.wy) or 0, tonumber(off.bx) or 0, tonumber(off.by) or 0
     follow.instLaid = true
     follow.lostLaid = true
+    if DWE.wheelSideShown ~= nil then DWE.wheelSideShown = nil; if DWE.UpdateVisuals then pcall(DWE.UpdateVisuals) end end
     if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(true) end
     DWE.SetWheelNoTail(true)
     local base = math.max(DWE.BarsTop(), h * 0.12) + 24
@@ -8412,7 +8815,7 @@ DWE.MODEL_BUBBLE = DWE.MODEL_BUBBLE or {
     [878772] = { pts = { { z = 0.45, x = 0.0, y = -0.2 }, { z = 1.20, x = 1.3, y = -24.5 }, { z = 2.40, x = 1.3, y = -27.1 } } },
     [900914] = { pts = { { z = 0.45, x = -2.4, y = -35.2 }, { z = 1.10, x = 1.0, y = -75.6 }, { z = 2.40, x = -3.2, y = -101.6 } } },
     [917116] = { pts = { { z = 0.45, x = -1.3, y = -9.5 }, { z = 0.81, x = -3.1, y = -30.8 }, { z = 2.40, x = -1.9, y = -27.3 } } },
-    [921844] = { pts = { { z = 0.45, x = 0.1, y = -1.8 }, { z = 2.40, x = 2.4, y = -23.8 } } },
+    [921844] = { pts = { { z = 0.45, x = 1.4, y = -3.5 }, { z = 0.65, x = 2.5, y = -31.5 }, { z = 0.92, x = 2.2, y = -30.2 }, { z = 1.33, x = 1.9, y = -30.7 }, { z = 2.40, x = 2.4, y = -32.7 } } },
     [940356] = { pts = { { z = 0.45, x = 0.1, y = -30.5 }, { z = 0.94, x = 0.4, y = -78.3 }, { z = 1.77, x = -3.3, y = -64.1 }, { z = 2.40, x = -5.7, y = -106.7 } } },
     [949470] = { pts = { { z = 0.45, x = -0.8, y = -1.4 }, { z = 0.88, x = 1.9, y = -17.6 }, { z = 2.40, x = -1.2, y = -17.3 } } },
     [950080] = { pts = { { z = 0.45, x = -0.2, y = -16.5 }, { z = 0.95, x = 2.9, y = -38.2 }, { z = 2.20, x = -1.1, y = -39.7 }, { z = 2.40, x = -1.7, y = -45.1 } } },
@@ -8470,13 +8873,13 @@ DWE.MODEL_WHEEL = DWE.MODEL_WHEEL or {
     [119369] = { pts = { { z = 0.45, x = 6.3, y = -197.6 }, { z = 0.60, x = 5.4, y = -108.1 }, { z = 1.01, x = -28.3, y = -39.9 }, { z = 2.40, x = -36.0, y = -75.8 } } },
     [119376] = { pts = { { z = 0.45, x = 31.1, y = -120.5 }, { z = 0.65, x = 7.9, y = -138.6 }, { z = 1.20, x = -16.8, y = -68.5 }, { z = 2.40, x = -25.9, y = -115.5 } } },
     [123961] = { pts = { { z = 0.45, x = 133.6, y = -247.8 }, { z = 0.81, x = 253.0, y = -145.1 }, { z = 1.06, x = 228.5, y = -123.6 }, { z = 2.40, x = 203.9, y = -26.8 } } },
-    [878772] = { pts = { { z = 0.91, x = 85.9, y = -141.7 }, { z = 1.31, x = 67.4, y = -91.9 } } }, -- (nain, repris de Nearyn le 07/12)
-    [900914] = { pts = { { z = 0.45, x = 43.3, y = -132.9 }, { z = 1.10, x = -13.7, y = -52.5 }, { z = 2.40, x = 0.0, y = -130.7 } } },
+    [878772] = { pts = { { z = 0.48, x = 170.6, y = -120.9 }, { z = 0.70, x = 172.3, y = -305.4 }, { z = 0.84, x = 137.1, y = -226.4 }, { z = 1.14, x = 150.0, y = -238.3 }, { z = 2.40, x = 147.4, y = -120.6 } } },
+    [900914] = { pts = { { z = 0.71, x = 62.5, y = -243.4 }, { z = 1.03, x = 38.3, y = -195.7 }, { z = 2.40, x = 24.1, y = -189.0 } } },
     [917116] = { pts = { { z = 0.45, x = 15.5, y = 4.5 }, { z = 0.72, x = 16.6, y = 42.0 }, { z = 1.06, x = 5.5, y = 55.7 }, { z = 1.38, x = -7.4, y = 65.3 }, { z = 2.40, x = -14.8, y = 74.4 } } },
-    [921844] = { pts = { { z = 0.45, x = -28.4, y = 14.8 }, { z = 0.60, x = -22.7, y = -6.0 }, { z = 0.88, x = -31.1, y = -6.4 }, { z = 2.00, x = -31.0, y = 65.7 }, { z = 2.40, x = -14.1, y = 70.2 } } },
+    [921844] = { pts = { { z = 0.48, x = 37.3, y = -14.9 }, { z = 1.06, x = 18.9, y = 8.6 }, { z = 1.38, x = 2.1, y = 24.4 }, { z = 2.00, x = -20.3, y = 46.5 }, { z = 2.40, x = -7.6, y = 40.0 } } },
     [940356] = { pts = { { z = 0.49, x = 4.4, y = -248.5 }, { z = 0.86, x = -0.6, y = -190.1 }, { z = 2.40, x = -17.6, y = -161.8 } } },
     [949470] = { pts = { { z = 0.46, x = -26.8, y = 104.9 }, { z = 0.86, x = -52.3, y = 54.7 } } },
-    [950080] = { pts = { { z = 0.86, x = -16.2, y = -94.1 }, { z = 1.38, x = -26.3, y = -57.0 }, { z = 2.00, x = -34.6, y = -34.0 }, { z = 2.40, x = -30.0, y = -47.9 } } },
+    [950080] = { pts = { { z = 0.46, x = 54.4, y = -349.6 }, { z = 0.84, x = 35.5, y = -234.7 }, { z = 1.38, x = 13.9, y = -155.2 }, { z = 2.00, x = -9.1, y = -122.5 }, { z = 2.40, x = 6.0, y = -135.3 } } },
     [959310] = { pts = { { z = 0.45, x = -24.8, y = -285.0 }, { z = 0.69, x = -38.3, y = -153.1 }, { z = 1.00, x = -45.2, y = -72.5 }, { z = 1.79, x = -56.7, y = 9.3 }, { z = 2.40, x = -53.6, y = -17.8 } } },
     [968705] = { pts = { { z = 0.51, x = 81.5, y = -50.3 }, { z = 0.85, x = 39.9, y = -40.8 }, { z = 1.07, x = 45.0, y = -37.8 }, { z = 2.40, x = 28.3, y = 14.2 } } },
     [974343] = { pts = { { z = 0.71, x = 3.0, y = 23.2 } } },
@@ -8633,6 +9036,13 @@ local function AnchorTo(plate)
             wh = (okH and type(wh) == "number") and wh * ws or 0
             wy = math.min(wy, o.bubbleY * k - closeDrop - 10 - wh / 2)
         end
+    elseif not (DWE.bookMode) then
+        -- Sans bulle (Cinematique, Sans cadre, themes en cadre) : la roue a la meme hauteur que si
+        -- la bulle etait la, comme avec Whisper ; sinon elle restait plus haute (Nearyn 07/12,
+        -- option A : les reglages de hauteur, nains compris, ont ete faits avec la bulle).
+        local okH, wh = pcall(choiceBox.GetHeight, choiceBox)
+        wh = (okH and type(wh) == "number") and wh * ws or 0
+        wy = math.min(wy, o.bubbleY * k - closeDrop - 10 - wh / 2)
     end
     -- Roue a gauche : tout est en miroir (roue a gauche, texte a droite du PNJ).
     local m = DWE.WheelLeft() and -1 or 1
@@ -8647,12 +9057,12 @@ local function AnchorTo(plate)
     do
         -- (camera de conversation : elle cadre elle-meme le PNJ, au centre)
         local okX, nx, psrc, perr = false, nil, nil, nil
-        if DWE.gpsOn and not follow.camOn then
+        if DWE.GpsActive() and not follow.camOn then
             local _
             okX, nx, _, psrc, perr = pcall(DWE.NPCScreenX or function() return nil end)
         end
         DWE.gpsX = okX and nx or nil
-        if DWE.gpsOn and not follow.camOn and UIParent then
+        if DWE.GpsActive() and not follow.camOn and UIParent then
             if not DWE.gpsX and DWE.CamUnsure and DWE.CamUnsure() then
                 -- Camera tournee au clic gauche (le jeu ne dit pas de combien) : la roue reste
                 -- accrochee au PNJ, du meme cote, jusqu'au prochain recalage (clic droit, survol
@@ -8699,7 +9109,12 @@ local function AnchorTo(plate)
     end
     follow.gpsDetached = nil
     DWE.wheelSideNow = m
-    if DWE.gpsOn and DWE.gpsSpotOn and not follow.camOn then
+    -- (cote change : la roue est redessinee en miroir tout de suite)
+    if DWE.wheelSideShown ~= m then
+        DWE.wheelSideShown = m
+        if DWE.UpdateVisuals then pcall(DWE.UpdateVisuals) end
+    end
+    if DWE.GpsActive() and DWE.gpsSpotOn and not follow.camOn then
         if DWE.gpsX then DWE.PlaceNpcSpot(DWE.gpsX, sf) end
         -- (camera tournee au clic gauche, place inconnue : le point reste ou il etait)
         if follow.spotOn then plate = DWE.npcSpot end
@@ -8819,8 +9234,11 @@ end
 function DWE.DragStart(which)
     if DWE.IsLocked() then return end
     DWE.dragActive = true
+    -- (suivi arrete, place fixe : un reste de la conversation precedente ne doit pas envoyer le
+    -- deplacement vers le suivi, qui ne tourne plus ; la roue restait coincee, Nearyn 07/12)
+    local live = follower:IsShown()
     -- Disposition sans PNJ a l'ecran : on deplace la roue ou la bulle de cette disposition.
-    if not follow.plate and follow.lostLaid and not DWE.bookMode then
+    if live and not follow.plate and follow.lostLaid and not DWE.bookMode then
         local off = DWE.LostOffTable(follow.layInst, true)
         local cx, cy = CursorUI()
         local w = which == "wheel"
@@ -8828,7 +9246,7 @@ function DWE.DragStart(which)
             ox = tonumber(off.wx) or 0, oy = tonumber(off[w and "wy" or "by"]) or 0 }
         return
     end
-    if follow.plate and not (DWE.bookMode and which == "text") and DWE.CamOffOn() then
+    if live and follow.plate and not (DWE.bookMode and which == "text") and DWE.CamOffOn() then
         -- Camera de conversation : son propre ecart, rien d'autre ne bouge.
         local co = DWE.CamOffTable(true)
         local cx, cy = CursorUI()
@@ -8836,7 +9254,7 @@ function DWE.DragStart(which)
         dragging = { which = which, cam = p, cx = cx, cy = cy, ox = co[p .. "x"], oy = co[p .. "y"] }
         return
     end
-    if follow.plate and not (DWE.bookMode and which == "text") then
+    if live and follow.plate and not (DWE.bookMode and which == "text") then
         local o = NPCOffset()
         local cx, cy = CursorUI()
         dragging = { which = which, cx = cx, cy = cy, ox = o[which .. "X"], oy = o[which .. "Y"] }
@@ -8989,13 +9407,14 @@ function DWE.ResetNPCOffset()
     -- et ce bouton les effacait toutes, perdues le 01/12)
     DialogueWheelE_BookPos = nil
     DialogueWheelE_DUIPos = nil
+    DialogueWheelE_ThemePos = nil
     if DWE.DUIToLeft then DWE.DUIToLeft() end
     DialogueWheelE_BookScale, DialogueWheelE_NoteScale = nil, nil
     DialogueWheelE_RoundScale, DialogueWheelE_RoundPos = nil, nil
     DialogueWheelE_QuestWidth = nil
     DialogueWheelE_TextW, DialogueWheelE_TextH, DialogueWheelE_CineTextW = nil, nil, nil
     DialogueWheelE_TextWs = {}
-    DialogueWheelE_WheelWidth, DialogueWheelE_BubbleWidth = nil, nil
+    DialogueWheelE_WheelWidth, DialogueWheelE_BubbleWidth, DialogueWheelE_WheelH = nil, nil, nil
     DWE.ApplyScale()
     if choiceBox:IsShown() then DWE.UpdateVisuals() end
     if DWE.Bubble then DWE.Bubble.Refit() end
@@ -9144,15 +9563,17 @@ function DWE.MakeResizeGrip(frame, spec)
 end
 
 local function Clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
+DWE.FRAME_MAX_W = 720 -- largeur max des cadres a la poignee
 
 -- Roue : largeur libre (la hauteur suit le nombre de choix).
 DWE.MakeResizeGrip(choiceBox, {
     get = function()
         local ok, w = pcall(choiceBox.GetWidth, choiceBox)
-        return (ok and type(w) == "number" and w > 0) and w or DWE.WheelWidth(), 0
+        return (ok and type(w) == "number" and w > 0) and w or DWE.WheelWidth(), DWE.WheelFrameH and DWE.WheelFrameH() or 0
     end,
-    set = function(w)
-        DialogueWheelE_WheelWidth = math.floor(Clamp(w, 160, 900))
+    set = function(w, h)
+        DialogueWheelE_WheelWidth = math.floor(Clamp(w, 160, DWE.FRAME_MAX_W))
+        DialogueWheelE_WheelH = nil
         DWE.UpdateVisuals()
     end,
 })
@@ -9165,14 +9586,15 @@ DWE.MakeResizeGrip(textBox, {
             if DWE.RoundNow() and textBox.dweOuter then return textBox.dweOuter * DWE.NoteScale(), 0 end
             return NOTE_W * DWE.NoteScale(), 0
         end
-        return textBox.dweW or 380, 0
+        local okH, th = pcall(textBox.GetHeight, textBox)
+        return textBox.dweW or 380, (okH and type(th) == "number") and th or 0
     end,
     done = function()
         if textBox.dweBook == true or textBox.dweBook == "note" then
             DWE.bookRelayoutT = nil; DWE.UpdateTextPanelVisuals()
         end
     end,
-    set = function(w)
+    set = function(w, h)
         if textBox.dweBook == "note" then
             local sc = DWE.RoundNow() and Clamp(w / (textBox.dweOuter or NOTE_W), DWE.RoundMinScale(), 2) or Clamp(w / NOTE_W, 0.6, 2)
             sc = math.floor(sc * 100 + 0.5) / 100
@@ -9201,7 +9623,8 @@ DWE.MakeResizeGrip(textBox, {
             end
             return
         end
-        DWE.TextWSet(math.floor(Clamp(w, 160, 1200)))
+        -- (largeur bornee : au-dela, les cadres s'etiraient sans fin, Nearyn 08/12)
+        DWE.TextWSet(math.floor(Clamp(w, 160, DWE.FRAME_MAX_W)))
         DialogueWheelE_TextH = nil
         DWE.UpdateTextPanelVisuals()
     end,
@@ -9225,7 +9648,7 @@ follower:SetScript("OnUpdate", DWE.Prof("suivi du PNJ", function(_, elapsed)
         -- disparaitre. La roue se replace selon la liste actuelle, pas celle du debut.
         local h, b = DWE.WheelAnchorKey()
         if h ~= follow.wheelH or b ~= follow.bubbleOn then pcall(AnchorTo, follow.plate)
-        elseif DWE.gpsOn and not follow.camOn and DWE.NPCScreenX then
+        elseif DWE.GpsActive() and not follow.camOn and DWE.NPCScreenX then
             -- "GPS 3D" : la roue suit la plaque d'elle-meme, mais le cote de la roue et le decalage
             -- de la bulle ne se recalculent qu'en la replacant. Dix fois par seconde, si le PNJ a
             -- bouge a l'ecran (camera tournee, joueur deplace), on la replace.
@@ -9331,11 +9754,45 @@ local function StartFollow()
         -- Roue et bulle decrochees (position fixe) : pas de pointes, elles ne montrent personne.
         if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(true) end
         DWE.SetWheelNoTail(true)
+        -- Theme en cadre : la place de ce theme (chacun la sienne, Nearyn 07/12).
+        if DWE.FramedTheme() then
+            pcall(DWE.RestorePosition)
+            pcall(DWE.RestoreTextPosition)
+            pcall(DWE.EnsureTextPlaced)
+        end
+        -- Theme Cinematique (choix dans le bandeau) : pas de suivi, mais la plaque du PNJ est
+        -- quand meme activee et masquee, comme sous la bulle : un PNJ qui a une plaque n'a plus
+        -- son nom au-dessus de la tete (le nom de la cible restait affiche en Cinematique).
+        if DWE.CineBand and DWE.CineBand() and not DWE.cinePlates then
+            DWE.cinePlates = true
+            DWE.plateSeen = nil
+            if UnitGUID then
+                DWE.plateSeen = {}
+                for _, plate in ipairs(GetPlates()) do
+                    local uf = plate.UnitFrame
+                    if UsablePlate(plate) and uf and (uf:GetAlpha() or 0) > 0 then
+                        local okG, g = pcall(UnitGUID, PlateToken(plate))
+                        if okG and g then pcall(function() DWE.plateSeen[g] = true end) end
+                    end
+                end
+            end
+            follower:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+            pcall(follower.RegisterEvent, follower, "GOSSIP_CLOSED")
+            pcall(follower.RegisterEvent, follower, "QUEST_FINISHED")
+            pcall(follower.RegisterEvent, follower, "PLAYER_TARGET_CHANGED")
+            SetFriendlyPlates(true)
+            pcall(MaskFriendlyPlates)
+        end
         return
     end
+    if DWE.cinePlates then DWE.StopCinePlates() end
     if followBroken or follower:IsShown() then return end
     follow = {}
+    -- Pointes rendues a la roue ET a la bulle : la disposition "PNJ perdu" de la conversation
+    -- precedente les avait retirees, et "follow = {}" efface le drapeau qui devait les rendre
+    -- (bulle restee sans pointe au hasard, vu le 07/12).
     if DWE.wheelNoTail then DWE.SetWheelNoTail(false) end
+    if DWE.bubbleNoTail and DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(false) end
     -- Invisible le temps que la plaque apparaisse (1 ou 2 images), pour ne pas sauter.
     choiceBox:SetAlpha(0)
     textBox:SetAlpha(0)
@@ -9374,8 +9831,24 @@ local function StartFollow()
     follower:Show()
 end
 
+-- Fin des plaques du theme Cinematique (voir StartFollow) : reglages rendus au jeu.
+function DWE.StopCinePlates()
+    if not DWE.cinePlates then return end
+    DWE.cinePlates = nil
+    if follower:IsShown() then return end -- (le suivi s'en sert : il les rendra lui-meme)
+    follower:UnregisterEvent("NAME_PLATE_UNIT_ADDED")
+    pcall(follower.UnregisterEvent, follower, "GOSSIP_CLOSED")
+    pcall(follower.UnregisterEvent, follower, "QUEST_FINISHED")
+    pcall(follower.UnregisterEvent, follower, "PLAYER_TARGET_CHANGED")
+    if savedPlateCVar or DWE.savedShowAll or DWE.softSaved then SetFriendlyPlates(false) else UnmaskPlates() end
+end
+
 local function StopFollow()
-    if not follower:IsShown() then return end
+    DWE.wheelSideShown = nil -- (place fixe : le cote de l'option)
+    if not follower:IsShown() then
+        if DWE.cinePlates then DWE.StopCinePlates() end
+        return
+    end
     DWE.FLog("fin suivi")
     follower:Hide()
     dragging = nil
@@ -9620,7 +10093,7 @@ local function SkinPill(frame, style, selected, tail)
     local shapeId = (tail == false and "none") or (tail and "left") or "down"
     local shape = PILL_SHAPES[shapeId]
     -- Roue a gauche du PNJ : encoches tournees vers la droite (images en miroir, suffixe R).
-    local mirror = shapeId ~= "none" and DWE.WheelLeft()
+    local mirror = shapeId ~= "none" and DWE.WheelMirrorNow()
     local tex = PILL_TEX[style]
     local suffix = shape.suffix .. (mirror and "R" or "")
     local function Place(t, name)
@@ -9690,6 +10163,16 @@ end
 -- sinon (comme avant).
 local function ApplyWheelFont(fs, defaultObject, size, forceSize)
     local key = "default"
+    -- Police choisie dans les options : sur la roue aussi, dans tous les themes (Nearyn 07/12 :
+    -- Sans cadre, Cinematique et les themes en cadre gardaient la police du jeu ou Baskerville).
+    if DWE.FontChosen and DWE.FontChosen() then
+        local path = FontPath(DWE.ThemeFontId())
+        key = "chosen" .. path .. size
+        if fs.dweFontKey == key then return end
+        SafeSetFont(fs, path, size)
+        fs.dweFontKey = key
+        return
+    end
     -- Cinematique : la police de la replique (Baskerville), pour les choix et les details.
     local cine = DWE.IsCinema and DWE.IsCinema() and THEME_STYLES.cinema and THEME_STYLES.cinema.font
     if cine then
@@ -9707,7 +10190,16 @@ local function ApplyWheelFont(fs, defaultObject, size, forceSize)
     end
     if fs.dweFontKey == key then return end
     if key == "default" then
-        if fs.dweFontKey then fs:SetFontObject(defaultObject) end
+        -- (une police posee avec SetFont reste prioritaire sur SetFontObject : la police du jeu
+        -- est reposee explicitement, sinon la police choisie restait sur la roue apres « Default
+        -- all », Nearyn 08/12)
+        do
+            fs:SetFontObject(defaultObject)
+            -- (a la taille voulue, comme les autres polices : la taille propre de la police du
+            -- jeu grossissait les details de quete apres un changement de theme, Nearyn 08/12)
+            local ok, path, sz, flags = pcall(function() return defaultObject:GetFont() end)
+            if ok and path and sz then SafeSetFont(fs, path, size or sz, flags) end
+        end
     elseif sk and (sk.optFont or DWE.FontChosen()) then
         SafeSetFont(fs, FontPath(DWE.ThemeFontId()), size)
     else
@@ -9730,7 +10222,9 @@ DWE.WHEEL_SLACK = 80 -- marge max a droite du plus long choix quand on agrandit 
 
 -- Largeur de la roue : celle choisie a la poignee, sinon calculee sur les choix affiches.
 function DWE.WheelWidth()
-    return tonumber(DialogueWheelE_WheelWidth) or DWE.autoWheelWidth or AUTO_WHEEL_MAX
+    local v = tonumber(DialogueWheelE_WheelWidth)
+    if v and DWE.FRAME_MAX_W then v = math.min(v, DWE.FRAME_MAX_W) end
+    return v or DWE.autoWheelWidth or AUTO_WHEEL_MAX
 end
 
 -- Icone d'une option : planche (atlas) ou decoupe recopiees de la fenetre du jeu, sinon fichier.
@@ -9972,7 +10466,7 @@ local function PositionRows()
             row:ClearAllPoints()
             -- Roue a gauche du PNJ : encoches a droite et barre de defilement a gauche (miroir).
             local barGap = scroll.active and DWE.SCROLL_BAR.gap or 4
-            if DWE.WheelLeft() then
+            if DWE.WheelMirrorNow() then
                 row:SetPoint("TOPLEFT", listClip, "TOPLEFT", barGap, y)
                 row:SetPoint("TOPRIGHT", listClip, "TOPRIGHT", -(LIST_PAD + 4), y)
             else
@@ -9995,9 +10489,9 @@ local function PositionRows()
     local busy = scrollThumb.dragY or scrollThumb.dweHover or (DWE.scrollAnim and DWE.scrollAnim:IsShown()) or DWE.listDragging
     local k = busy and 1 or 0.6
     DWE.scrollBusy = busy and true or false
-    if skin and skin.palette == WHEEL_INK then
+    if skin and skin.palette and skin.palette.ink then
         -- Bulles claires (Bulle enluminee...) : cuivre de la surbrillance.
-        local ink = WHEEL_INK.selected
+        local ink = skin.palette.selected
         c = ink
         scrollThumb.tex:SetColorTexture(ink[1], ink[2], ink[3], 0.75 * k)
         scrollTrack.bg:SetColorTexture(ink[1], ink[2], ink[3], 0.07)
@@ -10273,6 +10767,9 @@ function DWE.UpdateVisualsInner()
     if not pillWidth and DWE.wheelNeed and tonumber(DialogueWheelE_WheelWidth) then
         boxW = math.min(boxW, math.max(AUTO_WHEEL_MIN, DWE.wheelNeed + DWE.WHEEL_SLACK))
     end
+    -- (theme en cadre, largeur de roue jamais reglee : par defaut, le cadre de la roue a la
+    -- largeur de celui du texte, symetrique ; la poignee de la roue reste libre, 08/12)
+    if not pillWidth and DWE.FramedSameWidth() then boxW = DWE.FramedSameWidth() end
     choiceBox:SetWidth(pillWidth and (pillWidth + 8) or boxW)
     DWE.wheelBoxW = pillWidth and (pillWidth + 8) or boxW
     DWE.SizeQuestInfo()
@@ -10338,7 +10835,7 @@ function DWE.UpdateVisualsInner()
         scroll.px = scroll.target
     end
 
-    local mirrored = DWE.WheelLeft()
+    local mirrored = DWE.WheelMirrorNow()
     listClip:ClearAllPoints()
     topPad = DWE.PixelRound(choiceBox, topPad) -- (choix sur des pixels entiers, voir SnapToPixels)
     listClip:SetPoint("TOPLEFT", choiceBox, "TOPLEFT", mirrored and 0 or -LIST_PAD, -topPad)
@@ -10359,6 +10856,7 @@ function DWE.UpdateVisualsInner()
     -- Rail sur toute la hauteur des choix : le curseur va d'un bout a l'autre de la liste.
     scrollTrack:SetHeight(math.max(10, view - 6))
     choiceBox:SetHeight(topPad + view + bottomPad)
+    if DWE.FramedFit then DWE.FramedFit() end
     if not DWE.listDragging then AnimateScroll() end
     choiceBox:Show()
     DWE.UpdateTextPanelVisuals()
@@ -10476,6 +10974,10 @@ function ShowRewardTooltipUnsafe(btn, tip, offscreen)
         tip:SetQuestItem(btn.itemType, btn.itemIndex)
     elseif btn.itemLink then
         tip:SetHyperlink(btn.itemLink)
+    end
+    if btn.dweBestSell and tip.AddLine then
+        tip:AddLine(" ")
+        tip:AddLine(DWE.L.SELL_COIN_TIP or "|TInterface\\MoneyFrame\\UI-GoldIcon:0|t Sells for the most at a vendor (not necessarily the best item for you).", 1, 0.82, 0, true)
     end
     tip:Show()
 end
@@ -10601,27 +11103,58 @@ previewPanel:SetFrameLevel(choiceBox:GetFrameLevel())
 previewPanel:EnableMouse(false)
 previewPanel:Hide()
 
+-- Police des lignes de quete sous la roue (objectifs, objets, recompenses). Aussi quand la
+-- police change (avant : seulement au changement de theme, Nearyn 07/12).
+function DWE.QuestLineFonts()
+    local size = tonumber(DialogueWheelE_FontSize) or 13
+    for _, fs in ipairs({ objLine, reqHeader, rewLine, chooseHeader }) do ApplyWheelFont(fs, questFontObj, size) end
+    for _, b in ipairs(rewardButtons) do ApplyWheelFont(b.text, questFontObj, size) end
+end
+-- Hauteur du cadre dessine de la roue (pour la poignee).
+function DWE.WheelFrameH()
+    local okT, t = pcall(wheelArea.GetTop, wheelArea)
+    local okB, b = pcall(wheelArea.GetBottom, wheelArea)
+    if okT and okB and type(t) == "number" and type(b) == "number" then return t - b end
+    return 0
+end
 function DWE.PaintWheelTheme()
     local bottom = DWE.wheelBottom or choiceBox
     -- Apercu de quete plus large que la roue : le cadre englobe sa largeur.
     local quest = bottom ~= choiceBox
-    local left = DWE.WheelLeft and DWE.WheelLeft()
+    local left = DWE.WheelMirrorNow and DWE.WheelMirrorNow()
     -- Apercu plus etroit que la roue (centre dessous) : le cadre suit la roue.
     local wide = quest and (objLine:GetWidth() or 0) > (choiceBox:GetWidth() or 0)
     wheelArea:ClearAllPoints()
     wheelArea:SetPoint("TOP", choiceBox, "TOP", 0, 0)
-    if wide and left then
+    local framed = DWE.FramedFixed and DWE.FramedFixed() and not DWE.WheelPillStyle()
+    if framed then
+        -- Theme en cadre : le cadre va du debut du contenu de la roue (bord fixe) a son bord
+        -- droit ; largeur, hauteur et place sont celles que le joueur choisit (Nearyn 08/12 :
+        -- « n'enleve jamais le choix a un joueur »).
+        wheelArea:SetPoint("LEFT", choiceBox, "LEFT", DWE.FramedIconX(), 0)
+        wheelArea:SetPoint("RIGHT", choiceBox, "RIGHT", 0, 0)
+    elseif wide and left then
         wheelArea:SetPoint("LEFT", objLine, "LEFT", -6, 0)
     else
         wheelArea:SetPoint("LEFT", choiceBox, "LEFT", 0, 0)
     end
-    if wide and not left then
+    if framed then
+    elseif wide and not left then
         wheelArea:SetPoint("RIGHT", objLine, "RIGHT", 4, 0)
     else
         wheelArea:SetPoint("RIGHT", choiceBox, "RIGHT", 0, 0)
     end
     wheelArea:SetPoint("BOTTOM", bottom, "BOTTOM", 0, quest and -4 or 0)
-    local id = DWE.WheelThemeId()
+    -- Hauteur choisie a la poignee (theme en cadre) : le cadre descend jusque-la s'il est plus
+    -- haut que son contenu.
+    if false and framed and tonumber(DialogueWheelE_WheelH) then
+        local okT, ct = pcall(choiceBox.GetTop, choiceBox)
+        local okB, wb = pcall(wheelArea.GetBottom, wheelArea)
+        if okT and okB and type(ct) == "number" and type(wb) == "number" and ct - wb < DialogueWheelE_WheelH then
+            wheelArea:SetPoint("BOTTOM", choiceBox, "TOP", 0, -DialogueWheelE_WheelH)
+        end
+    end
+    local id = DWE.WheelShadeId() or DWE.WheelThemeId()
     local wcfg
     if id then
         wcfg = PaintThemeParts(wheelParts, wheelArea, nil, id)
@@ -10631,6 +11164,26 @@ function DWE.PaintWheelTheme()
     -- Poignee de taille : au coin du cadre dessine (choix et apercu compris), pas au coin de la
     -- zone des choix, qui tombait au milieu du bord droit (01/12).
     choiceBox.dweGripAnchor = wheelArea
+    -- Tout le cadre dessine de la roue se prend a la souris, details de quete et bords compris :
+    -- avant, seule la zone des choix, et un clic maintenu sur les details ou le bord passait au
+    -- travers (le cadre ne bougeait pas, Nearyn 08/12). Les boutons des recompenses restent
+    -- au-dessus (bulle d'aide, choix).
+    if choiceBox.SetHitRectInsets then
+        local l, t, r, b = 0, 0, 0, 0
+        if wcfg and DWE.FramedFixed and DWE.FramedFixed() then
+            l, t, r, b = DWE.ThemeArtPad(wcfg)
+            local okA, al = pcall(wheelArea.GetLeft, wheelArea)
+            local okR, ar = pcall(wheelArea.GetRight, wheelArea)
+            local okB, ab = pcall(wheelArea.GetBottom, wheelArea)
+            local okL, bl = pcall(choiceBox.GetLeft, choiceBox)
+            local okRR, br = pcall(choiceBox.GetRight, choiceBox)
+            local okBB, bb = pcall(choiceBox.GetBottom, choiceBox)
+            if okA and okL and type(al) == "number" and type(bl) == "number" then l = l - (al - bl) end
+            if okR and okRR and type(ar) == "number" and type(br) == "number" then r = r + (ar - br) end
+            if okB and okBB and type(ab) == "number" and type(bb) == "number" then b = b + (bb - ab) end
+        end
+        choiceBox:SetHitRectInsets(-l, -r, -t, -b)
+    end
     if wcfg then choiceBox.dweGripX, choiceBox.dweGripY = DWE.ThemeGripPad(wcfg)
     else choiceBox.dweGripX, choiceBox.dweGripY = nil, nil end
     DWE.SetGripCorner(choiceBox)
@@ -10657,7 +11210,7 @@ function DWE.PaintWheelTheme()
         if previewPanel.dweTex then
             local k = pill == "custom" and DWE.CustomColor("bg") or { 1, 1, 1 }
             local sk = DWE.BubbleSkin and DWE.BubbleSkin()
-            local f = (sk and sk.palette == WHEEL_INK) and 0.88 or 0.62
+            local f = (sk and sk.palette and sk.palette.ink) and 0.88 or 0.62
             DWE.previewShade = f
             previewPanel.dweTex:SetVertexColor(f * k[1], f * k[2], f * k[3])
             previewPanel.dweTex:SetAlpha(0.85 * (tonumber(DialogueWheelE_Opacity) or 1))
@@ -10671,9 +11224,7 @@ function DWE.PaintWheelTheme()
     else
         previewPanel:Hide()
     end
-    local size = tonumber(DialogueWheelE_FontSize) or 13
-    for _, fs in ipairs({ objLine, reqHeader, rewLine, chooseHeader }) do ApplyWheelFont(fs, questFontObj, size) end
-    for _, b in ipairs(rewardButtons) do ApplyWheelFont(b.text, questFontObj, size) end
+    DWE.QuestLineFonts()
     local sh = DWE.WheelPalette().shadow
     for _, fs in ipairs({ objLine, reqHeader, rewLine, chooseHeader }) do fs:SetShadowOffset(sh, -sh) end
     for _, b in ipairs(rewardButtons) do b.text:SetShadowOffset(sh, -sh) end
@@ -10739,7 +11290,7 @@ end
 function DWE.PaintSharer()
     if not sharerInfo then sharer:Hide() return end
     local pill = DWE.WheelPillStyle()
-    local light = DWE.WheelPalette() == WHEEL_INK
+    local light = DWE.WheelPalette().ink == true
     if pill then
         if sharer.SetBackdrop then sharer:SetBackdrop(nil) end
         SkinPill(sharer, pill, false, false) -- annonce du jeu : pas d'encoche
@@ -10804,7 +11355,23 @@ end
 choiceBox:HookScript("OnHide", function() DWE.SetQuestSharer(nil) end)
 
 -- Apres un changement de theme, d'opacite ou de l'option : popup, Spoken et roue.
+-- (theme change en pleine conversation : accroche ou decroche tout de suite)
+function DWE.SyncAttach()
+    if not (DWE.choiceBox and DWE.choiceBox:IsShown()) then return end
+    -- (theme en cadre choisi en pleine conversation : sa propre place tout de suite)
+    if not AttachEnabled() and not (DWE.FollowerRunning and DWE.FollowerRunning()) and DWE.FramedTheme() then
+        pcall(DWE.RestorePosition)
+        if DWE.RestoreTextPosition then pcall(DWE.RestoreTextPosition) end
+    end
+    if AttachEnabled() then
+        if DWE.EnsureFollow then pcall(DWE.EnsureFollow) end
+    elseif DWE.FollowerRunning and DWE.FollowerRunning() and DWE.StopFollow then
+        pcall(DWE.StopFollow)
+        if DWE.RestorePosition then pcall(DWE.RestorePosition) end
+    end
+end
 function DWE.OnThemeChanged()
+    if DWE.SyncAttach then pcall(DWE.SyncAttach) end
     if DWE.CineGrips then pcall(DWE.CineGrips) end
     if DWE.ApplyDUIConv then DWE.ApplyDUIConv() end
     DWE.ApplyTextTheme()
@@ -10901,7 +11468,7 @@ DWE.THEME_LIST = THEME_LIST
 -- deja entendus avec Spoken (ce n'est pas un reglage).
 -- (Liste en une chaine : un gros tableau ecrit d'un coup depasse la pile du chunk en Lua 5.1.)
 DWE.OPTION_VARS = {}
-for k in ("Pos TextPos Theme Font FontSize Opacity ShowText UseBlizzKey InteractKey ToggleKey WheelScroll SpokenTheme AttachNPC NPCOffset WheelWidth TextW TextH BubbleWidth Locked WheelTheme EscClose BookStyle ThemeFrames BookLook BookPos BookScale NoteScale QuestWidth QuestAuto PlaceSkin SpokenButton SpokenSkin SpokenStyleChosen BookSkin PlateSkin ChoiceSize WheelSide PlateStyle PlateLook ReadMarks BookTipCursor BookAutoScroll BookHighlight BookTurnFX BookVoiceTurn BookStopOnClose BookVoiceOff SpokenSmart BubbleHighlight BubbleMode CustomColors HideUI HideKeep LibraryAll LibraryUnlock LibraryStyle LibraryBg LibraryOff ZoneArt ZoneArtPaper MinimapHide DefaultsV RoundScale RoundPos NumberKeys NumberVisible NumberBright NumberIntensity BubbleProgress WheelWait ConvCam FlightOff"):gmatch("%S+") do DWE.OPTION_VARS[#DWE.OPTION_VARS + 1] = k end
+for k in ("Pos TextPos Theme Font FontSize Opacity ShowText UseBlizzKey InteractKey ToggleKey WheelScroll SpokenTheme AttachNPC NPCOffset WheelWidth TextW TextH BubbleWidth Locked WheelTheme EscClose BookStyle ThemeFrames BookLook BookPos BookScale NoteScale QuestWidth QuestAuto PlaceSkin SpokenButton SpokenSkin SpokenStyleChosen BookSkin PlateSkin ChoiceSize WheelSide PlateStyle PlateLook ReadMarks BookTipCursor BookAutoScroll BookHighlight BookTurnFX BookVoiceTurn BookStopOnClose BookVoiceOff SpokenSmart BubbleHighlight BubbleMode CustomColors HideUI HideKeep LibraryAll LibraryUnlock LibraryStyle LibraryBg LibraryOff ZoneArt ZoneArtPaper MinimapHide DefaultsV RoundScale RoundPos NumberKeys NumberVisible NumberBright NumberIntensity BubbleProgress WheelWait ConvCam FlightOff SellCoin WheelShade HideNames ThemePos WheelH"):gmatch("%S+") do DWE.OPTION_VARS[#DWE.OPTION_VARS + 1] = k end
 function DWE.ResetAllOptions()
     for _, k in ipairs(DWE.OPTION_VARS) do _G["DialogueWheelE_" .. k] = nil end
     -- Voix des livres coupee : le reglage est remis, et aussi son etat en cours (sinon le livre
@@ -11464,12 +12031,19 @@ function DWE.InitOptionsPanel()
         if DWE.ApplyBubbleOpacity then DWE.ApplyBubbleOpacity() end
         if choiceBox:IsShown() and DWE.UpdateVisuals then DWE.UpdateVisuals() end
     end)
+    -- Fond sombre derriere les choix quand la roue n'a pas de fond (theme pas applique a la roue,
+    -- Transparent, Cinematique a l'ancienne) : demande de Tiradox (CurseForge), 07/12.
+    AddCheck(L.WHEEL_SHADE or "Dark background behind the wheel", 290, y - 72, function() return DialogueWheelE_WheelShade == true end, function(self)
+        DialogueWheelE_WheelShade = self:GetChecked() and true or nil
+        DWE.OnThemeChanged()
+        if choiceBox:IsShown() and DWE.UpdateVisuals then DWE.UpdateVisuals() end
+    end)
     -- Reglages repris par un theme Personnalise enregistre : leurs controles se remettent a jour.
     DWE.presetRefreshers = { opacityRefresher }
 
     -- Couleurs du theme Personnalise : 4 pastilles (palette de couleurs du jeu) et un bouton
     -- pour partir des couleurs du theme affiche. Choisir une couleur passe au theme Personnalise.
-    y = y - 96
+    y = y - 106
     do
         AddText(L.CUSTOM_COLORS, 16, y, "GameFontHighlightSmall")
         local swatches = {}
@@ -11760,6 +12334,12 @@ function DWE.InitOptionsPanel()
         DWE.UpdateCinemaBars()
         if DWE.RefreshHideKeepBoxes then DWE.RefreshHideKeepBoxes() end
     end)
+    -- Noms au-dessus des personnages caches pendant les conversations, meme sans "Cacher
+    -- l'interface" (decochee par defaut ; Nearyn 07/12).
+    local namesBox = AddCheck(L.HIDE_NAMES or "Hide names during conversations", 16, y - 58, function() return DialogueWheelE_HideNames == true end, function(self)
+        DialogueWheelE_HideNames = self:GetChecked() and true or nil
+        DWE.UpdateCinemaBars()
+    end)
     -- Ce que le joueur garde visible (rien de coche par defaut : tout s'efface).
     AddText(L.HIDE_KEEP or "Keep visible:", 330, y - 36, "GameFontHighlightSmall")
     local keepBoxes = {}
@@ -11776,6 +12356,11 @@ function DWE.InitOptionsPanel()
     end
     function DWE.RefreshHideKeepBoxes()
         local on = DialogueWheelE_HideUI == true
+        -- ("Cacher l'interface" cochee cache deja les noms : la case des noms est grisee)
+        if namesBox then
+            if on then namesBox:Disable() else namesBox:Enable() end
+            if namesBox.Text then namesBox.Text:SetTextColor(on and 0.5 or 1, on and 0.5 or 1, on and 0.5 or 1) end
+        end
         for _, cb in ipairs(keepBoxes) do
             if on then cb:Enable() else cb:Disable() end
             if cb.Text then cb.Text:SetTextColor(on and 1 or 0.5, on and 1 or 0.5, on and 1 or 0.5) end
@@ -11829,7 +12414,7 @@ function DWE.InitOptionsPanel()
     refreshers[#refreshers + 1] = ViewRefresh
     ViewRefresh()
     -- Bouton de la mini-carte (ouvre ces options).
-    AddCheck(L.MINIMAP_BTN, 16, y - 62, function() return DialogueWheelE_MinimapHide ~= true end, function(self)
+    AddCheck(L.MINIMAP_BTN, 16, y - 86, function() return DialogueWheelE_MinimapHide ~= true end, function(self)
         DialogueWheelE_MinimapHide = (not self:GetChecked()) and true or nil
         if DWE.MinimapButtonRefresh then DWE.MinimapButtonRefresh() end
     end)
@@ -12051,8 +12636,10 @@ function DWE.InitOptionsPanel()
     AddGroup({
         { id = "right", label = L.SIDE_RIGHT },
         { id = "left", label = L.SIDE_LEFT },
-    }, 300, y - 88, 26, function() return DialogueWheelE_WheelSide == "left" and "left" or "right" end, function(id)
-        DialogueWheelE_WheelSide = (id == "left") and "left" or nil
+        { id = "auto", label = L.SIDE_AUTO or "Automatic" },
+    }, 300, y - 88, 26, function() return (DialogueWheelE_WheelSide == "left" or DialogueWheelE_WheelSide == "auto") and DialogueWheelE_WheelSide or "right" end, function(id)
+        DialogueWheelE_WheelSide = (id == "left" or id == "auto") and id or nil
+        follow.flipped, DWE.wheelSideShown = nil, nil
         if DWE.CamWheelSideChanged then pcall(DWE.CamWheelSideChanged) end
         if not DialogueWheelE_Pos then DWE.RestorePosition() end
         if choiceBox:IsShown() then DWE.UpdateVisuals() end
@@ -12065,6 +12652,10 @@ function DWE.InitOptionsPanel()
         if DialogueWheelE_QuestAuto == false and not tonumber(DialogueWheelE_QuestWidth) then
             DialogueWheelE_QuestWidth = DWE.AutoQuestWidth()
         end
+        if choiceBox:IsShown() then DWE.UpdateVisuals() end
+    end)
+    AddCheck(L.SELL_COIN or "Coin on the reward worth the most at a vendor", 16, y - 132, function() return DialogueWheelE_SellCoin ~= false end, function(self)
+        DialogueWheelE_SellCoin = (not self:GetChecked()) and false or nil
         if choiceBox:IsShown() then DWE.UpdateVisuals() end
     end)
 
@@ -12613,12 +13204,12 @@ function DWE.InitOptionsPanel()
     for k, pg in ipairs(pages) do pg.search = MakeSearch(pg.panel, k == 1 and "DialogueWheelEOptionsSearch" or nil) end
     -- "Par defaut" en haut de chaque page : remet les reglages de cette page seulement.
     local PAGE_VARS = {
-        { "Theme", "Font", "FontSize", "Opacity", "ThemeFrames", "WheelTheme", "HideUI", "HideKeep", "ChoiceSize", "MinimapHide", "BubbleMode", "BubbleProgress", "WheelWait", "ConvCam" }, -- (la vue enregistree reste : voir "Vue par defaut" dans le reglage) -- (position du bouton gardee : "MinimapAngle" n'est jamais remis par defaut)
+        { "Theme", "Font", "FontSize", "Opacity", "ThemeFrames", "WheelTheme", "WheelShade", "HideUI", "HideNames", "HideKeep", "ChoiceSize", "MinimapHide", "BubbleMode", "BubbleProgress", "WheelWait", "ConvCam" }, -- (la vue enregistree reste : voir "Vue par defaut" dans le reglage) -- (position du bouton gardee : "MinimapAngle" n'est jamais remis par defaut)
         { "BookStyle", "BookLook", "PlateStyle", "PlateLook", "ReadMarks", "BookTipCursor", "BookAutoScroll", "BookTurnFX",
             "BookVoiceTurn", "BookStopOnClose", "BookPos", "BookScale", "NoteScale", "RoundScale", "RoundPos",
             "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryOff" },
-        { "AttachNPC", "Locked", "WheelSide", "QuestAuto", "QuestWidth", "NPCOffset", "Pos", "TextPos", "WheelWidth", "TextW", "TextH", "BubbleWidth" },
-        { "UseBlizzKey", "InteractKey", "ToggleKey", "EscClose", "WheelScroll", "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "GamePad", "PadTips", "PadFreeLook", "FlightOff" },
+        { "AttachNPC", "Locked", "WheelSide", "QuestAuto", "QuestWidth", "SellCoin", "NPCOffset", "Pos", "TextPos", "WheelWidth", "TextW", "TextH", "BubbleWidth" },
+        { "UseBlizzKey", "InteractKey", "ToggleKey", "EscClose", "WheelScroll", "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "GamePad", "PadTips", "PadFreeLook", "FlightOff", "FlightSort" },
         { "SpokenTheme", "SpokenSkin", "BookSkin", "PlateSkin", "PlaceSkin", "SpokenButton", "ShowText", "SpokenSmart", "BubbleHighlight",
             "ZoneArt", "ZoneArtPaper" },
     }
@@ -12934,6 +13525,10 @@ DWE.GuardScripts(DWE.ribbonBar, "ribbon")
 DWE.GPS_MARGIN_RELEVE = 0.3 -- (PNJ dont la place n'est que relevee, sans visee precise)
 DWE.GPS_PLACE_ERR = 2 -- (metres : erreur possible sur la place du PNJ, voir DWE.NPCScreenX)
 DWE.GPS_MARGIN = 0.15 -- erreur possible de l'estimation (fraction de la demi-largeur de l'ecran)
+-- GPS 3D seulement avec le cote "Automatique" : la roue et la bulle changent alors de cote ou
+-- quittent le PNJ pour rester a l'ecran. A droite ou a gauche, elles restent ou on les a mises
+-- (Nearyn 07/12 : elles partaient dans tous les sens).
+function DWE.GpsActive() return DWE.gpsOn and DialogueWheelE_WheelSide == "auto" end
 DWE.gpsOn = true -- GPS 3D (05/12 : direction de la camera reconstituee, voir HeightCam.lua)
 -- Couche d'affichage de la roue, de la bulle et du texte. En conversation, elles passent SOUS
 -- les fenetres du jeu et des addons (fiche du personnage, sacs, cabine d'essayage...) :
