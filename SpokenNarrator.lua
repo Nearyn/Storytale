@@ -480,6 +480,10 @@ N.watcher = watcher
 watcher:SetScript("OnUpdate", function(_, dt)
     -- (a chaque image, pas tous les 0,2 s : la fin d'une replique se voit tout de suite)
     if N.clip and frame:IsShown() and N.LineOver(N.clip) then frame:Hide() end
+    -- Replique finie : on l'oublie. Sinon, la meme plaque rouverte (Spoken en refait une ligne,
+    -- meme cle, autre table) n'etait jamais montree : on gardait l'ancienne, finie, et le
+    -- narrateur restait cache (Nearyn 08/12). Plus bas, la ligne en train de jouer est reprise.
+    if N.clip and N.LineOver(N.clip) then N.clip, DWE.narratorClip = nil, nil end
     acc = acc + dt
     if acc < 0.2 then return end
     acc = 0
