@@ -7354,7 +7354,11 @@ function DWE.UpdateTextPanelVisuals()
         end
         local h1 = TextHeight(textHeader, 18)
         local h2 = TextHeight(textBody, 20)
-        textBox:SetHeight(h1 + h2 + 8 + DWE.TitleGap()) -- la hauteur suit toujours le texte
+        -- La hauteur suit le texte, ou celle choisie a la poignee si elle est plus grande (le
+        -- texte n'est jamais coupe ; Nearyn 08/12 : « je veux regler la hauteur »).
+        local needH = h1 + h2 + 8 + DWE.TitleGap()
+        local userH = not cine and tonumber(DialogueWheelE_TextH)
+        textBox:SetHeight(math.max(needH, userH or 0))
         if DWE.FramedFit then DWE.FramedFit() end
         if cine then DWE.PlaceCinema(h1 + h2 + 16) end
         if DWE.bookMode then BookPosition() end
@@ -7549,6 +7553,13 @@ function DWE.FramedFit()
     end
     Put(choiceBox, "TOPLEFT", wx, wy)
     DWE.SetGripCorner(choiceBox, "TOPLEFT")
+end
+-- Decale la place du texte (theme en cadre) et la retient.
+function DWE.FramedMoveText(dx, dy)
+    local x, y = DWE.FramedCorner(textBox, false)
+    if not x then return end
+    Put(textBox, "BOTTOMLEFT", x + dx, y + dy)
+    DWE.FramedSave("text")
 end
 function DWE.FramedRestore()
     local x, y = TextPlace()
@@ -9402,7 +9413,7 @@ function DWE.ResetNPCOffset()
     DialogueWheelE_QuestWidth = nil
     DialogueWheelE_TextW, DialogueWheelE_TextH, DialogueWheelE_CineTextW = nil, nil, nil
     DialogueWheelE_TextWs = {}
-    DialogueWheelE_WheelWidth, DialogueWheelE_BubbleWidth = nil, nil
+    DialogueWheelE_WheelWidth, DialogueWheelE_BubbleWidth, DialogueWheelE_WheelH = nil, nil, nil
     DWE.ApplyScale()
     if choiceBox:IsShown() then DWE.UpdateVisuals() end
     if DWE.Bubble then DWE.Bubble.Refit() end
@@ -9552,14 +9563,15 @@ end
 
 local function Clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
 
--- Roue : largeur libre (la hauteur suit le nombre de choix).
+-- Roue : largeur libre, et hauteur libre (au moins celle de son contenu) en theme en cadre.
 DWE.MakeResizeGrip(choiceBox, {
     get = function()
         local ok, w = pcall(choiceBox.GetWidth, choiceBox)
-        return (ok and type(w) == "number" and w > 0) and w or DWE.WheelWidth(), 0
+        return (ok and type(w) == "number" and w > 0) and w or DWE.WheelWidth(), DWE.WheelFrameH and DWE.WheelFrameH() or 0
     end,
-    set = function(w)
+    set = function(w, h)
         DialogueWheelE_WheelWidth = math.floor(Clamp(w, 160, 900))
+        if h and h > 0 and DWE.FramedFixed and DWE.FramedFixed() then DialogueWheelE_WheelH = math.floor(Clamp(h, 40, 1200)) end
         DWE.UpdateVisuals()
     end,
 })
@@ -9572,7 +9584,8 @@ DWE.MakeResizeGrip(textBox, {
             if DWE.RoundNow() and textBox.dweOuter then return textBox.dweOuter * DWE.NoteScale(), 0 end
             return NOTE_W * DWE.NoteScale(), 0
         end
-        return textBox.dweW or 380, 0
+        local okH, th = pcall(textBox.GetHeight, textBox)
+        return textBox.dweW or 380, (okH and type(th) == "number") and th or 0
     end,
     done = function()
         if textBox.dweBook == true or textBox.dweBook == "note" then
@@ -9608,8 +9621,20 @@ DWE.MakeResizeGrip(textBox, {
             end
             return
         end
+        -- (largeur de la roue par defaut, calee sur le texte : figee a ce qu'on voit, pour que
+        -- chaque cadre garde ensuite sa propre largeur)
+        if DWE.FramedSameWidth and DWE.FramedSameWidth() then
+            local okC, cw = pcall(choiceBox.GetWidth, choiceBox)
+            if okC and type(cw) == "number" and cw > 0 then DialogueWheelE_WheelWidth = math.floor(cw + 0.5) end
+        end
         DWE.TextWSet(math.floor(Clamp(w, 160, 1200)))
-        DialogueWheelE_TextH = nil
+        if h and h > 0 and not DWE.IsCinema() then
+            local oldH = textBox:GetHeight() or 0
+            local newH = math.floor(Clamp(h, 40, 1200))
+            DialogueWheelE_TextH = newH
+            -- (cadre tenu par son bas en theme en cadre : le bas suit la souris, le haut reste)
+            if DWE.FramedFixed and DWE.FramedFixed() and DWE.FramedMoveText then DWE.FramedMoveText(0, -(math.max(newH, oldH) - oldH)) end
+        end
         DWE.UpdateTextPanelVisuals()
     end,
 })
@@ -11092,6 +11117,13 @@ function DWE.QuestLineFonts()
     for _, fs in ipairs({ objLine, reqHeader, rewLine, chooseHeader }) do ApplyWheelFont(fs, questFontObj, size) end
     for _, b in ipairs(rewardButtons) do ApplyWheelFont(b.text, questFontObj, size) end
 end
+-- Hauteur du cadre dessine de la roue (pour la poignee).
+function DWE.WheelFrameH()
+    local okT, t = pcall(wheelArea.GetTop, wheelArea)
+    local okB, b = pcall(wheelArea.GetBottom, wheelArea)
+    if okT and okB and type(t) == "number" and type(b) == "number" then return t - b end
+    return 0
+end
 function DWE.PaintWheelTheme()
     local bottom = DWE.wheelBottom or choiceBox
     -- Apercu de quete plus large que la roue : le cadre englobe sa largeur.
@@ -11120,6 +11152,15 @@ function DWE.PaintWheelTheme()
         wheelArea:SetPoint("RIGHT", choiceBox, "RIGHT", 0, 0)
     end
     wheelArea:SetPoint("BOTTOM", bottom, "BOTTOM", 0, quest and -4 or 0)
+    -- Hauteur choisie a la poignee (theme en cadre) : le cadre descend jusque-la s'il est plus
+    -- haut que son contenu.
+    if framed and tonumber(DialogueWheelE_WheelH) then
+        local okT, ct = pcall(choiceBox.GetTop, choiceBox)
+        local okB, wb = pcall(wheelArea.GetBottom, wheelArea)
+        if okT and okB and type(ct) == "number" and type(wb) == "number" and ct - wb < DialogueWheelE_WheelH then
+            wheelArea:SetPoint("BOTTOM", choiceBox, "TOP", 0, -DialogueWheelE_WheelH)
+        end
+    end
     local id = DWE.WheelShadeId() or DWE.WheelThemeId()
     local wcfg
     if id then
@@ -11434,7 +11475,7 @@ DWE.THEME_LIST = THEME_LIST
 -- deja entendus avec Spoken (ce n'est pas un reglage).
 -- (Liste en une chaine : un gros tableau ecrit d'un coup depasse la pile du chunk en Lua 5.1.)
 DWE.OPTION_VARS = {}
-for k in ("Pos TextPos Theme Font FontSize Opacity ShowText UseBlizzKey InteractKey ToggleKey WheelScroll SpokenTheme AttachNPC NPCOffset WheelWidth TextW TextH BubbleWidth Locked WheelTheme EscClose BookStyle ThemeFrames BookLook BookPos BookScale NoteScale QuestWidth QuestAuto PlaceSkin SpokenButton SpokenSkin SpokenStyleChosen BookSkin PlateSkin ChoiceSize WheelSide PlateStyle PlateLook ReadMarks BookTipCursor BookAutoScroll BookHighlight BookTurnFX BookVoiceTurn BookStopOnClose BookVoiceOff SpokenSmart BubbleHighlight BubbleMode CustomColors HideUI HideKeep LibraryAll LibraryUnlock LibraryStyle LibraryBg LibraryOff ZoneArt ZoneArtPaper MinimapHide DefaultsV RoundScale RoundPos NumberKeys NumberVisible NumberBright NumberIntensity BubbleProgress WheelWait ConvCam FlightOff SellCoin WheelShade HideNames ThemePos"):gmatch("%S+") do DWE.OPTION_VARS[#DWE.OPTION_VARS + 1] = k end
+for k in ("Pos TextPos Theme Font FontSize Opacity ShowText UseBlizzKey InteractKey ToggleKey WheelScroll SpokenTheme AttachNPC NPCOffset WheelWidth TextW TextH BubbleWidth Locked WheelTheme EscClose BookStyle ThemeFrames BookLook BookPos BookScale NoteScale QuestWidth QuestAuto PlaceSkin SpokenButton SpokenSkin SpokenStyleChosen BookSkin PlateSkin ChoiceSize WheelSide PlateStyle PlateLook ReadMarks BookTipCursor BookAutoScroll BookHighlight BookTurnFX BookVoiceTurn BookStopOnClose BookVoiceOff SpokenSmart BubbleHighlight BubbleMode CustomColors HideUI HideKeep LibraryAll LibraryUnlock LibraryStyle LibraryBg LibraryOff ZoneArt ZoneArtPaper MinimapHide DefaultsV RoundScale RoundPos NumberKeys NumberVisible NumberBright NumberIntensity BubbleProgress WheelWait ConvCam FlightOff SellCoin WheelShade HideNames ThemePos WheelH"):gmatch("%S+") do DWE.OPTION_VARS[#DWE.OPTION_VARS + 1] = k end
 function DWE.ResetAllOptions()
     for _, k in ipairs(DWE.OPTION_VARS) do _G["DialogueWheelE_" .. k] = nil end
     -- Voix des livres coupee : le reglage est remis, et aussi son etat en cours (sinon le livre

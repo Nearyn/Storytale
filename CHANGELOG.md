@@ -5,6 +5,7 @@
 **English**
 
 ### Added
+- Framed themes: the grips of the text frame and of the wheel now set the height too, not only the width (never smaller than the content). Each frame keeps its own width.
 - Flight master: a sort button beside the search sorts the list by distance, price or name. Keys 1-0 follow the list, so cheap routes are one key away.
 - New option "Dark background behind the wheel" (Themes), for a wheel that has none: in the Cinematic old style, the same black band with thin gold rules as the narrator; elsewhere (Frameless, theme not applied to the wheel), a dark veil with soft edges.
 - New option "Hide names during conversations" (Interface): the names above characters are hidden during a conversation even without Hide the interface, and come back after.
@@ -42,6 +43,7 @@
 **Français**
 
 ### Ajouts
+- Thèmes en cadre : les poignées du cadre du texte et de la roue règlent maintenant aussi la hauteur, plus seulement la largeur (jamais plus petit que le contenu). Chaque cadre garde sa propre largeur.
 - Maître de vol : un bouton à côté de la recherche trie la liste par distance, prix ou nom. Les touches 1-0 suivent la liste : les trajets bon marché sont à une touche.
 - Nouvelle option « Fond sombre derrière la roue » (Thèmes), pour une roue qui n'a pas de fond : en Cinématique à l'ancienne, la même bande noire aux filets dorés fins que le narrateur ; ailleurs (Sans cadre, thème non appliqué à la roue), un voile sombre aux bords fondus.
 - Nouvelle option « Cacher les noms pendant les conversations » (Interface) : les noms au-dessus des personnages sont cachés pendant une conversation, même sans Cacher l'interface, et reviennent ensuite.

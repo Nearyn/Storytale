@@ -1731,6 +1731,11 @@ local wgp = wg._points[#wg._points]
 check(wgp and wgp[1] == "BOTTOMRIGHT", "wheel grip is bottom-right")
 dragGrip(tg, 40, -20) -- right = wider, down = taller
 check(DWE.TextWGet() == w0 + 40 and DialogueWheelE_TextH == nil, "popup max width set by grip, height follows text: " .. tostring(DWE.TextWGet()))
+-- Hauteur choisie a la poignee : le cadre du texte la garde (jamais plus bas que son texte)
+DialogueWheelE_TextH = 300
+DWE.SetDialogueText("Falfindel", "How may I help you?")
+check(DWE.textBox:GetHeight() >= 300, "text frame: the height chosen with the grip is kept")
+DialogueWheelE_TextH = nil
 -- Frame fits its text: one short line = narrow, low frame
 DWE.SetDialogueText("Falfindel", "How may I help you?")
 check(DWE.textBox:GetWidth() < DWE.TextWGet() and DWE.textBox:GetHeight() <= 72, "short text: frame shrinks to it (" .. DWE.textBox:GetWidth() .. "x" .. DWE.textBox:GetHeight() .. ")")
