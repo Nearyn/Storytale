@@ -12324,9 +12324,15 @@ function DWE.InitOptionsPanel()
     AddCheck(L.WHEEL_WAIT or "Choices appear once the NPC has finished", 16, y - 130, function() return DialogueWheelE_WheelWait == true end, function(self)
         DialogueWheelE_WheelWait = self:GetChecked() and true or nil
     end)
+    -- Avance manuelle avec la voix (repliques en phrases) : revenir a une page la fait relire
+    -- (cochee par defaut, comme les livres ; decochee, la voix continue ou elle en est).
+    AddCheck(L.MANUAL_REREAD or "Manual advance: the voice rereads a page you go back to", 16, y - 156,
+        function() return DialogueWheelE_ManualReread ~= false end, function(self)
+        DialogueWheelE_ManualReread = (not self:GetChecked()) and false or nil
+    end)
 
     ---------------------------------------------------------------- Interface
-    y = y - 170
+    y = y - 196
     AddSection(L.SEC_UI or "Interface", y)
     AddCheck(L.HIDE_UI, 16, y - 32, function() return DialogueWheelE_HideUI == true end, function(self)
         DialogueWheelE_HideUI = self:GetChecked() and true or false

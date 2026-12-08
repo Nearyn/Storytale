@@ -562,6 +562,25 @@ for loc, list in pairs(NEW_THEMES) do
     if dest then dest.THEME_WHISPER, dest.THEME_GLASS = list[1], list[2] end
 end
 
+-- Avance manuelle avec la voix : la voix relit la page quand on revient en arriere (Nearyn 08/12).
+local MANUAL_REREAD = {
+    enUS = "Manual advance: the voice rereads a page you go back to",
+    frFR = "Avance manuelle : la voix relit la page quand vous revenez en arrière",
+    deDE = "Manuelles Weiterblättern: Die Stimme liest eine Seite erneut, zu der du zurückblätterst",
+    esES = "Avance manual: la voz vuelve a leer la página a la que retrocedes",
+    esMX = "Avance manual: la voz vuelve a leer la página a la que retrocedes",
+    itIT = "Avanzamento manuale: la voce rilegge la pagina a cui torni indietro",
+    ptBR = "Avanço manual: a voz relê a página para a qual você volta",
+    ruRU = "Ручное перелистывание: голос перечитывает страницу, к которой вы вернулись",
+    koKR = "수동 넘기기: 이전 페이지로 돌아가면 목소리가 다시 읽기",
+    zhCN = "手动翻页：返回上一页时语音重新朗读该页",
+    zhTW = "手動翻頁：返回上一頁時語音重新朗讀該頁",
+}
+for loc, text in pairs(MANUAL_REREAD) do
+    local dest = (loc == "enUS") and enUS or T[loc]
+    if dest then dest.MANUAL_REREAD = text end
+end
+
 -- Noms des couleurs de Murmure : Emeraude, Rubis, Saphir, Ambre.
 local GEM_THEMES = {
     enUS = { "Emerald", "Ruby", "Sapphire", "Amber" }, frFR = { "Émeraude", "Rubis", "Saphir", "Ambre" },

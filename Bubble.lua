@@ -1149,7 +1149,10 @@ local function ManualMode()
 end
 DWE.BubbleManualMode = ManualMode
 local function PageMode()
-    return (DialogueWheelE_BubbleMode == "page" or ManualMode()) and not state.dots and state.phase == "typing"
+    -- (avance manuelle avec la voix gardee : la page s'ecrit lettre par lettre, pas d'un coup)
+    local manualPage = ManualMode() and not (DWE.ManualVoiceTyping and DWE.ManualVoiceTyping())
+        and not (DWE.ManualWaitVoice and DWE.ManualWaitVoice())
+    return (DialogueWheelE_BubbleMode == "page" or manualPage) and not state.dots and state.phase == "typing"
 end
 DWE.BubblePageMode = PageMode
 
@@ -1674,13 +1677,22 @@ end
 -- le jeu). FinishTyping passait par les lignes de l'ecriture progressive, coupees pour une autre
 -- largeur : en jeu, le texte de la 2e partie depassait du bas de la bulle (vu le 27/11).
 function DWE.BubbleManualShow()
+    -- (voix gardee : la page n'est plus dessinee en "page entiere" ; on la finit comme la machine
+    -- a ecrire, sinon elle restait figee sur ses premieres lettres)
+    if DWE.ManualVoiceTyping and DWE.ManualVoiceTyping() then
+        FinishTyping()
+        return
+    end
     Reveal()
     state.phase, state.readT = "reading", 0
     state.typed = state.lens[state.index] or Utf8Len(state.segs[state.index] or "")
 end
 
 local function Advance()
-    state.manual = true -- le joueur prend la main : on ne suit plus la voix
+    -- (avance manuelle avec la voix gardee : la page suivante suit encore la voix)
+    if not (ManualMode() and DWE.ManualVoiceTyping and DWE.ManualVoiceTyping()) then
+        state.manual = true -- le joueur prend la main : on ne suit plus la voix
+    end
     state.paused = nil
     if state.phase == "typing" and ManualMode() and not state.dots then
         DWE.BubbleManualShow()
@@ -2251,9 +2263,29 @@ bubble:SetScript("OnUpdate", DWE.Prof("bulle", function(_, elapsed)
     if state.phase == "typing" then Reveal() end -- garde le fondu en place, meme en pause
     if state.phase == "idle" then return end
     -- Page a la main : la page s'affiche entiere tout de suite et n'avance jamais seule.
+    -- Avec la voix gardee (replique en phrases, Spoken:HoldAfter) : la page s'ecrit exactement
+    -- comme en machine a ecrire (meme code, plus bas), mais s'arrete a sa fin et attend que le
+    -- joueur la tourne (Nearyn 08/12).
+    local manualEnd
     if ManualMode() and not state.dots then
-        if state.phase == "typing" then DWE.BubbleManualShow() end
-        return
+        local voiced = DWE.ManualVoiceTyping and DWE.ManualVoiceTyping()
+        -- (la voix part apres la bulle : la 1re page l'attend comme en machine a ecrire)
+        local waiting = not voiced and DWE.ManualWaitVoice()
+        if not voiced and not waiting then
+            if state.phase == "typing" then DWE.BubbleManualShow() end
+            return
+        end
+        if state.phase ~= "typing" then return end
+        -- Page tournee avant que la voix ait fini la precedente, sans Spoken:PlayFromSentence :
+        -- elle s'affiche entiere (la voix finit l'autre page puis lit celle-ci).
+        if voiced and state.index > 1 and (state.typed or 0) <= 1 and not DWE.ManualVoiceJumps() then
+            local sh = SpokenShare(state)
+            if type(sh) == "number" and sh * (state.total or 0) < SegStart(state.index) - 3 then
+                DWE.BubbleManualShow()
+                return
+            end
+        end
+        manualEnd = SegStart(state.index) + (state.lens[state.index] or 0)
     end
 
     local share, length = SpokenShare(state)
@@ -2279,6 +2311,16 @@ bubble:SetScript("OnUpdate", DWE.Prof("bulle", function(_, elapsed)
         end
     end
     local waitVoice = false
+    if manualEnd and share == "paused" then
+        -- Avance manuelle : la voix arretee a la fin de cette page (ou deja au-dela) la finit ;
+        -- sinon (page qu'on vient d'ouvrir, la voix y repart a l'instant) on attend.
+        local h = DWE.ManualHeld
+        if h.paused and ((h.page == state.index and (state.typed or 0) > 1)
+            or (DWE.ManualVoicePast and DWE.ManualVoicePast(manualEnd))) then
+            DWE.BubbleManualShow()
+        end
+        return
+    end
     if share == "paused" then
         -- Spoken en pause (Stop) : on attend un peu, puis on continue seul.
         state.holdT = (state.holdT or 0) + elapsed
@@ -2307,7 +2349,7 @@ bubble:SetScript("OnUpdate", DWE.Prof("bulle", function(_, elapsed)
         if not state.voiced and type(share) == "number" then DWE.BubbleJoinVoice(state, share, length) end
         -- Voix de Spoken : on suit son rythme, en rattrapant les ecarts en douceur.
         state.voiced = true
-        MoveTo(math.min(state.total, VoiceStep(state, CurrentPos(), share, length, elapsed)))
+        MoveTo(math.min(manualEnd or state.total, VoiceStep(state, CurrentPos(), share, length, elapsed)))
         return
     end
 
@@ -2323,7 +2365,7 @@ bubble:SetScript("OnUpdate", DWE.Prof("bulle", function(_, elapsed)
         end
         -- On va jusqu'au bout du fondu pour que les dernieres lettres apparaissent aussi en douceur.
         if state.typed >= (state.lens[state.index] or 0) then FinishTyping() else Reveal() end
-    elseif state.phase == "reading" and state.index < #state.segs and not state.paused then
+    elseif state.phase == "reading" and state.index < #state.segs and not state.paused and not manualEnd then
         state.readT = (state.readT or 0) + elapsed
         if state.readT >= state.duration then StartSegment(state.index + 1) end
     end
@@ -2406,8 +2448,14 @@ end)
 -- ce qu'il passe a la suite (demande d'un joueur, 28/11).
 local function Back()
     if state.dots or (state.index or 1) <= 1 then return false end
-    state.manual = true -- le joueur prend la main : on ne suit plus la voix
+    -- (avance manuelle avec la voix gardee : la voix revient avec la page, comme dans un livre ;
+    -- voix deja finie : elle est relancee depuis cette page)
+    local replay = DWE.ManualCanReplay and DWE.ManualCanReplay()
+    if not (ManualMode() and DWE.ManualVoiceTyping and DWE.ManualVoiceTyping()) and not replay then
+        state.manual = true -- le joueur prend la main : on ne suit plus la voix
+    end
     StartSegment(state.index - 1)
+    if replay then DWE.ManualReplay(state.index) end
     if not ManualMode() then
         FinishTyping()
         state.paused = true
@@ -3137,6 +3185,212 @@ local function VoiceOf(st, clip)
     local started = ClipStart(clip)
     return started ~= nil and DWE.BubbleVoiceIsNPC(clip) and started >= st.setAt - 1 and started <= st.setAt + 6
 end
+-- Avance manuelle avec la voix (Spoken:GetSentences / HoldAfter, #1395) : quand le pack de voix
+-- garde la replique en phrases, la voix lit la partie affichee et s'arrete a sa fin ; elle repart
+-- quand le joueur tourne la partie. Sans phrases, la voix reste coupee (Spoken ne sait que
+-- reprendre au debut).
+local held = { clip = nil, page = nil, paused = false }
+local FirstSentence
+DWE.ManualHeld = held
+-- (trace pour un test en jeu : /run DWE.manualTraceOn = true, puis
+-- /run for _,l in ipairs(DWE.manualTrace) do print(l) end)
+DWE.manualTrace = {}
+local function Trace(msg)
+    if not DWE.manualTraceOn then return end
+    local t = DWE.manualTrace
+    if #t >= 60 then table.remove(t, 1) end
+    t[#t + 1] = string.format("%.1f %s", GetTime() % 1000, msg)
+end
+local function SentencesOf(api, clip)
+    if not (api and type(api.GetSentences) == "function" and type(api.HoldAfter) == "function") then return nil end
+    local ok, list = pcall(api.GetSentences, api, clip)
+    if ok and type(list) == "table" and #list > 1 then return list end
+    return nil
+end
+-- Fin de la phrase de la voix (part de la replique) en lettres du texte de la bulle : avec les
+-- vraies durees des mots, le premier mot de la phrase suivante ; sinon, la meme part du texte.
+local function TextPos(clip, share)
+    local total = state.total or 0
+    local cap = SpokenCaption(clip)
+    if cap and cap.timed and #cap.words > 0 and state.words and #state.words > 0 then
+        local i = WordAtWeight(cap.words, share * (tonumber(cap.totalWeight) or 0))
+        local n, m = #cap.words, #state.words
+        local j = (n == m) and i or math.min(m, math.floor((i - 1) / n * m) + 1)
+        local w = state.words[j]
+        if w then return w.start end
+    end
+    return share * total
+end
+-- Premiere phrase de la voix dans la partie `k` : celle qui suit les phrases finies avant elle.
+function FirstSentence(api, k)
+    local list = SentencesOf(api, held.clip)
+    if not list or not state.lens then return nil end
+    local segStart = 0
+    for i = 1, k - 1 do segStart = segStart + (state.lens[i] or 0) end
+    local n = 0
+    for j = 1, #list - 1 do
+        if TextPos(held.clip, tonumber(list[j].finish) or 1) <= segStart + 3 then n = j else break end
+    end
+    return n + 1
+end
+function DWE.ManualVoiceJumps()
+    local api = DWE.SpokenAPI and DWE.SpokenAPI()
+    return api ~= nil and type(api.PlayFromSentence) == "function"
+end
+-- La voix s'arrete a la derniere phrase qui finit dans la partie affichee.
+local function HoldPage(api)
+    local clip = held.clip
+    local list = SentencesOf(api, clip)
+    if not list or not state.lens or not state.segs then return end
+    local k = state.index or 1
+    -- (recalcule aussi quand la bulle prend son nouveau texte, ouverte apres le depart de la voix)
+    if held.page == k and held.setAt == state.setAt then return end
+    held.page, held.setAt = k, state.setAt
+    local best
+    if k < #state.segs then
+        local segEnd = 0
+        for i = 1, k do segEnd = segEnd + (state.lens[i] or 0) end
+        for j = 1, #list - 1 do
+            if TextPos(clip, tonumber(list[j].finish) or 1) <= segEnd + 3 then best = j else break end
+        end
+    end
+    local okH, res = pcall(api.HoldAfter, api, clip, best)
+    Trace(string.format("page %d/%d segEnd=%s total=%s best=%s -> %s %s", k, #state.segs,
+        tostring(state.lens[k]), tostring(state.total), tostring(best), tostring(okH), tostring(res)))
+end
+local function ReleaseHeld(api, why)
+    local clip = held.clip
+    if clip then
+        Trace("release " .. tostring(why))
+        -- (gardee pour la relire si le joueur revient en arriere une fois la voix finie)
+        held.last, held.lastSetAt = clip, held.setAt
+    end
+    held.clip, held.page = nil, nil
+    if not (clip and api) then return end
+    pcall(api.HoldAfter, api, clip, nil)
+    -- (sinon Spoken resterait en pause apres la conversation, et plus rien ne se lirait)
+    if held.paused and type(api.IsPaused) == "function" and api:IsPaused() then pcall(api.Resume, api) end
+    held.paused = false
+end
+DWE.ManualTrace = Trace
+-- La voix (arretee ou non) est deja passee au-dela de la lettre `pos` du texte de la bulle.
+function DWE.ManualVoicePast(pos)
+    local cap = held.clip and SpokenCaption(held.clip)
+    local p = cap and tonumber(cap.progress)
+    return p ~= nil and TextPos(held.clip, p) >= pos - 3
+end
+-- 1re page en avance manuelle, avec Spoken : elle attend un instant que la voix parte (rien
+-- d'affiche), pour s'ecrire avec elle ; sans voix en phrases, elle s'affiche entiere ensuite.
+-- (sans cette attente, on voyait la page entiere un instant, puis effacee et reecrite)
+DWE.MANUAL_VOICE_WAIT = 0.6
+function DWE.ManualWaitVoice()
+    -- (page revue apres la fin de la voix : elle attend la voix relancee)
+    if held.want and held.want == state.index and state.phase == "typing" and not held.clip then return true end
+    if state.phase ~= "typing" or (state.index or 1) ~= 1 or state.manual or state.dots then return false end
+    if not SpokenInstalled() then return false end
+    local age = state.age or 0
+    if age < DWE.MANUAL_VOICE_WAIT then return true end
+    return age < 3 and DWE.ManualVoicePending and DWE.ManualVoicePending() or false
+end
+-- Une replique en phrases de ce texte attend dans la file de Spoken (pas encore partie).
+function DWE.ManualVoicePending()
+    local api = DWE.SpokenAPI and DWE.SpokenAPI()
+    if not (api and type(api.GetQueue) == "function") then return false end
+    local ok, list = pcall(api.GetQueue, api)
+    if not ok or type(list) ~= "table" then return false end
+    for _, clip in ipairs(list) do
+        if type(clip) == "table" and not clip.textOnly and SentencesOf(api, clip) and VoiceOf(state, clip) then return true end
+    end
+    return false
+end
+-- La page s'ecrit avec la voix gardee (sauf si le joueur est revenu en arriere : pages entieres).
+function DWE.ManualVoiceTyping()
+    return held.clip ~= nil and not state.manual
+end
+-- Voix finie, joueur qui revient en arriere : la replique peut etre relue (Spoken:Previous).
+function DWE.ManualCanReplay()
+    if not ManualMode() or held.clip or not held.last or held.lastSetAt ~= state.setAt or state.manual then return false end
+    if DialogueWheelE_ManualReread == false then return false end
+    local api = DWE.SpokenAPI and DWE.SpokenAPI()
+    return api ~= nil and type(api.Previous) == "function" and DWE.ManualVoiceJumps()
+end
+function DWE.ManualReplay(index)
+    local api = DWE.SpokenAPI and DWE.SpokenAPI()
+    if not api then return end
+    held.want = index
+    Trace("retour page " .. index .. " : voix relancee")
+    pcall(api.Previous, api)
+end
+local function KeepVoice(api, clip)
+    local list = SentencesOf(api, clip)
+    Trace("keep? " .. tostring(clip and clip.key) .. " sentences=" .. tostring(list and #list))
+    if not list then return false end
+    if not rawequal(held.clip, clip) then ReleaseHeld(api) end
+    held.clip, held.page, held.paused, held.awayT = clip, nil, false, 0
+    -- Relue apres un retour en arriere (Spoken:Previous) : la page revient avec la voix.
+    if held.want and held.want == (state.index or 1) and bubble:IsShown() and StartSegment then
+        Trace("page " .. held.want .. " relue")
+        StartSegment(held.want)
+    end
+    -- (premiere page deja affichee entiere, la voix partie juste apres : elle s'ecrit avec la voix)
+    if bubble:IsShown() and (state.index or 1) == 1 and state.phase == "reading" and not state.manual
+        and (state.age or 0) < 3 and StartSegment then
+        Trace("page 1 reprise avec la voix")
+        StartSegment(1)
+    end
+    mutedClip = clip
+    return true
+end
+local function TickHeld()
+    if not held.clip then return end
+    local api = DWE.SpokenAPI and DWE.SpokenAPI()
+    if not api then return end
+    local okN, now = pcall(api.GetNowPlaying, api)
+    -- (la bulle peut s'ouvrir un peu apres le depart de la voix : on ne lache qu'apres une seconde)
+    local away = not bubble:IsShown() or state.phase == "idle"
+    held.awayT = away and ((held.awayT or 0) + 0.05) or 0
+    if not ManualMode() or held.awayT > 1 or not (okN and rawequal(now, held.clip)) then
+        ReleaseHeld(api, string.format("manual=%s shown=%s phase=%s now=%s", tostring(ManualMode()),
+            tostring(bubble:IsShown()), tostring(state.phase), tostring(okN and now and now.key)))
+        return
+    end
+    local paused = type(api.IsPaused) == "function" and api:IsPaused()
+    local k = state.index or 1
+    if held.want then
+        -- (la voix vient d'etre relancee par Previous : elle part de la page affichee)
+        local want = held.want
+        held.want = nil
+        local first = FirstSentence(api, want)
+        if first and first > 1 and DWE.ManualVoiceJumps() then pcall(api.PlayFromSentence, api, held.clip, first) end
+        held.page, held.setAt = nil, nil
+    end
+    if held.page and held.setAt == state.setAt and k ~= held.page and not away then
+        local first = FirstSentence(api, k)
+        -- La voix suit la page tournee : en avant seulement si elle n'y est pas encore arrivee
+        -- (sinon elle continue), en arriere si l'option "relire" est cochee.
+        local back = k < held.page
+        local voiceAt = SpokenCaption(held.clip)
+        voiceAt = voiceAt and tonumber(voiceAt.progress)
+        local segStart = SegStart(k)
+        local behind = not voiceAt or TextPos(held.clip, voiceAt) < segStart - 3
+        if back and DialogueWheelE_ManualReread == false then first = nil
+        elseif not back and not behind and not (held.paused and paused) then first = nil end
+        if first and DWE.ManualVoiceJumps() then
+            -- Page tournee (en avant ou en arriere) : la voix lit la page affichee, d'ou qu'elle
+            -- en soit, comme pour les livres (Spoken:PlayFromSentence).
+            Trace(string.format("page %d : la voix part de la phrase %d", k, first))
+            held.paused, paused = false, false
+            pcall(api.PlayFromSentence, api, held.clip, first)
+        elseif k > held.page and held.paused and paused then
+            -- (Spoken sans PlayFromSentence : la voix arretee a la fin de la page precedente repart)
+            held.paused, paused = false, false
+            pcall(api.Resume, api)
+        end
+    end
+    if paused then held.paused = true end
+    if not away then HoldPage(api) end
+end
+
 function DWE.ManualVoiceCheck()
     if not ManualMode() then return false end
     if not (bubble:IsShown() or (textBox and textBox:IsShown())) then return false end
@@ -3148,6 +3402,8 @@ function DWE.ManualVoiceCheck()
     local st = state
     if pop.setAt and (not st.setAt or pop.setAt > st.setAt) then st = pop end
     if not VoiceOf(st, clip) then return false end
+    if st == state and KeepVoice(api, clip) then return false end
+    Trace("skip (check) " .. tostring(clip.key) .. " st=" .. (st == state and "bubble" or "pop"))
     mutedClip = clip
     pcall(api.Skip, api)
     return true
@@ -3159,12 +3415,15 @@ local function TalkingTo()
     return true
 end
 function DWE.ManualVoiceStarted(clip)
+    if ManualMode() and type(clip) == "table" then Trace("started " .. tostring(clip.key)) end
     if not ManualMode() or type(clip) ~= "table" or clip.textOnly then return false end
     local f = DWE.SpokenFocus
     if f and f.IsBook and f.IsBook(clip) then return false end
     if not TalkingTo() or not DWE.BubbleVoiceIsNPC(clip) then return false end
     local api = DWE.SpokenAPI and DWE.SpokenAPI()
     if not (api and type(api.Skip) == "function") then return false end
+    if KeepVoice(api, clip) then return false end
+    Trace("skip (started) " .. tostring(clip.key))
     mutedClip = clip
     pcall(api.Skip, api)
     return true
@@ -3184,6 +3443,7 @@ muteFrame:SetScript("OnUpdate", function(_, elapsed)
     muteAcc = 0
     HookVoice()
     DWE.ManualVoiceCheck()
+    TickHeld()
 end)
 
 
