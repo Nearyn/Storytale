@@ -1284,43 +1284,14 @@ function DWE.PaintTitleRule(parts, content, divAnchor, cfg)
     div:SetPoint("LEFT", content, "LEFT", 0, 0)
     div:SetPoint("RIGHT", content, "RIGHT", 0, 0)
     div:SetPoint("TOP", divAnchor, "BOTTOM", 0, -4 - DWE.TITLE_RULE_UP)
-    div:SetColorTexture(0, 0, 0, 0)
-    div:Show()
+    -- (une image en degrade, teintee : un vrai fondu continu ; en morceaux, on voyait les
+    -- marches, Nearyn 08/12)
     local r, g, b, a = color[1], color[2], color[3], color[4] or 1
-    local N = 24
-    parts.divSeg = parts.divSeg or {}
-    parts.ruleContent = content
-    -- (la largeur du cadre change apres coup, selon le texte : les morceaux suivent)
-    if not parts.ruleHooked and content.HookScript then
-        parts.ruleHooked = true
-        content:HookScript("OnSizeChanged", function() if parts.ruleOn then DWE.LayoutTitleRule(parts) end end)
-    end
-    for i = 1, N do
-        local t = parts.divSeg[i]
-        if not t then
-            t = parts.owner:CreateTexture(nil, "ARTWORK")
-            parts.divSeg[i] = t
-            parts.list[#parts.list + 1] = t
-        end
-        -- 0 aux bouts, plein sur le milieu (comme l'apercu valide par Nearyn)
-        local f = math.min(1, (1 - math.abs((i - 0.5) / N * 2 - 1)) * 1.6)
-        t:SetColorTexture(r, g, b, a * f)
-        t:SetShown(a > 0)
-    end
+    div:SetTexture(ADDON_PATH .. "TitleRule.png")
+    div:SetTexCoord(0, 1, 0, 1)
+    div:SetVertexColor(r, g, b, a)
+    div:SetShown(a > 0)
     parts.ruleOn = a > 0
-    DWE.LayoutTitleRule(parts)
-end
-function DWE.LayoutTitleRule(parts)
-    local segs, content = parts.divSeg, parts.ruleContent
-    if not (segs and content) then return end
-    local okW, cw = pcall(content.GetWidth, content)
-    cw = (okW and type(cw) == "number" and cw > 0) and cw or 300
-    local sw = cw / #segs
-    for i, t in ipairs(segs) do
-        t:ClearAllPoints()
-        t:SetSize(sw, 1)
-        t:SetPoint("TOPLEFT", parts.div, "TOPLEFT", (i - 1) * sw, 0)
-    end
 end
 -- Ecart entre le titre et le texte du cadre : plus grand quand le trait est dessine.
 function DWE.TitleGap()
