@@ -4390,6 +4390,16 @@ if withSpoken then
             function queue:RemoveSoundFromQueue(c) gone[#gone + 1] = c end
             DWE.SpokenFocus.CloseGroup(g2[2].key)
             check(#gone == 1 and gone[1] == q2, "queue: closing a line removes only that line")
+            -- Spoken avec l'API publique (Spoken:Remove, #1396) : c'est elle qui retire la ligne.
+            do
+                local oldSpoken, viaApi = Spoken, {}
+                Spoken = { Remove = function(_, c) viaApi[#viaApi + 1] = c return true end }
+                gone = {}
+                queue.sounds = { q1, q2 }
+                DWE.SpokenFocus.CloseGroup(DWE.SpokenFocus.Groups()[2].key)
+                check(#viaApi == 1 and viaApi[1] == q2 and #gone == 0, "queue: a line is removed through Spoken:Remove when Spoken has it")
+                Spoken = oldSpoken
+            end
             -- Choisir une autre replique du meme PNJ : celle de tete s'arrete (gardee), la choisie passe devant.
             queue.sounds = { q1, q2 }
             local g3 = DWE.SpokenFocus.Groups()
