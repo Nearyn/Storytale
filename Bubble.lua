@@ -1581,6 +1581,34 @@ end
 local function Reveal()
     local seg = state.segs[state.index] or ""
     local n = math.floor(state.typed or 0)
+    -- 1re lettre en train de se dessiner (voir StartSegment) : elle seule, sur la copie du texte,
+    -- de plus en plus nette. Le fondu du jeu avance par lettres entieres : une lettre qui se
+    -- dessine passe par l'opacite. Le texte, deja pret derriere (fondu a 1 lettre), prend le
+    -- relais sans rien changer a l'image quand la lettre est entiere.
+    local drawing = state.startFade and (state.typed or 0) < 1 and state.phase == "typing" and (state.index or 1) == 1
+        and not PageMode()
+    if drawing then
+        local first = Utf8Prefix(seg, 1)
+        if state.drawText ~= first then
+            SyncGhost()
+            ghost:SetText(first)
+            if hasGradient then ghost:SetAlphaGradient(100000, 1) end
+            state.drawText = first
+        end
+        if hasGradient then GradientAt(text, 1, FadeLen(1)) end
+        text:SetAlpha(0)
+        ghost:SetAlpha(math.max(0.01, state.typed or 0))
+        ghost:Show()
+        bubble:DWEWaitHide(state.fresh and true or false)
+        state.shownN = nil
+        return
+    end
+    if state.drawText then
+        state.drawText, state.startFade = nil, nil
+        ghost:Hide()
+        text:SetAlpha(1)
+        state.shownN = nil
+    end
     if PageMode() then PageReveal(seg, n) return end
     if state.pgKey then
         -- On quitte la page entiere (option changee) : texte sans couleur, l'ecriture reprend.
@@ -1646,6 +1674,16 @@ local function StartSegment(i)
     -- seule image cachee (le jeu n'applique le fondu d'un nouveau texte qu'a l'image suivante).
     -- (Les pages suivantes partaient de 0 lettre : bulle vide 3 ou 4 images, mesure en video.)
     state.index, state.phase, state.typed, state.shownN, state.customShown = i, "typing", 1, nil, nil
+    -- Debut de replique avec Spoken (machine a ecrire) : la 1re lettre se dessine en fondu pendant
+    -- que Spoken lance sa voix (~0,5 s sur une page de quete, ou il attend que la page soit sure),
+    -- au lieu d'ecrire des lettres avant elle (Nearyn 09/12 : rien de lisible avant la voix, ni
+    -- bulle cachee, ni bulle vide).
+    state.startFade = nil
+    if state.drawText then state.drawText = nil ghost:Hide() end
+    if i == 1 and not state.dots and not state.manual and not ManualMode() and not PageMode()
+        and type(rawget(_G, "Spoken")) == "table" then
+        state.typed, state.startFade, state.preVoice = 0, true, true
+    end
     HideTails()
     HideSoft()
     HighlightReset() -- FitTo remet le texte sans couleur
@@ -1819,11 +1857,17 @@ end
 -- (Nearyn 09/12 : 17 lettres/s jusqu'a 12, on lisait un mot avant que le PNJ parle ; puis un
 -- ralentissement des la 1re lettre, le 1er mot se trainait puis repartait : saccade. La voix
 -- part d'habitude apres ~0,5 s, soit ~5 lettres a cette vitesse, sans ralentir.)
-DWE.PRE_VOICE_SPEED, DWE.PRE_VOICE_MAX = 9, 10
-function DWE.PreVoiceStep(pos, dt)
+-- (Nearyn 09/12 matin : la voix de Spoken part toujours ~0,5 s apres la bulle ; a 9 lettres/s des
+-- le debut, « The M » et son fondu se lisaient avant la voix. L'ecriture part maintenant tout
+-- doucement et accelere (PRE_VOICE_ACCEL lettres/s par seconde, jusqu'a PRE_VOICE_SPEED) : vers
+-- 0,5 s, a peine « Th », puis elle prend le rythme de la voix sans a-coup.)
+DWE.PRE_VOICE_SPEED, DWE.PRE_VOICE_MAX, DWE.PRE_VOICE_ACCEL = 9, 10, 8 -- (8 : 1re lettre nette vers 0,5 s)
+function DWE.PreVoiceStep(pos, dt, age)
     local knee = DWE.PRE_VOICE_MAX * 0.6
     local k = pos < knee and 1 or math.max(0.15, (DWE.PRE_VOICE_MAX - pos) / (DWE.PRE_VOICE_MAX - knee))
-    return pos + dt * DWE.PRE_VOICE_SPEED * k
+    local rate = DWE.PRE_VOICE_SPEED
+    if age then rate = math.min(rate, DWE.PRE_VOICE_ACCEL * age) end
+    return pos + dt * rate * k
 end
 
 -- Correspondance lettres <-> "temps de voix" (lettres + pauses), par segments droits : pendant
@@ -1912,7 +1956,7 @@ local VoiceSpeed
 local function VoiceStep(st, pos, share, length, dt)
     -- La voix n'est pas encore entendue : la bulle avance tout doucement sur les premieres
     -- lettres (ni figee, ni en avance sur la voix).
-    if share <= 0 then return DWE.PreVoiceStep(pos, dt) end
+    if share <= 0 then return DWE.PreVoiceStep(pos, dt, st.age) end
     local map = not st.timed and st.wmap
     if not map then
         local rate = st.total / length
@@ -2369,7 +2413,7 @@ bubble:SetScript("OnUpdate", DWE.Prof("bulle", function(_, elapsed)
         if waitVoice and not state.voiced and (state.age or 0) < DWE.VOICE_WAIT then
             -- En attendant que la voix de Spoken demarre : on ecrit deja, doucement, a vitesse reguliere
             -- (quelques lettres d'avance au plus, rattrapees ensuite).
-            state.typed = DWE.PreVoiceStep(state.typed or 0, elapsed)
+            state.typed = DWE.PreVoiceStep(state.typed or 0, elapsed, state.age)
             state.preVoice = true
         else
             state.typed = (state.typed or 0) + elapsed * (state.dots and 3 or (SpokenInstalled() and SPOKEN_PACE or TYPE_SPEED))
@@ -2585,6 +2629,7 @@ function DWE.Bubble.SetText(s)
     state.voiced, state.age, state.holdT, state.waitT = nil, 0, 0, 0
     state.lastTarget, state.tvel, state.spd, state.genStops, state.genWaitAt, state.genNextIn = nil, nil, nil, nil, nil, nil
     state.preVoice = nil
+    if state.drawText then state.drawText, state.startFade = nil, nil ghost:Hide() end
     state.setAt = GetTime and GetTime() or nil
     state.fluidId = (state.fluidId or 0) + 1
     text:SetAlpha(1)
