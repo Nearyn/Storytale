@@ -1598,9 +1598,16 @@ local function SoftFinish(seg)
     return true
 end
 
+local bubWraps
 local function Reveal()
     local seg = state.segs[state.index] or ""
     local n = math.floor(state.typed or 0)
+    -- (passages a la ligne sans arret, voir DWE.SkipWraps ; coupures mesurees comme le jeu)
+    if hasGradient and state.phase == "typing" and not state.dots and not PageMode() and DWE.NewSoftWriter then
+        bubWraps = bubWraps or DWE.NewSoftWriter(text, bubble)
+        local okW, wr = pcall(bubWraps.Wraps, seg)
+        if okW then n = math.floor(DWE.SkipWraps(state.typed or 0, wr, state.lens and state.lens[state.index])) end
+    end
     -- 1re lettre en train de se dessiner (voir StartSegment) : elle seule, sur la copie du texte,
     -- de plus en plus nette. Le fondu du jeu avance par lettres entieres : une lettre qui se
     -- dessine passe par l'opacite. Le texte, deja pret derriere (fondu a 1 lettre), prend le
@@ -2133,7 +2140,10 @@ function DWE.FirstWordStep(st, pos, length)
         st.vEnd = math.max(0.15, (DWE.WORD_DELAY or 0) + endT)
     end
     local f = ((st.age or 0) - st.vAt) / st.vEnd
-    if f >= 1 or pos >= W then st.holdFirst = nil return nil end
+    if f >= 1 or pos >= W then
+        st.holdFirst = nil
+        return nil
+    end
     return math.max(pos, math.min(W, st.vPos + (W - st.vPos) * f))
 end
 local function WordShare(st, clip)
@@ -3159,6 +3169,35 @@ do
             end
             o.shown = true
         end
+        -- 1er mot avant la voix : lettres entieres opaques, la lettre en cours seule avec une
+        -- transparence uniforme, rien au-dela (comme la bulle). Le bord adouci normal montrait
+        -- d'un coup tout « The » en fondu, puis s'etirait lentement sur « mountain » (Nearyn 09/12).
+        function o.ShowLetters(seg, pos)
+            Setup(seg)
+            local row = o.rows and o.rows[1]
+            if not row then return end
+            for i, l in pairs(o.lines) do l:Hide() end
+            local col = math.max(0, math.min(row.chars, pos - row.start + 1))
+            local c0 = math.floor(col)
+            local x0 = row.cum[c0] or 0
+            local x1 = row.cum[math.min(row.chars, c0 + 1)] or x0
+            Edge(Band(1), row, 0, x0, 1)
+            Edge(Band(2), row, x0, x1, math.max(0.03, col - c0))
+            for bi = 3, 2 * BANDS + 2 do Band(bi).f:Hide() end
+            o.shown = true
+        end
+        -- Passages a la ligne : lettre ou commence l'espace avale par le retour a la ligne, et
+        -- combien de lettres il avale (memes coupures que le jeu).
+        function o.Wraps(seg)
+            Setup(seg)
+            if o.wrapKey == o.key then return o.wrapList end
+            local list = {}
+            for i, r in ipairs(o.rows or {}) do
+                if i < #o.rows and (r.eat or 0) > 0 then list[#list + 1] = { at = r.start + r.chars, eat = r.eat } end
+            end
+            o.wrapKey, o.wrapList = o.key, list
+            return list
+        end
         function o.Hide()
             for _, l in pairs(o.lines) do l:Hide() end
             for _, c in pairs(o.bands) do c.f:Hide() end
@@ -3167,6 +3206,33 @@ do
         function o.Lines() local n = 0 for _, l in pairs(o.lines) do if l:IsShown() then n = n + 1 end end return n end
         return o
     end
+end
+
+-- Position affichee : l'espace avale par un retour a la ligne ne se voit pas, mais il prenait
+-- le temps d'une lettre ; l'ecriture semblait s'arreter un instant a chaque debut de ligne
+-- (Nearyn 09/12, videos : toutes les petites accroches hors ponctuation, bulle et cadre). Son
+-- temps est reparti : un peu plus vite sur les WRAP_RAMP dernieres lettres de la ligne, un peu
+-- moins vite sur les WRAP_RAMP premieres de la suivante. Aucun arret, et aucune avance qui
+-- s'accumule de ligne en ligne (la voix et les pauses de ponctuation restent a leur place).
+DWE.WRAP_RAMP = 3
+function DWE.SkipWraps(p, wraps, len)
+    if not wraps or #wraps == 0 then return p end
+    local R = DWE.WRAP_RAMP
+    for _, w in ipairs(wraps) do
+        local k = w.at - 1 -- lettres jusqu'a la fin de la ligne
+        local e = w.eat
+        if p > k - R and p < k + e + R then
+            local extra
+            if p <= k then extra = e * (p - (k - R)) / R
+            elseif p <= k + e then extra = e
+            else extra = e * (1 - (p - (k + e)) / R) end
+            local d = p + extra
+            if len and d > len then d = len end
+            return d
+        end
+        if p <= k - R then break end
+    end
+    return p
 end
 
 local POPUP_SPEED = 45
@@ -3217,6 +3283,17 @@ function DWE.Bubble.PopupText(s)
     -- Ecriture de Storytale (sans le fondu du jeu) ; le texte avec ses propres codes (couleur,
     -- lien) garde l'ancien fondu, ses codes ne se coupent pas en lignes.
     pop.soft = not s:find("|", 1, true) or nil
+    -- Debut cale sur la voix, comme la bulle (Nearyn 09/12 23h : le cadre ecrivait « The
+    -- mountain » avant la voix puis l'attendait) : 1er mot en fondu regulier jusqu'au lancement
+    -- du son, puis fini quand la voix l'a dit (DWE.HoldFirst, DWE.FirstWordStep).
+    -- (exactement comme la bulle, preVoice compris : la vitesse rejoint celle de la voix en
+    -- douceur ; sans lui, le cadre accrochait entre « The » et « mountaineers », Nearyn 09/12)
+    pop.holdFirst, pop.vAt, pop.firstW, pop.preVoice = nil, nil, nil, nil
+    if pop.soft then
+        local word = s:match("^%s*([^%s%p]+)") or ""
+        pop.holdFirst, pop.preVoice = true, true
+        pop.firstW = math.max(1, math.min(DWE.FIRST_WORD_MAX or 4, Utf8Len(word)))
+    end
     if pop.soft then
         if popupHasGradient then textBody:SetAlphaGradient(100000, 1) end
         textBody:SetAlpha(0)
@@ -3250,7 +3327,12 @@ popFrame:SetScript("OnUpdate", DWE.Prof("texte progressif", function(_, elapsed)
         pop.voiced = true
         pop.typed = VoiceStep(pop, pop.typed, share, length, elapsed)
     else
-        pop.typed = pop.typed + elapsed * SPOKEN_PACE * StartFactor(pop) -- le popup ne s'ecrit qu'avec Spoken
+        if pop.holdFirst and DWE.HoldFirst and (pop.age or 0) < DWE.VOICE_WAIT then
+            pop.typed = DWE.HoldFirst(pop, pop.typed, pop.typed, elapsed)
+        else
+            pop.holdFirst = nil
+            pop.typed = pop.typed + elapsed * SPOKEN_PACE * StartFactor(pop) -- le popup ne s'ecrit qu'avec Spoken
+        end
     end
     if pop.typed >= pop.len then
         PopupShowAll()
@@ -3258,9 +3340,15 @@ popFrame:SetScript("OnUpdate", DWE.Prof("texte progressif", function(_, elapsed)
         -- (le cadre montre un autre texte, livre, note : tout de suite en entier)
         if textBody:GetText() ~= pop.raw then PopupShowAll() return end
         if not textBody:IsVisible() then popSoft.Hide() return end
-        local n = math.floor(pop.typed)
-        pop.shownN = n
-        popSoft.Show(pop.raw, pop.typed, n + FADE_LETTERS)
+        if pop.firstW and pop.typed < pop.firstW then
+            pop.shownN = math.floor(pop.typed)
+            popSoft.ShowLetters(pop.raw, pop.typed)
+        else
+            local d = DWE.SkipWraps(pop.typed, popSoft.Wraps(pop.raw), pop.len)
+            local n = math.floor(d)
+            pop.shownN = n
+            popSoft.Show(pop.raw, d, n + FADE_LETTERS)
+        end
     else
         local n = math.floor(pop.typed)
         if n ~= pop.shownN then
@@ -3281,11 +3369,23 @@ do
     bar.back = bar:CreateTexture(nil, "BACKGROUND")
     bar.back:SetTexture([[Interface\Buttons\WHITE8X8]])
     bar.back:SetAllPoints()
+    -- (theme Cinematique : une jauge, option A choisie par Nearyn 09/12 sur maquette : contour
+    -- d'un pixel en haut et en bas sur toute la longueur, qui s'efface vers les bouts comme les
+    -- filets verticaux du theme ; la partie remplie, doree, au milieu ; le reste vide. Avant, une
+    -- barre pleine sur un rail : on aurait dit deux barres l'une sur l'autre.)
+    bar.lines = {}
+    for i = 1, 4 do
+        bar.lines[i] = bar:CreateTexture(nil, "BACKGROUND")
+        bar.lines[i]:Hide()
+    end
     bar.fill = bar:CreateTexture(nil, "ARTWORK")
     bar.fill:SetTexture([[Interface\Buttons\WHITE8X8]])
     bar.fill:SetPoint("TOPLEFT")
     bar.fill:SetPoint("BOTTOMLEFT")
     DWE.popupProgress = bar
+    DWE.CINE_GAUGE_ALPHA = 0.45 -- contour de la jauge (comme sur la maquette)
+    -- (A : jauge avec contour ; B : fine, rail apres la partie remplie. Nearyn essaie la B, 09/12)
+    DWE.CINE_GAUGE = "B"
     function DWE.PopupProgress()
         if pop.phase ~= "typing" or DWE.bookMode or (pop.len or 0) <= 0 then return nil end
         return math.min(1, (pop.typed or 0) / pop.len)
@@ -3301,15 +3401,88 @@ do
         if cine ~= self.cine then
             self.cine = cine
             self:ClearAllPoints()
-            if cine then self:SetPoint("TOP", textBody, "BOTTOM", 0, -8)
-            else self:SetPoint("BOTTOM", textBox, "BOTTOM", 0, 6) end
+            -- (un peu plus d'air sous le texte : -8 collait a la derniere ligne, Nearyn 09/12)
+            if cine then self:SetPoint("TOP", textBody, "BOTTOM", 0, -14)
+            -- (cadre : sous la derniere ligne, pas au bas du cadre, ou elle barrait cette ligne
+            -- quand le texte remplissait le cadre, Nearyn 09/12)
+            else self:SetPoint("TOP", textBody, "BOTTOM", 0, -6) end
         end
         local okW, w = pcall(textBox.GetWidth, textBox)
         w = (okW and type(w) == "number") and math.max(60, math.min(240, w * 0.35)) or 120
         self:SetWidth(w)
+        local px = (cine and DWE.PixelSize and DWE.PixelSize(self)) or 1
+        local lay = cine and (tostring(px) .. tostring(DWE.CINE_GAUGE)) or false
+        if self.layPx ~= lay then
+            self.layPx = lay
+            local L, f = self.lines, self.fill
+            for _, t in ipairs(L) do t:ClearAllPoints() end
+            f:ClearAllPoints()
+            if cine and DWE.CINE_GAUGE == "A" then
+                self:SetHeight(5 * px)
+                for i, t in ipairs(L) do
+                    local top = i <= 2
+                    local left = i % 2 == 1
+                    t:SetHeight(px)
+                    t:SetPoint(top and (left and "TOPLEFT" or "TOPRIGHT") or (left and "BOTTOMLEFT" or "BOTTOMRIGHT"))
+                    t:SetPoint(top and (left and "TOPRIGHT" or "TOPLEFT") or (left and "BOTTOMRIGHT" or "BOTTOMLEFT"),
+                        self, top and "TOP" or "BOTTOM", 0, 0)
+                end
+                f:SetHeight(px)
+                f:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -2 * px)
+            elseif cine then
+                -- option B : fine ; le rail ne commence qu'au bout de la partie remplie et
+                -- s'efface vers la droite, il ne passe jamais dessous
+                self:SetHeight(2)
+                f:SetPoint("TOPLEFT"); f:SetPoint("BOTTOMLEFT")
+                L[1]:SetPoint("TOPLEFT", f, "TOPRIGHT", 0, 0)
+                L[1]:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", 0, 0)
+            else
+                self:SetHeight(2)
+                f:SetPoint("TOPLEFT"); f:SetPoint("BOTTOMLEFT")
+            end
+        end
         local r, g, b = textBody:GetTextColor()
+        if cine then
+            -- (rail dans la couleur et l'opacite des filets verticaux du theme ; partie remplie
+            -- dans la couleur du texte. Sans SetVertexColor apres le degrade : il le remplacait
+            -- par du blanc opaque, la barre paraissait pleine, Nearyn 09/12)
+            local st = DWE.THEME_STYLES and DWE.THEME_STYLES.cinema
+            local c = (st and st.hdr) or { 0.85, 0.66, 0.32 }
+            local a = DWE.CINE_GAUGE == "A" and DWE.CINE_GAUGE_ALPHA or (DWE.CINE_SEP_ALPHA or 0.3)
+            local key = string.format("%.3f %.3f %.3f %.3f %s", c[1], c[2], c[3], a, tostring(DWE.CINE_GAUGE))
+            if self.fadeKey ~= key then
+                self.fadeKey = key
+                local mk = rawget(_G, "CreateColor")
+                for i, t in ipairs(self.lines) do
+                    local rising = i % 2 == 1
+                    if DWE.CINE_GAUGE ~= "A" then rising = false end
+                    t:SetColorTexture(1, 1, 1, 1)
+                    local ok = false
+                    if t.SetGradient and mk then
+                        ok = pcall(t.SetGradient, t, "HORIZONTAL", mk(c[1], c[2], c[3], rising and 0 or a), mk(c[1], c[2], c[3], rising and a or 0))
+                    end
+                    if not ok and t.SetGradientAlpha then
+                        ok = pcall(t.SetGradientAlpha, t, "HORIZONTAL", c[1], c[2], c[3], rising and 0 or a, c[1], c[2], c[3], rising and a or 0)
+                    end
+                    if not ok then t:SetColorTexture(c[1], c[2], c[3], a * 0.6) end
+                end
+            end
+            self.back:Hide()
+            for i, t in ipairs(self.lines) do t:SetShown(DWE.CINE_GAUGE == "A" or i == 1) end
+        else
+            self.fadeKey = nil
+            for _, t in ipairs(self.lines) do t:Hide() end
+            self.back:Show()
+        end
         self.back:SetVertexColor(r, g, b, 0.22)
-        self.fill:SetVertexColor(r, g, b, 0.85)
+        if cine then
+            -- (partie remplie doree aussi, couleur du titre du theme, Nearyn 09/12)
+            local st = DWE.THEME_STYLES and DWE.THEME_STYLES.cinema
+            local c = (st and st.hdr) or { 0.85, 0.66, 0.32 }
+            self.fill:SetVertexColor(c[1], c[2], c[3], 0.85)
+        else
+            self.fill:SetVertexColor(r, g, b, 0.85)
+        end
         self.fill:SetWidth(math.max(0.01, w * part))
     end)
     local watch = CreateFrame("Frame", nil, textBox)
