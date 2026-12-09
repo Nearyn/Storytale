@@ -2071,6 +2071,15 @@ do
     local bad = { length = 5, spokenAt = now + 5, text = "Hello. Alpha bravo.", present = {},
         path = "sounds/gossip/test-generated-clip.ogg" }
     check(DWE.BubbleGeneratedTimes(bad) == nil, "generated timings: ignored when the word count differs")
+    -- Ligne de quete/dialogue de Spoken : trouvee par sa cle Public (= nom du fichier son, Spoken
+    -- #1397), meme decoupee en phrases (chemin ...\<nom>\01.ogg) ; d'une autre partie, par son chemin.
+    local pieced = { length = 5, spokenAt = now + 5, text = gb, present = { transcript = gb },
+        source = { key = "quests" }, key = "test-generated-clip",
+        path = "Interface\\AddOns\\SpokenQuestsAudioGossip\\generated\\sounds\\gossip\\test-generated-clip\\01.ogg" }
+    check((DWE.BubbleGeneratedTimes(pieced) ~= nil) == en, "generated timings: a quests line is found by its key, even cut into pieces")
+    local other = { length = 5, spokenAt = now + 5, text = gb, present = { transcript = gb },
+        source = { key = "places" }, key = "z:12", path = clip.path }
+    check((DWE.BubbleGeneratedTimes(other) ~= nil) == en, "generated timings: another part's line is still found by its path")
     -- Mots comptes comme Spoken (CaptionWords) : un nombre different de durees est ignore.
     Spoken.CaptionWords = function(_, txt) local w = {} for x in txt:gmatch("%a+") do w[#w + 1] = x end w[#w + 1] = "extra" return w end
     local c2 = { length = 5, spokenAt = now + 5, text = gb, present = { transcript = gb }, path = clip.path }

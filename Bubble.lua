@@ -2005,6 +2005,10 @@ end
 local genCache = setmetatable({}, { __mode = "k" })
 -- Spoken : clip.path = Interface\AddOns\SpokenQuestsAudio<pack>\generated\sounds\<dossier>\<nom>.ogg
 local function ClipSoundName(clip)
+    -- Spoken (#1397) : la cle Public d'une ligne de quete ou de dialogue EST le nom de son fichier
+    -- son. Le chemin ne suffit plus pour une ligne decoupee en phrases (...\<nom>\01.ogg).
+    local src = type(clip.source) == "table" and clip.source.key
+    if src == "quests" and type(clip.key) == "string" and clip.key ~= "" then return clip.key end
     local v = clip.path
     local name = type(v) == "string" and v:match("([^/\\]+)$")
     return name and (name:gsub("%.[Oo][Gg][Gg]$", "")) or nil
