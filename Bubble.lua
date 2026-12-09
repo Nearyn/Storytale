@@ -419,6 +419,25 @@ if text.SetWordWrap then text:SetWordWrap(true) end
 local ghost = holder:CreateFontString(nil, "OVERLAY")
 ghost:SetFontObject(ChatBubbleFont or GameFontHighlight)
 ghost:Hide()
+-- 2e copie, pour le 1er mot avant la voix : les lettres entieres sur l'une, la lettre en fondu
+-- seule sur l'autre (le fondu du jeu, lui, degrade une lettre de gauche a droite, ce qui la
+-- deformait : Nearyn 09/12 22h40, « le t change de forme »).
+local ghost2 = holder:CreateFontString(nil, "OVERLAY")
+ghost2:SetFontObject(ChatBubbleFont or GameFontHighlight)
+ghost2:Hide()
+local function SyncCopy(g)
+    pcall(function() g:SetFontObject(text:GetFontObject() or ChatBubbleFont or GameFontHighlight) end)
+    pcall(function()
+        local f, size, flags = text:GetFont()
+        if f and size then g:SetFont(f, size, flags or "") end
+    end)
+    pcall(function() g:SetTextColor(text:GetTextColor()) end)
+    pcall(function() g:SetShadowOffset(text:GetShadowOffset()) end)
+    pcall(function() g:SetShadowColor(text:GetShadowColor()) end)
+    pcall(function() g:SetJustifyH("LEFT") end)
+    pcall(function() g:SetJustifyV(text:GetJustifyV()) end)
+    pcall(function() if g.SetWordWrap then g:SetWordWrap(false) end end)
+end
 local function SyncGhost()
     -- Chaque reglage a part : un seul qui echoue ne doit pas laisser la copie invisible.
     pcall(function() ghost:SetFontObject(text:GetFontObject() or ChatBubbleFont or GameFontHighlight) end)
@@ -455,6 +474,7 @@ clip:SetFrameLevel(holder:GetFrameLevel())
 clip:SetAllPoints(bubble)
 text:SetParent(clip)
 ghost:SetParent(clip)
+ghost2:SetParent(clip)
 -- Barre de defilement discrete, a droite dans la bulle : un rail a peine visible et un curseur
 -- qui montre en direct ou l'on en est dans le texte (couleur du texte de la bulle, 28/11).
 local track = holder:CreateTexture(nil, "OVERLAY")
@@ -1588,32 +1608,41 @@ local function Reveal()
     local drawing = state.startFade and (state.typed or 0) < (state.firstW or 1) and state.phase == "typing"
         and (state.index or 1) == 1 and not PageMode()
     if drawing and hasGradient then
-        -- 1er mot : les lettres deja entieres sur le vrai texte, la suivante seule sur le calque,
-        -- posee juste apres elles, avec son propre fondu (le jeu ne fait que des lettres entieres)
+        -- 1er mot : vrai texte cache ; ghost2 = les lettres deja entieres (opaques), ghost = la
+        -- lettre en cours SEULE, avec sa transparence. Deux essais rejetes (Nearyn 09/12) :
+        -- lettre posee a la largeur des lettres d'avant (« se recale » : l'espacement entre deux
+        -- lettres n'y etait pas) ; mot entier sous les lettres entieres (leurs bords redessines
+        -- deux fois, « scintillement »). Position = celle de la lettre dans le mot jusqu'a elle :
+        -- largeur de ce mot moins celle de la lettre seule (espacement compris).
         local typed = state.typed or 0
         local whole = math.floor(typed)
-        local key = whole
-        if state.drawText ~= key then
-            SyncGhost()
-            local w = 0
-            if whole > 0 then
-                ghost:SetText(Utf8Prefix(seg, whole))
-                w = ghost:GetStringWidth() or 0
-            end
-            local nextL = Utf8Prefix(seg, whole + 1)
-            ghost:SetText(string.sub(nextL, #Utf8Prefix(seg, whole) + 1))
+        if state.drawText ~= whole then
+            SyncCopy(ghost2); SyncCopy(ghost)
+            local done = Utf8Prefix(seg, whole)
+            local upto = Utf8Prefix(seg, whole + 1)
+            local letter = string.sub(upto, #done + 1)
+            ghost:SetText(upto)
+            local wUpto = ghost:GetStringWidth() or 0
+            ghost:SetText(letter)
+            local x = math.max(0, wUpto - (ghost:GetStringWidth() or 0))
             ghost:SetAlphaGradient(100000, 1)
             ghost:ClearAllPoints()
-            ghost:SetPoint("TOPLEFT", text, "TOPLEFT", w, 0)
-            state.drawText = key
+            ghost:SetPoint("TOPLEFT", text, "TOPLEFT", x, 0)
+            if whole > 0 then
+                ghost2:SetText(done)
+                ghost2:SetAlphaGradient(100000, 1)
+                ghost2:ClearAllPoints()
+                ghost2:SetPoint("TOPLEFT", text, "TOPLEFT", 0, 0)
+                ghost2:SetAlpha(1)
+                ghost2:Show()
+            else
+                ghost2:Hide()
+            end
+            state.drawText = whole
         end
-        if whole > 0 then
-            text:SetAlpha(1)
-            GradientAt(text, whole, 1)
-        else
-            GradientAt(text, 1, FadeLen(1))
-            text:SetAlpha(0)
-        end
+        -- (vrai texte invisible mais tenu a jour : mesure de fluidite, passage sans saut ensuite)
+        GradientAt(text, math.max(1, whole), FadeLen(math.max(1, whole)))
+        text:SetAlpha(0)
         ghost:SetAlpha(math.max(0.01, typed - whole))
         ghost:Show()
         bubble:DWEWaitHide(state.fresh and true or false)
@@ -1622,7 +1651,7 @@ local function Reveal()
     end
     if state.drawText then
         state.drawText, state.startFade = nil, nil
-        ghost:Hide()
+        ghost:Hide(); ghost2:Hide()
         SyncGhost()
         text:SetAlpha(1)
         state.shownN = nil
@@ -1697,7 +1726,7 @@ local function StartSegment(i)
     -- au lieu d'ecrire des lettres avant elle (Nearyn 09/12 : rien de lisible avant la voix, ni
     -- bulle cachee, ni bulle vide).
     state.startFade, state.holdFirst = nil, nil
-    if state.drawText then state.drawText = nil ghost:Hide() end
+    if state.drawText then state.drawText = nil ghost:Hide() ghost2:Hide() end
     if i == 1 and not state.dots and not state.manual and not ManualMode() and not PageMode()
         and type(rawget(_G, "Spoken")) == "table" then
         state.typed, state.startFade, state.preVoice, state.holdFirst, state.vAt = 0, true, true, true, nil
@@ -1904,13 +1933,23 @@ DWE.PRE_VOICE_SPEED, DWE.PRE_VOICE_MAX, DWE.PRE_VOICE_ACCEL = 9, 10, 8 -- (8 : 1
 -- elle-meme : avant que Spoken lance le son, seule la 1re lettre apparait (FIRST_WAIT_*) ; des
 -- qu'il le lance, on sait quand elle sera entendue (WORD_DELAY) et quand le 1er mot finit (duree
 -- des mots de Spoken) : le reste du mot se dessine pour finir a ce moment-la (DWE.FirstWordStep).)
-DWE.FIRST_WORD_MAX, DWE.FIRST_WAIT_MAX, DWE.FIRST_WAIT_TAU = 4, 0.9, 0.3
+-- (22h10, video : la 1re lettre seule, presque entiere, restait 0,4 s sans bouger (« ca coince
+-- sur T ») ; le gain de temps est maintenant reparti sur toutes les lettres du mot. Mesure : son
+-- lance vers 0,55 s, mot fini ~0,45 s plus tard -> ~1 s pour un mot dit au bon moment.)
+DWE.FIRST_WORD_MAX, DWE.FIRST_WAIT_MAX, DWE.FIRST_WORD_TIME, DWE.FIRST_WAIT_SOFT = 4, 0.9, 1.0, 0.8
 function DWE.HoldFirst(st, pos, new, dt)
     if not st.holdFirst then return new end
     if (st.age or 0) >= (DWE.VOICE_WAIT or 1.2) then st.holdFirst = nil return new end
-    -- Spoken n'a pas encore lance le son : seule la 1re lettre apparait, en fondu de plus en
-    -- plus doux, sans jamais finir (on ne sait pas encore quand la voix viendra).
-    return math.max(pos, DWE.FIRST_WAIT_MAX * (1 - math.exp(-(st.age or 0) / DWE.FIRST_WAIT_TAU)))
+    -- Spoken n'a pas encore lance le son : le 1er mot se dessine a pas regulier (W lettres en
+    -- FIRST_WORD_TIME s, le rythme d'un mot dit au bon moment), puis ralentit en douceur avant sa
+    -- derniere lettre, sans s'arreter, tant que la voix n'est pas lancee.
+    local W = st.firstW or 1
+    local cap = math.max(DWE.FIRST_WAIT_MAX, W - 0.4)
+    local lin = W * (st.age or 0) / DWE.FIRST_WORD_TIME
+    local knee = cap - DWE.FIRST_WAIT_SOFT
+    local v = lin
+    if lin > knee then v = cap - DWE.FIRST_WAIT_SOFT * math.exp(-(lin - knee) / DWE.FIRST_WAIT_SOFT) end
+    return math.max(pos, v)
 end
 function DWE.PreVoiceStep(pos, dt, age)
     local knee = DWE.PRE_VOICE_MAX * 0.6
@@ -2717,7 +2756,7 @@ function DWE.Bubble.SetText(s)
     state.voiced, state.age, state.holdT, state.waitT = nil, 0, 0, 0
     state.lastTarget, state.tvel, state.spd, state.genStops, state.genWaitAt, state.genNextIn = nil, nil, nil, nil, nil, nil
     state.preVoice, state.holdFirst, state.vAt = nil, nil, nil
-    if state.drawText then state.drawText, state.startFade = nil, nil ghost:Hide() end
+    if state.drawText then state.drawText, state.startFade = nil, nil ghost:Hide() ghost2:Hide() end
     state.setAt = GetTime and GetTime() or nil
     state.fluidId = (state.fluidId or 0) + 1
     text:SetAlpha(1)
