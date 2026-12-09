@@ -1814,11 +1814,15 @@ local function AddLineBreaks(words, raw)
     end
 end
 
--- Avant que la voix soit entendue : on ecrit au rythme d'une voix (lettres par seconde), en
--- ralentissant en douceur a l'approche de PRE_VOICE_MAX lettres (jamais d'arret net).
-DWE.PRE_VOICE_SPEED, DWE.PRE_VOICE_MAX = 17, 12
+-- Avant que la voix soit entendue : on ecrit a vitesse reguliere, un peu plus lente qu'une voix,
+-- et on ne ralentit qu'a l'approche de PRE_VOICE_MAX lettres (voix tres en retard).
+-- (Nearyn 09/12 : 17 lettres/s jusqu'a 12, on lisait un mot avant que le PNJ parle ; puis un
+-- ralentissement des la 1re lettre, le 1er mot se trainait puis repartait : saccade. La voix
+-- part d'habitude apres ~0,5 s, soit ~5 lettres a cette vitesse, sans ralentir.)
+DWE.PRE_VOICE_SPEED, DWE.PRE_VOICE_MAX = 9, 10
 function DWE.PreVoiceStep(pos, dt)
-    local k = math.max(0.15, 1 - pos / DWE.PRE_VOICE_MAX)
+    local knee = DWE.PRE_VOICE_MAX * 0.6
+    local k = pos < knee and 1 or math.max(0.15, (DWE.PRE_VOICE_MAX - pos) / (DWE.PRE_VOICE_MAX - knee))
     return pos + dt * DWE.PRE_VOICE_SPEED * k
 end
 
@@ -2162,7 +2166,10 @@ function VoiceSpeed(st, pos, target, rate, dt)
     want = math.max(rate * 0.4, math.min(rate * 1.5, want))
     -- La vitesse elle-meme change en douceur (comme un lecteur qui accelere ou ralentit un peu),
     -- jamais d'une image a l'autre : la correction ne se voit pas.
-    st.spd = st.spd and (st.spd + (want - st.spd) * math.min(1, dt * 1.5)) or want
+    -- (la bulle ecrivait deja en attendant la voix : on part de cette vitesse et on rejoint celle
+    -- de la voix en douceur, sans a-coup au moment ou elle demarre ; Nearyn 09/12)
+    st.spd = st.spd and (st.spd + (want - st.spd) * math.min(1, dt * 1.5))
+        or (st.preVoice and math.min(want, DWE.PRE_VOICE_SPEED)) or want
     return st.spd
 end
 
@@ -2356,9 +2363,10 @@ bubble:SetScript("OnUpdate", DWE.Prof("bulle", function(_, elapsed)
     -- Sans voix : vitesse fixe, puis temps de lecture avant le morceau suivant.
     if state.phase == "typing" then
         if waitVoice and not state.voiced and (state.age or 0) < DWE.VOICE_WAIT then
-            -- En attendant que la voix de Spoken demarre : on ecrit deja, au rythme d'une voix,
-            -- en ralentissant doucement (quelques lettres d'avance au plus, rattrapees ensuite).
+            -- En attendant que la voix de Spoken demarre : on ecrit deja, doucement, a vitesse reguliere
+            -- (quelques lettres d'avance au plus, rattrapees ensuite).
             state.typed = DWE.PreVoiceStep(state.typed or 0, elapsed)
+            state.preVoice = true
         else
             state.typed = (state.typed or 0) + elapsed * (state.dots and 3 or (SpokenInstalled() and SPOKEN_PACE or TYPE_SPEED))
                 * (waitVoice == "slow" and 0.25 or waitVoice and 0.5 or StartFactor(state))
@@ -2572,6 +2580,7 @@ function DWE.Bubble.SetText(s)
     state.wmap, state.posW, state.timed, state.generated = nil, nil, nil, nil
     state.voiced, state.age, state.holdT, state.waitT = nil, 0, 0, 0
     state.lastTarget, state.tvel, state.spd, state.genStops, state.genWaitAt, state.genNextIn = nil, nil, nil, nil, nil, nil
+    state.preVoice = nil
     state.setAt = GetTime and GetTime() or nil
     state.fluidId = (state.fluidId or 0) + 1
     text:SetAlpha(1)

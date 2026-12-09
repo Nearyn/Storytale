@@ -1733,6 +1733,11 @@ end
 -- transparence, elle laissait des boutons invisibles, son portrait et attrapait le curseur.
 local function ShouldHide(alwaysWithWheel, frame)
     if DWE.spokenCoversOwn and frame ~= nil and frame == rawget(_G, "SpokenMinimalPlayerFrame") then return false end
+    -- Sous-titres de Spoken poses dans le narrateur de Storytale : c'est le narrateur qui se montre
+    -- ou se cache. Caches a part, ils restaient invisibles 0,6 s apres la fermeture d'une plaque
+    -- (narrateur vide, Nearyn 09/12).
+    if frame ~= nil and frame == rawget(_G, "SpokenTranscriptFrame") and DWE.Narrator and DWE.Narrator.captions
+        and frame.GetParent and frame:GetParent() == DWE.Narrator.captions then return false end
     return DWE.ShouldHideCore(alwaysWithWheel, frame)
 end
 -- Spoken doit-il cacher sa petite fenetre ? (memes regles que les autres fenetres de Spoken)
