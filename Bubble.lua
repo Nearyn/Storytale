@@ -1585,19 +1585,36 @@ local function Reveal()
     -- de plus en plus nette. Le fondu du jeu avance par lettres entieres : une lettre qui se
     -- dessine passe par l'opacite. Le texte, deja pret derriere (fondu a 1 lettre), prend le
     -- relais sans rien changer a l'image quand la lettre est entiere.
-    local drawing = state.startFade and (state.typed or 0) < 1 and state.phase == "typing" and (state.index or 1) == 1
-        and not PageMode()
-    if drawing then
-        local first = Utf8Prefix(seg, 1)
-        if state.drawText ~= first then
+    local drawing = state.startFade and (state.typed or 0) < (state.firstW or 1) and state.phase == "typing"
+        and (state.index or 1) == 1 and not PageMode()
+    if drawing and hasGradient then
+        -- 1er mot : les lettres deja entieres sur le vrai texte, la suivante seule sur le calque,
+        -- posee juste apres elles, avec son propre fondu (le jeu ne fait que des lettres entieres)
+        local typed = state.typed or 0
+        local whole = math.floor(typed)
+        local key = whole
+        if state.drawText ~= key then
             SyncGhost()
-            ghost:SetText(first)
-            if hasGradient then ghost:SetAlphaGradient(100000, 1) end
-            state.drawText = first
+            local w = 0
+            if whole > 0 then
+                ghost:SetText(Utf8Prefix(seg, whole))
+                w = ghost:GetStringWidth() or 0
+            end
+            local nextL = Utf8Prefix(seg, whole + 1)
+            ghost:SetText(string.sub(nextL, #Utf8Prefix(seg, whole) + 1))
+            ghost:SetAlphaGradient(100000, 1)
+            ghost:ClearAllPoints()
+            ghost:SetPoint("TOPLEFT", text, "TOPLEFT", w, 0)
+            state.drawText = key
         end
-        if hasGradient then GradientAt(text, 1, FadeLen(1)) end
-        text:SetAlpha(0)
-        ghost:SetAlpha(math.max(0.01, state.typed or 0))
+        if whole > 0 then
+            text:SetAlpha(1)
+            GradientAt(text, whole, 1)
+        else
+            GradientAt(text, 1, FadeLen(1))
+            text:SetAlpha(0)
+        end
+        ghost:SetAlpha(math.max(0.01, typed - whole))
         ghost:Show()
         bubble:DWEWaitHide(state.fresh and true or false)
         state.shownN = nil
@@ -1606,6 +1623,7 @@ local function Reveal()
     if state.drawText then
         state.drawText, state.startFade = nil, nil
         ghost:Hide()
+        SyncGhost()
         text:SetAlpha(1)
         state.shownN = nil
     end
@@ -1678,11 +1696,15 @@ local function StartSegment(i)
     -- que Spoken lance sa voix (~0,5 s sur une page de quete, ou il attend que la page soit sure),
     -- au lieu d'ecrire des lettres avant elle (Nearyn 09/12 : rien de lisible avant la voix, ni
     -- bulle cachee, ni bulle vide).
-    state.startFade = nil
+    state.startFade, state.holdFirst = nil, nil
     if state.drawText then state.drawText = nil ghost:Hide() end
     if i == 1 and not state.dots and not state.manual and not ManualMode() and not PageMode()
         and type(rawget(_G, "Spoken")) == "table" then
-        state.typed, state.startFade, state.preVoice = 0, true, true
+        state.typed, state.startFade, state.preVoice, state.holdFirst, state.vAt = 0, true, true, true, nil
+        -- (lettres du 1er mot, au plus FIRST_WORD_MAX : elles se dessinent une a une, en fondu,
+        -- pendant toute l'attente de la voix)
+        local word = (state.segs[i] or ""):match("^%s*([^%s%p]+)") or ""
+        state.firstW = math.max(1, math.min(DWE.FIRST_WORD_MAX or 4, Utf8Len(word)))
     end
     HideTails()
     HideSoft()
@@ -1862,6 +1884,34 @@ end
 -- doucement et accelere (PRE_VOICE_ACCEL lettres/s par seconde, jusqu'a PRE_VOICE_SPEED) : vers
 -- 0,5 s, a peine « Th », puis elle prend le rythme de la voix sans a-coup.)
 DWE.PRE_VOICE_SPEED, DWE.PRE_VOICE_MAX, DWE.PRE_VOICE_ACCEL = 9, 10, 8 -- (8 : 1re lettre nette vers 0,5 s)
+-- (Nearyn 09/12 : video image par image, le texte repartait ~0,25 s avant la voix entendue.
+-- 1er essai : bulle arretee sur le « T » jusqu'a la voix -> « ca accroche » (rejete). Maintenant
+-- elle ne s'arrete jamais : le « T » fini, les lettres suivantes continuent d'apparaitre en fondu,
+-- lentement (PRE_VOICE_AFTER lettres/s), jusqu'a la voix entendue ; au-dela de DWE.VOICE_WAIT s
+-- sans voix, elle reprend sa vitesse.)
+-- (20h, 3e video : « T » entier des 0,35 s apres la bulle, et en passant au vrai texte, la queue
+-- du fondu montrait deja « he » : « The » lisible 0,25 s avant la voix (entendue ~0,7 s apres la
+-- bulle, mesure stable sur 5 essais). Le « T » apparait maintenant a vitesse reguliere jusqu'a
+-- FIRST_LETTER_TIME s, pour finir quand la voix arrive.)
+-- (20h15 : « trop abrupt, tu cales toute l'attente sur le T » -> l'attente est repartie sur tout
+-- le 1er mot (au plus FIRST_WORD_MAX lettres) : ses lettres se dessinent une a une, en fondu,
+-- a pas regulier, et le mot est entier quand la voix arrive.)
+-- (20h20, video : « The » entier 0,5 s apres l'apparition de la bulle, voix de Mae 0,78 s apres ;
+-- la bulle s'affiche 0,15 a 0,3 s apres le debut de la replique et la voix arrive 0,66 a 0,78 s
+-- apres elle -> le mot finit a 1 s ; si la voix arrive avant, c'est elle qui mene.)
+-- (21h45 : un horaire fixe ne peut pas marcher, la voix ne part pas au meme moment selon les PNJ
+-- (pages de quete : Spoken attend 0,4 s ; dialogues : plus tot). Le mot se cale donc sur la voix
+-- elle-meme : avant que Spoken lance le son, seule la 1re lettre apparait (FIRST_WAIT_*) ; des
+-- qu'il le lance, on sait quand elle sera entendue (WORD_DELAY) et quand le 1er mot finit (duree
+-- des mots de Spoken) : le reste du mot se dessine pour finir a ce moment-la (DWE.FirstWordStep).)
+DWE.FIRST_WORD_MAX, DWE.FIRST_WAIT_MAX, DWE.FIRST_WAIT_TAU = 4, 0.9, 0.3
+function DWE.HoldFirst(st, pos, new, dt)
+    if not st.holdFirst then return new end
+    if (st.age or 0) >= (DWE.VOICE_WAIT or 1.2) then st.holdFirst = nil return new end
+    -- Spoken n'a pas encore lance le son : seule la 1re lettre apparait, en fondu de plus en
+    -- plus doux, sans jamais finir (on ne sait pas encore quand la voix viendra).
+    return math.max(pos, DWE.FIRST_WAIT_MAX * (1 - math.exp(-(st.age or 0) / DWE.FIRST_WAIT_TAU)))
+end
 function DWE.PreVoiceStep(pos, dt, age)
     local knee = DWE.PRE_VOICE_MAX * 0.6
     local k = pos < knee and 1 or math.max(0.15, (DWE.PRE_VOICE_MAX - pos) / (DWE.PRE_VOICE_MAX - knee))
@@ -1956,6 +2006,8 @@ local VoiceSpeed
 local function VoiceStep(st, pos, share, length, dt)
     -- La voix n'est pas encore entendue : la bulle avance tout doucement sur les premieres
     -- lettres (ni figee, ni en avance sur la voix).
+    local first = DWE.FirstWordStep(st, pos, length)
+    if first then return first end
     if share <= 0 then return DWE.PreVoiceStep(pos, dt, st.age) end
     local map = not st.timed and st.wmap
     if not map then
@@ -1992,6 +2044,10 @@ end
 -- Mot lu par Spoken pour `clip` : mots, poids total, progression et indice du mot, seulement
 -- avec les vraies durees des mots (fournies par la voix). API publique (GetCaption) d'abord,
 -- sinon l'objet interne SpokenEnv.Transcript d'un Spoken plus ancien.
+-- (09/12 : 1re video, Mae « The » ecrit au lancement du son 7,60 s, 1er son entendu 7,86 s,
+-- debut du mot a 0,08 s dans le fichier -> ~0,2 s. Le 0,45 d'ensuite venait d'une erreur de
+-- lecture : je comparais la FIN de « The » au DEBUT de la voix.)
+DWE.WORD_DELAY = 0.2 -- secondes entre le lancement du son et la voix entendue (vraies durees)
 local function WordAtWeight(words, target)
     local low, high = 1, #words
     while low < high do
@@ -2018,6 +2074,29 @@ local function SpokenWords(clip)
     return T.words, tonumber(T.totalWeight) or 0, prog, i
 end
 DWE.SpokenWords = SpokenWords
+-- Spoken vient de lancer le son : le 1er mot (au plus FIRST_WORD_MAX lettres) se dessine
+-- regulierement, de la ou il en est jusqu'a entier quand la voix a fini de le dire (son entendu
+-- WORD_DELAY s apres son lancement, fin du mot d'apres les durees des mots de Spoken). nil
+-- ensuite : l'ecriture suit la voix normalement.
+function DWE.FirstWordStep(st, pos, length)
+    if not st.holdFirst then return nil end
+    local W = st.firstW or 1
+    if not st.vAt then
+        st.vAt, st.vPos = st.age or 0, math.min(pos, W)
+        local words, totalW = SpokenWords(st.clip)
+        if not (words and words[1] and tonumber(words[1].finish) and totalW and totalW > 0 and length and length > 0) then
+            -- (sans les vraies durees des mots, ex. durees generees : leur propre calage, deja
+            -- valide, prend la suite)
+            st.holdFirst = nil
+            return nil
+        end
+        local endT = words[1].finish / totalW * length
+        st.vEnd = math.max(0.15, (DWE.WORD_DELAY or 0) + endT)
+    end
+    local f = ((st.age or 0) - st.vAt) / st.vEnd
+    if f >= 1 or pos >= W then st.holdFirst = nil return nil end
+    return math.max(pos, math.min(W, st.vPos + (W - st.vPos) * f))
+end
 local function WordShare(st, clip)
     -- Seulement avec les vraies durees des mots (fournies par la voix) : sans elles, Spoken les
     -- estime (un mot court y dure presque autant qu'un long), ce qui ferait hesiter l'ecriture
@@ -2026,6 +2105,15 @@ local function WordShare(st, clip)
     if not words then return nil end
     local n, m = #words, st.words and #st.words or 0
     if n == 0 or m == 0 or not (st.total and st.total > 0) then return nil end
+    -- Le son est entendu un peu apres que Spoken l'a lance (le jeu le demarre) : WORD_DELAY.
+    -- (Nearyn 09/12, video : « The » ecrit a 7,60 s, voix entendue a 7,86 s, 1er mot du fichier
+    -- a 0,08 s -> ~0,18 s ; les durees generees ont deja GEN_DELAY.)
+    local length = tonumber(clip.length)
+    if length and length > 0 and (DWE.WORD_DELAY or 0) > 0 then
+        prog = prog - DWE.WORD_DELAY / length
+        if prog <= 0 then return 0 end
+        i = WordAtWeight(words, prog * totalW)
+    end
     local w = words[i]
     if not w or type(w.start) ~= "number" or type(w.finish) ~= "number" then return nil end
     local tw = totalW * prog
@@ -2413,7 +2501,7 @@ bubble:SetScript("OnUpdate", DWE.Prof("bulle", function(_, elapsed)
         if waitVoice and not state.voiced and (state.age or 0) < DWE.VOICE_WAIT then
             -- En attendant que la voix de Spoken demarre : on ecrit deja, doucement, a vitesse reguliere
             -- (quelques lettres d'avance au plus, rattrapees ensuite).
-            state.typed = DWE.PreVoiceStep(state.typed or 0, elapsed, state.age)
+            state.typed = DWE.HoldFirst(state, state.typed or 0, DWE.PreVoiceStep(state.typed or 0, elapsed, state.age), elapsed)
             state.preVoice = true
         else
             state.typed = (state.typed or 0) + elapsed * (state.dots and 3 or (SpokenInstalled() and SPOKEN_PACE or TYPE_SPEED))
@@ -2628,7 +2716,7 @@ function DWE.Bubble.SetText(s)
     state.wmap, state.posW, state.timed, state.generated = nil, nil, nil, nil
     state.voiced, state.age, state.holdT, state.waitT = nil, 0, 0, 0
     state.lastTarget, state.tvel, state.spd, state.genStops, state.genWaitAt, state.genNextIn = nil, nil, nil, nil, nil, nil
-    state.preVoice = nil
+    state.preVoice, state.holdFirst, state.vAt = nil, nil, nil
     if state.drawText then state.drawText, state.startFade = nil, nil ghost:Hide() end
     state.setAt = GetTime and GetTime() or nil
     state.fluidId = (state.fluidId or 0) + 1

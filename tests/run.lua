@@ -1849,7 +1849,8 @@ check(vis():find("fifteen%.$"), "voice done: text complete: '" .. vis() .. "'")
 clip = { length = 10, spokenAt = now + 5, text = "Something completely different here.", present = {} }
 DWE.SetDialogueText("x", "Alpha beta gamma delta epsilon zeta eta theta.")
 for _ = 1, 30 do now = now + 0.05; tick(0.05) end
-check(vis():find("^Alpha beta"), "unrelated voice: own speed: '" .. vis() .. "'")
+-- (1re lettre tenue jusqu'a DWE.VOICE_WAIT en attendant une voix, Nearyn 09/12 : puis ecrit seul)
+check(vis():find("^Alpha b"), "unrelated voice: own speed: '" .. vis() .. "'")
 -- Voix qui demarre avec ce texte mais dont le texte differe (noms remplaces...) : suivie
 local body2 = "Greetings Kora, the road to Ratchet is long and full of danger for travelers like you."
 clip = { length = 10, spokenAt = now + 10, text = "Greetings <name>, the road is long.", present = {} }
@@ -2128,8 +2129,9 @@ do
         for _ = 1, 40 do
             now = now + 0.05; tick(0.05)
             local n = #vis()
-            -- arrets mesures jusqu'a la premiere virgule (la, attendre la voix est voulu)
-            if n == last and n < 17 then still = still + 0.05 else still = 0 end
+            -- arrets mesures jusqu'a la premiere virgule (la, attendre la voix est voulu) ; la 1re
+            -- lettre attend la voix entendue, c'est voulu aussi (Nearyn 09/12)
+            if n == last and n > 1 and n < 17 then still = still + 0.05 else still = 0 end
             if still > worst then worst = still end
             if n > 18 and not passed then passed = now - heard end
             if n >= 16 and not cold then cold = now - heard end
