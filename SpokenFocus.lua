@@ -874,6 +874,34 @@ function Focus.Groups()
     end
     return list
 end
+-- Livre ou plaque rouvert alors que sa lecture attend, mise de cote, dans la file : Spoken Readables
+-- la croit "deja en route" et ne relance rien, et rien ne se lisait (Nearyn 09/12). On la joue,
+-- comme si on l'avait choisie dans la file de lecture.
+local reopen = CreateFrame("Frame")
+reopen:RegisterEvent("ITEM_TEXT_READY")
+reopen:SetScript("OnEvent", function()
+    -- (apres Spoken Readables, qui note la page ouverte sur le meme evenement)
+    C_Timer.After(0.1, function()
+        if not Focus.Smart() then return end
+        local sr = rawget(_G, "SpokenReadables")
+        local page = type(sr) == "table" and sr.lastPage
+        local _, queue = Env()
+        if not (page and queue) then return end
+        for _, c in ipairs(queue.sounds or {}) do
+            if type(c) == "table" and c.key == "b:" .. tostring(page) then
+                if c.dweManual then
+                    Log("reopened book plays: " .. tostring(GroupKey(c)))
+                    -- (choisie : elle n'est plus mise de cote ; sinon le narrateur la croyait encore
+                    -- retenue et restait cache pendant qu'elle parlait, Nearyn 09/12)
+                    c.dweManual = nil
+                    Focus.PlayGroup(GroupKey(c))
+                end
+                return
+            end
+        end
+    end)
+end)
+
 -- Ecouter ce groupe maintenant : il passe devant, celui qui parlait attend sa place.
 function Focus.PlayGroup(key)
     local line = type(key) == "string" and key:match("^line:") and Focus.lineClips[key]
@@ -909,6 +937,20 @@ function Focus.PlayGroup(key)
     Reorder(queue)
 end
 -- Fermer ce groupe : ses lignes quittent la file (celle qui parle s'arrete).
+
+-- Le texte `text` avec les mots aux octets `spans` (tries) dans la couleur `color`. (Spoken ne le
+-- donne plus : depuis 3.14.0, WordMarks est Public sans Wrap, qui reste interne a Spoken.)
+local function MarkSpans(text, spans, color)
+    local out, from = {}, 1
+    for _, span in ipairs(spans) do
+        out[#out + 1] = string.sub(text, from, span.first - 1)
+        out[#out + 1] = color .. string.sub(text, span.first, span.last) .. "|r"
+        from = span.last + 1
+    end
+    out[#out + 1] = string.sub(text, from)
+    return table.concat(out)
+end
+
 function Focus.CloseGroup(key)
     local _, queue = Env()
     if not queue or type(queue.RemoveSoundFromQueue) ~= "function" then return end
@@ -965,6 +1007,8 @@ do
         print(string.format("  highlight: timed=%s lead=%s raw=%s active=%s prog=%s tw=%s s1=%s note=%s page=%s m1=%s title=%s",
             tostring(d.timed), tostring(d.lead), tostring(d.raw), tostring(d.active), tostring(d.prog), tostring(d.tw),
             tostring(d.s1), tostring(d.note), tostring(d.page), tostring(d.m1), tostring(d.title)))
+        print(string.format("  highlight times: shift=%s len=%s words=%s w1=%s w2=%s last=%s stretch=%s", tostring(d.shift),
+            tostring(d.len), tostring(d.n), tostring(d.w1), tostring(d.w2), tostring(d.wn), tostring(d.stretch)))
     end
 
     local function Texts()
@@ -1086,7 +1130,18 @@ do
         -- mais les mots suivants ont leurs vrais temps. On garde alors les temps de Spoken et on
         -- fait seulement commencer le 1er mot un mot moyen avant le 2e.
         local w2 = caption.words and caption.words[2]
-        if badTimes and w2 and (w2.start or 0) >= hl.lead * caption.totalWeight * 0.7 then
+        -- Fin du titre : mesuree (longueur du clip - duree du texte) quand c'est coherent, sinon
+        -- estimee. (Avec 0,7 x l'estimation seulement, un 2e mot qui tombait encore dans le titre
+        -- passait pour juste : le texte s'allumait pendant la lecture du titre, Nearyn 09/12.)
+        local titleEnd = badTimes and hl.lead * caption.totalWeight
+        if badTimes then
+            local words, len = caption.words, caption.totalWeight
+            local n = #words
+            local last = words[n] and words[n].start or 0
+            local measured = len - (last + (n > 1 and last / (n - 1) or 0.3))
+            if measured >= titleEnd * 0.5 and measured <= len * 0.6 then titleEnd = measured end
+        end
+        if badTimes and w2 and (w2.start or 0) >= titleEnd * 0.9 then
             badTimes = false
             local n = #caption.words
             local wn = caption.words[n]
@@ -1147,7 +1202,65 @@ do
             prog = caption.progress, tw = caption.totalWeight, s1 = caption.words and caption.words[1] and caption.words[1].start,
             note = DWE.bookInfo and DWE.bookInfo.note, page = DWE.bookInfo and DWE.bookInfo.page,
             m1 = hl.map[1] and (hl.map[1].p .. "/" .. hl.map[1].w),
-            title = type(clip.present) == "table" and (clip.present.label or clip.present.header) }
+            title = type(clip.present) == "table" and (clip.present.label or clip.present.header),
+            shift = hl.shift, len = caption.totalWeight, n = caption.words and #caption.words,
+            w1 = caption.words and caption.words[1] and string.format("%.2f-%.2f", caption.words[1].start or -1, caption.words[1].finish or -1),
+            w2 = caption.words and caption.words[2] and string.format("%.2f-%.2f", caption.words[2].start or -1, caption.words[2].finish or -1),
+            wn = caption.words and caption.words[#caption.words] and string.format("%.2f-%.2f", caption.words[#caption.words].start or -1, caption.words[#caption.words].finish or -1) }
+        -- Temps enregistres ou les premiers mots ont avale le titre et la pause qui suit (ex. "In"
+        -- de 0,14 s a 2,50 s, "the" jusqu'a 4,74 s : le reste est juste). On replace ces premiers
+        -- mots, a la duree d'un mot ordinaire, juste avant le premier mot normal ; rien n'est allume
+        -- avant (la surbrillance partait pendant la pause apres le titre, Nearyn 09/12).
+        if caption.timed and hl.lead and caption.progress and caption.totalWeight and caption.words then
+            if hl.stretchFor ~= clip then
+                hl.stretchFor, hl.stretch = clip, nil
+                local words = caption.words
+                local n = #words
+                if n >= 6 then
+                    -- Duree d'un mot ordinaire, et d'une lettre (un "In" se dit plus vite qu'un
+                    -- "ancient" : replaces a la duree d'un mot moyen, ils s'allumaient ~0,5 s trop tot).
+                    local d, perL = {}, {}
+                    local function Letters(w) return (w.first and w.last and w.last >= w.first) and (w.last - w.first + 1) or nil end
+                    for i = 3, n - 1 do
+                        local a1, b1 = words[i].start, words[i].finish
+                        if a1 and b1 and b1 > a1 then
+                            d[#d + 1] = b1 - a1
+                            local l = Letters(words[i])
+                            if l then perL[#perL + 1] = (b1 - a1) / l end
+                        end
+                    end
+                    table.sort(d)
+                    table.sort(perL)
+                    local med = d[math.max(1, math.floor(#d / 2))]
+                    local medL = perL[math.max(1, math.floor(#perL / 2))]
+                    if med and med > 0 then
+                        local k = 1
+                        while k < n and words[k].start and words[k].finish
+                            and words[k].finish - words[k].start > 3 * med do k = k + 1 end
+                        if k > 1 and words[k].start then
+                            -- debut de chaque mot replace (de la fin vers le debut, collee au mot k)
+                            local starts, at = {}, words[k].start
+                            for i = k - 1, 1, -1 do
+                                local l = Letters(words[i])
+                                at = at - ((medL and l) and math.max(0.12, l * medL) or med)
+                                starts[i] = at
+                            end
+                            hl.stretch = { k = k, med = med, sk = words[k].start, s0 = starts[1], starts = starts }
+                        end
+                    end
+                end
+            end
+            local f = hl.stretch
+            if f then
+                local t = caption.progress * caption.totalWeight
+                if t < f.s0 then active = nil
+                elseif t < f.sk then
+                    active = 1
+                    for i = 1, f.k - 1 do if t >= f.starts[i] then active = i end end
+                else active = caption.speaking and caption.activeWord or nil end
+                hl.dbg.stretch = string.format("k=%d s0=%.2f med=%.2f", f.k, f.s0, f.med)
+            end
+        end
         local lit, neighbor = Marks.Pick(hl.map, active)
         -- Note qui defile : elle suit le mot lu (option, sauf si le joueur fait defiler).
         local at = lit and hl.map[lit]
@@ -1181,7 +1294,7 @@ do
             local want = st.base
             if list then
                 table.sort(list, function(a, b) return a.first < b.first end)
-                want = Marks.Wrap(st.base, list, list.color)
+                want = MarkSpans(st.base, list, list.color)
             end
             if want ~= st.now then
                 fs:SetText(want)

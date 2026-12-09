@@ -141,10 +141,8 @@ local function Build(api)
 end
 
 local function Theme()
+    -- (livre ou plaque ouvert : le theme choisi aussi, pas de fond a part)
     local id = DWE.SpokenStyleId and DWE.SpokenStyleId() or DialogueWheelE_Theme
-    -- Livre au style de Storytale ouvert : la page de grimoire sombre (avant, sur les sous-titres
-    -- de Spoken ; Nearyn 07/12). Le thème revient quand le livre se ferme (Signature change).
-    if DWE.bookMode and DWE.BookStyleNow and DWE.BookStyleNow() == "addon" then id = "bookpaper_dark" end
     local cfg = DWE.THEME_STYLES and DWE.THEME_STYLES[id]
     return id, cfg
 end
@@ -399,6 +397,41 @@ local function Place()
         frame:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 190 / k)
     end
 end
+-- Place par defaut seulement : une plaque ou un livre ouvert par Storytale ne doit pas etre
+-- recouvert. Le narrateur descend juste sous la fenetre (et son "Fermer"), puis revient a sa place
+-- a la fermeture (Nearyn 09/12). Une place choisie par le joueur n'est jamais touchee.
+local BOOK_GAP = 16 -- (sous le bas de la plaque et de son choix "Fermer")
+local function KeepClearOfBook()
+    if not N.placedDefault then return end
+    local tb = DWE.textBox
+    local open = DWE.BookByAddon and DWE.BookByAddon() and tb and tb:IsShown()
+    if not open then
+        if N.dodged then N.dodged = nil; Place() end
+        return
+    end
+    local fs, ts = frame:GetEffectiveScale(), tb:GetEffectiveScale()
+    local fl, fr, fh = frame:GetLeft(), frame:GetRight(), frame:GetHeight()
+    local tl, tr, tbot = tb:GetLeft(), tb:GetRight(), tb:GetBottom()
+    if not (fl and fr and fh and tl and tr and tbot and fs > 0 and ts > 0) then return end
+    -- (sous le choix "Fermer" aussi, pas seulement sous la plaque : il le touchait, Nearyn 09/12)
+    local cb = DWE.choiceBox
+    local cbot = cb and cb:IsShown() and cb:GetBottom()
+    if cbot then
+        local cs = cb:GetEffectiveScale()
+        if cs > 0 and cbot * cs < tbot * ts then tbot = cbot * cs / ts end
+    end
+    if N.dodged then Place() end -- (repart de sa place : le livre a pu changer de taille)
+    local fb = frame:GetBottom()
+    if not fb then return end
+    if fr * fs <= tl * ts or fl * fs >= tr * ts then N.dodged = nil return end
+    local limit = (tbot - BOOK_GAP) * ts
+    if (fb + fh) * fs <= limit then N.dodged = nil return end
+    local bottom = math.max(0, (limit - fh * fs) / fs)
+    frame:ClearAllPoints()
+    frame:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", fl, bottom)
+    N.placedDefault, N.dodged = true, true
+end
+N.KeepClearOfBook = KeepClearOfBook
 frame:SetScript("OnDragStart", function(self)
     if DialogueWheelE_Locked then return end
     self:StartMoving()
@@ -418,6 +451,9 @@ end)
 -- Cache pendant ce que Storytale montre lui-meme (meme regle que les fenetres de Spoken : la
 -- bulle ou le cadre de Storytale dit deja la ligne).
 local function Hidden()
+    -- Dialogue, livre ou plaque ferme : on n'attend pas la fin de l'animation de fermeture (0,6 s,
+    -- pour Spoken et DialogueUI) ; le narrateur reapparaissait avec ce retard (Nearyn 09/12).
+    if DWE.choiceBox and not DWE.choiceBox:IsShown() then return false end
     return DWE.ShouldHideCore and DWE.ShouldHideCore(false, frame) and true or false
 end
 -- Replique mise de cote dans la file (elle ne reprend que si on la choisit) et retenue en tete :
@@ -451,7 +487,8 @@ function N.Update(clip)
     if not placed or N.placedDefault then Place(); placed = true end
     InkCaptions()
     Layout(clip)
-    frame:SetShown(not Hidden() and not N.empty and not N.HeldManual(clip) and not N.LineOver(clip))
+    KeepClearOfBook()
+    frame:SetShown(not Hidden() and not N.empty and not N.HeldManual(clip) and not N.LineOver(clip) and not N.SettingAside(clip))
 end
 
 -- Theme change, police, dialogue ouvert ou ferme : redessine et revoit s'il faut se cacher.
@@ -477,11 +514,48 @@ function N.LineOver(clip)
     end
     return true
 end
+-- Une autre plaque (ou un autre livre) s'ouvre alors que le narrateur montre un ecrit deja
+-- entendu en entier : celui-ci va etre mis de cote dans la file (regle "nouveau livre"), une
+-- fraction de seconde plus tard. On le cache tout de suite : il apparaissait puis disparaissait
+-- (Nearyn 09/12). Un ecrit pas encore fini reste, lui, affiche (il garde sa priorite).
+local opening = CreateFrame("Frame")
+opening:RegisterEvent("ITEM_TEXT_BEGIN")
+opening:SetScript("OnEvent", function()
+    local F = DWE.SpokenFocus
+    local c = N.clip
+    if not (F and F.IsBook and F.Heard and F.GroupKey and c and F.IsBook(c) and F.Heard(c)) then return end
+    local title = ItemTextGetItem and ItemTextGetItem()
+    if type(title) == "string" and F.GroupKey(c) == "book:" .. title then return end
+    N.setAside, N.setAsideUntil = c, (GetTime and GetTime() or 0) + 0.8
+    frame:Hide()
+    -- (des que la nouvelle lecture entre dans la file, la regle a joue : mise de cote ou non. Si
+    -- elle ne l'a pas ete, il revient aussitot, sans attendre ; il revenait avec un delai, 09/12)
+    local api = Api()
+    if not N.queuedHooked and api and type(api.RegisterCallback) == "function" then
+        N.queuedHooked = true
+        pcall(api.RegisterCallback, api, "CLIP_QUEUED", function()
+            if N.setAside and C_Timer and C_Timer.After then C_Timer.After(0, function() N.setAside = nil end) end
+        end)
+    end
+end)
+function N.SettingAside(clip)
+    return clip ~= nil and N.setAside == clip and GetTime and GetTime() < (N.setAsideUntil or 0) or false
+end
+
 local watcher = CreateFrame("Frame")
 N.watcher = watcher
+-- (fermeture : on regarde tout de suite, pas au tour suivant)
+if DWE.choiceBox then DWE.choiceBox:HookScript("OnHide", function() acc = 1 end) end
 watcher:SetScript("OnUpdate", function(_, dt)
     -- (a chaque image, pas tous les 0,2 s : la fin d'une replique se voit tout de suite)
     if N.clip and frame:IsShown() and N.LineOver(N.clip) then frame:Hide() end
+    -- Replique finie : on l'oublie. Sinon, la meme plaque rouverte (Spoken en refait une ligne,
+    -- meme cle, autre table) n'etait jamais montree : on gardait l'ancienne, finie, et le
+    -- narrateur restait cache (Nearyn 08/12). Plus bas, la ligne en train de jouer est reprise.
+    if N.clip and N.LineOver(N.clip) then N.clip, DWE.narratorClip = nil, nil end
+    -- Ligne mise de cote qui ne joue pas : on la lache aussi, pour reprendre plus bas celle qui
+    -- parle (une plaque rouverte jouait sans narrateur, il restait sur l'autre ; Nearyn 09/12).
+    if N.clip and N.HeldManual(N.clip) then N.clip, DWE.narratorClip = nil, nil end
     acc = acc + dt
     if acc < 0.2 then return end
     acc = 0
@@ -516,7 +590,7 @@ watcher:SetScript("OnUpdate", function(_, dt)
     end
     -- (sans mots : on revoit a chaque tour si Spoken en a maintenant)
     if N.empty and not Hidden() then Layout(N.clip) end
-    local hide = Hidden() or N.empty or N.HeldManual(N.clip) or N.LineOver(N.clip)
+    local hide = Hidden() or N.empty or N.HeldManual(N.clip) or N.LineOver(N.clip) or N.SettingAside(N.clip)
     if hide then
         if frame:IsShown() then frame:Hide() end
         return
@@ -530,6 +604,7 @@ watcher:SetScript("OnUpdate", function(_, dt)
         -- (bouton +/- de Spoken, page suivante : la hauteur suit sans attendre la ligne suivante)
         Layout(N.clip)
     end
+    KeepClearOfBook()
 end)
 
 -- Enregistre le style aupres de Spoken (Spoken se charge avant : dependance facultative).

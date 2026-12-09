@@ -2128,7 +2128,9 @@ do
         end
         check(worst <= 0.2 + 1e-6, "generated timings: no freeze when the voice catches up with the first letters (longest stop " .. worst .. " s)")
         -- pas de lettre a lettre non plus : « cold » est ecrit quand la voix le dit (0,72 s a 1,18 s)
-        check(cold and cold <= 1.0, "generated timings: keeps the voice's pace at the start, no crawl (cold written at " .. tostring(cold) .. " s)")
+        -- (avant la fin du mot dans la voix, 1,18 s : moins de lettres d'avance avant la voix
+        -- depuis le 09/12, la bulle part presque avec elle)
+        check(cold and cold <= 1.18, "generated timings: keeps the voice's pace at the start, no crawl (cold written at " .. tostring(cold) .. " s)")
         -- ... et la voix est rejointe a la premiere virgule : « stone » ne s'ecrit pas avant qu'elle le dise.
         check(passed and passed >= 1.18 - 0.05, "generated timings: waits for the voice at the first comma (stone at " .. tostring(passed) .. " s, said at 1.18 s)")
     end
@@ -4228,7 +4230,7 @@ do
         local oBM, oBS = DWE.bookMode, DWE.BookStyleNow
         DWE.bookMode, DWE.BookStyleNow = true, function() return "addon" end
         reg.info.Update(clip)
-        check(N.themeId == "bookpaper_dark", "narrator: dark book page while a Storytale-style book is open")
+        check(N.themeId == DWE.SpokenStyleId(), "narrator: keeps the theme while a Storytale-style book or plaque is open")
         DWE.bookMode, DWE.BookStyleNow = oBM, oBS
         reg.info.Update(clip)
         check(N.themeId == DWE.SpokenStyleId(), "narrator: back to the theme when the book closes")

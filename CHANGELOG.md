@@ -1,5 +1,35 @@
 # Changelog / Journal des versions
 
+## 1.19.8
+
+**English**
+
+### Fixed
+- Books read by Spoken 3.14.0: the word being read is highlighted again, without a Lua error.
+- Manual advance: a plaque or a book shown in the bubble is read in full (its voice stopped after one word).
+- Spoken's reading window keeps your theme while a book or a plaque is open, instead of a dark grimoire page.
+- Storytale's narrator shows again when you open the same plaque or book a second time (it stayed hidden).
+- A plaque or a book set aside in the reading queue is read again when you reopen it (nothing was read anymore).
+- Storytale's narrator moves just under an open plaque or book (and its Close choice) instead of covering it, when it is at its default place. A place you chose is never changed.
+- Storytale's narrator shows again right when a plaque or a book closes, with its words (it came back late, empty for a moment).
+- Opening plaques one after another: the narrator no longer flashes for an instant over a plaque already heard in full, which leaves the queue.
+- Books and plaques: the highlight waits until the narrator has read the title and paused, then follows the voice (it started on the text during the title).
+- NPC bubbles with Spoken: the start of a line is written smoothly while the voice starts, without writing ahead of it or stopping on the first word.
+
+**Français**
+
+### Corrections
+- Livres lus par Spoken 3.14.0 : le mot lu est de nouveau surligné, sans erreur Lua.
+- Avance manuelle : une plaque ou un livre affiché dans la bulle est lu en entier (sa voix s'arrêtait après un mot).
+- La fenêtre de lecture de Spoken garde votre thème quand un livre ou une plaque est ouvert, au lieu d'une page de grimoire sombre.
+- Le narrateur de Storytale réapparaît quand on rouvre la même plaque ou le même livre (il restait caché).
+- Une plaque ou un livre mis de côté dans la file de lecture est relu quand on le rouvre (plus rien ne se lisait).
+- Le narrateur de Storytale se place juste sous une plaque ou un livre ouvert (et son choix Fermer) au lieu de le recouvrir, quand il est à sa place par défaut. Une place que vous avez choisie n'est jamais modifiée.
+- Le narrateur de Storytale réapparaît dès la fermeture d'une plaque ou d'un livre, avec son texte (il revenait en retard, vide un instant).
+- Plaques ouvertes à la suite : le narrateur n'apparaît plus un instant pour une plaque déjà entendue en entier, qui quitte la file.
+- Livres et plaques : la surbrillance attend que le narrateur ait lu le titre et marqué sa pause, puis suit la voix (elle démarrait sur le texte pendant le titre).
+- Bulles des PNJ avec Spoken : le début d'une réplique s'écrit en douceur pendant que la voix démarre, sans prendre d'avance sur elle ni s'arrêter sur le premier mot.
+
 ## 1.19.7
 
 **English**
