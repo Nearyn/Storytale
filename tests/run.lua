@@ -5472,7 +5472,7 @@ do
     check(DWE.IsMemorialClip({ k = "book:In Loving Memory" }) and not DWE.IsMemorialClip({ k = "book:Uther the Lightbringer" }), "real-person memorials recognised")
     if F then F.GroupKey = old end
     local pl = DWE.THEME_STYLES and DWE.PLATES.Bronze and DWE.PLATE_MARK.Bronze
-    check(pl == "|cff1f4a3a", "bronze keeps its green read mark")
+    check(pl == "|cff005238", "bronze keeps its green read mark")
     check(DWE.memorialPetals and (M.addonDir == nil or io.open(M.addonDir .. "/MemorialPetals.png", "rb") ~= nil), "memorial petals ready")
 end
 -- Aucun cadre cache n'ecoute la manette (la navigation manette du jeu se bloquait).

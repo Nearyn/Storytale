@@ -2168,7 +2168,8 @@ function DWE.SpokenStamp()
     return clip.dweStamp
 end
 -- Mot lu par Spoken sur une plaque de l'addon : couleur propre a la matiere (neutre, aucun camp).
-DWE.PLATE_MARK = { Stone = "|cff7a5a1e", Marble = "|cff8c6a1a", Silver = "|cff6e5418", Bronze = "|cff1f4a3a", Dalaran = "|cffd9c2ff", Elven = "|cff2a3a5a" }
+-- (bronze : vert-de-gris plus vif, le vert sombre se voyait mal sur le texte brun, Nearyn 10/12)
+DWE.PLATE_MARK = { Stone = "|cff7a5a1e", Marble = "|cff8c6a1a", Silver = "|cff6e5418", Bronze = "|cff005238", Dalaran = "|cffd9c2ff", Elven = "|cff2a3a5a" }
 function DWE.SpokenPlateMat()
     local st = DWE.SpokenStamp()
     if st then return st.override and st.mat or nil end
