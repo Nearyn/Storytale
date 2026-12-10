@@ -1628,15 +1628,13 @@ function BuildOptions(event, keepSelection)
             local logData = GetQuestID and GetQuestLogDataForProgress(GetQuestID())
             local needsPick = logData and #logData.choices > 1 and not DWE.selectedRewardIndex
                 and not DWE.ConvToDUI() -- theme DialogueUI : le choix se fait sur l'ecran final
-            -- "Terminer la quete" directement : la recompense choisie ici est donnee des que le
-            -- jeu ouvre l'ecran final (pas de deuxieme etape a valider).
-            -- Avec Spoken, l'ecran final reste ouvert pour la replique de fin (voir QUEST_COMPLETE) :
-            -- deux temps comme chez Blizzard, donc "Continuer" ici, "Terminer la quete" ensuite.
-            local voiced = DWE.SpokenFocus and DWE.SpokenFocus.Available and DWE.SpokenFocus.Available()
+            -- Toujours deux temps, comme chez Blizzard : "Continuer" ici, puis l'ecran final avec
+            -- le texte de fin de quete, et "Terminer la quete" la (Nearyn 10/12 : sans Spoken, la
+            -- quete se rendait d'ici et le texte de fin sautait, signale par schtifu).
             AddOption({
                 isCompleteBtn = true,
                 icon = needsPick and ICON_QUEST_INCOMPLETE or ICON_QUEST_ACTIVE,
-                rawLabel = voiced and L.CONTINUE or L.COMPLETE,
+                rawLabel = L.CONTINUE,
                 disabled = needsPick,
                 action = function()
                     DWE.autoReward = { questID = GetQuestID and GetQuestID() or 0, index = DWE.selectedRewardIndex }
@@ -4520,22 +4518,16 @@ f:SetScript("OnEvent", function(_, event, arg1)
         ShowBookPage(bookState.currentPage)
     end
 
-    -- Ecran final apres "Terminer la quete" : on valide aussitot avec la recompense choisie.
+    -- Ecran final apres "Continuer" : la recompense choisie a l'etape precedente est reprise.
     if event == "QUEST_COMPLETE" and DWE.autoReward then
         local ar = DWE.autoReward
         DWE.autoReward = nil
         local qid = GetQuestID and GetQuestID() or 0
         local n = GetNumQuestChoices and GetNumQuestChoices() or 0
-        -- Avec Spoken : l'ecran final reste ouvert, le temps que la voix lise ce que dit le PNJ
-        -- en rendant la quete (sinon la fenetre se fermait aussitot et la replique sautait).
-        -- La recompense deja choisie est gardee ; "Terminer la quete" valide.
-        local voiced = DWE.SpokenFocus and DWE.SpokenFocus.Available and DWE.SpokenFocus.Available()
-        if voiced and ar.questID == qid and ar.index and ar.index <= n then
+        -- L'ecran final reste toujours ouvert, avec son texte de fin (comme chez Blizzard) ; la
+        -- recompense deja choisie est gardee ; "Terminer la quete" valide.
+        if ar.questID == qid and ar.index and ar.index <= n then
             DWE.selectedRewardIndex = ar.index
-        end
-        if not voiced and ar.questID == qid and GetQuestReward and (n <= 1 or (ar.index and ar.index <= n)) then
-            GetQuestReward(ar.index or 1)
-            return
         end
     elseif event ~= "QUEST_FINISHED" and event ~= "QUEST_PROGRESS" then
         DWE.autoReward = nil

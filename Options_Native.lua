@@ -195,13 +195,19 @@ local function MakeWindow()
             cat.customAt = now
             if cat.Say("CAT_CUSTOM_LINES") then Glow(1) end
         end
-        function DWE.CatReactTheme()
+        -- Theme Personnalise enregistre choisi : ses propres repliques, et une replique a lui pour
+        -- chacun des deux exemples (Cthulhu, Bloodwine).
+        local PRESET_KEYS = { Cthulhu = "CAT_CTHULHU_LINES", Bloodwine = "CAT_BLOODWINE_LINES" }
+        function DWE.CatReactPreset(name)
+            DWE.CatReactTheme(PRESET_KEYS[name] or "CAT_PRESET_LINES")
+        end
+        function DWE.CatReactTheme(key)
             if not (f:IsShown() and cat:IsVisible()) then return end
             cat.reactToken = (cat.reactToken or 0) + 1
             local token = cat.reactToken
             local function Go()
                 if token ~= cat.reactToken or not (f:IsShown() and cat:IsVisible()) then return end
-                if cat.Say("CAT_THEME_LINES") then
+                if cat.Say(key or "CAT_THEME_LINES") then
                     Glow(1)
                     if C_Timer and C_Timer.After then C_Timer.After(0.8, function() if not cat:IsMouseOver() then Glow(0) end end) end
                 end

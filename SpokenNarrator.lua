@@ -198,6 +198,19 @@ local function Paint()
         fs:SetTextColor(Dim(body, 0.7))
     end
     frame:SetScale(N.Scale())
+    -- (themes en cadre : le contour ne retrecit pas avec l'echelle du narrateur ; a 14 dans un
+    -- cadre reduit, il etait plus fin et ses coins plus petits que ceux des autres cadres du theme,
+    -- Nearyn 09/12)
+    local border = parts and parts.border
+    if border and cfg and cfg.border and not cfg.noBorder and border:IsShown() then
+        local okR, ref = pcall(UIParent.GetEffectiveScale, UIParent)
+        local okE, eff = pcall(frame.GetEffectiveScale, frame)
+        local k = (okR and okE and type(ref) == "number" and type(eff) == "number" and eff > 0) and (ref / eff) or 1
+        if math.abs(k - 1) > 0.01 then
+            border:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14 * k })
+            border:SetBackdropBorderColor(unpack(cfg.border))
+        end
+    end
     local shadow = (not cfg) or cfg.shadow == 1
     for _, fs in ipairs({ header, label, tailParts[1], tailParts[2], tailParts[3] }) do
         fs:SetShadowOffset(1, -1)

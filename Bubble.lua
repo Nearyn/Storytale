@@ -419,6 +419,25 @@ if text.SetWordWrap then text:SetWordWrap(true) end
 local ghost = holder:CreateFontString(nil, "OVERLAY")
 ghost:SetFontObject(ChatBubbleFont or GameFontHighlight)
 ghost:Hide()
+-- 2e copie, pour le 1er mot avant la voix : les lettres entieres sur l'une, la lettre en fondu
+-- seule sur l'autre (le fondu du jeu, lui, degrade une lettre de gauche a droite, ce qui la
+-- deformait : Nearyn 09/12 22h40, « le t change de forme »).
+local ghost2 = holder:CreateFontString(nil, "OVERLAY")
+ghost2:SetFontObject(ChatBubbleFont or GameFontHighlight)
+ghost2:Hide()
+local function SyncCopy(g)
+    pcall(function() g:SetFontObject(text:GetFontObject() or ChatBubbleFont or GameFontHighlight) end)
+    pcall(function()
+        local f, size, flags = text:GetFont()
+        if f and size then g:SetFont(f, size, flags or "") end
+    end)
+    pcall(function() g:SetTextColor(text:GetTextColor()) end)
+    pcall(function() g:SetShadowOffset(text:GetShadowOffset()) end)
+    pcall(function() g:SetShadowColor(text:GetShadowColor()) end)
+    pcall(function() g:SetJustifyH("LEFT") end)
+    pcall(function() g:SetJustifyV(text:GetJustifyV()) end)
+    pcall(function() if g.SetWordWrap then g:SetWordWrap(false) end end)
+end
 local function SyncGhost()
     -- Chaque reglage a part : un seul qui echoue ne doit pas laisser la copie invisible.
     pcall(function() ghost:SetFontObject(text:GetFontObject() or ChatBubbleFont or GameFontHighlight) end)
@@ -455,6 +474,7 @@ clip:SetFrameLevel(holder:GetFrameLevel())
 clip:SetAllPoints(bubble)
 text:SetParent(clip)
 ghost:SetParent(clip)
+ghost2:SetParent(clip)
 -- Barre de defilement discrete, a droite dans la bulle : un rail a peine visible et un curseur
 -- qui montre en direct ou l'on en est dans le texte (couleur du texte de la bulle, 28/11).
 local track = holder:CreateTexture(nil, "OVERLAY")
@@ -943,7 +963,42 @@ local hasGradient = text.SetAlphaGradient ~= nil
 -- Fondu de la bulle qui suit la voix : il ne deborde pas au-dela de la prochaine pause de la
 -- voix (virgule, point, fin de page). Sinon, pendant la pause, le debut du mot suivant restait
 -- visible a moitie et semblait fige. Il raccourcit en douceur a l'approche de la pause.
+-- (l'ouverture du bord en fin de 1er mot reduit la longueur ; elle ne doit jamais passer
+-- au-dela d'une ponctuation ou l'on attend la voix : sinon « w » de « we're » se montrait
+-- pendant la pause apres « now, », puis disparaissait, Nearyn 10/12 « rubberbanding »)
+local FadeLenBase
+-- Au sortir d'une ponctuation (fondu reduit a 1 lettre pendant la pause), le fondu ne
+-- reprend pas sa longueur d'un coup : sinon plusieurs lettres apparaissaient ensemble
+-- (« , the » d'un bloc, Nearyn 10/12). Il raccourcit tout de suite, s'allonge en EDGE_RAMP s.
+local function FadeCap(base)
+    local now = GetTime and GetTime() or 0
+    local dt = math.max(0, math.min(0.1, now - (state.fadeT or now)))
+    state.fadeT = now
+    local cap = state.fadeCap
+    if not cap or base <= cap then cap = base
+    else cap = math.min(base, cap + dt * FADE_LETTERS / (DWE.EDGE_RAMP or 0.35)) end
+    state.fadeCap = cap
+    return cap
+end
 local function FadeLen(n)
+    local base = FadeLenBase(n)
+    local k = DWE.EdgeK and DWE.EdgeK(state) or 1
+    local capped = FadeCap(base)
+    if capped < base then k = math.min(k, capped / FADE_LETTERS) end
+    if k < 1 then
+        local L = math.max(1, math.floor(FADE_LETTERS * k + 0.5))
+        -- (la lettre suivante est une espace : elle seule en fondu ne montre rien, l'ecriture
+        -- semblait s'arreter apres « Welcome », puis « to » arrivait d'un coup, Nearyn 10/12)
+        local seg = state.segs and state.segs[state.index or 1]
+        if type(seg) == "string" then
+            local nxt = Utf8Prefix(seg, n + L):sub(#Utf8Prefix(seg, n + L - 1) + 1)
+            if nxt:find("^%s") then L = L + 1 end
+        end
+        return math.max(1, math.min(base, L))
+    end
+    return base
+end
+function FadeLenBase(n)
     local stops = state.voiced and ((state.generated and state.genStops) or (state.wmap and state.wmap.stops))
     if not stops then return FADE_LETTERS end
     local at = n
@@ -1149,7 +1204,10 @@ local function ManualMode()
 end
 DWE.BubbleManualMode = ManualMode
 local function PageMode()
-    return (DialogueWheelE_BubbleMode == "page" or ManualMode()) and not state.dots and state.phase == "typing"
+    -- (avance manuelle avec la voix gardee : la page s'ecrit lettre par lettre, pas d'un coup)
+    local manualPage = ManualMode() and not (DWE.ManualVoiceTyping and DWE.ManualVoiceTyping())
+        and not (DWE.ManualWaitVoice and DWE.ManualWaitVoice())
+    return (DialogueWheelE_BubbleMode == "page" or manualPage) and not state.dots and state.phase == "typing"
 end
 DWE.BubblePageMode = PageMode
 
@@ -1355,6 +1413,7 @@ end
 -- quelques bandes de plus en plus transparentes (des copies exactes de la ligne, decoupees) :
 -- le meme fondu que celui du jeu, mais qui glisse au lieu de sauter de lettre en lettre.
 local SOFT_BANDS, SOFT_WIDTH = 6, 26 -- bandes du bord adouci, largeur totale (pixels)
+local SOFT_MAXBANDS = 40 -- une par lettre en fondu (deux lignes), plus la partie nette
 local soft = { lines = {}, bands = {} }
 DWE.bubbleSoft = soft
 local function SoftLine(i)
@@ -1444,7 +1503,7 @@ local function SoftSetup(seg)
         fs:ClearAllPoints()
         fs:SetPoint("TOPLEFT", text, "TOPLEFT", r.x, r.y)
     end
-    for b = 1, 2 * SOFT_BANDS + 2 do CopyLook(SoftClip(b).fs) end
+    for b = 1, SOFT_MAXBANDS do CopyLook(SoftClip(b).fs) end
     soft.sp = math.max(0, Width("a a") - Width("aa")) -- largeur d'un espace
 end
 -- pos : lettre en cours (avec sa part deja ecrite), dans le texte avec retours a la ligne ;
@@ -1461,7 +1520,9 @@ end
 local function SoftShow(pos, limit, hlAt, hlLen)
     local row, ri
     for i, r in ipairs(soft.rows) do
-        if pos < r.start + r.chars + (r.eat and 1 or 0) or i == #soft.rows then row, ri = r, i break end
+        -- (ligne suivante des que sa 1re lettre commence, comme le cadre : avant, la fin de ligne
+        -- gardait la main le temps d'une lettre de plus et tout se figeait)
+        if pos < r.start + r.chars + (r.eat and 1 or 0) - 1 or i == #soft.rows then row, ri = r, i break end
     end
     if not row then return end
     for i, r in ipairs(soft.rows) do
@@ -1476,63 +1537,80 @@ local function SoftShow(pos, limit, hlAt, hlLen)
     local col = math.max(0, math.min(row.chars, pos - row.start + 1))
     local c0 = math.floor(col)
     local x = row.cum[c0] + (col - c0) * ((row.cum[math.min(row.chars, c0 + 1)] or row.cum[c0]) - row.cum[c0])
-    local lc = math.max(0, math.min(row.chars, (limit or math.huge) - row.start + 1))
-    local xmax = row.cum[math.floor(lc)] or x
-    local lh = state.lineH or 14
-    local bw = SOFT_WIDTH / SOFT_BANDS
-    for b = 1, SOFT_BANDS + 1 do
-        local c = SoftClip(b)
-        local x0, x1, a
-        if b == 1 then x0, x1, a = 0, x, 1
-        else
-            x0 = x + (b - 2) * bw
-            x1 = x0 + bw
-            a = 1 - (b - 1.5) / SOFT_BANDS
-        end
-        x1 = math.min(x1, math.max(x, xmax))
-        if x1 - x0 < 0.5 or a <= 0.02 then
-            c.f:Hide()
-        else
-            c.f:ClearAllPoints()
-            c.f:SetPoint("TOPLEFT", text, "TOPLEFT", x0 + (row.x or 0), row.y + 2)
-            c.f:SetSize(x1 - x0, lh + 4)
-            c.fs:ClearAllPoints()
-            c.fs:SetPoint("TOPLEFT", text, "TOPLEFT", row.x or 0, row.y)
-            if c.fs:GetText() ~= shownText then c.fs:SetText(shownText) end
-            c.f:SetAlpha(a)
-            c.f:Show()
-            c.fs:Show()
-        end
+    -- Espace avale en fin de ligne : le bord continue d'avancer a travers lui. Avant, x restait
+    -- bloque en fin de ligne le temps de cet espace : les dernieres lettres et le debut de la
+    -- ligne suivante se figeaient ~0,1 s puis sautaient (« in | book », « he|re », toutes les
+    -- fins de ligne ; reproduit hors du jeu par le balayage de fluidite des tests).
+    if row.eat and soft.sp then
+        x = x + math.max(0, math.min(1, pos - row.start + 1 - row.chars)) * soft.sp
     end
-    -- Fin de ligne : le bord adouci continue au debut de la ligne suivante (avant, il s'arretait
-    -- au bout de la ligne, puis les premieres lettres de la suivante apparaissaient d'un coup).
+    -- (limite fractionnaire : le bord adouci, quand il est raccourci pres d'une ponctuation,
+    -- avance au pixel avec l'ecriture au lieu de sauter d'une lettre entiere a la fois ; on
+    -- voyait « League », « might » avancer par crans, Nearyn 10/12)
+    local lc = math.max(0, math.min(row.chars, (limit or math.huge) - row.start + 1))
+    local l0 = math.floor(lc)
+    local xmax = (row.cum[l0] or x) + (lc - l0) * ((row.cum[math.min(row.chars, l0 + 1)] or row.cum[l0] or x) - (row.cum[l0] or x))
+    local lh = state.lineH or 14
+    -- Bord adouci LETTRE PAR LETTRE : chaque lettre a sa propre transparence, toute la lettre
+    -- a la fois (avant, des bandes de pixels coupaient les lettres : le « b » de « nab » en
+    -- cours se lisait « l » un instant, Nearyn 10/12). Meme profil qu'avant (SOFT_WIDTH pixels
+    -- apres la position), et la limite (ponctuation) estompe la lettre au lieu de la couper.
+    local used = 0
+    local function Band(r, x0, x1, a, t)
+        if x1 - x0 < 0.5 or a <= 0.02 then return end
+        used = used + 1
+        local c = SoftClip(used)
+        c.f:ClearAllPoints()
+        c.f:SetPoint("TOPLEFT", text, "TOPLEFT", x0 + (r.x or 0), r.y + 2)
+        c.f:SetSize(x1 - x0, lh + 4)
+        c.fs:ClearAllPoints()
+        c.fs:SetPoint("TOPLEFT", text, "TOPLEFT", r.x or 0, r.y)
+        if c.fs:GetText() ~= t then c.fs:SetText(t) end
+        c.f:SetAlpha(math.min(1, a))
+        c.f:Show()
+        c.fs:Show()
+    end
+    local function Letters(r, t, off, lim)
+        -- off : position du bord (x) dans les coordonnees de cette ligne ; lim : limite en pixels
+        local solidEnd = 0
+        for j = 1, r.chars do
+            local l0, l1 = r.cum[j - 1] or 0, r.cum[j] or 0
+            local a = 1 - ((l0 + l1) / 2 - off) / SOFT_WIDTH
+            if a >= 0.999 and l1 <= lim then solidEnd = l1
+            else
+                if a <= 0.02 or l0 >= lim then break end
+                local w = math.max(0.5, l1 - l0)
+                a = math.min(1, a) * math.max(0, math.min(1, (lim - l0) / w))
+                Band(r, l0, l1, a, t)
+            end
+        end
+        return solidEnd
+    end
+    local solid = Letters(row, shownText, x, math.max(x, xmax))
+    if solid > 0 then
+        used = used + 1
+        local c = SoftClip(used)
+        c.f:ClearAllPoints()
+        c.f:SetPoint("TOPLEFT", text, "TOPLEFT", (row.x or 0), row.y + 2)
+        c.f:SetSize(solid, lh + 4)
+        c.fs:ClearAllPoints()
+        c.fs:SetPoint("TOPLEFT", text, "TOPLEFT", row.x or 0, row.y)
+        if c.fs:GetText() ~= shownText then c.fs:SetText(shownText) end
+        c.f:SetAlpha(1)
+        c.f:Show()
+        c.fs:Show()
+    end
+    -- Fin de ligne : le bord continue au debut de la ligne suivante.
     local nxt = soft.rows[ri + 1]
     local rowW = row.cum[row.chars] or 0
-    local xmax2 = 0
     if nxt and limit then
         local lc2 = math.max(0, math.min(nxt.chars, limit - nxt.start + 1))
-        xmax2 = nxt.cum[math.floor(lc2)] or 0
+        local m0 = math.floor(lc2)
+        local xmax2 = (nxt.cum[m0] or 0) + (lc2 - m0) * ((nxt.cum[math.min(nxt.chars, m0 + 1)] or nxt.cum[m0] or 0) - (nxt.cum[m0] or 0))
+        local off2 = x - rowW - (row.eat and soft.sp or 0)
+        if xmax2 > 0.5 then Letters(nxt, SoftColored(nxt, hlAt, hlLen), off2, xmax2) end
     end
-    for b = 2, SOFT_BANDS + 1 do
-        local c = SoftClip(SOFT_BANDS + b)
-        local x0 = x + (b - 2) * bw - rowW - (row.eat and soft.sp or 0)
-        local s0, s1 = math.max(0, x0), math.min(x0 + bw, xmax2)
-        local a = 1 - (b - 1.5) / SOFT_BANDS
-        if not nxt or s1 - s0 < 0.5 or a <= 0.02 then
-            c.f:Hide()
-        else
-            local t = SoftColored(nxt, hlAt, hlLen)
-            c.f:ClearAllPoints()
-            c.f:SetPoint("TOPLEFT", text, "TOPLEFT", s0 + (nxt.x or 0), nxt.y + 2)
-            c.f:SetSize(s1 - s0, lh + 4)
-            c.fs:ClearAllPoints()
-            c.fs:SetPoint("TOPLEFT", text, "TOPLEFT", nxt.x or 0, nxt.y)
-            if c.fs:GetText() ~= t then c.fs:SetText(t) end
-            c.f:SetAlpha(a)
-            c.f:Show()
-            c.fs:Show()
-        end
-    end
+    for i, c in pairs(soft.bands) do if i > used then c.f:Hide() end end
     soft.cur = { ri = ri, n = row.start - 1 + c0 }
 end
 -- Ce qui se lit dans la bulle (lettres nettes) : tests, journal.
@@ -1558,12 +1636,14 @@ local function CustomReveal(seg, n)
         state.customShown = "soft"
         text:Hide()
     end
-    local typed = math.max(n, math.min(n + 1, state.typed or n))
+    -- (position affichee avec sa fraction, passages a la ligne compris : sinon la lettre
+    -- en cours restait bloquee entre deux crans pendant la compensation)
+    local typed = math.max(n, math.min(n + 1, state.shownPos or state.typed or n))
     local fade = hasGradient and FadeLen(n) or 0
     -- Mot lu surligne (option) : en couleur dans la ligne, toujours au meme rendu.
     local hlAt, hlLen
     if HighlightOn() then hlAt, hlLen = HighlightWord(n) end
-    SoftShow(typed, n + fade, hlAt, hlLen)
+    SoftShow(typed, typed + fade, hlAt, hlLen)
 end
 -- Fin de la page : toutes les lignes nettes (memes textes que pendant l'ecriture : rien ne bouge).
 local function SoftFinish(seg)
@@ -1575,9 +1655,87 @@ local function SoftFinish(seg)
     return true
 end
 
+-- Fin du 1er mot : le bord adouci (lettres suivantes en fondu) s'ouvre en EDGE_RAMP s au lieu
+-- d'un coup ; sinon « ome » de « Welcome » (ou le mot suivant) apparaissait d'un bloc en fondu
+-- au moment ou le dessin lettre par lettre s'arretait (Nearyn 10/12).
+DWE.EDGE_RAMP = 0.35
+function DWE.EdgeK(st)
+    if not st.firstLen then return 1 end
+    if not st.edgeAt then return 0 end
+    return math.max(0, math.min(1, ((st.age or 0) - st.edgeAt) / DWE.EDGE_RAMP))
+end
+local bubWraps
 local function Reveal()
     local seg = state.segs[state.index] or ""
     local n = math.floor(state.typed or 0)
+    state.shownPos = nil
+    -- (passages a la ligne sans arret, voir DWE.SkipWraps ; coupures mesurees comme le jeu)
+    if hasGradient and state.phase == "typing" and not state.dots and not PageMode() and DWE.NewSoftWriter then
+        bubWraps = bubWraps or DWE.NewSoftWriter(text, bubble)
+        local okW, wr = pcall(bubWraps.Wraps, seg)
+        if okW then
+            -- (durees generees : leur calage, deja valide, garde les espaces ; Theridran)
+            local gaps = state.generated and DWE.WrapGaps(wr) or DWE.TextGaps(seg, wr)
+            state.shownPos = DWE.SkipGaps(state.typed or 0, gaps, state.lens and state.lens[state.index])
+            n = math.floor(state.shownPos)
+        end
+    end
+    -- 1re lettre en train de se dessiner (voir StartSegment) : elle seule, sur la copie du texte,
+    -- de plus en plus nette. Le fondu du jeu avance par lettres entieres : une lettre qui se
+    -- dessine passe par l'opacite. Le texte, deja pret derriere (fondu a 1 lettre), prend le
+    -- relais sans rien changer a l'image quand la lettre est entiere.
+    local drawing = state.startFade and (state.typed or 0) < (state.firstLen or state.firstW or 1) and state.phase == "typing"
+        and (state.index or 1) == 1 and not PageMode()
+    if drawing and hasGradient then
+        -- 1er mot : vrai texte cache ; ghost2 = les lettres deja entieres (opaques), ghost = la
+        -- lettre en cours SEULE, avec sa transparence. Deux essais rejetes (Nearyn 09/12) :
+        -- lettre posee a la largeur des lettres d'avant (« se recale » : l'espacement entre deux
+        -- lettres n'y etait pas) ; mot entier sous les lettres entieres (leurs bords redessines
+        -- deux fois, « scintillement »). Position = celle de la lettre dans le mot jusqu'a elle :
+        -- largeur de ce mot moins celle de la lettre seule (espacement compris).
+        local typed = state.typed or 0
+        local whole = math.floor(typed)
+        if state.drawText ~= whole then
+            SyncCopy(ghost2); SyncCopy(ghost)
+            local done = Utf8Prefix(seg, whole)
+            local upto = Utf8Prefix(seg, whole + 1)
+            local letter = string.sub(upto, #done + 1)
+            ghost:SetText(upto)
+            local wUpto = ghost:GetStringWidth() or 0
+            ghost:SetText(letter)
+            local x = math.max(0, wUpto - (ghost:GetStringWidth() or 0))
+            ghost:SetAlphaGradient(100000, 1)
+            ghost:ClearAllPoints()
+            ghost:SetPoint("TOPLEFT", text, "TOPLEFT", x, 0)
+            if whole > 0 then
+                ghost2:SetText(done)
+                ghost2:SetAlphaGradient(100000, 1)
+                ghost2:ClearAllPoints()
+                ghost2:SetPoint("TOPLEFT", text, "TOPLEFT", 0, 0)
+                ghost2:SetAlpha(1)
+                ghost2:Show()
+            else
+                ghost2:Hide()
+            end
+            state.drawText = whole
+        end
+        -- (vrai texte invisible mais tenu a jour : mesure de fluidite, passage sans saut ensuite)
+        GradientAt(text, math.max(1, whole), FadeLen(math.max(1, whole)))
+        text:SetAlpha(0)
+        ghost:SetAlpha(math.max(0.01, typed - whole))
+        ghost:Show()
+        bubble:DWEWaitHide(state.fresh and true or false)
+        state.shownN = nil
+        return
+    end
+    if state.drawText then
+        state.drawText, state.startFade = nil, nil
+        state.edgeAt = state.age or 0
+        ghost:Hide(); ghost2:Hide()
+        SyncGhost()
+        text:SetAlpha(1)
+        state.shownN = nil
+    end
     if PageMode() then PageReveal(seg, n) return end
     if state.pgKey then
         -- On quitte la page entiere (option changee) : texte sans couleur, l'ecriture reprend.
@@ -1643,6 +1801,21 @@ local function StartSegment(i)
     -- seule image cachee (le jeu n'applique le fondu d'un nouveau texte qu'a l'image suivante).
     -- (Les pages suivantes partaient de 0 lettre : bulle vide 3 ou 4 images, mesure en video.)
     state.index, state.phase, state.typed, state.shownN, state.customShown = i, "typing", 1, nil, nil
+    -- Debut de replique avec Spoken (machine a ecrire) : la 1re lettre se dessine en fondu pendant
+    -- que Spoken lance sa voix (~0,5 s sur une page de quete, ou il attend que la page soit sure),
+    -- au lieu d'ecrire des lettres avant elle (Nearyn 09/12 : rien de lisible avant la voix, ni
+    -- bulle cachee, ni bulle vide).
+    state.startFade, state.holdFirst = nil, nil
+    if state.drawText then state.drawText = nil ghost:Hide() ghost2:Hide() end
+    if i == 1 and not state.dots and not state.manual and not ManualMode() and not PageMode()
+        and type(rawget(_G, "Spoken")) == "table" then
+        state.typed, state.startFade, state.preVoice, state.holdFirst, state.vAt = 0, true, true, true, nil
+        -- (lettres du 1er mot, au plus FIRST_WORD_MAX : elles se dessinent une a une, en fondu,
+        -- pendant toute l'attente de la voix)
+        local word = (state.segs[i] or ""):match("^%s*([^%s%p]+)") or ""
+        state.firstW = math.max(1, math.min(DWE.FIRST_WORD_MAX or 4, Utf8Len(word)))
+        state.firstLen = math.max(1, Utf8Len(word))
+    end
     HideTails()
     HideSoft()
     HighlightReset() -- FitTo remet le texte sans couleur
@@ -1674,13 +1847,22 @@ end
 -- le jeu). FinishTyping passait par les lignes de l'ecriture progressive, coupees pour une autre
 -- largeur : en jeu, le texte de la 2e partie depassait du bas de la bulle (vu le 27/11).
 function DWE.BubbleManualShow()
+    -- (voix gardee : la page n'est plus dessinee en "page entiere" ; on la finit comme la machine
+    -- a ecrire, sinon elle restait figee sur ses premieres lettres)
+    if DWE.ManualVoiceTyping and DWE.ManualVoiceTyping() then
+        FinishTyping()
+        return
+    end
     Reveal()
     state.phase, state.readT = "reading", 0
     state.typed = state.lens[state.index] or Utf8Len(state.segs[state.index] or "")
 end
 
 local function Advance()
-    state.manual = true -- le joueur prend la main : on ne suit plus la voix
+    -- (avance manuelle avec la voix gardee : la page suivante suit encore la voix)
+    if not (ManualMode() and DWE.ManualVoiceTyping and DWE.ManualVoiceTyping()) then
+        state.manual = true -- le joueur prend la main : on ne suit plus la voix
+    end
     state.paused = nil
     if state.phase == "typing" and ManualMode() and not state.dots then
         DWE.BubbleManualShow()
@@ -1807,11 +1989,55 @@ end
 -- (Nearyn 09/12 : 17 lettres/s jusqu'a 12, on lisait un mot avant que le PNJ parle ; puis un
 -- ralentissement des la 1re lettre, le 1er mot se trainait puis repartait : saccade. La voix
 -- part d'habitude apres ~0,5 s, soit ~5 lettres a cette vitesse, sans ralentir.)
-DWE.PRE_VOICE_SPEED, DWE.PRE_VOICE_MAX = 9, 10
-function DWE.PreVoiceStep(pos, dt)
+-- (Nearyn 09/12 matin : la voix de Spoken part toujours ~0,5 s apres la bulle ; a 9 lettres/s des
+-- le debut, « The M » et son fondu se lisaient avant la voix. L'ecriture part maintenant tout
+-- doucement et accelere (PRE_VOICE_ACCEL lettres/s par seconde, jusqu'a PRE_VOICE_SPEED) : vers
+-- 0,5 s, a peine « Th », puis elle prend le rythme de la voix sans a-coup.)
+DWE.PRE_VOICE_SPEED, DWE.PRE_VOICE_MAX, DWE.PRE_VOICE_ACCEL = 9, 10, 8 -- (8 : 1re lettre nette vers 0,5 s)
+-- (Nearyn 09/12 : video image par image, le texte repartait ~0,25 s avant la voix entendue.
+-- 1er essai : bulle arretee sur le « T » jusqu'a la voix -> « ca accroche » (rejete). Maintenant
+-- elle ne s'arrete jamais : le « T » fini, les lettres suivantes continuent d'apparaitre en fondu,
+-- lentement (PRE_VOICE_AFTER lettres/s), jusqu'a la voix entendue ; au-dela de DWE.VOICE_WAIT s
+-- sans voix, elle reprend sa vitesse.)
+-- (20h, 3e video : « T » entier des 0,35 s apres la bulle, et en passant au vrai texte, la queue
+-- du fondu montrait deja « he » : « The » lisible 0,25 s avant la voix (entendue ~0,7 s apres la
+-- bulle, mesure stable sur 5 essais). Le « T » apparait maintenant a vitesse reguliere jusqu'a
+-- FIRST_LETTER_TIME s, pour finir quand la voix arrive.)
+-- (20h15 : « trop abrupt, tu cales toute l'attente sur le T » -> l'attente est repartie sur tout
+-- le 1er mot (au plus FIRST_WORD_MAX lettres) : ses lettres se dessinent une a une, en fondu,
+-- a pas regulier, et le mot est entier quand la voix arrive.)
+-- (20h20, video : « The » entier 0,5 s apres l'apparition de la bulle, voix de Mae 0,78 s apres ;
+-- la bulle s'affiche 0,15 a 0,3 s apres le debut de la replique et la voix arrive 0,66 a 0,78 s
+-- apres elle -> le mot finit a 1 s ; si la voix arrive avant, c'est elle qui mene.)
+-- (21h45 : un horaire fixe ne peut pas marcher, la voix ne part pas au meme moment selon les PNJ
+-- (pages de quete : Spoken attend 0,4 s ; dialogues : plus tot). Le mot se cale donc sur la voix
+-- elle-meme : avant que Spoken lance le son, seule la 1re lettre apparait (FIRST_WAIT_*) ; des
+-- qu'il le lance, on sait quand elle sera entendue (WORD_DELAY) et quand le 1er mot finit (duree
+-- des mots de Spoken) : le reste du mot se dessine pour finir a ce moment-la (DWE.FirstWordStep).)
+-- (22h10, video : la 1re lettre seule, presque entiere, restait 0,4 s sans bouger (« ca coince
+-- sur T ») ; le gain de temps est maintenant reparti sur toutes les lettres du mot. Mesure : son
+-- lance vers 0,55 s, mot fini ~0,45 s plus tard -> ~1 s pour un mot dit au bon moment.)
+DWE.FIRST_WORD_MAX, DWE.FIRST_WAIT_MAX, DWE.FIRST_WORD_TIME, DWE.FIRST_WAIT_SOFT = 4, 0.9, 1.0, 0.8
+function DWE.HoldFirst(st, pos, new, dt)
+    if not st.holdFirst then return new end
+    if (st.age or 0) >= (DWE.VOICE_WAIT or 1.2) then st.holdFirst = nil return new end
+    -- Spoken n'a pas encore lance le son : le 1er mot se dessine a pas regulier (W lettres en
+    -- FIRST_WORD_TIME s, le rythme d'un mot dit au bon moment), puis ralentit en douceur avant sa
+    -- derniere lettre, sans s'arreter, tant que la voix n'est pas lancee.
+    local W = st.firstW or 1
+    local cap = math.max(DWE.FIRST_WAIT_MAX, W - 0.4)
+    local lin = W * (st.age or 0) / DWE.FIRST_WORD_TIME
+    local knee = cap - DWE.FIRST_WAIT_SOFT
+    local v = lin
+    if lin > knee then v = cap - DWE.FIRST_WAIT_SOFT * math.exp(-(lin - knee) / DWE.FIRST_WAIT_SOFT) end
+    return math.max(pos, v)
+end
+function DWE.PreVoiceStep(pos, dt, age)
     local knee = DWE.PRE_VOICE_MAX * 0.6
     local k = pos < knee and 1 or math.max(0.15, (DWE.PRE_VOICE_MAX - pos) / (DWE.PRE_VOICE_MAX - knee))
-    return pos + dt * DWE.PRE_VOICE_SPEED * k
+    local rate = DWE.PRE_VOICE_SPEED
+    if age then rate = math.min(rate, DWE.PRE_VOICE_ACCEL * age) end
+    return pos + dt * rate * k
 end
 
 -- Correspondance lettres <-> "temps de voix" (lettres + pauses), par segments droits : pendant
@@ -1900,7 +2126,9 @@ local VoiceSpeed
 local function VoiceStep(st, pos, share, length, dt)
     -- La voix n'est pas encore entendue : la bulle avance tout doucement sur les premieres
     -- lettres (ni figee, ni en avance sur la voix).
-    if share <= 0 then return DWE.PreVoiceStep(pos, dt) end
+    local first = DWE.FirstWordStep(st, pos, length)
+    if first then return first end
+    if share <= 0 then return DWE.PreVoiceStep(pos, dt, st.age) end
     local map = not st.timed and st.wmap
     if not map then
         local rate = st.total / length
@@ -1936,6 +2164,10 @@ end
 -- Mot lu par Spoken pour `clip` : mots, poids total, progression et indice du mot, seulement
 -- avec les vraies durees des mots (fournies par la voix). API publique (GetCaption) d'abord,
 -- sinon l'objet interne SpokenEnv.Transcript d'un Spoken plus ancien.
+-- (09/12 : 1re video, Mae « The » ecrit au lancement du son 7,60 s, 1er son entendu 7,86 s,
+-- debut du mot a 0,08 s dans le fichier -> ~0,2 s. Le 0,45 d'ensuite venait d'une erreur de
+-- lecture : je comparais la FIN de « The » au DEBUT de la voix.)
+DWE.WORD_DELAY = 0.2 -- secondes entre le lancement du son et la voix entendue (vraies durees)
 local function WordAtWeight(words, target)
     local low, high = 1, #words
     while low < high do
@@ -1962,6 +2194,34 @@ local function SpokenWords(clip)
     return T.words, tonumber(T.totalWeight) or 0, prog, i
 end
 DWE.SpokenWords = SpokenWords
+-- Spoken vient de lancer le son : le 1er mot (au plus FIRST_WORD_MAX lettres) se dessine
+-- regulierement, de la ou il en est jusqu'a entier quand la voix a fini de le dire (son entendu
+-- WORD_DELAY s apres son lancement, fin du mot d'apres les durees des mots de Spoken). nil
+-- ensuite : l'ecriture suit la voix normalement.
+function DWE.FirstWordStep(st, pos, length)
+    if not st.holdFirst then return nil end
+    -- (le mot ENTIER, pas seulement ses FIRST_WORD_MAX premieres lettres : « Welc » finissait
+    -- quand la voix finissait « Welcome », puis « ome » arrivait d'un coup, Nearyn 10/12)
+    local W = st.firstLen or st.firstW or 1
+    if not st.vAt then
+        st.vAt, st.vPos = st.age or 0, math.min(pos, W)
+        local words, totalW = SpokenWords(st.clip)
+        if not (words and words[1] and tonumber(words[1].finish) and totalW and totalW > 0 and length and length > 0) then
+            -- (sans les vraies durees des mots, ex. durees generees : leur propre calage, deja
+            -- valide, prend la suite)
+            st.holdFirst = nil
+            return nil
+        end
+        local endT = words[1].finish / totalW * length
+        st.vEnd = math.max(0.15, (DWE.WORD_DELAY or 0) + endT)
+    end
+    local f = ((st.age or 0) - st.vAt) / st.vEnd
+    if f >= 1 or pos >= W then
+        st.holdFirst = nil
+        return nil
+    end
+    return math.max(pos, math.min(W, st.vPos + (W - st.vPos) * f))
+end
 local function WordShare(st, clip)
     -- Seulement avec les vraies durees des mots (fournies par la voix) : sans elles, Spoken les
     -- estime (un mot court y dure presque autant qu'un long), ce qui ferait hesiter l'ecriture
@@ -1970,10 +2230,41 @@ local function WordShare(st, clip)
     if not words then return nil end
     local n, m = #words, st.words and #st.words or 0
     if n == 0 or m == 0 or not (st.total and st.total > 0) then return nil end
+    -- Le son est entendu un peu apres que Spoken l'a lance (le jeu le demarre) : WORD_DELAY.
+    -- (Nearyn 09/12, video : « The » ecrit a 7,60 s, voix entendue a 7,86 s, 1er mot du fichier
+    -- a 0,08 s -> ~0,18 s ; les durees generees ont deja GEN_DELAY.)
+    local length = tonumber(clip.length)
+    if length and length > 0 and (DWE.WORD_DELAY or 0) > 0 then
+        prog = prog - DWE.WORD_DELAY / length
+        if prog <= 0 then return 0 end
+        i = WordAtWeight(words, prog * totalW)
+    end
     local w = words[i]
     if not w or type(w.start) ~= "number" or type(w.finish) ~= "number" then return nil end
     local tw = totalW * prog
-    local frac = math.max(0, math.min(1, (tw - w.start) / math.max(1e-6, w.finish - w.start)))
+    local dur = w.finish - w.start
+    -- Duree d'un mot suivi d'une pause (« Ironforge. », « treasure. ») : dans les durees de
+    -- Spoken, la pause qui suit compte dans le mot (1,28 s pour « Ironforge. »), et le mot
+    -- s'ecrivait lentement sur toute la pause. On l'ecrit au rythme de la replique, puis on
+    -- attend la fin de la pause (Nearyn 10/12, Mae). Rythme : mediane des mots sans ponctuation.
+    if n == m then
+        if st.splClip ~= clip then
+            st.splClip = clip
+            local r = {}
+            for k = 1, n do
+                local ww, ow = words[k], st.words[k]
+                if ww and ow and ow.len and ow.len > 1 and type(ww.finish) == "number" and type(ww.start) == "number"
+                    and not ((ow.pause or 0) > 0) then
+                    r[#r + 1] = (ww.finish - ww.start) / ow.len
+                end
+            end
+            table.sort(r)
+            st.spl = #r >= 5 and r[math.ceil(#r / 2)] or nil
+        end
+        local ow = st.words[i]
+        if st.spl and ow and ow.len and (ow.pause or 0) > 0 then dur = math.min(dur, math.max(ow.len * st.spl * 1.3, 0.05 * totalW / math.max(1, (clip.length or totalW)))) end
+    end
+    local frac = math.max(0, math.min(1, (tw - w.start) / math.max(1e-6, dur)))
     local pos
     if n == m then
         local ow = st.words[i]
@@ -1993,6 +2284,10 @@ end
 local genCache = setmetatable({}, { __mode = "k" })
 -- Spoken : clip.path = Interface\AddOns\SpokenQuestsAudio<pack>\generated\sounds\<dossier>\<nom>.ogg
 local function ClipSoundName(clip)
+    -- Spoken (#1397) : la cle Public d'une ligne de quete ou de dialogue EST le nom de son fichier
+    -- son. Le chemin ne suffit plus pour une ligne decoupee en phrases (...\<nom>\01.ogg).
+    local src = type(clip.source) == "table" and clip.source.key
+    if src == "quests" and type(clip.key) == "string" and clip.key ~= "" then return clip.key end
     local v = clip.path
     local name = type(v) == "string" and v:match("([^/\\]+)$")
     return name and (name:gsub("%.[Oo][Gg][Gg]$", "")) or nil
@@ -2139,6 +2434,7 @@ end
 -- Vitesse d'ecriture qui suit la voix en douceur, sans saut : la vitesse de la voix (mesuree,
 -- lissee) plus un rattrapage de l'ecart. En avance, on ralentit jusqu'a attendre la voix.
 local CATCH_TIME = 1.2
+DWE.BRAKE_MIN = 0.7
 function VoiceSpeed(st, pos, target, rate, dt)
     -- Vitesse = rythme moyen de la voix (constant) + rattrapage doux de l'ecart. Pas de mesure
     -- de vitesse instantanee : elle variait d'une image a l'autre et faisait hacher l'ecriture.
@@ -2147,11 +2443,15 @@ function VoiceSpeed(st, pos, target, rate, dt)
     local gap = target - pos
     -- En retard : zone morte large (rattraper se voit peu). En avance : presque aucune, et on
     -- ralentit franchement, le texte ne doit pas devancer la voix.
-    local dead, deadAhead = math.max(6, rate * 0.6), math.max(2, rate * 0.12)
+    -- (Nearyn 10/12, video de Mae : sur une longue replique, l'ecriture prenait un peu d'avance
+    -- puis freinait jusqu'a 40 % de la vitesse, toutes les une ou deux secondes : de petites
+    -- accroches au milieu des mots. Le freinage est maintenant doux (pas sous 70 %), un peu plus
+    -- tard (3 lettres d'avance, cachees par le fondu), et etale sur plus de temps.)
+    local dead, deadAhead = math.max(6, rate * 0.6), math.max(3, rate * 0.25)
     local want = rate
     if gap > dead then want = rate + (gap - dead) / CATCH_TIME
-    elseif gap < -deadAhead then want = rate + (gap + deadAhead) / (CATCH_TIME * 0.6) end
-    want = math.max(rate * 0.4, math.min(rate * 1.5, want))
+    elseif gap < -deadAhead then want = rate + (gap + deadAhead) / CATCH_TIME end
+    want = math.max(rate * DWE.BRAKE_MIN, math.min(rate * 1.5, want))
     -- La vitesse elle-meme change en douceur (comme un lecteur qui accelere ou ralentit un peu),
     -- jamais d'une image a l'autre : la correction ne se voit pas.
     -- (la bulle ecrivait deja en attendant la voix : on part de cette vitesse et on rejoint celle
@@ -2258,9 +2558,29 @@ bubble:SetScript("OnUpdate", DWE.Prof("bulle", function(_, elapsed)
     if state.phase == "typing" then Reveal() end -- garde le fondu en place, meme en pause
     if state.phase == "idle" then return end
     -- Page a la main : la page s'affiche entiere tout de suite et n'avance jamais seule.
+    -- Avec la voix gardee (replique en phrases, Spoken:HoldAfter) : la page s'ecrit exactement
+    -- comme en machine a ecrire (meme code, plus bas), mais s'arrete a sa fin et attend que le
+    -- joueur la tourne (Nearyn 08/12).
+    local manualEnd
     if ManualMode() and not state.dots then
-        if state.phase == "typing" then DWE.BubbleManualShow() end
-        return
+        local voiced = DWE.ManualVoiceTyping and DWE.ManualVoiceTyping()
+        -- (la voix part apres la bulle : la 1re page l'attend comme en machine a ecrire)
+        local waiting = not voiced and DWE.ManualWaitVoice()
+        if not voiced and not waiting then
+            if state.phase == "typing" then DWE.BubbleManualShow() end
+            return
+        end
+        if state.phase ~= "typing" then return end
+        -- Page tournee avant que la voix ait fini la precedente, sans Spoken:PlayFromSentence :
+        -- elle s'affiche entiere (la voix finit l'autre page puis lit celle-ci).
+        if voiced and state.index > 1 and (state.typed or 0) <= 1 and not DWE.ManualVoiceJumps() then
+            local sh = SpokenShare(state)
+            if type(sh) == "number" and sh * (state.total or 0) < SegStart(state.index) - 3 then
+                DWE.BubbleManualShow()
+                return
+            end
+        end
+        manualEnd = SegStart(state.index) + (state.lens[state.index] or 0)
     end
 
     local share, length = SpokenShare(state)
@@ -2286,6 +2606,16 @@ bubble:SetScript("OnUpdate", DWE.Prof("bulle", function(_, elapsed)
         end
     end
     local waitVoice = false
+    if manualEnd and share == "paused" then
+        -- Avance manuelle : la voix arretee a la fin de cette page (ou deja au-dela) la finit ;
+        -- sinon (page qu'on vient d'ouvrir, la voix y repart a l'instant) on attend.
+        local h = DWE.ManualHeld
+        if h.paused and ((h.page == state.index and (state.typed or 0) > 1)
+            or (DWE.ManualVoicePast and DWE.ManualVoicePast(manualEnd))) then
+            DWE.BubbleManualShow()
+        end
+        return
+    end
     if share == "paused" then
         -- Spoken en pause (Stop) : on attend un peu, puis on continue seul.
         state.holdT = (state.holdT or 0) + elapsed
@@ -2314,7 +2644,7 @@ bubble:SetScript("OnUpdate", DWE.Prof("bulle", function(_, elapsed)
         if not state.voiced and type(share) == "number" then DWE.BubbleJoinVoice(state, share, length) end
         -- Voix de Spoken : on suit son rythme, en rattrapant les ecarts en douceur.
         state.voiced = true
-        MoveTo(math.min(state.total, VoiceStep(state, CurrentPos(), share, length, elapsed)))
+        MoveTo(math.min(manualEnd or state.total, VoiceStep(state, CurrentPos(), share, length, elapsed)))
         return
     end
 
@@ -2323,7 +2653,7 @@ bubble:SetScript("OnUpdate", DWE.Prof("bulle", function(_, elapsed)
         if waitVoice and not state.voiced and (state.age or 0) < DWE.VOICE_WAIT then
             -- En attendant que la voix de Spoken demarre : on ecrit deja, doucement, a vitesse reguliere
             -- (quelques lettres d'avance au plus, rattrapees ensuite).
-            state.typed = DWE.PreVoiceStep(state.typed or 0, elapsed)
+            state.typed = DWE.HoldFirst(state, state.typed or 0, DWE.PreVoiceStep(state.typed or 0, elapsed, state.age), elapsed)
             state.preVoice = true
         else
             state.typed = (state.typed or 0) + elapsed * (state.dots and 3 or (SpokenInstalled() and SPOKEN_PACE or TYPE_SPEED))
@@ -2331,7 +2661,7 @@ bubble:SetScript("OnUpdate", DWE.Prof("bulle", function(_, elapsed)
         end
         -- On va jusqu'au bout du fondu pour que les dernieres lettres apparaissent aussi en douceur.
         if state.typed >= (state.lens[state.index] or 0) then FinishTyping() else Reveal() end
-    elseif state.phase == "reading" and state.index < #state.segs and not state.paused then
+    elseif state.phase == "reading" and state.index < #state.segs and not state.paused and not manualEnd then
         state.readT = (state.readT or 0) + elapsed
         if state.readT >= state.duration then StartSegment(state.index + 1) end
     end
@@ -2414,8 +2744,14 @@ end)
 -- ce qu'il passe a la suite (demande d'un joueur, 28/11).
 local function Back()
     if state.dots or (state.index or 1) <= 1 then return false end
-    state.manual = true -- le joueur prend la main : on ne suit plus la voix
+    -- (avance manuelle avec la voix gardee : la voix revient avec la page, comme dans un livre ;
+    -- voix deja finie : elle est relancee depuis cette page)
+    local replay = DWE.ManualCanReplay and DWE.ManualCanReplay()
+    if not (ManualMode() and DWE.ManualVoiceTyping and DWE.ManualVoiceTyping()) and not replay then
+        state.manual = true -- le joueur prend la main : on ne suit plus la voix
+    end
     StartSegment(state.index - 1)
+    if replay then DWE.ManualReplay(state.index) end
     if not ManualMode() then
         FinishTyping()
         state.paused = true
@@ -2532,7 +2868,9 @@ function DWE.Bubble.SetText(s)
     state.wmap, state.posW, state.timed, state.generated = nil, nil, nil, nil
     state.voiced, state.age, state.holdT, state.waitT = nil, 0, 0, 0
     state.lastTarget, state.tvel, state.spd, state.genStops, state.genWaitAt, state.genNextIn = nil, nil, nil, nil, nil, nil
-    state.preVoice = nil
+    state.preVoice, state.holdFirst, state.vAt, state.firstLen, state.edgeAt = nil, nil, nil, nil, nil
+    state.fadeCap, state.fadeT = nil, nil
+    if state.drawText then state.drawText, state.startFade = nil, nil ghost:Hide() ghost2:Hide() end
     state.setAt = GetTime and GetTime() or nil
     state.fluidId = (state.fluidId or 0) + 1
     text:SetAlpha(1)
@@ -2603,7 +2941,7 @@ function DWE.BubbleRecolor()
     CopyLook(measure)
     for _, t in ipairs(tails) do CopyLook(t) end
     for _, fs in ipairs(soft.lines) do CopyLook(fs) end
-    for b = 1, 2 * SOFT_BANDS + 2 do CopyLook(SoftClip(b).fs) end
+    for b = 1, SOFT_MAXBANDS do CopyLook(SoftClip(b).fs) end
     pcall(function() ghost:SetTextColor(text:GetTextColor()) end)
 end
 function DWE.BubbleRestyle()
@@ -2846,6 +3184,9 @@ do
             rows[#rows + 1] = { text = line, eat = 0 }
             -- (texte qui commence par des espaces : la premiere ligne commence apres elles)
             local lead = Utf8Len(seg:match("^%s*") or "")
+            -- (lignes vides au debut du texte, ex. « \nWell now... » de Krom : le jeu les montre,
+            -- l'ecriture les sautait et le texte descendait d'une ligne a la fin, Nearyn 10/12)
+            local _, nlead = (seg:match("^%s*") or ""):gsub("\n", "")
             local lh = LineH()
             local start = lead + 1
             local okT, tw = pcall(fs.GetWidth, fs)
@@ -2856,7 +3197,7 @@ do
                 l:Hide()
                 rw.chars = Utf8Len(rw.text)
                 rw.start = start
-                rw.y = -(i - 1) * lh
+                rw.y = -(i - 1 + nlead) * lh
                 start = start + rw.chars + rw.eat
                 rw.cum = { [0] = 0 }
                 local k = 0
@@ -2889,12 +3230,15 @@ do
         end
         -- pos : lettres deja ecrites (avec la part de la lettre en cours) ; limit : derniere lettre
         -- que le bord adouci peut toucher.
-        function o.Show(seg, pos, limit)
+        function o.Show(seg, pos, limit, edgeK)
             Setup(seg)
             local rows = o.rows
             local ri, row
             for i, r in ipairs(rows) do
-                if pos < r.start + r.chars + r.eat or i == #rows then ri, row = i, r break end
+                -- (ligne suivante des que sa 1re lettre commence : avant, on restait une lettre de
+                -- trop sur la fin de ligne, l'ecriture s'arretait le temps d'une lettre a chaque
+                -- passage a la ligne du cadre, Nearyn 10/12, video « hands of | the »)
+                if pos < r.start + r.chars + r.eat - 1 or i == #rows then ri, row = i, r break end
             end
             if not row then return end
             for i, r in ipairs(rows) do
@@ -2904,9 +3248,12 @@ do
             local col = math.max(0, math.min(row.chars, pos - row.start + 1))
             local c0 = math.floor(col)
             local x = row.cum[c0] + (col - c0) * ((row.cum[math.min(row.chars, c0 + 1)] or row.cum[c0]) - row.cum[c0])
+            -- (espace avale en fin de ligne : le bord le traverse au lieu de se figer, comme la bulle)
+            local spW = (row.eat or 0) > 0 and Width(" ") or 0
+            if spW > 0 then x = x + math.max(0, math.min(row.eat, pos - row.start + 1 - row.chars)) * spW end
             local lc = math.max(0, math.min(row.chars, (limit or math.huge) - row.start + 1))
             local xmax = math.max(x, row.cum[math.floor(lc)] or x)
-            local bw = EDGE / BANDS
+            local bw = EDGE * math.max(0.04, math.min(1, edgeK or 1)) / BANDS
             for bi = 1, BANDS + 1 do
                 local x0, x1, a
                 if bi == 1 then x0, x1, a = 0, x, 1
@@ -2929,11 +3276,40 @@ do
                 local c = Band(BANDS + bi)
                 if not nxt then c.f:Hide()
                 else
-                    local x0 = x + (bi - 2) * bw - rowW - (row.eat > 0 and Width(" ") or 0)
+                    local x0 = x + (bi - 2) * bw - rowW - (row.eat or 0) * spW
                     Edge(c, nxt, math.max(0, x0), math.min(x0 + bw, xmax2), 1 - (bi - 1.5) / BANDS)
                 end
             end
             o.shown = true
+        end
+        -- 1er mot avant la voix : lettres entieres opaques, la lettre en cours seule avec une
+        -- transparence uniforme, rien au-dela (comme la bulle). Le bord adouci normal montrait
+        -- d'un coup tout « The » en fondu, puis s'etirait lentement sur « mountain » (Nearyn 09/12).
+        function o.ShowLetters(seg, pos)
+            Setup(seg)
+            local row = o.rows and o.rows[1]
+            if not row then return end
+            for i, l in pairs(o.lines) do l:Hide() end
+            local col = math.max(0, math.min(row.chars, pos - row.start + 1))
+            local c0 = math.floor(col)
+            local x0 = row.cum[c0] or 0
+            local x1 = row.cum[math.min(row.chars, c0 + 1)] or x0
+            Edge(Band(1), row, 0, x0, 1)
+            Edge(Band(2), row, x0, x1, math.max(0.03, col - c0))
+            for bi = 3, 2 * BANDS + 2 do Band(bi).f:Hide() end
+            o.shown = true
+        end
+        -- Passages a la ligne : lettre ou commence l'espace avale par le retour a la ligne, et
+        -- combien de lettres il avale (memes coupures que le jeu).
+        function o.Wraps(seg)
+            Setup(seg)
+            if o.wrapKey == o.key then return o.wrapList end
+            local list = {}
+            for i, r in ipairs(o.rows or {}) do
+                if i < #o.rows and (r.eat or 0) > 0 then list[#list + 1] = { at = r.start + r.chars, eat = r.eat } end
+            end
+            o.wrapKey, o.wrapList = o.key, list
+            return list
         end
         function o.Hide()
             for _, l in pairs(o.lines) do l:Hide() end
@@ -2943,6 +3319,79 @@ do
         function o.Lines() local n = 0 for _, l in pairs(o.lines) do if l:IsShown() then n = n + 1 end end return n end
         return o
     end
+end
+
+-- Position affichee : l'espace avale par un retour a la ligne ne se voit pas, mais il prenait
+-- le temps d'une lettre ; l'ecriture semblait s'arreter un instant a chaque debut de ligne
+-- (Nearyn 09/12, videos : toutes les petites accroches hors ponctuation, bulle et cadre). Son
+-- temps est reparti : un peu plus vite sur les WRAP_RAMP dernieres lettres de la ligne, un peu
+-- moins vite sur les WRAP_RAMP premieres de la suivante. Aucun arret, et aucune avance qui
+-- s'accumule de ligne en ligne (la voix et les pauses de ponctuation restent a leur place).
+DWE.WRAP_RAMP = 3
+-- (rendu du temps gagne : sur WRAP_AFTER lettres apres le retour a la ligne, et non sur 3 ; le
+-- debut de chaque ligne ralentissait visiblement, « in | book », « able | to », Nearyn 10/12)
+DWE.WRAP_AFTER = 30
+function DWE.SkipWraps(p, wraps, len)
+    if not wraps or #wraps == 0 then return p end
+    local R, RA, extra = DWE.WRAP_RAMP, DWE.WRAP_AFTER, 0
+    for _, w in ipairs(wraps) do
+        local k = w.at - 1 -- lettres jusqu'a la fin de la ligne
+        local e = w.eat
+        if p <= k - R then break end
+        if p <= k then extra = extra + e * (p - (k - R)) / R
+        elseif p <= k + e then extra = extra + e
+        elseif p < k + e + RA then extra = extra + e * (1 - (p - (k + e)) / RA) end
+    end
+    local d = p + extra
+    if len and d > len then d = len end
+    return d
+end
+
+-- Espaces entre les mots : invisibles, ils prenaient pourtant le temps d'une lettre ; le mot
+-- ecrit restait fige un instant avant le suivant (« to | help », « in | book », Nearyn 10/12).
+-- Comme pour les retours a la ligne : on passe l'espace vite (sur la lettre d'avant) et on rend
+-- ce temps sur les lettres du mot suivant. Aucune avance ne s'accumule.
+local gapCache = setmetatable({}, { __mode = "k" })
+function DWE.TextGaps(seg, wraps)
+    if type(seg) ~= "string" then return wraps end
+    local key = seg
+    local c = gapCache[wraps or gapCache] and gapCache[wraps or gapCache][key]
+    if c then return c end
+    local list, wrapAt = {}, {}
+    for _, w in ipairs(wraps or {}) do wrapAt[w.at] = true list[#list + 1] = { k = w.at - 1, e = w.eat, R = DWE.WRAP_RAMP, RA = DWE.WRAP_AFTER } end
+    local i, prevSpace, chars = 0, false, {}
+    for ch in seg:gmatch("[%z\1-\127\194-\244][\128-\191]*") do i = i + 1 chars[i] = ch end
+    for k = 2, #chars - 1 do
+        if chars[k] == " " and chars[k - 1] ~= " " and chars[k + 1] ~= " " and chars[k - 1] ~= "\n" and not wrapAt[k] then
+            local wl = 0
+            for j = k + 1, #chars do if chars[j]:find("^%s") then break end wl = wl + 1 end
+            list[#list + 1] = { k = k - 1, e = 1, R = 1, RA = math.max(2, math.min(8, wl)) }
+        end
+    end
+    table.sort(list, function(a, b) return a.k < b.k end)
+    local t = gapCache[wraps or gapCache] or {}
+    gapCache[wraps or gapCache] = t
+    t[key] = list
+    return list
+end
+function DWE.WrapGaps(wraps)
+    local list = {}
+    for _, w in ipairs(wraps or {}) do list[#list + 1] = { k = w.at - 1, e = w.eat, R = DWE.WRAP_RAMP, RA = DWE.WRAP_AFTER } end
+    return list
+end
+function DWE.SkipGaps(p, gaps, len)
+    if not gaps or #gaps == 0 then return p end
+    local extra = 0
+    for _, g in ipairs(gaps) do
+        local k, e, R, RA = g.k, g.e, g.R, g.RA
+        if p <= k - R then break end
+        if p <= k then extra = extra + e * (p - (k - R)) / R
+        elseif p <= k + e then extra = extra + e
+        elseif p < k + e + RA then extra = extra + e * (1 - (p - (k + e)) / RA) end
+    end
+    local d = p + extra
+    if len and d > len then d = len end
+    return d
 end
 
 local POPUP_SPEED = 45
@@ -2993,6 +3442,18 @@ function DWE.Bubble.PopupText(s)
     -- Ecriture de Storytale (sans le fondu du jeu) ; le texte avec ses propres codes (couleur,
     -- lien) garde l'ancien fondu, ses codes ne se coupent pas en lignes.
     pop.soft = not s:find("|", 1, true) or nil
+    -- Debut cale sur la voix, comme la bulle (Nearyn 09/12 23h : le cadre ecrivait « The
+    -- mountain » avant la voix puis l'attendait) : 1er mot en fondu regulier jusqu'au lancement
+    -- du son, puis fini quand la voix l'a dit (DWE.HoldFirst, DWE.FirstWordStep).
+    -- (exactement comme la bulle, preVoice compris : la vitesse rejoint celle de la voix en
+    -- douceur ; sans lui, le cadre accrochait entre « The » et « mountaineers », Nearyn 09/12)
+    pop.holdFirst, pop.vAt, pop.firstW, pop.preVoice, pop.firstLen, pop.edgeAt = nil, nil, nil, nil, nil, nil
+    if pop.soft then
+        local word = s:match("^%s*([^%s%p]+)") or ""
+        pop.holdFirst, pop.preVoice = true, true
+        pop.firstW = math.max(1, math.min(DWE.FIRST_WORD_MAX or 4, Utf8Len(word)))
+        pop.firstLen = math.max(1, Utf8Len(word))
+    end
     if pop.soft then
         if popupHasGradient then textBody:SetAlphaGradient(100000, 1) end
         textBody:SetAlpha(0)
@@ -3026,7 +3487,12 @@ popFrame:SetScript("OnUpdate", DWE.Prof("texte progressif", function(_, elapsed)
         pop.voiced = true
         pop.typed = VoiceStep(pop, pop.typed, share, length, elapsed)
     else
-        pop.typed = pop.typed + elapsed * SPOKEN_PACE * StartFactor(pop) -- le popup ne s'ecrit qu'avec Spoken
+        if pop.holdFirst and DWE.HoldFirst and (pop.age or 0) < DWE.VOICE_WAIT then
+            pop.typed = DWE.HoldFirst(pop, pop.typed, pop.typed, elapsed)
+        else
+            pop.holdFirst = nil
+            pop.typed = pop.typed + elapsed * SPOKEN_PACE * StartFactor(pop) -- le popup ne s'ecrit qu'avec Spoken
+        end
     end
     if pop.typed >= pop.len then
         PopupShowAll()
@@ -3034,9 +3500,17 @@ popFrame:SetScript("OnUpdate", DWE.Prof("texte progressif", function(_, elapsed)
         -- (le cadre montre un autre texte, livre, note : tout de suite en entier)
         if textBody:GetText() ~= pop.raw then PopupShowAll() return end
         if not textBody:IsVisible() then popSoft.Hide() return end
-        local n = math.floor(pop.typed)
-        pop.shownN = n
-        popSoft.Show(pop.raw, pop.typed, n + FADE_LETTERS)
+        if pop.firstLen and pop.typed < pop.firstLen and not pop.edgeAt then
+            pop.shownN = math.floor(pop.typed)
+            popSoft.ShowLetters(pop.raw, pop.typed)
+        else
+            if pop.firstLen and not pop.edgeAt then pop.edgeAt = pop.age or 0 end
+            local pw = popSoft.Wraps(pop.raw)
+            local d = DWE.SkipGaps(pop.typed, pop.generated and DWE.WrapGaps(pw) or DWE.TextGaps(pop.raw, pw), pop.len)
+            local n = math.floor(d)
+            pop.shownN = n
+            popSoft.Show(pop.raw, d, n + FADE_LETTERS, DWE.EdgeK(pop))
+        end
     else
         local n = math.floor(pop.typed)
         if n ~= pop.shownN then
@@ -3057,11 +3531,23 @@ do
     bar.back = bar:CreateTexture(nil, "BACKGROUND")
     bar.back:SetTexture([[Interface\Buttons\WHITE8X8]])
     bar.back:SetAllPoints()
+    -- (theme Cinematique : une jauge, option A choisie par Nearyn 09/12 sur maquette : contour
+    -- d'un pixel en haut et en bas sur toute la longueur, qui s'efface vers les bouts comme les
+    -- filets verticaux du theme ; la partie remplie, doree, au milieu ; le reste vide. Avant, une
+    -- barre pleine sur un rail : on aurait dit deux barres l'une sur l'autre.)
+    bar.lines = {}
+    for i = 1, 4 do
+        bar.lines[i] = bar:CreateTexture(nil, "BACKGROUND")
+        bar.lines[i]:Hide()
+    end
     bar.fill = bar:CreateTexture(nil, "ARTWORK")
     bar.fill:SetTexture([[Interface\Buttons\WHITE8X8]])
     bar.fill:SetPoint("TOPLEFT")
     bar.fill:SetPoint("BOTTOMLEFT")
     DWE.popupProgress = bar
+    DWE.CINE_GAUGE_ALPHA = 0.45 -- contour de la jauge (comme sur la maquette)
+    -- (A : jauge avec contour ; B : fine, rail apres la partie remplie. Nearyn essaie la B, 09/12)
+    DWE.CINE_GAUGE = "B"
     function DWE.PopupProgress()
         if pop.phase ~= "typing" or DWE.bookMode or (pop.len or 0) <= 0 then return nil end
         return math.min(1, (pop.typed or 0) / pop.len)
@@ -3077,15 +3563,89 @@ do
         if cine ~= self.cine then
             self.cine = cine
             self:ClearAllPoints()
-            if cine then self:SetPoint("TOP", textBody, "BOTTOM", 0, -8)
-            else self:SetPoint("BOTTOM", textBox, "BOTTOM", 0, 6) end
+            -- (un peu plus d'air sous le texte : -8 collait a la derniere ligne, Nearyn 09/12)
+            if cine then self:SetPoint("TOP", textBody, "BOTTOM", 0, -14)
+            -- (cadre : sous la derniere ligne, pas au bas du cadre, ou elle barrait cette ligne
+            -- quand le texte remplissait le cadre, Nearyn 09/12)
+            -- (-11 : -6 touchait presque la derniere ligne ; reste dans la marge du cadre)
+            else self:SetPoint("TOP", textBody, "BOTTOM", 0, -11) end
         end
         local okW, w = pcall(textBox.GetWidth, textBox)
         w = (okW and type(w) == "number") and math.max(60, math.min(240, w * 0.35)) or 120
         self:SetWidth(w)
+        local px = (cine and DWE.PixelSize and DWE.PixelSize(self)) or 1
+        local lay = cine and (tostring(px) .. tostring(DWE.CINE_GAUGE)) or false
+        if self.layPx ~= lay then
+            self.layPx = lay
+            local L, f = self.lines, self.fill
+            for _, t in ipairs(L) do t:ClearAllPoints() end
+            f:ClearAllPoints()
+            if cine and DWE.CINE_GAUGE == "A" then
+                self:SetHeight(5 * px)
+                for i, t in ipairs(L) do
+                    local top = i <= 2
+                    local left = i % 2 == 1
+                    t:SetHeight(px)
+                    t:SetPoint(top and (left and "TOPLEFT" or "TOPRIGHT") or (left and "BOTTOMLEFT" or "BOTTOMRIGHT"))
+                    t:SetPoint(top and (left and "TOPRIGHT" or "TOPLEFT") or (left and "BOTTOMRIGHT" or "BOTTOMLEFT"),
+                        self, top and "TOP" or "BOTTOM", 0, 0)
+                end
+                f:SetHeight(px)
+                f:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -2 * px)
+            elseif cine then
+                -- option B : fine ; le rail ne commence qu'au bout de la partie remplie et
+                -- s'efface vers la droite, il ne passe jamais dessous
+                self:SetHeight(2)
+                f:SetPoint("TOPLEFT"); f:SetPoint("BOTTOMLEFT")
+                L[1]:SetPoint("TOPLEFT", f, "TOPRIGHT", 0, 0)
+                L[1]:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", 0, 0)
+            else
+                self:SetHeight(2)
+                f:SetPoint("TOPLEFT"); f:SetPoint("BOTTOMLEFT")
+            end
+        end
         local r, g, b = textBody:GetTextColor()
+        if cine then
+            -- (rail dans la couleur et l'opacite des filets verticaux du theme ; partie remplie
+            -- dans la couleur du texte. Sans SetVertexColor apres le degrade : il le remplacait
+            -- par du blanc opaque, la barre paraissait pleine, Nearyn 09/12)
+            local st = DWE.THEME_STYLES and DWE.THEME_STYLES.cinema
+            local c = (st and st.hdr) or { 0.85, 0.66, 0.32 }
+            local a = DWE.CINE_GAUGE == "A" and DWE.CINE_GAUGE_ALPHA or (DWE.CINE_SEP_ALPHA or 0.3)
+            local key = string.format("%.3f %.3f %.3f %.3f %s", c[1], c[2], c[3], a, tostring(DWE.CINE_GAUGE))
+            if self.fadeKey ~= key then
+                self.fadeKey = key
+                local mk = rawget(_G, "CreateColor")
+                for i, t in ipairs(self.lines) do
+                    local rising = i % 2 == 1
+                    if DWE.CINE_GAUGE ~= "A" then rising = false end
+                    t:SetColorTexture(1, 1, 1, 1)
+                    local ok = false
+                    if t.SetGradient and mk then
+                        ok = pcall(t.SetGradient, t, "HORIZONTAL", mk(c[1], c[2], c[3], rising and 0 or a), mk(c[1], c[2], c[3], rising and a or 0))
+                    end
+                    if not ok and t.SetGradientAlpha then
+                        ok = pcall(t.SetGradientAlpha, t, "HORIZONTAL", c[1], c[2], c[3], rising and 0 or a, c[1], c[2], c[3], rising and a or 0)
+                    end
+                    if not ok then t:SetColorTexture(c[1], c[2], c[3], a * 0.6) end
+                end
+            end
+            self.back:Hide()
+            for i, t in ipairs(self.lines) do t:SetShown(DWE.CINE_GAUGE == "A" or i == 1) end
+        else
+            self.fadeKey = nil
+            for _, t in ipairs(self.lines) do t:Hide() end
+            self.back:Show()
+        end
         self.back:SetVertexColor(r, g, b, 0.22)
-        self.fill:SetVertexColor(r, g, b, 0.85)
+        if cine then
+            -- (partie remplie doree aussi, couleur du titre du theme, Nearyn 09/12)
+            local st = DWE.THEME_STYLES and DWE.THEME_STYLES.cinema
+            local c = (st and st.hdr) or { 0.85, 0.66, 0.32 }
+            self.fill:SetVertexColor(c[1], c[2], c[3], 0.85)
+        else
+            self.fill:SetVertexColor(r, g, b, 0.85)
+        end
         self.fill:SetWidth(math.max(0.01, w * part))
     end)
     local watch = CreateFrame("Frame", nil, textBox)
@@ -3146,6 +3706,212 @@ local function VoiceOf(st, clip)
     local started = ClipStart(clip)
     return started ~= nil and DWE.BubbleVoiceIsNPC(clip) and started >= st.setAt - 1 and started <= st.setAt + 6
 end
+-- Avance manuelle avec la voix (Spoken:GetSentences / HoldAfter, #1395) : quand le pack de voix
+-- garde la replique en phrases, la voix lit la partie affichee et s'arrete a sa fin ; elle repart
+-- quand le joueur tourne la partie. Sans phrases, la voix reste coupee (Spoken ne sait que
+-- reprendre au debut).
+local held = { clip = nil, page = nil, paused = false }
+local FirstSentence
+DWE.ManualHeld = held
+-- (trace pour un test en jeu : /run DWE.manualTraceOn = true, puis
+-- /run for _,l in ipairs(DWE.manualTrace) do print(l) end)
+DWE.manualTrace = {}
+local function Trace(msg)
+    if not DWE.manualTraceOn then return end
+    local t = DWE.manualTrace
+    if #t >= 60 then table.remove(t, 1) end
+    t[#t + 1] = string.format("%.1f %s", GetTime() % 1000, msg)
+end
+local function SentencesOf(api, clip)
+    if not (api and type(api.GetSentences) == "function" and type(api.HoldAfter) == "function") then return nil end
+    local ok, list = pcall(api.GetSentences, api, clip)
+    if ok and type(list) == "table" and #list > 1 then return list end
+    return nil
+end
+-- Fin de la phrase de la voix (part de la replique) en lettres du texte de la bulle : avec les
+-- vraies durees des mots, le premier mot de la phrase suivante ; sinon, la meme part du texte.
+local function TextPos(clip, share)
+    local total = state.total or 0
+    local cap = SpokenCaption(clip)
+    if cap and cap.timed and #cap.words > 0 and state.words and #state.words > 0 then
+        local i = WordAtWeight(cap.words, share * (tonumber(cap.totalWeight) or 0))
+        local n, m = #cap.words, #state.words
+        local j = (n == m) and i or math.min(m, math.floor((i - 1) / n * m) + 1)
+        local w = state.words[j]
+        if w then return w.start end
+    end
+    return share * total
+end
+-- Premiere phrase de la voix dans la partie `k` : celle qui suit les phrases finies avant elle.
+function FirstSentence(api, k)
+    local list = SentencesOf(api, held.clip)
+    if not list or not state.lens then return nil end
+    local segStart = 0
+    for i = 1, k - 1 do segStart = segStart + (state.lens[i] or 0) end
+    local n = 0
+    for j = 1, #list - 1 do
+        if TextPos(held.clip, tonumber(list[j].finish) or 1) <= segStart + 3 then n = j else break end
+    end
+    return n + 1
+end
+function DWE.ManualVoiceJumps()
+    local api = DWE.SpokenAPI and DWE.SpokenAPI()
+    return api ~= nil and type(api.PlayFromSentence) == "function"
+end
+-- La voix s'arrete a la derniere phrase qui finit dans la partie affichee.
+local function HoldPage(api)
+    local clip = held.clip
+    local list = SentencesOf(api, clip)
+    if not list or not state.lens or not state.segs then return end
+    local k = state.index or 1
+    -- (recalcule aussi quand la bulle prend son nouveau texte, ouverte apres le depart de la voix)
+    if held.page == k and held.setAt == state.setAt then return end
+    held.page, held.setAt = k, state.setAt
+    local best
+    if k < #state.segs then
+        local segEnd = 0
+        for i = 1, k do segEnd = segEnd + (state.lens[i] or 0) end
+        for j = 1, #list - 1 do
+            if TextPos(clip, tonumber(list[j].finish) or 1) <= segEnd + 3 then best = j else break end
+        end
+    end
+    local okH, res = pcall(api.HoldAfter, api, clip, best)
+    Trace(string.format("page %d/%d segEnd=%s total=%s best=%s -> %s %s", k, #state.segs,
+        tostring(state.lens[k]), tostring(state.total), tostring(best), tostring(okH), tostring(res)))
+end
+local function ReleaseHeld(api, why)
+    local clip = held.clip
+    if clip then
+        Trace("release " .. tostring(why))
+        -- (gardee pour la relire si le joueur revient en arriere une fois la voix finie)
+        held.last, held.lastSetAt = clip, held.setAt
+    end
+    held.clip, held.page = nil, nil
+    if not (clip and api) then return end
+    pcall(api.HoldAfter, api, clip, nil)
+    -- (sinon Spoken resterait en pause apres la conversation, et plus rien ne se lirait)
+    if held.paused and type(api.IsPaused) == "function" and api:IsPaused() then pcall(api.Resume, api) end
+    held.paused = false
+end
+DWE.ManualTrace = Trace
+-- La voix (arretee ou non) est deja passee au-dela de la lettre `pos` du texte de la bulle.
+function DWE.ManualVoicePast(pos)
+    local cap = held.clip and SpokenCaption(held.clip)
+    local p = cap and tonumber(cap.progress)
+    return p ~= nil and TextPos(held.clip, p) >= pos - 3
+end
+-- 1re page en avance manuelle, avec Spoken : elle attend un instant que la voix parte (rien
+-- d'affiche), pour s'ecrire avec elle ; sans voix en phrases, elle s'affiche entiere ensuite.
+-- (sans cette attente, on voyait la page entiere un instant, puis effacee et reecrite)
+DWE.MANUAL_VOICE_WAIT = 0.6
+function DWE.ManualWaitVoice()
+    -- (page revue apres la fin de la voix : elle attend la voix relancee)
+    if held.want and held.want == state.index and state.phase == "typing" and not held.clip then return true end
+    if state.phase ~= "typing" or (state.index or 1) ~= 1 or state.manual or state.dots then return false end
+    if not SpokenInstalled() then return false end
+    local age = state.age or 0
+    if age < DWE.MANUAL_VOICE_WAIT then return true end
+    return age < 3 and DWE.ManualVoicePending and DWE.ManualVoicePending() or false
+end
+-- Une replique en phrases de ce texte attend dans la file de Spoken (pas encore partie).
+function DWE.ManualVoicePending()
+    local api = DWE.SpokenAPI and DWE.SpokenAPI()
+    if not (api and type(api.GetQueue) == "function") then return false end
+    local ok, list = pcall(api.GetQueue, api)
+    if not ok or type(list) ~= "table" then return false end
+    for _, clip in ipairs(list) do
+        if type(clip) == "table" and not clip.textOnly and SentencesOf(api, clip) and VoiceOf(state, clip) then return true end
+    end
+    return false
+end
+-- La page s'ecrit avec la voix gardee (sauf si le joueur est revenu en arriere : pages entieres).
+function DWE.ManualVoiceTyping()
+    return held.clip ~= nil and not state.manual
+end
+-- Voix finie, joueur qui revient en arriere : la replique peut etre relue (Spoken:Previous).
+function DWE.ManualCanReplay()
+    if not ManualMode() or held.clip or not held.last or held.lastSetAt ~= state.setAt or state.manual then return false end
+    if DialogueWheelE_ManualReread == false then return false end
+    local api = DWE.SpokenAPI and DWE.SpokenAPI()
+    return api ~= nil and type(api.Previous) == "function" and DWE.ManualVoiceJumps()
+end
+function DWE.ManualReplay(index)
+    local api = DWE.SpokenAPI and DWE.SpokenAPI()
+    if not api then return end
+    held.want = index
+    Trace("retour page " .. index .. " : voix relancee")
+    pcall(api.Previous, api)
+end
+local function KeepVoice(api, clip)
+    local list = SentencesOf(api, clip)
+    Trace("keep? " .. tostring(clip and clip.key) .. " sentences=" .. tostring(list and #list))
+    if not list then return false end
+    if not rawequal(held.clip, clip) then ReleaseHeld(api) end
+    held.clip, held.page, held.paused, held.awayT = clip, nil, false, 0
+    -- Relue apres un retour en arriere (Spoken:Previous) : la page revient avec la voix.
+    if held.want and held.want == (state.index or 1) and bubble:IsShown() and StartSegment then
+        Trace("page " .. held.want .. " relue")
+        StartSegment(held.want)
+    end
+    -- (premiere page deja affichee entiere, la voix partie juste apres : elle s'ecrit avec la voix)
+    if bubble:IsShown() and (state.index or 1) == 1 and state.phase == "reading" and not state.manual
+        and (state.age or 0) < 3 and StartSegment then
+        Trace("page 1 reprise avec la voix")
+        StartSegment(1)
+    end
+    mutedClip = clip
+    return true
+end
+local function TickHeld()
+    if not held.clip then return end
+    local api = DWE.SpokenAPI and DWE.SpokenAPI()
+    if not api then return end
+    local okN, now = pcall(api.GetNowPlaying, api)
+    -- (la bulle peut s'ouvrir un peu apres le depart de la voix : on ne lache qu'apres une seconde)
+    local away = not bubble:IsShown() or state.phase == "idle"
+    held.awayT = away and ((held.awayT or 0) + 0.05) or 0
+    if not ManualMode() or held.awayT > 1 or not (okN and rawequal(now, held.clip)) then
+        ReleaseHeld(api, string.format("manual=%s shown=%s phase=%s now=%s", tostring(ManualMode()),
+            tostring(bubble:IsShown()), tostring(state.phase), tostring(okN and now and now.key)))
+        return
+    end
+    local paused = type(api.IsPaused) == "function" and api:IsPaused()
+    local k = state.index or 1
+    if held.want then
+        -- (la voix vient d'etre relancee par Previous : elle part de la page affichee)
+        local want = held.want
+        held.want = nil
+        local first = FirstSentence(api, want)
+        if first and first > 1 and DWE.ManualVoiceJumps() then pcall(api.PlayFromSentence, api, held.clip, first) end
+        held.page, held.setAt = nil, nil
+    end
+    if held.page and held.setAt == state.setAt and k ~= held.page and not away then
+        local first = FirstSentence(api, k)
+        -- La voix suit la page tournee : en avant seulement si elle n'y est pas encore arrivee
+        -- (sinon elle continue), en arriere si l'option "relire" est cochee.
+        local back = k < held.page
+        local voiceAt = SpokenCaption(held.clip)
+        voiceAt = voiceAt and tonumber(voiceAt.progress)
+        local segStart = SegStart(k)
+        local behind = not voiceAt or TextPos(held.clip, voiceAt) < segStart - 3
+        if back and DialogueWheelE_ManualReread == false then first = nil
+        elseif not back and not behind and not (held.paused and paused) then first = nil end
+        if first and DWE.ManualVoiceJumps() then
+            -- Page tournee (en avant ou en arriere) : la voix lit la page affichee, d'ou qu'elle
+            -- en soit, comme pour les livres (Spoken:PlayFromSentence).
+            Trace(string.format("page %d : la voix part de la phrase %d", k, first))
+            held.paused, paused = false, false
+            pcall(api.PlayFromSentence, api, held.clip, first)
+        elseif k > held.page and held.paused and paused then
+            -- (Spoken sans PlayFromSentence : la voix arretee a la fin de la page precedente repart)
+            held.paused, paused = false, false
+            pcall(api.Resume, api)
+        end
+    end
+    if paused then held.paused = true end
+    if not away then HoldPage(api) end
+end
+
 function DWE.ManualVoiceCheck()
     if not ManualMode() then return false end
     if not (bubble:IsShown() or (textBox and textBox:IsShown())) then return false end
@@ -3161,6 +3927,8 @@ function DWE.ManualVoiceCheck()
     local st = state
     if pop.setAt and (not st.setAt or pop.setAt > st.setAt) then st = pop end
     if not VoiceOf(st, clip) then return false end
+    if st == state and KeepVoice(api, clip) then return false end
+    Trace("skip (check) " .. tostring(clip.key) .. " st=" .. (st == state and "bubble" or "pop"))
     mutedClip = clip
     pcall(api.Skip, api)
     return true
@@ -3172,12 +3940,15 @@ local function TalkingTo()
     return true
 end
 function DWE.ManualVoiceStarted(clip)
+    if ManualMode() and type(clip) == "table" then Trace("started " .. tostring(clip.key)) end
     if not ManualMode() or type(clip) ~= "table" or clip.textOnly then return false end
     local f = DWE.SpokenFocus
     if f and f.IsBook and f.IsBook(clip) then return false end
     if not TalkingTo() or not DWE.BubbleVoiceIsNPC(clip) then return false end
     local api = DWE.SpokenAPI and DWE.SpokenAPI()
     if not (api and type(api.Skip) == "function") then return false end
+    if KeepVoice(api, clip) then return false end
+    Trace("skip (started) " .. tostring(clip.key))
     mutedClip = clip
     pcall(api.Skip, api)
     return true
@@ -3197,6 +3968,7 @@ muteFrame:SetScript("OnUpdate", function(_, elapsed)
     muteAcc = 0
     HookVoice()
     DWE.ManualVoiceCheck()
+    TickHeld()
 end)
 
 

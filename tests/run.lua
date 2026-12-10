@@ -1849,7 +1849,8 @@ check(vis():find("fifteen%.$"), "voice done: text complete: '" .. vis() .. "'")
 clip = { length = 10, spokenAt = now + 5, text = "Something completely different here.", present = {} }
 DWE.SetDialogueText("x", "Alpha beta gamma delta epsilon zeta eta theta.")
 for _ = 1, 30 do now = now + 0.05; tick(0.05) end
-check(vis():find("^Alpha beta"), "unrelated voice: own speed: '" .. vis() .. "'")
+-- (1re lettre tenue jusqu'a DWE.VOICE_WAIT en attendant une voix, Nearyn 09/12 : puis ecrit seul)
+check(vis():find("^Alpha b"), "unrelated voice: own speed: '" .. vis() .. "'")
 -- Voix qui demarre avec ce texte mais dont le texte differe (noms remplaces...) : suivie
 local body2 = "Greetings Kora, the road to Ratchet is long and full of danger for travelers like you."
 clip = { length = 10, spokenAt = now + 10, text = "Greetings <name>, the road is long.", present = {} }
@@ -2071,6 +2072,15 @@ do
     local bad = { length = 5, spokenAt = now + 5, text = "Hello. Alpha bravo.", present = {},
         path = "sounds/gossip/test-generated-clip.ogg" }
     check(DWE.BubbleGeneratedTimes(bad) == nil, "generated timings: ignored when the word count differs")
+    -- Ligne de quete/dialogue de Spoken : trouvee par sa cle Public (= nom du fichier son, Spoken
+    -- #1397), meme decoupee en phrases (chemin ...\<nom>\01.ogg) ; d'une autre partie, par son chemin.
+    local pieced = { length = 5, spokenAt = now + 5, text = gb, present = { transcript = gb },
+        source = { key = "quests" }, key = "test-generated-clip",
+        path = "Interface\\AddOns\\SpokenQuestsAudioGossip\\generated\\sounds\\gossip\\test-generated-clip\\01.ogg" }
+    check((DWE.BubbleGeneratedTimes(pieced) ~= nil) == en, "generated timings: a quests line is found by its key, even cut into pieces")
+    local other = { length = 5, spokenAt = now + 5, text = gb, present = { transcript = gb },
+        source = { key = "places" }, key = "z:12", path = clip.path }
+    check((DWE.BubbleGeneratedTimes(other) ~= nil) == en, "generated timings: another part's line is still found by its path")
     -- Mots comptes comme Spoken (CaptionWords) : un nombre different de durees est ignore.
     Spoken.CaptionWords = function(_, txt) local w = {} for x in txt:gmatch("%a+") do w[#w + 1] = x end w[#w + 1] = "extra" return w end
     local c2 = { length = 5, spokenAt = now + 5, text = gb, present = { transcript = gb }, path = clip.path }
@@ -2119,8 +2129,9 @@ do
         for _ = 1, 40 do
             now = now + 0.05; tick(0.05)
             local n = #vis()
-            -- arrets mesures jusqu'a la premiere virgule (la, attendre la voix est voulu)
-            if n == last and n < 17 then still = still + 0.05 else still = 0 end
+            -- arrets mesures jusqu'a la premiere virgule (la, attendre la voix est voulu) ; la 1re
+            -- lettre attend la voix entendue, c'est voulu aussi (Nearyn 09/12)
+            if n == last and n > 1 and n < 17 then still = still + 0.05 else still = 0 end
             if still > worst then worst = still end
             if n > 18 and not passed then passed = now - heard end
             if n >= 16 and not cold then cold = now - heard end
@@ -2520,9 +2531,8 @@ IsQuestCompletable = oldComp
 M.FireEvent("QUEST_PROGRESS")
 check(DWE.chooseHeader:GetText():find(DWE.L.CHOOSE_HDR, 1, true), "completed quest: 'choose your reward' header")
 do
-    local voiced = DWE.SpokenFocus and DWE.SpokenFocus.Available and DWE.SpokenFocus.Available()
-    local want = voiced and DWE.L.CONTINUE or DWE.L.COMPLETE
-    check(DWE.currentOptions[2 + OFF].rawLabel == want and DWE.currentOptions[2 + OFF].disabled == true, "Complete greyed until a reward is picked (named Continue with Spoken, two steps like Blizzard)")
+    -- (toujours "Continuer", avec ou sans Spoken : deux temps comme chez Blizzard, Nearyn 10/12)
+    check(DWE.currentOptions[2 + OFF].rawLabel == DWE.L.CONTINUE and DWE.currentOptions[2 + OFF].disabled == true, "Continue greyed until a reward is picked (two steps like Blizzard)")
 end
 local logChoice
 for i = 1, 12 do local b = DWE.GetRewardButton(i) if b:IsShown() and b.canChoose and b.itemIndex == 3 then logChoice = b end end
@@ -2530,22 +2540,18 @@ check(logChoice ~= nil, "rewards selectable at Continue step")
 logChoice._scripts.OnClick(logChoice, "LeftButton")
 check(logChoice.selectedBorder:IsShown(), "selected reward framed at Continue step")
 check(DWE.currentOptions[2 + OFF].disabled == false, "Complete enabled after pick")
--- "Terminer" : la quete est rendue et la recompense donnee sans deuxieme etape
+-- "Continuer" : la quete passe a l'ecran final
 M.log = {}
 DWE.currentOptions[2 + OFF].action()
 check(M.log[1] == "CompleteQuest", "Complete sends the quest")
 M.FireEvent("QUEST_FINISHED")
 M.numChoices = 3
 M.FireEvent("QUEST_COMPLETE")
-if DWE.SpokenFocus and DWE.SpokenFocus.Available and DWE.SpokenFocus.Available() then
-    -- Avec Spoken : l'ecran final reste ouvert (la voix lit ce que dit le PNJ), recompense gardee.
-    check(M.log[2] == nil and DWE.selectedRewardIndex == 3, "with Spoken: final screen stays open, picked reward kept")
-    check(DWE.currentOptions[2 + OFF].rawLabel == DWE.L.COMPLETE and DWE.currentOptions[2 + OFF].disabled == false, "with Spoken: Complete ready on the final screen")
-    DWE.currentOptions[2 + OFF].action()
-    check(M.log[2] == "GetQuestReward 3", "with Spoken: Complete gives the picked reward: " .. tostring(M.log[2]))
-else
-    check(M.log[2] == "GetQuestReward 3", "final screen validated at once with the picked reward: " .. tostring(M.log[2]))
-end
+-- Ecran final toujours ouvert, avec son texte de fin (comme chez Blizzard), recompense gardee.
+check(M.log[2] == nil and DWE.selectedRewardIndex == 3, "final screen stays open with the completion text, picked reward kept")
+check(DWE.currentOptions[2 + OFF].rawLabel == DWE.L.COMPLETE and DWE.currentOptions[2 + OFF].disabled == false, "Complete ready on the final screen")
+DWE.currentOptions[2 + OFF].action()
+check(M.log[2] == "GetQuestReward 3", "Complete gives the picked reward: " .. tostring(M.log[2]))
 M.FireEvent("QUEST_FINISHED")
 -- Sans passer par "Terminer" (ecran final ouvert autrement) : le choix est repris
 M.FireEvent("QUEST_COMPLETE")
@@ -4381,6 +4387,16 @@ if withSpoken then
             function queue:RemoveSoundFromQueue(c) gone[#gone + 1] = c end
             DWE.SpokenFocus.CloseGroup(g2[2].key)
             check(#gone == 1 and gone[1] == q2, "queue: closing a line removes only that line")
+            -- Spoken avec l'API publique (Spoken:Remove, #1396) : c'est elle qui retire la ligne.
+            do
+                local oldSpoken, viaApi = Spoken, {}
+                Spoken = { Remove = function(_, c) viaApi[#viaApi + 1] = c return true end }
+                gone = {}
+                queue.sounds = { q1, q2 }
+                DWE.SpokenFocus.CloseGroup(DWE.SpokenFocus.Groups()[2].key)
+                check(#viaApi == 1 and viaApi[1] == q2 and #gone == 0, "queue: a line is removed through Spoken:Remove when Spoken has it")
+                Spoken = oldSpoken
+            end
             -- Choisir une autre replique du meme PNJ : celle de tete s'arrete (gardee), la choisie passe devant.
             queue.sounds = { q1, q2 }
             local g3 = DWE.SpokenFocus.Groups()
@@ -5456,7 +5472,7 @@ do
     check(DWE.IsMemorialClip({ k = "book:In Loving Memory" }) and not DWE.IsMemorialClip({ k = "book:Uther the Lightbringer" }), "real-person memorials recognised")
     if F then F.GroupKey = old end
     local pl = DWE.THEME_STYLES and DWE.PLATES.Bronze and DWE.PLATE_MARK.Bronze
-    check(pl == "|cff1f4a3a", "bronze keeps its green read mark")
+    check(pl == "|cff005238", "bronze keeps its green read mark")
     check(DWE.memorialPetals and (M.addonDir == nil or io.open(M.addonDir .. "/MemorialPetals.png", "rb") ~= nil), "memorial petals ready")
 end
 -- Aucun cadre cache n'ecoute la manette (la navigation manette du jeu se bloquait).
@@ -6058,8 +6074,11 @@ do -- Ecriture sans le fondu du jeu : le texte ecrit est toujours le debut du te
     local widths, smooth = {}, false
     for _ = 1, 60 do
         DWE.bubble._scripts.OnUpdate(DWE.bubble, 0.005)
-        local c = DWE.bubbleSoft.bands[1]
-        local w = c and c.f:IsShown() and c.f:GetWidth() or nil
+        -- (bord adouci lettre par lettre : la lettre en cours change d'opacite entre deux lettres)
+        local w
+        for _, c in pairs(DWE.bubbleSoft.bands) do
+            if c.f:IsShown() then w = (w or 0) + c.f:GetWidth() * (c.f:GetAlpha() or 1) end
+        end
         local n = DWE.bubbleState.shownN
         if w and #widths > 0 and widths[#widths].n == n and math.abs(widths[#widths].w - w) > 0.01 then smooth = true end
         widths[#widths + 1] = { w = w or 0, n = n }
@@ -6106,6 +6125,22 @@ do
     local tl = DWE.L.CAT_THEME_LINES
     check(type(tl) == "table" and #tl == 8, "options cat: reacts to a theme with its own phrases in this language")
     check(type(DWE.CatReactTheme) == "function", "options cat: theme reaction wired")
+    check(type(DWE.L.CAT_PRESET_LINES) == "table" and #DWE.L.CAT_PRESET_LINES == 4 and #DWE.L.CAT_CTHULHU_LINES == 1
+        and #DWE.L.CAT_BLOODWINE_LINES == 1 and type(DWE.CatReactPreset) == "function", "options cat: lines for saved custom themes, one each for Cthulhu and Bloodwine")
+    do -- Cthulhu et Bloodwine : leur replique a eux ; un autre theme enregistre : les repliques generales
+        DWE.OpenOptionsWindow()
+        local w = rawget(_G, "StorytaleOptionsWindow")
+        local c = w and w.cat
+        if c then
+            c:Show()
+            local keys, oldSay, oldT = {}, c.Say, rawget(_G, "C_Timer")
+            c.Say = function(k) keys[#keys + 1] = k return false end
+            _G.C_Timer = nil
+            DWE.CatReactPreset("Cthulhu"); DWE.CatReactPreset("Bloodwine"); DWE.CatReactPreset("Mine")
+            check(keys[1] == "CAT_CTHULHU_LINES" and keys[2] == "CAT_BLOODWINE_LINES" and keys[3] == "CAT_PRESET_LINES", "options cat: picks the right lines for each saved theme")
+            c.Say, _G.C_Timer = oldSay, oldT
+        end
+    end
     check(type(DWE.L.CAT_CUSTOM_LINES) == "table" and #DWE.L.CAT_CUSTOM_LINES == 8 and type(DWE.CatReactCustom) == "function", "options cat: lines for the colour picker")
     do -- a chaque ouverture du selecteur de couleurs, mais pas plus d'une fois toutes les 40 s
         DWE.OpenOptionsWindow()
@@ -6380,6 +6415,48 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
     TaxiFrame:Hide(); TaxiFrame = nil
     NumTaxiNodes, TaxiNodeGetType, TaxiNodeCost, TaxiNodeName, TakeTaxiNode = oN, oT, oC, oNm, oTake
     STBU_OpenMapFlightViewport = nil
+end
+-- (sans le fondu du jeu, NOGRADIENT : lettres entieres, pas de bord adouci a mesurer)
+if os.getenv("NOGRADIENT") ~= "1" then -- Balayage de fluidite (Nearyn 10/12, « in | book », « he|re ») : texte visible mesure image
+    -- par image, retours a la ligne decales lettre par lettre. Aucun arret hors ponctuation.
+    local oldSp = rawget(_G, "Spoken")
+    _G.Spoken = nil
+    DWE.noGradient = true
+    local texts = {
+        "Welcome to the Explorer's League. If you need information, and it is in book form, then I might be able to help you out.",
+        "Bring Mythology of the Titans to me so I can study it and house it here in Ironforge. The corrupt halls of the Monastery are no place for such a historical treasure.",
+    }
+    local function Ink()
+        local s = 0
+        for _, c in pairs(DWE.bubbleSoft.bands) do if c.f:IsShown() then s = s + c.f:GetWidth() * (c.f:GetAlpha() or 1) end end
+        local n = 0
+        for _, fs in pairs(DWE.bubbleSoft.lines) do if fs:IsShown() then n = n + 1 end end
+        return s, n
+    end
+    local worst, worstAt = 0, ""
+    for ti, base in ipairs(texts) do
+        for pad = 0, 12 do
+            local t = string.rep("x", pad) .. " " .. base
+            DWE.SetDialogueText("sw" .. ti .. "_" .. pad, t)
+            local prev, prevN = Ink()
+            local still = 0
+            for _ = 1, 1500 do
+                DWE.bubble._scripts.OnUpdate(DWE.bubble, 1 / 60)
+                local k, n = Ink()
+                local typed = math.floor(DWE.bubbleState.seenTyped or DWE.bubbleState.typed or 0)
+                local seg = DWE.bubbleState.segs and DWE.bubbleState.segs[DWE.bubbleState.index or 1] or t
+                local near = seg:sub(math.max(1, typed - 1), typed + 4)
+                if DWE.bubbleState.phase == "typing" and n == prevN and math.abs(k - prev) < 0.05
+                    and not near:find("[%.,!?:;]") and typed > 6 and typed < #seg - 4 then
+                    still = still + 1
+                    if still > worst then worst, worstAt = still, string.format("%q pad %d", near, pad) end
+                else still = 0 end
+                prev, prevN = k, n
+            end
+        end
+    end
+    check(worst <= 2, "fluidity sweep: no stall at line ends (worst " .. worst .. " frames at " .. worstAt .. ")")
+    _G.Spoken = oldSp
 end
 print(string.format("[%s DUI=%s Spoken=%s] %d checks, %d failed, %d runtime errors", locale, tostring(withDUI), tostring(withSpoken), checks, failed, #M.errors))
 for _, e in ipairs(M.errors) do print("  ERROR: " .. e) end

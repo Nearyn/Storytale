@@ -23,6 +23,29 @@ local function Env()
     return api, queue
 end
 
+-- Retirer une ligne de la file, et faire reinterroger les verrous : par l'API publique de Spoken
+-- (Spoken:Remove et Spoken:Recheck, #1396) quand elle les a, sinon par la file elle-meme.
+local function PublicApi()
+    local s = rawget(_G, "Spoken")
+    return type(s) == "table" and s or nil
+end
+local function RemoveLine(queue, clip)
+    local s = PublicApi()
+    if s and type(s.Remove) == "function" then return pcall(s.Remove, s, clip) end
+    if queue and type(queue.RemoveSoundFromQueue) == "function" then
+        return pcall(queue.RemoveSoundFromQueue, queue, clip)
+    end
+    return false
+end
+local function RecheckHead(queue, head)
+    local s = PublicApi()
+    if s and type(s.Recheck) == "function" then return pcall(s.Recheck, s) end
+    if queue and type(queue.RecheckGates) == "function" and head and head.source then
+        return pcall(queue.RecheckGates, queue, head.source)
+    end
+    return false
+end
+
 -- Ligne de livre (Spoken Readables : page de livre, pierre, plaque...).
 local function SourceName(clip)
     local src = type(clip) == "table" and clip.source
@@ -151,7 +174,7 @@ local function YieldBook()
     if ok and playing and IsBook(head) and Focus.Heard(head) then
         -- Spoken re-interroge les verrous pour la ligne en cours : elle s'arrete et reste en tete.
         if type(queue.RecheckGates) == "function" and head.source then
-            local okR, stopped = pcall(queue.RecheckGates, queue, head.source)
+            local okR, stopped = RecheckHead(queue, head)
             Log("recheck stopped=" .. tostring(okR and stopped))
             if okR and stopped then return end
         end
@@ -185,7 +208,7 @@ local function Hold(queue, clip, why)
         Log("greeting already heard, dropped (" .. tostring(why) .. "): " .. tostring(SpeakerOf(clip)))
         if queue and type(queue.RemoveSoundFromQueue) == "function" then
             for _, c in ipairs(queue.sounds or {}) do
-                if c == clip then pcall(queue.RemoveSoundFromQueue, queue, clip) break end
+                if c == clip then RemoveLine(queue, clip) break end
             end
         end
         return false
@@ -198,7 +221,7 @@ local function Hold(queue, clip, why)
     Log("held for manual play (" .. tostring(why) .. "): " .. tostring(GroupKey(clip)))
     local head = queue and queue.GetCurrentSound and queue:GetCurrentSound()
     if head == clip and clip.source and type(queue.RecheckGates) == "function" then
-        pcall(queue.RecheckGates, queue, clip.source)
+        RecheckHead(queue, clip)
     end
     return true
 end
@@ -284,6 +307,15 @@ function Focus.SameSpeaker(a, b)
     local wa, wb = SpeakerOf(a), SpeakerOf(b)
     return wa ~= nil and wa == wb
 end
+-- La voix lit-elle la quete ouverte a l'ecran ? (cle Public d'une ligne de quete : nom du fichier
+-- son, qui commence par le numero de la quete, ex. « 91741-accept », « f-103-accept »)
+function Focus.IsOpenQuest(clip)
+    local src = type(clip) == "table" and type(clip.source) == "table" and clip.source.key
+    if src ~= "quests" or type(clip.key) ~= "string" then return false end
+    local id = tonumber(clip.key:match("(%d+)"))
+    local okQ, open = pcall(function() return GetQuestID and GetQuestID() end)
+    return id ~= nil and okQ and tonumber(open) == id
+end
 -- Une voix qui n'est pas celle du PNJ a qui l'on parle (un autre PNJ, ou un livre sans son
 -- livre a l'ecran) : le petit lecteur reste visible, ce n'est pas un doublon de la bulle.
 function Focus.ForeignSpeaking()
@@ -302,7 +334,13 @@ function Focus.ForeignSpeaking()
     -- Dialogue en train de se fermer (plus de PNJ ouvert) : rien a doublonner, on ne cache pas
     -- (sinon le lecteur disparaissait un instant pendant le fondu de fermeture).
     local npc = UnitName and UnitName("npc")
-    if npc == nil then return true end
+    if npc == nil then
+        -- Quete donnee par un objet (aucun PNJ) : la voix lit le texte de la quete ouverte, que
+        -- la bulle ou le cadre dit deja ; ce n'est pas une autre voix (Nearyn 10/12, « Nibbled-On
+        -- Book » : le narrateur doublait la bulle).
+        if DWE.choiceBox and DWE.choiceBox:IsShown() and Focus.IsOpenQuest(now) then return false end
+        return true
+    end
     return not Focus.IsCurrentNPC(now)
 end
 -- Test : oublie que les lignes du livre ouvert (dans la file de Spoken) ont ete ecoutees.
@@ -418,7 +456,7 @@ function Focus.Install()
                         local now = self.GetNowPlaying and self:GetNowPlaying()
                         if c.dweManual and c ~= now and type(self.RemoveSoundFromQueue) == "function" then
                             Log("held line replaced: " .. tostring(SpeakerOf(c)))
-                            pcall(self.RemoveSoundFromQueue, self, c)
+                            RemoveLine(self, c)
                         end
                         break
                     end
@@ -758,7 +796,7 @@ function Focus.OnBookClosed()
     if queue and type(queue.RemoveSoundFromQueue) == "function" then
         for i = #(queue.sounds or {}), 1, -1 do
             local clip = queue.sounds[i]
-            if IsBook(clip) then pcall(queue.RemoveSoundFromQueue, queue, clip) end
+            if IsBook(clip) then RemoveLine(queue, clip) end
         end
     end
     Wake()
@@ -771,7 +809,7 @@ function Focus.StopBooks()
     if not (queue and type(queue.RemoveSoundFromQueue) == "function") then return end
     for i = #(queue.sounds or {}), 1, -1 do
         local clip = queue.sounds[i]
-        if IsBook(clip) then pcall(queue.RemoveSoundFromQueue, queue, clip) end
+        if IsBook(clip) then RemoveLine(queue, clip) end
     end
 end
 
@@ -930,7 +968,7 @@ function Focus.PlayGroup(key)
     local head = queue.GetCurrentSound and queue:GetCurrentSound()
     if head and GroupKey(head) ~= key and head.source and type(queue.RecheckGates) == "function"
         and queue:GetHeldReason(head) and queue:IsPlaying() then
-        pcall(queue.RecheckGates, queue, head.source)
+        RecheckHead(queue, head)
     else
         Wake()
     end
@@ -958,7 +996,7 @@ function Focus.CloseGroup(key)
     if line then
         Log("close line " .. key)
         if Focus.forcedClip == line then Focus.forcedClip = nil end
-        pcall(queue.RemoveSoundFromQueue, queue, line)
+        RemoveLine(queue, line)
         Wake()
         return
     end
@@ -966,7 +1004,7 @@ function Focus.CloseGroup(key)
     if Focus.forced == key then Focus.forced = nil end
     for i = #(queue.sounds or {}), 1, -1 do
         local c = queue.sounds[i]
-        if c and GroupKey(c) == key then pcall(queue.RemoveSoundFromQueue, queue, c) end
+        if c and GroupKey(c) == key then RemoveLine(queue, c) end
     end
     Wake()
 end
