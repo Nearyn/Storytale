@@ -967,10 +967,35 @@ local hasGradient = text.SetAlphaGradient ~= nil
 -- au-dela d'une ponctuation ou l'on attend la voix : sinon « w » de « we're » se montrait
 -- pendant la pause apres « now, », puis disparaissait, Nearyn 10/12 « rubberbanding »)
 local FadeLenBase
+-- Au sortir d'une ponctuation (fondu reduit a 1 lettre pendant la pause), le fondu ne
+-- reprend pas sa longueur d'un coup : sinon plusieurs lettres apparaissaient ensemble
+-- (« , the » d'un bloc, Nearyn 10/12). Il raccourcit tout de suite, s'allonge en EDGE_RAMP s.
+local function FadeCap(base)
+    local now = GetTime and GetTime() or 0
+    local dt = math.max(0, math.min(0.1, now - (state.fadeT or now)))
+    state.fadeT = now
+    local cap = state.fadeCap
+    if not cap or base <= cap then cap = base
+    else cap = math.min(base, cap + dt * FADE_LETTERS / (DWE.EDGE_RAMP or 0.35)) end
+    state.fadeCap = cap
+    return cap
+end
 local function FadeLen(n)
     local base = FadeLenBase(n)
     local k = DWE.EdgeK and DWE.EdgeK(state) or 1
-    if k < 1 then return math.max(1, math.min(base, math.floor(FADE_LETTERS * k + 0.5))) end
+    local capped = FadeCap(base)
+    if capped < base then k = math.min(k, capped / FADE_LETTERS) end
+    if k < 1 then
+        local L = math.max(1, math.floor(FADE_LETTERS * k + 0.5))
+        -- (la lettre suivante est une espace : elle seule en fondu ne montre rien, l'ecriture
+        -- semblait s'arreter apres « Welcome », puis « to » arrivait d'un coup, Nearyn 10/12)
+        local seg = state.segs and state.segs[state.index or 1]
+        if type(seg) == "string" then
+            local nxt = Utf8Prefix(seg, n + L):sub(#Utf8Prefix(seg, n + L - 1) + 1)
+            if nxt:find("^%s") then L = L + 1 end
+        end
+        return math.max(1, math.min(base, L))
+    end
     return base
 end
 function FadeLenBase(n)
@@ -1388,6 +1413,7 @@ end
 -- quelques bandes de plus en plus transparentes (des copies exactes de la ligne, decoupees) :
 -- le meme fondu que celui du jeu, mais qui glisse au lieu de sauter de lettre en lettre.
 local SOFT_BANDS, SOFT_WIDTH = 6, 26 -- bandes du bord adouci, largeur totale (pixels)
+local SOFT_MAXBANDS = 40 -- une par lettre en fondu (deux lignes), plus la partie nette
 local soft = { lines = {}, bands = {} }
 DWE.bubbleSoft = soft
 local function SoftLine(i)
@@ -1477,7 +1503,7 @@ local function SoftSetup(seg)
         fs:ClearAllPoints()
         fs:SetPoint("TOPLEFT", text, "TOPLEFT", r.x, r.y)
     end
-    for b = 1, 2 * SOFT_BANDS + 2 do CopyLook(SoftClip(b).fs) end
+    for b = 1, SOFT_MAXBANDS do CopyLook(SoftClip(b).fs) end
     soft.sp = math.max(0, Width("a a") - Width("aa")) -- largeur d'un espace
 end
 -- pos : lettre en cours (avec sa part deja ecrite), dans le texte avec retours a la ligne ;
@@ -1494,7 +1520,9 @@ end
 local function SoftShow(pos, limit, hlAt, hlLen)
     local row, ri
     for i, r in ipairs(soft.rows) do
-        if pos < r.start + r.chars + (r.eat and 1 or 0) or i == #soft.rows then row, ri = r, i break end
+        -- (ligne suivante des que sa 1re lettre commence, comme le cadre : avant, la fin de ligne
+        -- gardait la main le temps d'une lettre de plus et tout se figeait)
+        if pos < r.start + r.chars + (r.eat and 1 or 0) - 1 or i == #soft.rows then row, ri = r, i break end
     end
     if not row then return end
     for i, r in ipairs(soft.rows) do
@@ -1509,63 +1537,80 @@ local function SoftShow(pos, limit, hlAt, hlLen)
     local col = math.max(0, math.min(row.chars, pos - row.start + 1))
     local c0 = math.floor(col)
     local x = row.cum[c0] + (col - c0) * ((row.cum[math.min(row.chars, c0 + 1)] or row.cum[c0]) - row.cum[c0])
-    local lc = math.max(0, math.min(row.chars, (limit or math.huge) - row.start + 1))
-    local xmax = row.cum[math.floor(lc)] or x
-    local lh = state.lineH or 14
-    local bw = SOFT_WIDTH / SOFT_BANDS
-    for b = 1, SOFT_BANDS + 1 do
-        local c = SoftClip(b)
-        local x0, x1, a
-        if b == 1 then x0, x1, a = 0, x, 1
-        else
-            x0 = x + (b - 2) * bw
-            x1 = x0 + bw
-            a = 1 - (b - 1.5) / SOFT_BANDS
-        end
-        x1 = math.min(x1, math.max(x, xmax))
-        if x1 - x0 < 0.5 or a <= 0.02 then
-            c.f:Hide()
-        else
-            c.f:ClearAllPoints()
-            c.f:SetPoint("TOPLEFT", text, "TOPLEFT", x0 + (row.x or 0), row.y + 2)
-            c.f:SetSize(x1 - x0, lh + 4)
-            c.fs:ClearAllPoints()
-            c.fs:SetPoint("TOPLEFT", text, "TOPLEFT", row.x or 0, row.y)
-            if c.fs:GetText() ~= shownText then c.fs:SetText(shownText) end
-            c.f:SetAlpha(a)
-            c.f:Show()
-            c.fs:Show()
-        end
+    -- Espace avale en fin de ligne : le bord continue d'avancer a travers lui. Avant, x restait
+    -- bloque en fin de ligne le temps de cet espace : les dernieres lettres et le debut de la
+    -- ligne suivante se figeaient ~0,1 s puis sautaient (« in | book », « he|re », toutes les
+    -- fins de ligne ; reproduit hors du jeu par le balayage de fluidite des tests).
+    if row.eat and soft.sp then
+        x = x + math.max(0, math.min(1, pos - row.start + 1 - row.chars)) * soft.sp
     end
-    -- Fin de ligne : le bord adouci continue au debut de la ligne suivante (avant, il s'arretait
-    -- au bout de la ligne, puis les premieres lettres de la suivante apparaissaient d'un coup).
+    -- (limite fractionnaire : le bord adouci, quand il est raccourci pres d'une ponctuation,
+    -- avance au pixel avec l'ecriture au lieu de sauter d'une lettre entiere a la fois ; on
+    -- voyait « League », « might » avancer par crans, Nearyn 10/12)
+    local lc = math.max(0, math.min(row.chars, (limit or math.huge) - row.start + 1))
+    local l0 = math.floor(lc)
+    local xmax = (row.cum[l0] or x) + (lc - l0) * ((row.cum[math.min(row.chars, l0 + 1)] or row.cum[l0] or x) - (row.cum[l0] or x))
+    local lh = state.lineH or 14
+    -- Bord adouci LETTRE PAR LETTRE : chaque lettre a sa propre transparence, toute la lettre
+    -- a la fois (avant, des bandes de pixels coupaient les lettres : le « b » de « nab » en
+    -- cours se lisait « l » un instant, Nearyn 10/12). Meme profil qu'avant (SOFT_WIDTH pixels
+    -- apres la position), et la limite (ponctuation) estompe la lettre au lieu de la couper.
+    local used = 0
+    local function Band(r, x0, x1, a, t)
+        if x1 - x0 < 0.5 or a <= 0.02 then return end
+        used = used + 1
+        local c = SoftClip(used)
+        c.f:ClearAllPoints()
+        c.f:SetPoint("TOPLEFT", text, "TOPLEFT", x0 + (r.x or 0), r.y + 2)
+        c.f:SetSize(x1 - x0, lh + 4)
+        c.fs:ClearAllPoints()
+        c.fs:SetPoint("TOPLEFT", text, "TOPLEFT", r.x or 0, r.y)
+        if c.fs:GetText() ~= t then c.fs:SetText(t) end
+        c.f:SetAlpha(math.min(1, a))
+        c.f:Show()
+        c.fs:Show()
+    end
+    local function Letters(r, t, off, lim)
+        -- off : position du bord (x) dans les coordonnees de cette ligne ; lim : limite en pixels
+        local solidEnd = 0
+        for j = 1, r.chars do
+            local l0, l1 = r.cum[j - 1] or 0, r.cum[j] or 0
+            local a = 1 - ((l0 + l1) / 2 - off) / SOFT_WIDTH
+            if a >= 0.999 and l1 <= lim then solidEnd = l1
+            else
+                if a <= 0.02 or l0 >= lim then break end
+                local w = math.max(0.5, l1 - l0)
+                a = math.min(1, a) * math.max(0, math.min(1, (lim - l0) / w))
+                Band(r, l0, l1, a, t)
+            end
+        end
+        return solidEnd
+    end
+    local solid = Letters(row, shownText, x, math.max(x, xmax))
+    if solid > 0 then
+        used = used + 1
+        local c = SoftClip(used)
+        c.f:ClearAllPoints()
+        c.f:SetPoint("TOPLEFT", text, "TOPLEFT", (row.x or 0), row.y + 2)
+        c.f:SetSize(solid, lh + 4)
+        c.fs:ClearAllPoints()
+        c.fs:SetPoint("TOPLEFT", text, "TOPLEFT", row.x or 0, row.y)
+        if c.fs:GetText() ~= shownText then c.fs:SetText(shownText) end
+        c.f:SetAlpha(1)
+        c.f:Show()
+        c.fs:Show()
+    end
+    -- Fin de ligne : le bord continue au debut de la ligne suivante.
     local nxt = soft.rows[ri + 1]
     local rowW = row.cum[row.chars] or 0
-    local xmax2 = 0
     if nxt and limit then
         local lc2 = math.max(0, math.min(nxt.chars, limit - nxt.start + 1))
-        xmax2 = nxt.cum[math.floor(lc2)] or 0
+        local m0 = math.floor(lc2)
+        local xmax2 = (nxt.cum[m0] or 0) + (lc2 - m0) * ((nxt.cum[math.min(nxt.chars, m0 + 1)] or nxt.cum[m0] or 0) - (nxt.cum[m0] or 0))
+        local off2 = x - rowW - (row.eat and soft.sp or 0)
+        if xmax2 > 0.5 then Letters(nxt, SoftColored(nxt, hlAt, hlLen), off2, xmax2) end
     end
-    for b = 2, SOFT_BANDS + 1 do
-        local c = SoftClip(SOFT_BANDS + b)
-        local x0 = x + (b - 2) * bw - rowW - (row.eat and soft.sp or 0)
-        local s0, s1 = math.max(0, x0), math.min(x0 + bw, xmax2)
-        local a = 1 - (b - 1.5) / SOFT_BANDS
-        if not nxt or s1 - s0 < 0.5 or a <= 0.02 then
-            c.f:Hide()
-        else
-            local t = SoftColored(nxt, hlAt, hlLen)
-            c.f:ClearAllPoints()
-            c.f:SetPoint("TOPLEFT", text, "TOPLEFT", s0 + (nxt.x or 0), nxt.y + 2)
-            c.f:SetSize(s1 - s0, lh + 4)
-            c.fs:ClearAllPoints()
-            c.fs:SetPoint("TOPLEFT", text, "TOPLEFT", nxt.x or 0, nxt.y)
-            if c.fs:GetText() ~= t then c.fs:SetText(t) end
-            c.f:SetAlpha(a)
-            c.f:Show()
-            c.fs:Show()
-        end
-    end
+    for i, c in pairs(soft.bands) do if i > used then c.f:Hide() end end
     soft.cur = { ri = ri, n = row.start - 1 + c0 }
 end
 -- Ce qui se lit dans la bulle (lettres nettes) : tests, journal.
@@ -1591,12 +1636,14 @@ local function CustomReveal(seg, n)
         state.customShown = "soft"
         text:Hide()
     end
-    local typed = math.max(n, math.min(n + 1, state.typed or n))
+    -- (position affichee avec sa fraction, passages a la ligne compris : sinon la lettre
+    -- en cours restait bloquee entre deux crans pendant la compensation)
+    local typed = math.max(n, math.min(n + 1, state.shownPos or state.typed or n))
     local fade = hasGradient and FadeLen(n) or 0
     -- Mot lu surligne (option) : en couleur dans la ligne, toujours au meme rendu.
     local hlAt, hlLen
     if HighlightOn() then hlAt, hlLen = HighlightWord(n) end
-    SoftShow(typed, n + fade, hlAt, hlLen)
+    SoftShow(typed, typed + fade, hlAt, hlLen)
 end
 -- Fin de la page : toutes les lignes nettes (memes textes que pendant l'ecriture : rien ne bouge).
 local function SoftFinish(seg)
@@ -1621,11 +1668,17 @@ local bubWraps
 local function Reveal()
     local seg = state.segs[state.index] or ""
     local n = math.floor(state.typed or 0)
+    state.shownPos = nil
     -- (passages a la ligne sans arret, voir DWE.SkipWraps ; coupures mesurees comme le jeu)
     if hasGradient and state.phase == "typing" and not state.dots and not PageMode() and DWE.NewSoftWriter then
         bubWraps = bubWraps or DWE.NewSoftWriter(text, bubble)
         local okW, wr = pcall(bubWraps.Wraps, seg)
-        if okW then n = math.floor(DWE.SkipWraps(state.typed or 0, wr, state.lens and state.lens[state.index])) end
+        if okW then
+            -- (durees generees : leur calage, deja valide, garde les espaces ; Theridran)
+            local gaps = state.generated and DWE.WrapGaps(wr) or DWE.TextGaps(seg, wr)
+            state.shownPos = DWE.SkipGaps(state.typed or 0, gaps, state.lens and state.lens[state.index])
+            n = math.floor(state.shownPos)
+        end
     end
     -- 1re lettre en train de se dessiner (voir StartSegment) : elle seule, sur la copie du texte,
     -- de plus en plus nette. Le fondu du jeu avance par lettres entieres : une lettre qui se
@@ -2189,7 +2242,29 @@ local function WordShare(st, clip)
     local w = words[i]
     if not w or type(w.start) ~= "number" or type(w.finish) ~= "number" then return nil end
     local tw = totalW * prog
-    local frac = math.max(0, math.min(1, (tw - w.start) / math.max(1e-6, w.finish - w.start)))
+    local dur = w.finish - w.start
+    -- Duree d'un mot suivi d'une pause (« Ironforge. », « treasure. ») : dans les durees de
+    -- Spoken, la pause qui suit compte dans le mot (1,28 s pour « Ironforge. »), et le mot
+    -- s'ecrivait lentement sur toute la pause. On l'ecrit au rythme de la replique, puis on
+    -- attend la fin de la pause (Nearyn 10/12, Mae). Rythme : mediane des mots sans ponctuation.
+    if n == m then
+        if st.splClip ~= clip then
+            st.splClip = clip
+            local r = {}
+            for k = 1, n do
+                local ww, ow = words[k], st.words[k]
+                if ww and ow and ow.len and ow.len > 1 and type(ww.finish) == "number" and type(ww.start) == "number"
+                    and not ((ow.pause or 0) > 0) then
+                    r[#r + 1] = (ww.finish - ww.start) / ow.len
+                end
+            end
+            table.sort(r)
+            st.spl = #r >= 5 and r[math.ceil(#r / 2)] or nil
+        end
+        local ow = st.words[i]
+        if st.spl and ow and ow.len and (ow.pause or 0) > 0 then dur = math.min(dur, math.max(ow.len * st.spl * 1.3, 0.05 * totalW / math.max(1, (clip.length or totalW)))) end
+    end
+    local frac = math.max(0, math.min(1, (tw - w.start) / math.max(1e-6, dur)))
     local pos
     if n == m then
         local ow = st.words[i]
@@ -2359,6 +2434,7 @@ end
 -- Vitesse d'ecriture qui suit la voix en douceur, sans saut : la vitesse de la voix (mesuree,
 -- lissee) plus un rattrapage de l'ecart. En avance, on ralentit jusqu'a attendre la voix.
 local CATCH_TIME = 1.2
+DWE.BRAKE_MIN = 0.7
 function VoiceSpeed(st, pos, target, rate, dt)
     -- Vitesse = rythme moyen de la voix (constant) + rattrapage doux de l'ecart. Pas de mesure
     -- de vitesse instantanee : elle variait d'une image a l'autre et faisait hacher l'ecriture.
@@ -2367,11 +2443,15 @@ function VoiceSpeed(st, pos, target, rate, dt)
     local gap = target - pos
     -- En retard : zone morte large (rattraper se voit peu). En avance : presque aucune, et on
     -- ralentit franchement, le texte ne doit pas devancer la voix.
-    local dead, deadAhead = math.max(6, rate * 0.6), math.max(2, rate * 0.12)
+    -- (Nearyn 10/12, video de Mae : sur une longue replique, l'ecriture prenait un peu d'avance
+    -- puis freinait jusqu'a 40 % de la vitesse, toutes les une ou deux secondes : de petites
+    -- accroches au milieu des mots. Le freinage est maintenant doux (pas sous 70 %), un peu plus
+    -- tard (3 lettres d'avance, cachees par le fondu), et etale sur plus de temps.)
+    local dead, deadAhead = math.max(6, rate * 0.6), math.max(3, rate * 0.25)
     local want = rate
     if gap > dead then want = rate + (gap - dead) / CATCH_TIME
-    elseif gap < -deadAhead then want = rate + (gap + deadAhead) / (CATCH_TIME * 0.6) end
-    want = math.max(rate * 0.4, math.min(rate * 1.5, want))
+    elseif gap < -deadAhead then want = rate + (gap + deadAhead) / CATCH_TIME end
+    want = math.max(rate * DWE.BRAKE_MIN, math.min(rate * 1.5, want))
     -- La vitesse elle-meme change en douceur (comme un lecteur qui accelere ou ralentit un peu),
     -- jamais d'une image a l'autre : la correction ne se voit pas.
     -- (la bulle ecrivait deja en attendant la voix : on part de cette vitesse et on rejoint celle
@@ -2789,6 +2869,7 @@ function DWE.Bubble.SetText(s)
     state.voiced, state.age, state.holdT, state.waitT = nil, 0, 0, 0
     state.lastTarget, state.tvel, state.spd, state.genStops, state.genWaitAt, state.genNextIn = nil, nil, nil, nil, nil, nil
     state.preVoice, state.holdFirst, state.vAt, state.firstLen, state.edgeAt = nil, nil, nil, nil, nil
+    state.fadeCap, state.fadeT = nil, nil
     if state.drawText then state.drawText, state.startFade = nil, nil ghost:Hide() ghost2:Hide() end
     state.setAt = GetTime and GetTime() or nil
     state.fluidId = (state.fluidId or 0) + 1
@@ -2860,7 +2941,7 @@ function DWE.BubbleRecolor()
     CopyLook(measure)
     for _, t in ipairs(tails) do CopyLook(t) end
     for _, fs in ipairs(soft.lines) do CopyLook(fs) end
-    for b = 1, 2 * SOFT_BANDS + 2 do CopyLook(SoftClip(b).fs) end
+    for b = 1, SOFT_MAXBANDS do CopyLook(SoftClip(b).fs) end
     pcall(function() ghost:SetTextColor(text:GetTextColor()) end)
 end
 function DWE.BubbleRestyle()
@@ -3167,6 +3248,9 @@ do
             local col = math.max(0, math.min(row.chars, pos - row.start + 1))
             local c0 = math.floor(col)
             local x = row.cum[c0] + (col - c0) * ((row.cum[math.min(row.chars, c0 + 1)] or row.cum[c0]) - row.cum[c0])
+            -- (espace avale en fin de ligne : le bord le traverse au lieu de se figer, comme la bulle)
+            local spW = (row.eat or 0) > 0 and Width(" ") or 0
+            if spW > 0 then x = x + math.max(0, math.min(row.eat, pos - row.start + 1 - row.chars)) * spW end
             local lc = math.max(0, math.min(row.chars, (limit or math.huge) - row.start + 1))
             local xmax = math.max(x, row.cum[math.floor(lc)] or x)
             local bw = EDGE * math.max(0.04, math.min(1, edgeK or 1)) / BANDS
@@ -3192,7 +3276,7 @@ do
                 local c = Band(BANDS + bi)
                 if not nxt then c.f:Hide()
                 else
-                    local x0 = x + (bi - 2) * bw - rowW - (row.eat > 0 and Width(" ") or 0)
+                    local x0 = x + (bi - 2) * bw - rowW - (row.eat or 0) * spW
                     Edge(c, nxt, math.max(0, x0), math.min(x0 + bw, xmax2), 1 - (bi - 1.5) / BANDS)
                 end
             end
@@ -3244,24 +3328,70 @@ end
 -- moins vite sur les WRAP_RAMP premieres de la suivante. Aucun arret, et aucune avance qui
 -- s'accumule de ligne en ligne (la voix et les pauses de ponctuation restent a leur place).
 DWE.WRAP_RAMP = 3
+-- (rendu du temps gagne : sur WRAP_AFTER lettres apres le retour a la ligne, et non sur 3 ; le
+-- debut de chaque ligne ralentissait visiblement, « in | book », « able | to », Nearyn 10/12)
+DWE.WRAP_AFTER = 30
 function DWE.SkipWraps(p, wraps, len)
     if not wraps or #wraps == 0 then return p end
-    local R = DWE.WRAP_RAMP
+    local R, RA, extra = DWE.WRAP_RAMP, DWE.WRAP_AFTER, 0
     for _, w in ipairs(wraps) do
         local k = w.at - 1 -- lettres jusqu'a la fin de la ligne
         local e = w.eat
-        if p > k - R and p < k + e + R then
-            local extra
-            if p <= k then extra = e * (p - (k - R)) / R
-            elseif p <= k + e then extra = e
-            else extra = e * (1 - (p - (k + e)) / R) end
-            local d = p + extra
-            if len and d > len then d = len end
-            return d
-        end
         if p <= k - R then break end
+        if p <= k then extra = extra + e * (p - (k - R)) / R
+        elseif p <= k + e then extra = extra + e
+        elseif p < k + e + RA then extra = extra + e * (1 - (p - (k + e)) / RA) end
     end
-    return p
+    local d = p + extra
+    if len and d > len then d = len end
+    return d
+end
+
+-- Espaces entre les mots : invisibles, ils prenaient pourtant le temps d'une lettre ; le mot
+-- ecrit restait fige un instant avant le suivant (« to | help », « in | book », Nearyn 10/12).
+-- Comme pour les retours a la ligne : on passe l'espace vite (sur la lettre d'avant) et on rend
+-- ce temps sur les lettres du mot suivant. Aucune avance ne s'accumule.
+local gapCache = setmetatable({}, { __mode = "k" })
+function DWE.TextGaps(seg, wraps)
+    if type(seg) ~= "string" then return wraps end
+    local key = seg
+    local c = gapCache[wraps or gapCache] and gapCache[wraps or gapCache][key]
+    if c then return c end
+    local list, wrapAt = {}, {}
+    for _, w in ipairs(wraps or {}) do wrapAt[w.at] = true list[#list + 1] = { k = w.at - 1, e = w.eat, R = DWE.WRAP_RAMP, RA = DWE.WRAP_AFTER } end
+    local i, prevSpace, chars = 0, false, {}
+    for ch in seg:gmatch("[%z\1-\127\194-\244][\128-\191]*") do i = i + 1 chars[i] = ch end
+    for k = 2, #chars - 1 do
+        if chars[k] == " " and chars[k - 1] ~= " " and chars[k + 1] ~= " " and chars[k - 1] ~= "\n" and not wrapAt[k] then
+            local wl = 0
+            for j = k + 1, #chars do if chars[j]:find("^%s") then break end wl = wl + 1 end
+            list[#list + 1] = { k = k - 1, e = 1, R = 1, RA = math.max(2, math.min(8, wl)) }
+        end
+    end
+    table.sort(list, function(a, b) return a.k < b.k end)
+    local t = gapCache[wraps or gapCache] or {}
+    gapCache[wraps or gapCache] = t
+    t[key] = list
+    return list
+end
+function DWE.WrapGaps(wraps)
+    local list = {}
+    for _, w in ipairs(wraps or {}) do list[#list + 1] = { k = w.at - 1, e = w.eat, R = DWE.WRAP_RAMP, RA = DWE.WRAP_AFTER } end
+    return list
+end
+function DWE.SkipGaps(p, gaps, len)
+    if not gaps or #gaps == 0 then return p end
+    local extra = 0
+    for _, g in ipairs(gaps) do
+        local k, e, R, RA = g.k, g.e, g.R, g.RA
+        if p <= k - R then break end
+        if p <= k then extra = extra + e * (p - (k - R)) / R
+        elseif p <= k + e then extra = extra + e
+        elseif p < k + e + RA then extra = extra + e * (1 - (p - (k + e)) / RA) end
+    end
+    local d = p + extra
+    if len and d > len then d = len end
+    return d
 end
 
 local POPUP_SPEED = 45
@@ -3375,7 +3505,8 @@ popFrame:SetScript("OnUpdate", DWE.Prof("texte progressif", function(_, elapsed)
             popSoft.ShowLetters(pop.raw, pop.typed)
         else
             if pop.firstLen and not pop.edgeAt then pop.edgeAt = pop.age or 0 end
-            local d = DWE.SkipWraps(pop.typed, popSoft.Wraps(pop.raw), pop.len)
+            local pw = popSoft.Wraps(pop.raw)
+            local d = DWE.SkipGaps(pop.typed, pop.generated and DWE.WrapGaps(pw) or DWE.TextGaps(pop.raw, pw), pop.len)
             local n = math.floor(d)
             pop.shownN = n
             popSoft.Show(pop.raw, d, n + FADE_LETTERS, DWE.EdgeK(pop))

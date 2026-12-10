@@ -6074,8 +6074,11 @@ do -- Ecriture sans le fondu du jeu : le texte ecrit est toujours le debut du te
     local widths, smooth = {}, false
     for _ = 1, 60 do
         DWE.bubble._scripts.OnUpdate(DWE.bubble, 0.005)
-        local c = DWE.bubbleSoft.bands[1]
-        local w = c and c.f:IsShown() and c.f:GetWidth() or nil
+        -- (bord adouci lettre par lettre : la lettre en cours change d'opacite entre deux lettres)
+        local w
+        for _, c in pairs(DWE.bubbleSoft.bands) do
+            if c.f:IsShown() then w = (w or 0) + c.f:GetWidth() * (c.f:GetAlpha() or 1) end
+        end
         local n = DWE.bubbleState.shownN
         if w and #widths > 0 and widths[#widths].n == n and math.abs(widths[#widths].w - w) > 0.01 then smooth = true end
         widths[#widths + 1] = { w = w or 0, n = n }
@@ -6396,6 +6399,48 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
     TaxiFrame:Hide(); TaxiFrame = nil
     NumTaxiNodes, TaxiNodeGetType, TaxiNodeCost, TaxiNodeName, TakeTaxiNode = oN, oT, oC, oNm, oTake
     STBU_OpenMapFlightViewport = nil
+end
+-- (sans le fondu du jeu, NOGRADIENT : lettres entieres, pas de bord adouci a mesurer)
+if os.getenv("NOGRADIENT") ~= "1" then -- Balayage de fluidite (Nearyn 10/12, « in | book », « he|re ») : texte visible mesure image
+    -- par image, retours a la ligne decales lettre par lettre. Aucun arret hors ponctuation.
+    local oldSp = rawget(_G, "Spoken")
+    _G.Spoken = nil
+    DWE.noGradient = true
+    local texts = {
+        "Welcome to the Explorer's League. If you need information, and it is in book form, then I might be able to help you out.",
+        "Bring Mythology of the Titans to me so I can study it and house it here in Ironforge. The corrupt halls of the Monastery are no place for such a historical treasure.",
+    }
+    local function Ink()
+        local s = 0
+        for _, c in pairs(DWE.bubbleSoft.bands) do if c.f:IsShown() then s = s + c.f:GetWidth() * (c.f:GetAlpha() or 1) end end
+        local n = 0
+        for _, fs in pairs(DWE.bubbleSoft.lines) do if fs:IsShown() then n = n + 1 end end
+        return s, n
+    end
+    local worst, worstAt = 0, ""
+    for ti, base in ipairs(texts) do
+        for pad = 0, 12 do
+            local t = string.rep("x", pad) .. " " .. base
+            DWE.SetDialogueText("sw" .. ti .. "_" .. pad, t)
+            local prev, prevN = Ink()
+            local still = 0
+            for _ = 1, 1500 do
+                DWE.bubble._scripts.OnUpdate(DWE.bubble, 1 / 60)
+                local k, n = Ink()
+                local typed = math.floor(DWE.bubbleState.seenTyped or DWE.bubbleState.typed or 0)
+                local seg = DWE.bubbleState.segs and DWE.bubbleState.segs[DWE.bubbleState.index or 1] or t
+                local near = seg:sub(math.max(1, typed - 1), typed + 4)
+                if DWE.bubbleState.phase == "typing" and n == prevN and math.abs(k - prev) < 0.05
+                    and not near:find("[%.,!?:;]") and typed > 6 and typed < #seg - 4 then
+                    still = still + 1
+                    if still > worst then worst, worstAt = still, string.format("%q pad %d", near, pad) end
+                else still = 0 end
+                prev, prevN = k, n
+            end
+        end
+    end
+    check(worst <= 2, "fluidity sweep: no stall at line ends (worst " .. worst .. " frames at " .. worstAt .. ")")
+    _G.Spoken = oldSp
 end
 print(string.format("[%s DUI=%s Spoken=%s] %d checks, %d failed, %d runtime errors", locale, tostring(withDUI), tostring(withSpoken), checks, failed, #M.errors))
 for _, e in ipairs(M.errors) do print("  ERROR: " .. e) end
