@@ -5415,7 +5415,14 @@ local function LayoutNote()
             fs:SetShadowOffset(0, 0)
         end
     end
-    noteRule:SetColorTexture(ruleC[1], ruleC[2], ruleC[3], ruleC[4])
+    -- Trait sous le titre : le meme degrade que celui des themes (bouts fondus), dans la couleur
+    -- du titre de la page ; un trait plein faisait regle posee sur le parchemin (Nearyn 10/12).
+    do
+        local hr, hg, hb = hdrC[1], hdrC[2], hdrC[3]
+        noteRule:SetTexture(ADDON_PATH .. "TitleRule.png")
+        noteRule:SetTexCoord(0, 1, 0, 1)
+        noteRule:SetVertexColor(hr or ruleC[1], hg or ruleC[2], hb or ruleC[3], ruleC[4] or 1)
+    end
     NOTE.noteThumb:SetColorTexture(ruleC[1], ruleC[2], ruleC[3], 0.5)
     -- Stele gravee de runes : ses runes d'abord, le texte apres "Traduire" (ou si Spoken la lit).
     local runesShown = DWE.PlateRunesShown and DWE.PlateRunesShown()
