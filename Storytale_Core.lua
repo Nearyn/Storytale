@@ -2421,7 +2421,28 @@ function DWE.SpokenPlayerOpt(name)
     if name == "lines" then return v == 1 and 1 or 2 end
     return v
 end
+-- Style des sous-titres de Spoken : Spoken:SetCaptionStyle (#1427) s'il existe, sinon son
+-- Transcript directement (comme avant).
+function DWE.SpokenCaptionStyle(style)
+    local sp = rawget(_G, "Spoken")
+    if type(sp) == "table" and type(sp.SetCaptionStyle) == "function" then
+        return pcall(sp.SetCaptionStyle, sp, style)
+    end
+    local env = rawget(_G, "SpokenEnv")
+    local tr = type(env) == "table" and rawget(env, "Transcript")
+    if type(tr) == "table" and type(tr.SetStyle) == "function" then return pcall(tr.SetStyle, tr, style) end
+    return false
+end
 function DWE.SpokenPlayerShown()
+    -- Spoken avec GetPlayerFrames (#1427) : ses fenetres a l'ecran, sans lire ses noms internes.
+    local sp = rawget(_G, "Spoken")
+    if type(sp) == "table" and type(sp.GetPlayerFrames) == "function" then
+        local ok, fr = pcall(sp.GetPlayerFrames, sp)
+        if ok and type(fr) == "table" then
+            if DWE.PlayerFrameShown(fr.window) or DWE.PlayerFrameShown(fr.subtitles) then return true end
+            return DWE.PlayerFrameShown(type(spokenSkinRef) == "table" and spokenSkinRef.frame)
+        end
+    end
     if DWE.PlayerFrameShown(rawget(_G, "SpokenMinimalPlayerFrame")) then return true end
     if DWE.PlayerFrameShown(rawget(_G, "SpokenDialogueUIPlayerFrame")) then return true end
     if DWE.PlayerFrameShown(rawget(_G, "SpokenSubtitleFrame")) then return true end
@@ -3143,11 +3164,10 @@ local function CardOn(mp, env, palette, shadow)
     Ink(mp.name, ink.name, 0.8, shadow)
     Ink(mp.title and mp.title.text, ink.title, 1, shadow)
     for _, fs in ipairs({ mp.stopped, mp.count, mp.held }) do Ink(fs, ink.name, 0.7, shadow) end
-    local tr = rawget(env, "Transcript")
-    if type(tr) == "table" and type(tr.SetStyle) == "function" then
+    do
         local lines = 2
         if DWE.SpokenPlayerOpt("lines") == 1 then lines = 1 end
-        pcall(tr.SetStyle, tr, { color = ink.words, shadow = shadow, highlight = ink.highlight, lines = lines, size = CARD.wordsSize, lineGap = CARD.wordsGap, font = face })
+        DWE.SpokenCaptionStyle({ color = ink.words, shadow = shadow, highlight = ink.highlight, lines = lines, size = CARD.wordsSize, lineGap = CARD.wordsGap, font = face })
     end
     CardDock(mp, env)
 end

@@ -240,7 +240,7 @@ local function InkCaptions()
     -- propre bouton +/- le remplace, et la poignee regle la hauteur de chaque mode)
     N.linesSet = true
     -- (taille : celle du texte de Storytale, comme sa bulle et son cadre ; Nearyn 06/12)
-    pcall(tr.SetStyle, tr, { color = cfg.body, shadow = cfg.shadow == 1, font = face, size = CARD.wordsSize,
+    DWE.SpokenCaptionStyle({ color = cfg.body, shadow = cfg.shadow == 1, font = face, size = CARD.wordsSize,
         lineGap = CARD.wordsGap, lines = N.Rows(),
         highlight = DWE.ThemeMark and DWE.ThemeMark(cfg) or nil })
 end

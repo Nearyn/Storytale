@@ -6437,6 +6437,20 @@ do -- Spoken avec GetPlayerOptions / SetPlayerDefaultPlace (#1543) : lus et donn
     check(got and got[2] == "TOPLEFT" and #sent == n, "Spoken player placed through SetPlayerDefaultPlace, given again only when the place changes")
     _G.Spoken, _G.SpokenDialogueUIPlayerFrame = oldSp, oldDui
 end
+do -- Spoken avec SetCaptionStyle / GetPlayerFrames (#1427) : utilises quand Spoken les a
+    local oldSp = rawget(_G, "Spoken")
+    local got
+    local shown = CreateFrame("Frame"); shown:Show()
+    _G.Spoken = setmetatable({
+        SetCaptionStyle = function(_, st) got = st return true end,
+        GetPlayerFrames = function() return { window = shown } end,
+    }, { __index = oldSp })
+    DWE.SpokenCaptionStyle({ color = { 1, 0, 0 }, lines = 2 })
+    check(got and got.lines == 2, "Spoken captions styled through SetCaptionStyle when Spoken has it")
+    check(DWE.SpokenPlayerShown() == true, "Spoken player seen on screen through GetPlayerFrames")
+    shown:Hide()
+    _G.Spoken = oldSp
+end
 -- (sans le fondu du jeu, NOGRADIENT : lettres entieres, pas de bord adouci a mesurer)
 if os.getenv("NOGRADIENT") ~= "1" then -- Balayage de fluidite (Nearyn 10/12, « in | book », « he|re ») : texte visible mesure image
     -- par image, retours a la ligne decales lettre par lettre. Aucun arret hors ponctuation.
