@@ -6462,11 +6462,21 @@ do
             DWE.bookTurnHold = nil
             if hold then
                 for _, h in ipairs(hold) do
-                    if h.fs:GetText() == h.old then h.fs:SetText(h.new) end
+                    if DWE.SameInk(h.fs:GetText(), h.old) then h.fs:SetText(h.new) end
                 end
             end
         end
     end)
+    -- Meme texte aux couleurs pres : la surbrillance de Spoken colore les mots de la page que la
+    -- feuille garde dessous ; la page doit quand meme prendre son nouveau texte quand la feuille se
+    -- pose (sinon la page de gauche restait l'ancienne, surlignee : Nearyn 10/12, « The World
+    -- Tree and the Emerald Dream »).
+    function DWE.SameInk(a, b)
+        if a == b then return true end
+        if type(a) ~= "string" or type(b) ~= "string" then return false end
+        local function Plain(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+        return Plain(a) == Plain(b)
+    end
     DWE.BookFlipHide = function(dir)
         Reveal(1)
         -- (le numero de page est sur la page de droite : il part et revient avec elle)
@@ -6496,7 +6506,7 @@ do
             end
             -- (une page encore retenue par une feuille precedente : on la libere d'abord)
             local prev = DWE.bookTurnHold
-            if prev then for _, h in ipairs(prev) do if h.fs:GetText() == h.old then h.fs:SetText(h.new) end end end
+            if prev then for _, h in ipairs(prev) do if DWE.SameInk(h.fs:GetText(), h.old) then h.fs:SetText(h.new) end end end
             DWE.bookTurnHold = hold
             -- (jamais plus longtemps que la feuille : livre ferme en plein tour, etc.)
             DWE.bookTurnHoldUntil = (GetTime and GetTime() or 0) + DUR + 0.05
@@ -6886,13 +6896,18 @@ do
     local function Items()
         local focus = DWE.SpokenFocus
         -- (ecrit relu depuis la bibliotheque : la voix ne le lit pas, pas de reglages de voix)
-        local spoken = focus and focus.Available() and not DWE.libraryBook
+        -- (sauf livre que Spoken connait : il le lit, voir DWE.LibraryVoiceStart)
+        local spoken = focus and focus.Available() and (not DWE.libraryBook or (DWE.LibrarySpokenId and DWE.LibrarySpokenId()))
         local muted = focus and focus.bookMuted
         local list = {}
         if spoken then
             list[#list + 1] = { label = L.MENU_VOICE, on = not muted,
                 icon = muted and "Interface\\Common\\VoiceChat-Muted" or "Interface\\Common\\VoiceChat-Speaker",
-                click = function() focus.SetBookMuted(not focus.bookMuted) end }
+                click = function()
+                    focus.SetBookMuted(not focus.bookMuted)
+                    -- (livre de la bibliotheque : rien n'attendait dans la file, la voix repart)
+                    if not focus.bookMuted and DWE.LibraryVoiceStart then DWE.LibraryVoiceStart() end
+                end }
             -- (Pas sur la stele ronde : tout son texte est affiche, il n'y a rien a faire defiler.)
             if not DWE.RoundNow() then
             list[#list + 1] = { label = L.AUTOSCROLL_START, on = DialogueWheelE_BookAutoScroll ~= false, off = muted,
@@ -7204,7 +7219,8 @@ do
         local focus = DWE.SpokenFocus
         -- (ecrit relu depuis la bibliotheque ou le carnet : pas encore de voix, donc rien dans le
         -- menu d'une note ou d'une plaque, pas de glyphe)
-        local useful = book == true or (focus and focus.Available and focus.Available() and not DWE.libraryBook)
+        local useful = book == true or (focus and focus.Available and focus.Available()
+            and (not DWE.libraryBook or (DWE.LibrarySpokenId and DWE.LibrarySpokenId())))
         -- Hommage a une personne disparue : ni gravure ni menu de lecture, la pierre seule.
         if not (active and useful and DWE.BookByAddon() and (book == true or book == "note"))
             or (DWE.MemorialOpen and DWE.MemorialOpen()) then
@@ -8908,10 +8924,10 @@ DWE.MODEL_BUBBLE = DWE.MODEL_BUBBLE or {
     [119376] = { pts = { { z = 0.45, x = -0.6, y = -14.4 }, { z = 0.58, x = 1.2, y = -75.1 }, { z = 1.31, x = -0.3, y = -79.3 }, { z = 2.40, x = -2.5, y = -129.2 } } },
     [123961] = { pts = { { z = 0.45, x = 2.8, y = -19.3 }, { z = 0.75, x = 3.6, y = -66.9 }, { z = 1.01, x = 0.7, y = -61.7 }, { z = 2.40, x = -1.8, y = -31.8 } } },
     [878772] = { pts = { { z = 0.45, x = 0.6, y = 12.7 }, { z = 0.77, x = 3.7, y = -26.0 }, { z = 2.40, x = -11.2, y = -43.3 } } },
-    [900914] = { pts = { { z = 0.47, x = -8.4, y = -134.7 }, { z = 0.81, x = -4.6, y = -129.5 }, { z = 1.84, x = 0.3, y = -145.8 }, { z = 2.40, x = -4.0, y = -159.5 } } },
+    [900914] = { pts = { { z = 0.45, x = -0.7, y = -24.9 }, { z = 1.38, x = -2.5, y = -80.8 }, { z = 1.64, x = 2.8, y = -100.6 }, { z = 1.84, x = 0.3, y = -145.8 }, { z = 2.40, x = -2.7, y = -144.3 } } },
     [917116] = { pts = { { z = 0.45, x = -1.3, y = -9.5 }, { z = 0.81, x = -3.1, y = -30.8 }, { z = 2.40, x = -1.9, y = -27.3 } } },
     [921844] = { pts = { { z = 0.45, x = 1.4, y = -3.5 }, { z = 0.65, x = 2.5, y = -31.5 }, { z = 0.92, x = 2.2, y = -30.2 }, { z = 1.33, x = 1.9, y = -30.7 }, { z = 2.40, x = 2.4, y = -32.7 } } },
-    [940356] = { pts = { { z = 0.45, x = 11.2, y = -67.9 }, { z = 0.76, x = 2.4, y = -117.8 }, { z = 0.99, x = -2.1, y = -134.4 }, { z = 1.31, x = -1.6, y = -119.4 }, { z = 2.40, x = -3.3, y = -187.2 } } },
+    [940356] = { pts = { { z = 0.45, x = 1.1, y = -24.1 }, { z = 0.76, x = 2.4, y = -117.8 }, { z = 0.99, x = -2.1, y = -134.4 }, { z = 1.31, x = -1.6, y = -119.4 }, { z = 2.40, x = -3.3, y = -187.2 } } },
     [949470] = { pts = { { z = 0.45, x = -0.8, y = -1.4 }, { z = 0.88, x = 1.9, y = -17.6 }, { z = 2.40, x = -1.2, y = -17.3 } } },
     [950080] = { pts = { { z = 0.45, x = -1.0, y = -3.9 }, { z = 1.20, x = 4.7, y = -68.2 }, { z = 2.40, x = 7.0, y = -105.4 } } },
     [959310] = { pts = { { z = 0.45, x = -7.0, y = -15.4 }, { z = 1.01, x = -19.7, y = -51.7 }, { z = 1.80, x = -14.0, y = -38.4 }, { z = 2.40, x = -17.2, y = -62.9 } } },
@@ -8969,7 +8985,7 @@ DWE.MODEL_WHEEL = DWE.MODEL_WHEEL or {
     [119376] = { pts = { { z = 0.45, x = 31.1, y = -120.5 }, { z = 0.65, x = 7.9, y = -138.6 }, { z = 1.20, x = -16.8, y = -68.5 }, { z = 2.40, x = -25.9, y = -115.5 } } },
     [123961] = { pts = { { z = 0.45, x = 133.6, y = -247.8 }, { z = 0.81, x = 253.0, y = -145.1 }, { z = 1.06, x = 228.5, y = -123.6 }, { z = 2.40, x = 203.9, y = -26.8 } } },
     [878772] = { pts = { { z = 0.45, x = 180.7, y = -232.0 }, { z = 0.65, x = 164.7, y = -169.7 }, { z = 0.83, x = 124.5, y = -105.0 }, { z = 1.52, x = 85.2, y = -139.1 }, { z = 2.40, x = 65.9, y = -68.8 } } },
-    [900914] = { pts = { { z = 0.45, x = 106.8, y = -308.3 }, { z = 0.81, x = 52.9, y = -220.7 }, { z = 1.03, x = 38.3, y = -195.7 }, { z = 2.40, x = 72.7, y = -276.8 } } },
+    [900914] = { pts = { { z = 0.70, x = 70.0, y = -276.6 }, { z = 1.06, x = 45.4, y = -198.2 }, { z = 1.30, x = 2.9, y = -104.0 }, { z = 1.64, x = 13.3, y = -152.9 }, { z = 2.40, x = 29.8, y = -228.8 } } },
     [917116] = { pts = { { z = 0.45, x = 15.5, y = 4.5 }, { z = 0.72, x = 16.6, y = 42.0 }, { z = 1.06, x = 5.5, y = 55.7 }, { z = 1.38, x = -7.4, y = 65.3 }, { z = 2.40, x = -14.8, y = 74.4 } } },
     [921844] = { pts = { { z = 0.48, x = 37.3, y = -14.9 }, { z = 1.06, x = 18.9, y = 8.6 }, { z = 1.38, x = 2.1, y = 24.4 }, { z = 2.00, x = -20.3, y = 46.5 }, { z = 2.40, x = -7.6, y = 40.0 } } },
     [940356] = { pts = { { z = 0.70, x = 45.8, y = -270.1 }, { z = 2.40, x = 39.9, y = -324.2 } } },

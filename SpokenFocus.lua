@@ -1354,7 +1354,11 @@ do
                 table.sort(list, function(a, b) return a.first < b.first end)
                 want = MarkSpans(st.base, list, list.color)
             end
-            if want ~= st.now then
+            -- Texte change entre-temps par le livre (page tournee pendant son animation, texte
+            -- cache donc pas encore repris) : on n'y ecrit pas l'ancienne page surlignee. Sinon la
+            -- page de gauche restait celle d'avant, avec la surbrillance (Nearyn 10/12, « The
+            -- World Tree and the Emerald Dream »). Il est repris des qu'il est de nouveau visible.
+            if want ~= st.now and fs:IsVisible() and fs:GetText() == st.now then
                 fs:SetText(want)
                 st.now = want
             end

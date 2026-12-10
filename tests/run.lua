@@ -6467,6 +6467,35 @@ do -- Spoken avec GetBookPage / ReadBookFrom / SetBookButtonsHidden (#1398) : ut
     if DWE.SpokenFocus then DWE.SpokenFocus.bookMuted = wasMuted end
     _G.Spoken = oldSp
 end
+do -- Bibliotheque lue par Spoken (#1398) : livre retrouve par FindBook, lu, suivi, arrete
+    local oldSp, oldStop = rawget(_G, "Spoken"), DialogueWheelE_BookStopOnClose
+    local reading, read, stopped = false, nil, nil
+    _G.Spoken = setmetatable({
+        FindBook = function(_, title, first) return title == "Lib Test Book" and 42 or nil end,
+        IsReadingBook = function(_, id) return reading end,
+        ReadBookFrom = function(_, n, id) read = { n, id } reading = true return 2 end,
+        StopBook = function(_, id) stopped = id reading = false end,
+        GetQueue = function() return {} end,
+    }, { __index = oldSp })
+    local wasMuted = DWE.SpokenFocus and DWE.SpokenFocus.bookMuted
+    if DWE.SpokenFocus then DWE.SpokenFocus.bookMuted = nil end
+    if DWE.OpenLibraryBook and DWE.OpenLibraryBook("Lib Test Book", { "Page one words.", "Page two words.", "Page three." }) then
+        check(DWE.LibrarySpokenId() == 42, "library book: found in Spoken by its title")
+        check(read and read[2] == 42 and read[1] >= 1, "library book: the voice reads it from the page shown")
+        read = nil
+        check(DWE.SpokenGoPage(3) == true and read and read[1] == 3 and read[2] == 42, "library book: the voice follows the page turned")
+        DialogueWheelE_BookStopOnClose = true
+        DWE.CloseLibraryBook()
+        check(stopped == 42, "library book: closing it stops its voice (option)")
+        read = nil
+        DWE.OpenLibraryBook("Unknown Lib Book", { "Nothing here." })
+        check(DWE.LibrarySpokenId() == nil and read == nil, "library book Spoken does not know: no voice, no error")
+        DWE.CloseLibraryBook()
+    end
+    DialogueWheelE_BookStopOnClose = oldStop
+    if DWE.SpokenFocus then DWE.SpokenFocus.bookMuted = wasMuted end
+    _G.Spoken = oldSp
+end
 -- (sans le fondu du jeu, NOGRADIENT : lettres entieres, pas de bord adouci a mesurer)
 if os.getenv("NOGRADIENT") ~= "1" then -- Balayage de fluidite (Nearyn 10/12, « in | book », « he|re ») : texte visible mesure image
     -- par image, retours a la ligne decales lettre par lettre. Aucun arret hors ponctuation.

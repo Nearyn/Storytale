@@ -1544,6 +1544,19 @@ end
 function DWE.SpokenGoPage(n)
     -- Spoken avec GetBookPage / ReadBookFrom (#1398) : sans passer par Spoken Readables.
     local sp = rawget(_G, "Spoken")
+    -- Livre de la bibliotheque : il n'est pas dans la fenetre du jeu, on nomme le livre.
+    local libId = DWE.LibrarySpokenId and DWE.LibrarySpokenId()
+    if n and libId and type(sp) == "table" and type(sp.ReadBookFrom) == "function" and type(sp.IsReadingBook) == "function" then
+        local focus = DWE.SpokenFocus
+        if focus and focus.bookMuted then return false end
+        local okR, reading = pcall(sp.IsReadingBook, sp, libId)
+        if not (okR and reading) then return false end
+        local q = type(sp.GetQueue) == "function" and select(2, pcall(sp.GetQueue, sp))
+        local head = type(q) == "table" and q[1]
+        if type(head) == "table" and type(head.book) == "table" and head.book.id == libId and head.book.page == n then return false end
+        local okP, count = pcall(sp.ReadBookFrom, sp, n, libId)
+        return okP and (tonumber(count) or 0) > 0
+    end
     if n and type(sp) == "table" and type(sp.GetBookPage) == "function" and type(sp.ReadBookFrom) == "function" then
         local focus = DWE.SpokenFocus
         if focus and focus.bookMuted then return false end
@@ -4581,10 +4594,18 @@ function DWE.OpenLibraryBook(title, pages, material, centered)
     DWE.bookResumeHold = nil
     if page and page > 1 and page <= #bookState.pages then bookState.currentPage = page end
     DWE.bookInfo = { page = bookState.currentPage, total = #bookState.pages, hasNext = bookState.currentPage < #bookState.pages or nil }
+    -- Spoken connait ce livre (FindBook, #1398) : la bibliotheque le lit comme un livre ouvert dans
+    -- le monde (voix, pages qui suivent, surbrillance, arret a la fermeture).
+    local sp = rawget(_G, "Spoken")
+    if type(sp) == "table" and type(sp.FindBook) == "function" then
+        local okF, id = pcall(sp.FindBook, sp, title or "", pages[1])
+        DWE.libraryBook.spokenId = okF and type(id) == "number" and id or nil
+    end
     ShowBookPage(bookState.currentPage)
     BuildOptions("ITEM_TEXT_CACHED")
     EnableKeys()
     ArmEscape()
+    DWE.LibraryVoiceStart()
     -- Ouverture : un bruit de papier (celui du grimoire), le livre place tout de suite, puis en fondu (il apparaissait une image ailleurs).
     if PlaySound then
         pcall(PlaySound, SOUNDKIT and SOUNDKIT.IG_SPELLBOOK_OPEN or 829)
@@ -4628,8 +4649,33 @@ function DWE.FadeInFrames(list, dur, holdFrames)
         if not any then self:SetScript("OnUpdate", nil) end
     end)
 end
+-- Livre de la bibliotheque connu de Spoken : la voix le lit depuis la page affichee, sauf voix
+-- coupee (« Lire a voix haute » decoche) ou deja en train de le lire.
+function DWE.LibrarySpokenId()
+    return DWE.libraryBook and DWE.libraryBook.spokenId or nil
+end
+function DWE.LibraryVoiceStart()
+    local id = DWE.LibrarySpokenId()
+    local sp = rawget(_G, "Spoken")
+    if not id or type(sp) ~= "table" or type(sp.ReadBookFrom) ~= "function" then return false end
+    local focus = DWE.SpokenFocus
+    if focus and focus.bookMuted then return false end
+    if type(sp.IsReadingBook) == "function" then
+        local okR, reading = pcall(sp.IsReadingBook, sp, id)
+        if okR and reading then return false end
+    end
+    local okP, n = pcall(sp.ReadBookFrom, sp, bookState.currentPage or 1, id)
+    return okP and (tonumber(n) or 0) > 0
+end
+
 function DWE.CloseLibraryBook()
     if not DWE.libraryBook then return end
+    -- Option : fermer le livre coupe sa lecture (comme un livre ouvert dans le monde).
+    local id = DWE.LibrarySpokenId()
+    local sp = rawget(_G, "Spoken")
+    if id and DialogueWheelE_BookStopOnClose == true and type(sp) == "table" and type(sp.StopBook) == "function" then
+        pcall(sp.StopBook, sp, id)
+    end
     DWE.closedBook = { title = bookState.title, look = DWE.lastLook, t = GetTime and GetTime() or 0 }
     DWE.libraryBook = nil
     DWE.bookResumeHold = nil
