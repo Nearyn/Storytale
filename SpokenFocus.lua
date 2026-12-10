@@ -659,6 +659,8 @@ end
 
 -- Numero de page (dans son livre) d'une ligne de Spoken Readables, ou nil.
 function Focus.PageNumber(clip)
+    -- (Spoken avec clip.book, #1398 : la ligne dit sa page)
+    if type(clip) == "table" and type(clip.book) == "table" and tonumber(clip.book.page) then return tonumber(clip.book.page) end
     local sr = rawget(_G, "SpokenReadables")
     if type(clip) ~= "table" or not clip.pageId or type(sr) ~= "table" or type(sr.PlaceOf) ~= "function" then return nil end
     local ok, _, number = pcall(sr.PlaceOf, sr, clip.pageId)
@@ -920,13 +922,31 @@ reopen:RegisterEvent("ITEM_TEXT_READY")
 reopen:SetScript("OnEvent", function()
     -- (apres Spoken Readables, qui note la page ouverte sur le meme evenement)
     C_Timer.After(0.1, function()
+        -- (livre ouvert retenu meme sans la file intelligente : l'arret a la fermeture s'en sert)
+        local sp0 = rawget(_G, "Spoken")
+        if type(sp0) == "table" and type(sp0.GetBookPage) == "function" then
+            local okB, o = pcall(sp0.GetBookPage, sp0)
+            DWE.spokenOpenBook = okB and type(o) == "table" and o.book or nil
+        end
         if not Focus.Smart() then return end
         local sr = rawget(_G, "SpokenReadables")
         local page = type(sr) == "table" and sr.lastPage
+        -- Spoken avec GetBookPage (#1398) : le livre et la page ouverts, et les lignes de livre
+        -- disent les leurs (clip.book). Le livre ouvert est retenu pour l'arret a la fermeture.
+        local sp = rawget(_G, "Spoken")
+        local open
+        if type(sp) == "table" and type(sp.GetBookPage) == "function" then
+            local okB, o = pcall(sp.GetBookPage, sp)
+            open = okB and type(o) == "table" and o or nil
+        end
         local _, queue = Env()
-        if not (page and queue) then return end
+        if not ((page or open) and queue) then return end
+        local function IsOpenPage(c)
+            if open then return type(c.book) == "table" and c.book.id == open.book and c.book.page == open.page end
+            return c.key == "b:" .. tostring(page)
+        end
         for _, c in ipairs(queue.sounds or {}) do
-            if type(c) == "table" and c.key == "b:" .. tostring(page) then
+            if type(c) == "table" and IsOpenPage(c) then
                 if c.dweManual then
                     Log("reopened book plays: " .. tostring(GroupKey(c)))
                     -- (choisie : elle n'est plus mise de cote ; sinon le narrateur la croyait encore

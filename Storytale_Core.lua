@@ -1864,6 +1864,12 @@ function DWE.HideExtras(frame, hidden)
     -- apparaissait un instant a gauche de l'ecran. Ils sont caches tant que la fenetre l'est.
     if frame == rawget(_G, "ItemTextFrame") then
         DWE.itfCut = hidden or nil
+        -- Spoken avec SetBookButtonsHidden (#1398) : il cache et rend ses boutons lui-meme.
+        local sp = rawget(_G, "Spoken")
+        if type(sp) == "table" and type(sp.SetBookButtonsHidden) == "function" then
+            pcall(sp.SetBookButtonsHidden, sp, hidden and true or false)
+            return
+        end
         local sr = rawget(_G, "SpokenReadables")
         if type(sr) ~= "table" then return end
         for _, b in ipairs({ sr.playButton, sr.openButton }) do

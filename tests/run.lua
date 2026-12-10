@@ -6451,6 +6451,22 @@ do -- Spoken avec SetCaptionStyle / GetPlayerFrames (#1427) : utilises quand Spo
     shown:Hide()
     _G.Spoken = oldSp
 end
+do -- Spoken avec GetBookPage / ReadBookFrom / SetBookButtonsHidden (#1398) : utilises quand Spoken les a
+    local oldSp = rawget(_G, "Spoken")
+    local read, hidden
+    _G.Spoken = setmetatable({
+        GetBookPage = function() return { book = 7, page = 1, pages = 3, reading = true } end,
+        ReadBookFrom = function(_, n, b) read = { n, b } return 2 end,
+        GetQueue = function() return {} end,
+        SetBookButtonsHidden = function(_, h) hidden = h end,
+    }, { __index = oldSp })
+    local wasMuted = DWE.SpokenFocus and DWE.SpokenFocus.bookMuted
+    if DWE.SpokenFocus then DWE.SpokenFocus.bookMuted = nil end
+    check(DWE.SpokenGoPage(2) == true and read and read[1] == 2 and read[2] == 7, "voice follows the page through Spoken:ReadBookFrom when Spoken has it")
+    check(DWE.SpokenFocus.PageNumber({ book = { id = 7, page = 3 } }) == 3, "a book line's page read from clip.book")
+    if DWE.SpokenFocus then DWE.SpokenFocus.bookMuted = wasMuted end
+    _G.Spoken = oldSp
+end
 -- (sans le fondu du jeu, NOGRADIENT : lettres entieres, pas de bord adouci a mesurer)
 if os.getenv("NOGRADIENT") ~= "1" then -- Balayage de fluidite (Nearyn 10/12, « in | book », « he|re ») : texte visible mesure image
     -- par image, retours a la ligne decales lettre par lettre. Aucun arret hors ponctuation.

@@ -1542,6 +1542,19 @@ end
 
 -- Fait lire a Spoken la page `n` du livre ouvert (s'il lit ce livre). Renvoie true si relance.
 function DWE.SpokenGoPage(n)
+    -- Spoken avec GetBookPage / ReadBookFrom (#1398) : sans passer par Spoken Readables.
+    local sp = rawget(_G, "Spoken")
+    if n and type(sp) == "table" and type(sp.GetBookPage) == "function" and type(sp.ReadBookFrom) == "function" then
+        local focus = DWE.SpokenFocus
+        if focus and focus.bookMuted then return false end
+        local ok, open = pcall(sp.GetBookPage, sp)
+        if not (ok and type(open) == "table" and open.reading) then return false end -- la voix ne lit pas ce livre
+        local q = type(sp.GetQueue) == "function" and select(2, pcall(sp.GetQueue, sp))
+        local head = type(q) == "table" and q[1]
+        if type(head) == "table" and type(head.book) == "table" and head.book.id == open.book and head.book.page == n then return false end -- deja lue
+        local okR, count = pcall(sp.ReadBookFrom, sp, n, open.book)
+        return okR and (tonumber(count) or 0) > 0
+    end
     local sr = rawget(_G, "SpokenReadables")
     if not n or type(sr) ~= "table" or not (sr.PageOnScreen and sr.PlaceOf and sr.BookOf and sr.IsNarrating
         and sr.StopReading and sr.PlayFrom) then return false end
@@ -4406,7 +4419,10 @@ f:SetScript("OnEvent", function(_, event, arg1)
             -- Option : fermer le livre coupe sa lecture par Spoken (le reste de la file continue).
             if DialogueWheelE_BookStopOnClose == true then
                 local sr = rawget(_G, "SpokenReadables")
-                if type(sr) == "table" and sr.lastPage and sr.PlaceOf and sr.StopReading then
+                local sp = rawget(_G, "Spoken")
+                if type(sp) == "table" and type(sp.StopBook) == "function" and DWE.spokenOpenBook then
+                    pcall(sp.StopBook, sp, DWE.spokenOpenBook)
+                elseif type(sr) == "table" and sr.lastPage and sr.PlaceOf and sr.StopReading then
                     local ok, place = pcall(sr.PlaceOf, sr, sr.lastPage)
                     if ok and place then pcall(sr.StopReading, sr, place) end
                 end
