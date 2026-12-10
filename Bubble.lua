@@ -963,7 +963,17 @@ local hasGradient = text.SetAlphaGradient ~= nil
 -- Fondu de la bulle qui suit la voix : il ne deborde pas au-dela de la prochaine pause de la
 -- voix (virgule, point, fin de page). Sinon, pendant la pause, le debut du mot suivant restait
 -- visible a moitie et semblait fige. Il raccourcit en douceur a l'approche de la pause.
+-- (l'ouverture du bord en fin de 1er mot reduit la longueur ; elle ne doit jamais passer
+-- au-dela d'une ponctuation ou l'on attend la voix : sinon « w » de « we're » se montrait
+-- pendant la pause apres « now, », puis disparaissait, Nearyn 10/12 « rubberbanding »)
+local FadeLenBase
 local function FadeLen(n)
+    local base = FadeLenBase(n)
+    local k = DWE.EdgeK and DWE.EdgeK(state) or 1
+    if k < 1 then return math.max(1, math.min(base, math.floor(FADE_LETTERS * k + 0.5))) end
+    return base
+end
+function FadeLenBase(n)
     local stops = state.voiced and ((state.generated and state.genStops) or (state.wmap and state.wmap.stops))
     if not stops then return FADE_LETTERS end
     local at = n
@@ -1598,6 +1608,15 @@ local function SoftFinish(seg)
     return true
 end
 
+-- Fin du 1er mot : le bord adouci (lettres suivantes en fondu) s'ouvre en EDGE_RAMP s au lieu
+-- d'un coup ; sinon « ome » de « Welcome » (ou le mot suivant) apparaissait d'un bloc en fondu
+-- au moment ou le dessin lettre par lettre s'arretait (Nearyn 10/12).
+DWE.EDGE_RAMP = 0.35
+function DWE.EdgeK(st)
+    if not st.firstLen then return 1 end
+    if not st.edgeAt then return 0 end
+    return math.max(0, math.min(1, ((st.age or 0) - st.edgeAt) / DWE.EDGE_RAMP))
+end
 local bubWraps
 local function Reveal()
     local seg = state.segs[state.index] or ""
@@ -1612,7 +1631,7 @@ local function Reveal()
     -- de plus en plus nette. Le fondu du jeu avance par lettres entieres : une lettre qui se
     -- dessine passe par l'opacite. Le texte, deja pret derriere (fondu a 1 lettre), prend le
     -- relais sans rien changer a l'image quand la lettre est entiere.
-    local drawing = state.startFade and (state.typed or 0) < (state.firstW or 1) and state.phase == "typing"
+    local drawing = state.startFade and (state.typed or 0) < (state.firstLen or state.firstW or 1) and state.phase == "typing"
         and (state.index or 1) == 1 and not PageMode()
     if drawing and hasGradient then
         -- 1er mot : vrai texte cache ; ghost2 = les lettres deja entieres (opaques), ghost = la
@@ -1658,6 +1677,7 @@ local function Reveal()
     end
     if state.drawText then
         state.drawText, state.startFade = nil, nil
+        state.edgeAt = state.age or 0
         ghost:Hide(); ghost2:Hide()
         SyncGhost()
         text:SetAlpha(1)
@@ -1741,6 +1761,7 @@ local function StartSegment(i)
         -- pendant toute l'attente de la voix)
         local word = (state.segs[i] or ""):match("^%s*([^%s%p]+)") or ""
         state.firstW = math.max(1, math.min(DWE.FIRST_WORD_MAX or 4, Utf8Len(word)))
+        state.firstLen = math.max(1, Utf8Len(word))
     end
     HideTails()
     HideSoft()
@@ -2126,7 +2147,9 @@ DWE.SpokenWords = SpokenWords
 -- ensuite : l'ecriture suit la voix normalement.
 function DWE.FirstWordStep(st, pos, length)
     if not st.holdFirst then return nil end
-    local W = st.firstW or 1
+    -- (le mot ENTIER, pas seulement ses FIRST_WORD_MAX premieres lettres : « Welc » finissait
+    -- quand la voix finissait « Welcome », puis « ome » arrivait d'un coup, Nearyn 10/12)
+    local W = st.firstLen or st.firstW or 1
     if not st.vAt then
         st.vAt, st.vPos = st.age or 0, math.min(pos, W)
         local words, totalW = SpokenWords(st.clip)
@@ -2765,7 +2788,7 @@ function DWE.Bubble.SetText(s)
     state.wmap, state.posW, state.timed, state.generated = nil, nil, nil, nil
     state.voiced, state.age, state.holdT, state.waitT = nil, 0, 0, 0
     state.lastTarget, state.tvel, state.spd, state.genStops, state.genWaitAt, state.genNextIn = nil, nil, nil, nil, nil, nil
-    state.preVoice, state.holdFirst, state.vAt = nil, nil, nil
+    state.preVoice, state.holdFirst, state.vAt, state.firstLen, state.edgeAt = nil, nil, nil, nil, nil
     if state.drawText then state.drawText, state.startFade = nil, nil ghost:Hide() ghost2:Hide() end
     state.setAt = GetTime and GetTime() or nil
     state.fluidId = (state.fluidId or 0) + 1
@@ -3080,6 +3103,9 @@ do
             rows[#rows + 1] = { text = line, eat = 0 }
             -- (texte qui commence par des espaces : la premiere ligne commence apres elles)
             local lead = Utf8Len(seg:match("^%s*") or "")
+            -- (lignes vides au debut du texte, ex. « \nWell now... » de Krom : le jeu les montre,
+            -- l'ecriture les sautait et le texte descendait d'une ligne a la fin, Nearyn 10/12)
+            local _, nlead = (seg:match("^%s*") or ""):gsub("\n", "")
             local lh = LineH()
             local start = lead + 1
             local okT, tw = pcall(fs.GetWidth, fs)
@@ -3090,7 +3116,7 @@ do
                 l:Hide()
                 rw.chars = Utf8Len(rw.text)
                 rw.start = start
-                rw.y = -(i - 1) * lh
+                rw.y = -(i - 1 + nlead) * lh
                 start = start + rw.chars + rw.eat
                 rw.cum = { [0] = 0 }
                 local k = 0
@@ -3123,12 +3149,15 @@ do
         end
         -- pos : lettres deja ecrites (avec la part de la lettre en cours) ; limit : derniere lettre
         -- que le bord adouci peut toucher.
-        function o.Show(seg, pos, limit)
+        function o.Show(seg, pos, limit, edgeK)
             Setup(seg)
             local rows = o.rows
             local ri, row
             for i, r in ipairs(rows) do
-                if pos < r.start + r.chars + r.eat or i == #rows then ri, row = i, r break end
+                -- (ligne suivante des que sa 1re lettre commence : avant, on restait une lettre de
+                -- trop sur la fin de ligne, l'ecriture s'arretait le temps d'une lettre a chaque
+                -- passage a la ligne du cadre, Nearyn 10/12, video « hands of | the »)
+                if pos < r.start + r.chars + r.eat - 1 or i == #rows then ri, row = i, r break end
             end
             if not row then return end
             for i, r in ipairs(rows) do
@@ -3140,7 +3169,7 @@ do
             local x = row.cum[c0] + (col - c0) * ((row.cum[math.min(row.chars, c0 + 1)] or row.cum[c0]) - row.cum[c0])
             local lc = math.max(0, math.min(row.chars, (limit or math.huge) - row.start + 1))
             local xmax = math.max(x, row.cum[math.floor(lc)] or x)
-            local bw = EDGE / BANDS
+            local bw = EDGE * math.max(0.04, math.min(1, edgeK or 1)) / BANDS
             for bi = 1, BANDS + 1 do
                 local x0, x1, a
                 if bi == 1 then x0, x1, a = 0, x, 1
@@ -3288,11 +3317,12 @@ function DWE.Bubble.PopupText(s)
     -- du son, puis fini quand la voix l'a dit (DWE.HoldFirst, DWE.FirstWordStep).
     -- (exactement comme la bulle, preVoice compris : la vitesse rejoint celle de la voix en
     -- douceur ; sans lui, le cadre accrochait entre « The » et « mountaineers », Nearyn 09/12)
-    pop.holdFirst, pop.vAt, pop.firstW, pop.preVoice = nil, nil, nil, nil
+    pop.holdFirst, pop.vAt, pop.firstW, pop.preVoice, pop.firstLen, pop.edgeAt = nil, nil, nil, nil, nil, nil
     if pop.soft then
         local word = s:match("^%s*([^%s%p]+)") or ""
         pop.holdFirst, pop.preVoice = true, true
         pop.firstW = math.max(1, math.min(DWE.FIRST_WORD_MAX or 4, Utf8Len(word)))
+        pop.firstLen = math.max(1, Utf8Len(word))
     end
     if pop.soft then
         if popupHasGradient then textBody:SetAlphaGradient(100000, 1) end
@@ -3340,14 +3370,15 @@ popFrame:SetScript("OnUpdate", DWE.Prof("texte progressif", function(_, elapsed)
         -- (le cadre montre un autre texte, livre, note : tout de suite en entier)
         if textBody:GetText() ~= pop.raw then PopupShowAll() return end
         if not textBody:IsVisible() then popSoft.Hide() return end
-        if pop.firstW and pop.typed < pop.firstW then
+        if pop.firstLen and pop.typed < pop.firstLen and not pop.edgeAt then
             pop.shownN = math.floor(pop.typed)
             popSoft.ShowLetters(pop.raw, pop.typed)
         else
+            if pop.firstLen and not pop.edgeAt then pop.edgeAt = pop.age or 0 end
             local d = DWE.SkipWraps(pop.typed, popSoft.Wraps(pop.raw), pop.len)
             local n = math.floor(d)
             pop.shownN = n
-            popSoft.Show(pop.raw, d, n + FADE_LETTERS)
+            popSoft.Show(pop.raw, d, n + FADE_LETTERS, DWE.EdgeK(pop))
         end
     else
         local n = math.floor(pop.typed)
@@ -3405,7 +3436,8 @@ do
             if cine then self:SetPoint("TOP", textBody, "BOTTOM", 0, -14)
             -- (cadre : sous la derniere ligne, pas au bas du cadre, ou elle barrait cette ligne
             -- quand le texte remplissait le cadre, Nearyn 09/12)
-            else self:SetPoint("TOP", textBody, "BOTTOM", 0, -6) end
+            -- (-11 : -6 touchait presque la derniere ligne ; reste dans la marge du cadre)
+            else self:SetPoint("TOP", textBody, "BOTTOM", 0, -11) end
         end
         local okW, w = pcall(textBox.GetWidth, textBox)
         w = (okW and type(w) == "number") and math.max(60, math.min(240, w * 0.35)) or 120

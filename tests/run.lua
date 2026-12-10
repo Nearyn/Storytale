@@ -2531,9 +2531,8 @@ IsQuestCompletable = oldComp
 M.FireEvent("QUEST_PROGRESS")
 check(DWE.chooseHeader:GetText():find(DWE.L.CHOOSE_HDR, 1, true), "completed quest: 'choose your reward' header")
 do
-    local voiced = DWE.SpokenFocus and DWE.SpokenFocus.Available and DWE.SpokenFocus.Available()
-    local want = voiced and DWE.L.CONTINUE or DWE.L.COMPLETE
-    check(DWE.currentOptions[2 + OFF].rawLabel == want and DWE.currentOptions[2 + OFF].disabled == true, "Complete greyed until a reward is picked (named Continue with Spoken, two steps like Blizzard)")
+    -- (toujours "Continuer", avec ou sans Spoken : deux temps comme chez Blizzard, Nearyn 10/12)
+    check(DWE.currentOptions[2 + OFF].rawLabel == DWE.L.CONTINUE and DWE.currentOptions[2 + OFF].disabled == true, "Continue greyed until a reward is picked (two steps like Blizzard)")
 end
 local logChoice
 for i = 1, 12 do local b = DWE.GetRewardButton(i) if b:IsShown() and b.canChoose and b.itemIndex == 3 then logChoice = b end end
@@ -2541,22 +2540,18 @@ check(logChoice ~= nil, "rewards selectable at Continue step")
 logChoice._scripts.OnClick(logChoice, "LeftButton")
 check(logChoice.selectedBorder:IsShown(), "selected reward framed at Continue step")
 check(DWE.currentOptions[2 + OFF].disabled == false, "Complete enabled after pick")
--- "Terminer" : la quete est rendue et la recompense donnee sans deuxieme etape
+-- "Continuer" : la quete passe a l'ecran final
 M.log = {}
 DWE.currentOptions[2 + OFF].action()
 check(M.log[1] == "CompleteQuest", "Complete sends the quest")
 M.FireEvent("QUEST_FINISHED")
 M.numChoices = 3
 M.FireEvent("QUEST_COMPLETE")
-if DWE.SpokenFocus and DWE.SpokenFocus.Available and DWE.SpokenFocus.Available() then
-    -- Avec Spoken : l'ecran final reste ouvert (la voix lit ce que dit le PNJ), recompense gardee.
-    check(M.log[2] == nil and DWE.selectedRewardIndex == 3, "with Spoken: final screen stays open, picked reward kept")
-    check(DWE.currentOptions[2 + OFF].rawLabel == DWE.L.COMPLETE and DWE.currentOptions[2 + OFF].disabled == false, "with Spoken: Complete ready on the final screen")
-    DWE.currentOptions[2 + OFF].action()
-    check(M.log[2] == "GetQuestReward 3", "with Spoken: Complete gives the picked reward: " .. tostring(M.log[2]))
-else
-    check(M.log[2] == "GetQuestReward 3", "final screen validated at once with the picked reward: " .. tostring(M.log[2]))
-end
+-- Ecran final toujours ouvert, avec son texte de fin (comme chez Blizzard), recompense gardee.
+check(M.log[2] == nil and DWE.selectedRewardIndex == 3, "final screen stays open with the completion text, picked reward kept")
+check(DWE.currentOptions[2 + OFF].rawLabel == DWE.L.COMPLETE and DWE.currentOptions[2 + OFF].disabled == false, "Complete ready on the final screen")
+DWE.currentOptions[2 + OFF].action()
+check(M.log[2] == "GetQuestReward 3", "Complete gives the picked reward: " .. tostring(M.log[2]))
 M.FireEvent("QUEST_FINISHED")
 -- Sans passer par "Terminer" (ecran final ouvert autrement) : le choix est repris
 M.FireEvent("QUEST_COMPLETE")
