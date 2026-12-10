@@ -6125,6 +6125,22 @@ do
     local tl = DWE.L.CAT_THEME_LINES
     check(type(tl) == "table" and #tl == 8, "options cat: reacts to a theme with its own phrases in this language")
     check(type(DWE.CatReactTheme) == "function", "options cat: theme reaction wired")
+    check(type(DWE.L.CAT_PRESET_LINES) == "table" and #DWE.L.CAT_PRESET_LINES == 4 and #DWE.L.CAT_CTHULHU_LINES == 1
+        and #DWE.L.CAT_BLOODWINE_LINES == 1 and type(DWE.CatReactPreset) == "function", "options cat: lines for saved custom themes, one each for Cthulhu and Bloodwine")
+    do -- Cthulhu et Bloodwine : leur replique a eux ; un autre theme enregistre : les repliques generales
+        DWE.OpenOptionsWindow()
+        local w = rawget(_G, "StorytaleOptionsWindow")
+        local c = w and w.cat
+        if c then
+            c:Show()
+            local keys, oldSay, oldT = {}, c.Say, rawget(_G, "C_Timer")
+            c.Say = function(k) keys[#keys + 1] = k return false end
+            _G.C_Timer = nil
+            DWE.CatReactPreset("Cthulhu"); DWE.CatReactPreset("Bloodwine"); DWE.CatReactPreset("Mine")
+            check(keys[1] == "CAT_CTHULHU_LINES" and keys[2] == "CAT_BLOODWINE_LINES" and keys[3] == "CAT_PRESET_LINES", "options cat: picks the right lines for each saved theme")
+            c.Say, _G.C_Timer = oldSay, oldT
+        end
+    end
     check(type(DWE.L.CAT_CUSTOM_LINES) == "table" and #DWE.L.CAT_CUSTOM_LINES == 8 and type(DWE.CatReactCustom) == "function", "options cat: lines for the colour picker")
     do -- a chaque ouverture du selecteur de couleurs, mais pas plus d'une fois toutes les 40 s
         DWE.OpenOptionsWindow()

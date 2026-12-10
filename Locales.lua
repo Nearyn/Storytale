@@ -1634,6 +1634,53 @@ for loc, list in pairs(CAT_CUSTOM) do
     local dest = (loc == "enUS") and enUS or T[loc]
     if dest then dest.CAT_CUSTOM_LINES = list end
 end
+-- Le chat, quand on choisit un theme Personnalise enregistre ; et une replique a lui pour chacun
+-- des deux exemples.
+local CAT_PRESET = {
+    enUS = { "Your own creation? Let me sit on it first.", "Ah, a custom theme. Very you.", "Handmade colours. I can tell.", "A theme of your own... I'll get used to it. Eventually." },
+    frFR = { "Ta propre création ? Laisse-moi d'abord m'asseoir dessus.", "Ah, un thème personnalisé. Ça te ressemble bien.", "Des couleurs faites main. Ça se voit.", "Un thème bien à toi... Je vais m'y habituer. Un jour." },
+    deDE = { "Deine eigene Schöpfung? Lass mich mich erst mal draufsetzen.", "Ah, ein eigenes Thema. Typisch du.", "Handgemachte Farben. Das sieht man.", "Ein Thema ganz für dich... Ich gewöhne mich dran. Irgendwann." },
+    esES = { "¿Tu propia creación? Déjame sentarme encima primero.", "Ah, un tema personalizado. Muy tú.", "Colores hechos a mano. Se nota.", "Un tema solo tuyo... Ya me acostumbraré. Algún día." },
+    itIT = { "Una tua creazione? Prima lasciami sedere sopra.", "Ah, un tema personalizzato. Proprio da te.", "Colori fatti a mano. Si vede.", "Un tema tutto tuo... Mi ci abituerò. Prima o poi." },
+    ptBR = { "Sua própria criação? Deixa eu sentar em cima primeiro.", "Ah, um tema personalizado. Bem a sua cara.", "Cores feitas à mão. Dá para ver.", "Um tema só seu... Eu me acostumo. Um dia." },
+    ruRU = { "Твоё творение? Дай сначала на нём посидеть.", "А, своя тема. Очень в твоём духе.", "Цвета ручной работы. Сразу видно.", "Тема только твоя... Я привыкну. Когда-нибудь." },
+    koKR = { "네가 직접 만든 거야? 먼저 그 위에 좀 앉아 볼게.", "아, 사용자 테마구나. 딱 너답네.", "손수 고른 색이네. 티가 나.", "너만의 테마라... 언젠가는 익숙해지겠지." },
+    zhCN = { "你自己做的？先让我在上面坐一会儿。", "啊，自定义主题。很有你的风格。", "亲手调的颜色。看得出来。", "专属于你的主题……我会习惯的。总有一天。" },
+    zhTW = { "你自己做的？先讓我在上面坐一下。", "啊，自訂主題。很有你的風格。", "親手調的顏色。看得出來。", "專屬於你的主題……我會習慣的。總有一天。" },
+}
+local CAT_CTHULHU = {
+    enUS = "The deep is calling... I'll pretend I didn't hear it. Purr.",
+    frFR = "Les profondeurs appellent... Je fais semblant de ne pas entendre. Ronron.",
+    deDE = "Die Tiefe ruft... Ich tue so, als hätte ich nichts gehört. Schnurr.",
+    esES = "Las profundidades llaman... Haré como que no las oigo. Rrrr.",
+    itIT = "Gli abissi chiamano... Faccio finta di non sentire. Purr.",
+    ptBR = "As profundezas estão chamando... Vou fingir que não ouvi. Rrrr.",
+    ruRU = "Бездна зовёт... Сделаю вид, что не слышу. Мрр.",
+    koKR = "심연이 부르고 있어... 못 들은 척할래. 그르릉.",
+    zhCN = "深渊在呼唤……我就当没听见。呼噜。",
+    zhTW = "深淵在呼喚……我就當沒聽見。呼嚕。",
+}
+local CAT_BLOODWINE = {
+    enUS = "Bloodwine... I'll take a saucer. Of milk, obviously.",
+    frFR = "Bloodwine... J'en prendrai une soucoupe. De lait, évidemment.",
+    deDE = "Bloodwine... Ich nehme ein Schälchen. Milch natürlich.",
+    esES = "Bloodwine... Yo tomaré un platito. De leche, claro.",
+    itIT = "Bloodwine... Ne prendo un piattino. Di latte, ovviamente.",
+    ptBR = "Bloodwine... Vou querer um pires. De leite, é claro.",
+    ruRU = "Bloodwine... Мне блюдечко. Молока, разумеется.",
+    koKR = "Bloodwine... 나도 한 접시 줘. 물론 우유로.",
+    zhCN = "Bloodwine……给我来一小碟。当然是牛奶。",
+    zhTW = "Bloodwine……給我來一小碟。當然是牛奶。",
+}
+CAT_PRESET.esMX, CAT_CTHULHU.esMX, CAT_BLOODWINE.esMX = CAT_PRESET.esES, CAT_CTHULHU.esES, CAT_BLOODWINE.esES
+for loc, list in pairs(CAT_PRESET) do
+    local dest = (loc == "enUS") and enUS or T[loc]
+    if dest then
+        dest.CAT_PRESET_LINES = list
+        dest.CAT_CTHULHU_LINES = { CAT_CTHULHU[loc] }
+        dest.CAT_BLOODWINE_LINES = { CAT_BLOODWINE[loc] }
+    end
+end
 CAT_THEME.esMX = CAT_THEME.esES
 for loc, list in pairs(CAT_THEME) do
     local dest = (loc == "enUS") and enUS or T[loc]

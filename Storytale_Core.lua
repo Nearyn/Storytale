@@ -12244,7 +12244,10 @@ function DWE.InitOptionsPanel()
                 end
                 r.text:SetText(pr.name)
                 r:SetScript("OnClick", function()
-                    if DWE.CustomPresetApply(i) then UseCustom() end
+                    if DWE.CustomPresetApply(i) then
+                        UseCustom()
+                        if DWE.CatReactPreset then DWE.CatReactPreset(pr.name) end
+                    end
                     list:Hide()
                 end)
                 r.del:SetScript("OnClick", function()
