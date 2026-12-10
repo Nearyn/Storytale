@@ -307,6 +307,15 @@ function Focus.SameSpeaker(a, b)
     local wa, wb = SpeakerOf(a), SpeakerOf(b)
     return wa ~= nil and wa == wb
 end
+-- La voix lit-elle la quete ouverte a l'ecran ? (cle Public d'une ligne de quete : nom du fichier
+-- son, qui commence par le numero de la quete, ex. « 91741-accept », « f-103-accept »)
+function Focus.IsOpenQuest(clip)
+    local src = type(clip) == "table" and type(clip.source) == "table" and clip.source.key
+    if src ~= "quests" or type(clip.key) ~= "string" then return false end
+    local id = tonumber(clip.key:match("(%d+)"))
+    local okQ, open = pcall(function() return GetQuestID and GetQuestID() end)
+    return id ~= nil and okQ and tonumber(open) == id
+end
 -- Une voix qui n'est pas celle du PNJ a qui l'on parle (un autre PNJ, ou un livre sans son
 -- livre a l'ecran) : le petit lecteur reste visible, ce n'est pas un doublon de la bulle.
 function Focus.ForeignSpeaking()
@@ -325,7 +334,13 @@ function Focus.ForeignSpeaking()
     -- Dialogue en train de se fermer (plus de PNJ ouvert) : rien a doublonner, on ne cache pas
     -- (sinon le lecteur disparaissait un instant pendant le fondu de fermeture).
     local npc = UnitName and UnitName("npc")
-    if npc == nil then return true end
+    if npc == nil then
+        -- Quete donnee par un objet (aucun PNJ) : la voix lit le texte de la quete ouverte, que
+        -- la bulle ou le cadre dit deja ; ce n'est pas une autre voix (Nearyn 10/12, « Nibbled-On
+        -- Book » : le narrateur doublait la bulle).
+        if DWE.choiceBox and DWE.choiceBox:IsShown() and Focus.IsOpenQuest(now) then return false end
+        return true
+    end
     return not Focus.IsCurrentNPC(now)
 end
 -- Test : oublie que les lignes du livre ouvert (dans la file de Spoken) ont ete ecoutees.
