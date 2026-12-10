@@ -1,5 +1,39 @@
 # Changelog / Journal des versions
 
+## 1.19.9
+
+**English**
+
+### Added
+- Options cat: new lines when you pick a saved custom theme, and a line of its own for the Cthulhu and Bloodwine themes.
+
+### Fixed
+- Quests: handing in a quest works in two steps like Blizzard's window, with or without Spoken (Continue, then the completion text and Complete Quest). The completion text was skipped.
+- Typewriter with Spoken: the text is written smoothly along the voice, in bubbles and in frames. It no longer stops for a moment at the end of a line, and the first word follows the moment the voice really starts.
+- Typewriter: a word followed by a pause in the voice (end of a sentence) is written at the line's pace, then waits for the voice, instead of crawling through the whole pause.
+- Typewriter: the letter being written fades in whole, it is no longer cut in the middle.
+- Cinematic: the progress bar looks like a filling bar, a bit further from the text. In frames, the progress bar sits a bit lower under the text.
+- Narrator in a framed theme: its border has the right thickness.
+- A quest started from an item: Storytale's narrator no longer shows next to the bubble when the voice reads the open quest.
+- Bronze plaques: the word read by Spoken is easier to see.
+- Bubble and wheel placement shipped for more NPC models.
+
+**Français**
+
+### Ajouts
+- Chat des options : nouvelles répliques quand on choisit un thème personnalisé enregistré, et une réplique à part pour les thèmes Cthulhu et Bloodwine.
+
+### Corrections
+- Quêtes : rendre une quête se fait en deux étapes comme dans la fenêtre de Blizzard, avec ou sans Spoken (Continuer, puis le texte de fin et Terminer la quête). Le texte de fin était sauté.
+- Écriture du texte avec Spoken : le texte s'écrit en douceur au rythme de la voix, en bulle et en cadre. Il ne s'arrête plus un instant en fin de ligne, et le premier mot suit le vrai départ de la voix.
+- Écriture du texte : un mot suivi d'une pause de la voix (fin de phrase) s'écrit au rythme de la réplique, puis attend la voix, au lieu de traîner pendant toute la pause.
+- Écriture du texte : la lettre en cours apparaît en fondu tout entière, elle n'est plus coupée en son milieu.
+- Cinématique : la barre de progression ressemble à une barre qui se remplit, un peu plus loin du texte. En cadre, la barre de progression est un peu plus bas sous le texte.
+- Narrateur dans un thème en cadre : sa bordure a la bonne épaisseur.
+- Quête commencée par un objet : le narrateur de Storytale ne s'affiche plus à côté de la bulle quand la voix lit la quête ouverte.
+- Plaques de bronze : le mot lu par Spoken se voit mieux.
+- Placement de la bulle et de la roue fourni pour d'autres modèles de PNJ.
+
 ## 1.19.8
 
 **English**
