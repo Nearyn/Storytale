@@ -2403,6 +2403,24 @@ function DWE.PlayerFrameShown(fr)
     if type(fr) ~= "table" or not fr.IsVisible or not fr:IsVisible() then return false end
     return (fr.GetEffectiveAlpha and fr:GetEffectiveAlpha() or fr:GetAlpha() or 1) > 0.05
 end
+-- Options d'affichage du lecteur de Spoken : Spoken:GetPlayerOptions (#1543) s'il existe, sinon
+-- lues dans ses reglages (profil). nil si Spoken est absent.
+DWE.SPOKEN_OPT_PROFILE = { scale = { "Frame", "FrameScale" }, hidePortrait = { "Frame", "HidePortrait" },
+    lines = { "Transcript", "Lines" }, subtitleShadow = { "Transcript", "SubtitleShadow" } }
+function DWE.SpokenPlayerOpt(name)
+    local sp = rawget(_G, "Spoken")
+    if type(sp) == "table" and type(sp.GetPlayerOptions) == "function" then
+        local ok, o = pcall(sp.GetPlayerOptions, sp)
+        if ok and type(o) == "table" then return o[name] end
+    end
+    local where = DWE.SPOKEN_OPT_PROFILE[name]
+    local env = rawget(_G, "SpokenEnv")
+    if not where or type(env) ~= "table" then return nil end
+    local ok, v = pcall(function() return env.Addon:Profile(where[1])[where[2]] end)
+    if not ok then return nil end
+    if name == "lines" then return v == 1 and 1 or 2 end
+    return v
+end
 function DWE.SpokenPlayerShown()
     if DWE.PlayerFrameShown(rawget(_G, "SpokenMinimalPlayerFrame")) then return true end
     if DWE.PlayerFrameShown(rawget(_G, "SpokenDialogueUIPlayerFrame")) then return true end
@@ -2418,8 +2436,65 @@ end
 --  * avec DialogueUI, son lecteur : a droite, un peu sous le milieu (manette comme clavier).
 DWE.SPOKEN_MINI_Y = { pad = 0.315, kbm = 0.091 } -- bas du lecteur
 DWE.SPOKEN_DUI_POS = { right = 0.26, top = 0.427 }  -- bord droit et haut du lecteur
+-- Spoken avec SetPlayerDefaultPlace (#1543) : la place par defaut lui est donnee, Spoken garde
+-- celle du joueur en priorite. Une place n'est redonnee que si elle change (chaque appel replace
+-- la fenetre). Les anciennes places ecrites par Storytale (dwe) sont oubliees une fois.
+do
+local placeSent = {}
+local function SendPlace(sp, window, point, x, y)
+    local key = point and string.format("%s %.1f %.1f", point, x, y) or "nil"
+    if placeSent[window] == key then return end
+    placeSent[window] = key
+    pcall(sp.SetPlayerDefaultPlace, sp, window, point, x, y)
+end
+function DWE.SpokenPlacesByApi(env)
+    local sp = rawget(_G, "Spoken")
+    if type(sp) ~= "table" or type(sp.SetPlayerDefaultPlace) ~= "function" then return false end
+    if not placeSent.migrated then
+        placeSent.migrated = true
+        local addon = type(env) == "table" and env.Addon
+        local okL, layout = pcall(function() return addon:Layout() end)
+        if okL and type(layout) == "table" and type(layout.DialogueUI) == "table" and layout.DialogueUI.dwe then
+            layout.DialogueUI = nil
+        end
+    end
+    local H, W = UIParent:GetHeight() or 768, UIParent:GetWidth() or 1366
+    local fr = rawget(_G, "SpokenDialogueUIPlayerFrame")
+    if type(fr) == "table" and fr.GetWidth then
+        local k = fr.spokenBaseScale or 1
+        SendPlace(sp, "dialogueui", "TOPLEFT", W - DWE.SPOKEN_DUI_POS.right * H - (fr:GetWidth() or 360) * k, DWE.SPOKEN_DUI_POS.top * H - H)
+    end
+    local mini = rawget(_G, "SpokenMinimalPlayerFrame")
+    if DWE.Narrator and DWE.Narrator.registered then
+        SendPlace(sp, "minimal", nil)
+    elseif type(mini) == "table" and mini.GetWidth then
+        local rel = (mini.GetEffectiveScale and UIParent.GetEffectiveScale and mini:GetEffectiveScale() / UIParent:GetEffectiveScale()) or 1
+        if not rel or rel <= 0 then rel = 1 end
+        if DWE.SpokenCardOn and DWE.SpokenCardOn() then
+            -- Carte : Storytale change l'echelle de la fenetre apres Spoken ; elle est placee ici,
+            -- a chaque fois, comme avant (Spoken garde sa place par defaut a lui).
+            SendPlace(sp, "minimal", nil)
+            local okP, placed = pcall(sp.IsPlayerPlaced, sp, "minimal")
+            if not (okP and placed) and not (mini.IsDragging and mini:IsDragging()) then
+                local left = (W - DWE.SPOKEN_DUI_POS.right * H) / rel - (mini:GetWidth() or DWE.SPOKEN_CARD.width) + 9
+                local top = DWE.SPOKEN_DUI_POS.top * H / rel + 3
+                local p, to, rp, ox, oy = mini:GetPoint(1)
+                if not (p == "TOPLEFT" and to == UIParent and rp == "BOTTOMLEFT" and math.abs((ox or 0) - left) < 1 and math.abs((oy or 0) - top) < 1) then
+                    mini:ClearAllPoints()
+                    mini:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+                end
+            end
+        else
+            local key = (DWE.PadInUse and DWE.PadInUse()) and "pad" or "kbm"
+            SendPlace(sp, "minimal", "BOTTOM", 0, DWE.SPOKEN_MINI_Y[key] * H)
+        end
+    end
+    return true
+end
+end
 function DWE.SpokenPlayersPlace()
     local env = rawget(_G, "SpokenEnv")
+    if DWE.SpokenPlacesByApi(env) then return end
     local addon = type(env) == "table" and env.Addon
     if type(addon) ~= "table" or type(addon.Layout) ~= "function" then return end
     local ok, layout = pcall(addon.Layout, addon)
@@ -2928,8 +3003,7 @@ function DWE.PaintSpokenSubtitle()
         subArea:SetPoint("TOPLEFT", anchor, "TOPLEFT", SUB_REACH, -SUB_TOP)
         subArea:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -SUB_REACH, SUB_BOTTOM)
     end
-    local okB, base = pcall(function() return env.Addon:Profile("Transcript").SubtitleShadow end)
-    base = (okB and tonumber(base)) or 0.5
+    local base = tonumber(DWE.SpokenPlayerOpt("subtitleShadow")) or 0.5
     local id, cfg = SpokenOwnStyle()
     -- Sous-titres rendus a Spoken (Nearyn 06/12), comme la petite fenetre : le look Storytale
     -- passe par le Cadre du theme. L'ancien habillage reste en secours si celui-ci manque.
@@ -2983,8 +3057,7 @@ local function CardFont(fs, size, want)
     if face then SafeSetFont(fs, face, size, flags) end
 end
 local function CardScale(mp, env)
-    local okC, fs = pcall(function() return env.Addon:Profile("Frame").FrameScale end)
-    fs = (okC and tonumber(fs)) or 0.7
+    local fs = tonumber(DWE.SpokenPlayerOpt("scale")) or 0.7
     if mp.frame.SetScale then mp.frame:SetScale(fs * (cardOn and CARD.scale or 1)) end
 end
 -- Texte et barre de progression : Spoken les replace a chaque mise en page, on repasse apres.
@@ -3000,7 +3073,7 @@ local function CardDock(mp, env)
     -- Spoken mesure a sa taille de texte ; la carte ecrit plus grand : la hauteur de ses lignes.
     if words > 0 then
         local lines = 2
-        pcall(function() if env.Addon:Profile("Transcript").Lines == 1 then lines = 1 end end)
+        if DWE.SpokenPlayerOpt("lines") == 1 then lines = 1 end
         words = lines * (CARD.wordsSize + CARD.wordsGap) + 4
     end
     if type(tr) == "table" and type(tr.Dock) == "function" then
@@ -3018,7 +3091,7 @@ end
 local function CardOn(mp, env, palette, shadow)
     local frame, content = mp.frame, mp.content
     local hidePortrait = false
-    pcall(function() hidePortrait = env.Addon:Profile("Frame").HidePortrait end)
+    hidePortrait = DWE.SpokenPlayerOpt("hidePortrait") and true or false
     cardOn = true
     -- Largeur de la carte, tant que le joueur n'a pas elargi la fenetre lui-meme.
     local saved
@@ -3073,7 +3146,7 @@ local function CardOn(mp, env, palette, shadow)
     local tr = rawget(env, "Transcript")
     if type(tr) == "table" and type(tr.SetStyle) == "function" then
         local lines = 2
-        pcall(function() if env.Addon:Profile("Transcript").Lines == 1 then lines = 1 end end)
+        if DWE.SpokenPlayerOpt("lines") == 1 then lines = 1 end
         pcall(tr.SetStyle, tr, { color = ink.words, shadow = shadow, highlight = ink.highlight, lines = lines, size = CARD.wordsSize, lineGap = CARD.wordsGap, font = face })
     end
     CardDock(mp, env)

@@ -6416,6 +6416,27 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
     NumTaxiNodes, TaxiNodeGetType, TaxiNodeCost, TaxiNodeName, TakeTaxiNode = oN, oT, oC, oNm, oTake
     STBU_OpenMapFlightViewport = nil
 end
+do -- Spoken avec GetPlayerOptions / SetPlayerDefaultPlace (#1543) : lus et donnes par l'API
+    local oldSp, oldDui = rawget(_G, "Spoken"), rawget(_G, "SpokenDialogueUIPlayerFrame")
+    local sent = {}
+    _G.Spoken = setmetatable({
+        GetPlayerOptions = function() return { scale = 0.9, lines = 1, hidePortrait = true, subtitleShadow = 0.3, style = "minimal" } end,
+        SetPlayerDefaultPlace = function(_, w, p, x, y) sent[#sent + 1] = { w, p, x, y } return true end,
+        IsPlayerPlaced = function() return false end,
+    }, { __index = oldSp })
+    check(DWE.SpokenPlayerOpt("scale") == 0.9 and DWE.SpokenPlayerOpt("lines") == 1 and DWE.SpokenPlayerOpt("hidePortrait") == true,
+        "Spoken player options read through GetPlayerOptions when Spoken has it")
+    local dui = CreateFrame("Frame")
+    dui:SetWidth(360)
+    _G.SpokenDialogueUIPlayerFrame = dui
+    DWE.SpokenPlayersPlace()
+    local n = #sent
+    DWE.SpokenPlayersPlace()
+    local got
+    for _, c in ipairs(sent) do if c[1] == "dialogueui" then got = c end end
+    check(got and got[2] == "TOPLEFT" and #sent == n, "Spoken player placed through SetPlayerDefaultPlace, given again only when the place changes")
+    _G.Spoken, _G.SpokenDialogueUIPlayerFrame = oldSp, oldDui
+end
 -- (sans le fondu du jeu, NOGRADIENT : lettres entieres, pas de bord adouci a mesurer)
 if os.getenv("NOGRADIENT") ~= "1" then -- Balayage de fluidite (Nearyn 10/12, « in | book », « he|re ») : texte visible mesure image
     -- par image, retours a la ligne decales lettre par lettre. Aucun arret hors ponctuation.

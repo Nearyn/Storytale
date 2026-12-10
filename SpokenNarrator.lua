@@ -26,8 +26,7 @@ N.Width = Width
 local LINE_H = CARD.wordsSize + CARD.wordsGap
 -- Echelle : celle de la petite fenetre habillee (Taille de la fenetre de Spoken x la carte).
 function N.Scale()
-    local fs
-    pcall(function() fs = SpokenEnv.Addon:Profile("Frame").FrameScale end)
+    local fs = DWE.SpokenPlayerOpt and DWE.SpokenPlayerOpt("scale")
     return (tonumber(fs) or 0.7) * CARD.scale
 end
 
@@ -632,6 +631,11 @@ function N.Register()
         Update = function(clip) N.Update(clip) end,
     })
     N.registered = ok or nil
+    -- Options du lecteur de Spoken changees (#1543) : le narrateur suit tout de suite.
+    if ok and type(api.RegisterCallback) == "function" and type(api.GetPlayerOptions) == "function" and not N.optWatch then
+        N.optWatch = true
+        pcall(api.RegisterCallback, api, "PLAYER_OPTIONS_CHANGED", function() N.Relayout() end)
+    end
     return ok
 end
 N.Register()
