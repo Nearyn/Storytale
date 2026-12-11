@@ -392,6 +392,7 @@ function Lib.List(filter, search, sort)
     end
     table.sort(out, function(a, b)
         if (a.locked or false) ~= (b.locked or false) then return not a.locked end
+        if sort == "found" and (a.entry ~= nil) ~= (b.entry ~= nil) then return a.entry ~= nil end
         if sort == "recent" and a.entry and b.entry and (a.entry.d or 0) ~= (b.entry.d or 0) then
             return (a.entry.d or 0) > (b.entry.d or 0)
         end
@@ -461,6 +462,16 @@ local LECTERN = { size = 360, top = { 187, 861, 18, 215 } } -- (plateau mesure s
 
 local room, reader, ui
 local state = { filter = "all", search = "", sort = "az", shelf = 1, page = 1 }
+Lib.state = state
+-- Tri par defaut : "trouves d'abord" quand "Tous les livres" est coche, A-Z sinon, tant que le
+-- joueur n'a pas choisi lui-meme (son choix est garde ; recocher l'option revient au defaut).
+local sortUnlock
+function Lib.SyncSort()
+    local on = DialogueWheelE_LibraryUnlock == true
+    if on ~= sortUnlock then state.sortChosen = nil; sortUnlock = on; state.shelf = 1 end
+    if not on and state.sort == "found" then state.sort = "az" end
+    if not state.sortChosen then state.sort = on and "found" or "az" end
+end
 Lib.state = state
 
 local function Font(fs, size, color)
@@ -1462,7 +1473,13 @@ local function Build()
         ui.filters[#ui.filters + 1] = b
     end
     local sort = TextButton(head, L.LIB_SORT_AZ or "A-Z", function()
-        state.sort = state.sort == "az" and "recent" or "az"
+        -- (A-Z, recents ; avec "Tous les livres", aussi les trouves d'abord, choisi par defaut)
+        if DialogueWheelE_LibraryUnlock == true then
+            state.sort = (state.sort == "found" and "az") or (state.sort == "az" and "recent") or "found"
+        else
+            state.sort = state.sort == "az" and "recent" or "az"
+        end
+        state.sortChosen = true
         state.shelf = 1
         Refresh()
     end)
@@ -2370,6 +2387,7 @@ end
 function Refresh()
     if not room then return end
     ApplyStyle()
+    Lib.SyncSort()
     local rows, found, total = Lib.List(state.filter, state.search, state.sort)
     ui.count:SetText(found .. " / " .. total)
     for _, b in ipairs(ui.filters) do
@@ -2377,7 +2395,8 @@ function Refresh()
         b.color = on and GOLD or PALE
         b.text:SetTextColor(b.color[1], b.color[2], b.color[3])
     end
-    ui.sort:SetText(state.sort == "az" and (L.LIB_SORT_AZ or "A-Z") or (L.LIB_SORT_RECENT or "Recent"))
+    ui.sort:SetText((state.sort == "found" and (L.LIB_SORT_FOUND or "Found first"))
+        or (state.sort == "az" and (L.LIB_SORT_AZ or "A-Z")) or (L.LIB_SORT_RECENT or "Recent"))
     ui.sort:SetWidth((ui.sort.text:GetStringWidth() or 30) + 10)
 
     -- Dos des livres, etagere apres etagere ; une "vue" = les deux bibliotheques pleines.

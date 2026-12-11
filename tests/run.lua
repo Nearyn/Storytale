@@ -6538,6 +6538,26 @@ if os.getenv("NOGRADIENT") ~= "1" then -- Balayage de fluidite (Nearyn 10/12, «
     check(worst <= 2, "fluidity sweep: no stall at line ends (worst " .. worst .. " frames at " .. worstAt .. ")")
     _G.Spoken = oldSp
 end
+-- Tri "trouves d'abord" : par defaut avec "Tous les livres", A-Z sinon ; libelle dans chaque langue.
+do
+    local Lib = DWE.Library
+    check(DWE.L.LIB_SORT_FOUND ~= nil and DWE.L.LIB_SORT_FOUND ~= "", "library sort: found-first label translated")
+    local old = DialogueWheelE_LibraryUnlock
+    DialogueWheelE_LibraryUnlock = true
+    Lib.SyncSort()
+    check(Lib.state.sort == "found", "library sort: found first by default with every book shown")
+    local rows = Lib.List("all", "", "found")
+    local seenGrey, order = false, true
+    for _, r in ipairs(rows) do
+        if not r.entry then seenGrey = true elseif seenGrey then order = false end
+    end
+    check(order, "library sort: found books come before the others")
+    DialogueWheelE_LibraryUnlock = nil
+    Lib.SyncSort()
+    check(Lib.state.sort == "az", "library sort: back to A-Z without every book")
+    DialogueWheelE_LibraryUnlock = old
+    Lib.SyncSort()
+end
 -- Ecrit pas encore trouve : gris decolore, pas transparent.
 do
     local Lib = DWE.Library
