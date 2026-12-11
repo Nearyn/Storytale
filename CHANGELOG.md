@@ -1,5 +1,51 @@
 # Changelog / Journal des versions
 
+## 1.20.0
+
+**English**
+
+### Added
+- Coloured books: an open book takes the colour of its binding in the game (red, blue, green or black leather; the pages and metal corners stay as they are). New option "Coloured books" (Books), on by default.
+- Library: new sort "Found first", used by default when every book is shown.
+- Book ribbon: a "Library" entry. It is always there on a gamepad; with the mouse, it stays until you open the library with its key or the minimap button, with a golden halo the first time.
+- Library books are read by Spoken: voice, page turns, highlight, and the voice stops when the book closes.
+
+### Changed
+- Open book: the title is shown on the first page only, the next pages use its room for text.
+- Open book: a page too long for one spread shares its text evenly between its spreads (no spread with a single line left on it), and a short page made of one sentence stays whole on the left page instead of being cut in the middle.
+- Open book: the page tops near the spine are smooth, and the turning page keeps the same edge.
+- Library: books not found yet are shown dull grey in "every book" mode, instead of transparent.
+- Single page: the title rule uses the themes' fading gradient, in the title's colour.
+
+### Fixed
+- Open book with a large font: the text no longer runs over the page number.
+- A book opened in the world while a library book is open replaces it.
+- The left page no longer stays stuck after a page turn while Spoken highlights the text.
+- Bubble and wheel placement adjusted for gnomes.
+- With a Spoken version that offers it, Storytale goes through Spoken's own API for its player, book window and options.
+
+**Français**
+
+### Ajouts
+- Livres colorés : un livre ouvert prend la couleur de sa reliure dans le jeu (cuir rouge, bleu, vert ou noir ; les pages et les coins de métal ne changent pas). Nouvelle option « Livres colorés » (Livres), activée par défaut.
+- Bibliothèque : nouveau tri « Trouvés d'abord », utilisé par défaut quand tous les livres sont affichés.
+- Ruban du livre : une entrée « Bibliothèque ». Elle est toujours là à la manette ; à la souris, elle reste jusqu'à ce que vous ouvriez la bibliothèque avec son raccourci ou le bouton de la minicarte, avec un halo doré la première fois.
+- Les livres de la bibliothèque sont lus par Spoken : voix, pages tournées, surbrillance, et la voix s'arrête à la fermeture du livre.
+
+### Changements
+- Livre ouvert : le titre n'apparaît que sur la première page, les pages suivantes gagnent sa place pour le texte.
+- Livre ouvert : une page trop longue pour une double page répartit son texte à parts égales entre ses doubles pages (plus de double page avec une seule ligne), et une page courte d'une seule phrase reste entière sur la page de gauche au lieu d'être coupée au milieu.
+- Livre ouvert : le haut des pages près de la reliure est lisse, et la page qui tourne garde le même bord.
+- Bibliothèque : les livres pas encore trouvés sont affichés en gris terne en mode « tous les livres », au lieu de transparents.
+- Page simple : le trait sous le titre suit le dégradé des thèmes, dans la couleur du titre.
+
+### Corrections
+- Livre ouvert avec une grande police : le texte ne chevauche plus le numéro de page.
+- Un livre ouvert dans le monde pendant qu'un livre de la bibliothèque est ouvert le remplace.
+- La page de gauche ne reste plus bloquée après avoir tourné une page pendant que Spoken surligne le texte.
+- Placement de la bulle et de la roue ajusté pour les gnomes.
+- Avec une version de Spoken qui le propose, Storytale passe par l'API de Spoken pour son lecteur, sa fenêtre de livre et ses options.
+
 ## 1.19.9
 
 **English**
