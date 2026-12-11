@@ -9,6 +9,6 @@
 		if DWE and DWE.BubblePrev then DWE.BubblePrev() end
 	</Binding>
 	<Binding name="STORYTALE_LIBRARY" category="BINDING_HEADER_STORYTALE">
-		if DWE and DWE.Library then DWE.Library.Toggle() end
+		if DWE and DWE.Library then DWE.Library.Toggle("key") end
 	</Binding>
 </Bindings>

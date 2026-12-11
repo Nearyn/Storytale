@@ -393,16 +393,50 @@ function UI.HookSubtitle()
     hooksecurefunc(sub, "Corner", function(self) pcall(OnSubtitleCorner, self) end)
 end
 
+-- Spoken avec AddPlayerButton (#1427) : il pose lui-meme notre bouton en tete de la rangee de
+-- chacune de ses fenetres et des sous-titres. Plus besoin de s'accrocher a sa mise en page.
+local function ByApi(api)
+    if not (api and type(api.AddPlayerButton) == "function") then return false end
+    local env = Env()
+    local ok = pcall(api.AddPlayerButton, api, {
+        icon = ICON_BOOK, iconCoords = { .1, .9, .1, .9 }, iconSize = 14,
+        onClick = function(b) UI.Toggle(b) end,
+        onEnter = function(b)
+            b.glyph:SetAlpha(1)
+            local tip = (b.dweTip and b.dweTip()) or GameTooltip
+            tip:SetOwner(b, "ANCHOR_TOP")
+            tip:SetText(DWE.L.SPOKEN_QUEUE)
+            tip:AddLine(DWE.L.SPOKEN_QUEUE_TIP, 1, 1, 1, true)
+            tip:Show()
+            b.dweTipShown = tip
+        end,
+        setup = function(b)
+            b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+            b.count:SetPoint("BOTTOMRIGHT", 4, -3)
+            b:HookScript("OnLeave", function() if b.dweTipShown then b.dweTipShown:Hide(); b.dweTipShown = nil end end)
+            local sub = env and rawget(env, "Subtitle")
+            if type(sub) == "table" and sub.controls and b:GetParent() == sub.controls then b.dweSubtitle = true end
+            UI.buttons[b] = b
+            UI.Refresh()
+        end,
+    })
+    return ok
+end
+
 function UI.Install()
     UI.HookDUIBook()
     UI.HookDUIQuest()
-    UI.HookSubtitle()
     if UI.installed then return end
     local env = Env()
+    local api0 = (DWE.SpokenAPI and DWE.SpokenAPI()) or (env and env.Spoken)
+    local viaApi = ByApi(api0)
+    if not viaApi then UI.HookSubtitle() end
     local Actions = env and env.Actions
-    if not (Actions and type(Actions.LayOutRow) == "function") then return end
+    if not viaApi and not (Actions and type(Actions.LayOutRow) == "function") then return end
     UI.installed = true
-    hooksecurefunc(Actions, "LayOutRow", function(controls, row, gap) pcall(OnLayOutRow, controls, row, gap) end)
+    if not viaApi then
+        hooksecurefunc(Actions, "LayOutRow", function(controls, row, gap) pcall(OnLayOutRow, controls, row, gap) end)
+    end
     local api = (DWE.SpokenAPI and DWE.SpokenAPI()) or env.Spoken
     if api and type(api.RegisterCallback) == "function" then
         for _, ev in ipairs({ "AUDIO_CHANGED", "CLIP_QUEUED", "CLIP_STOPPED" }) do

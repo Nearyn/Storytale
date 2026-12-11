@@ -66,7 +66,7 @@ local function Build()
     btn:SetScript("OnClick", function(_, button)
         -- (clic droit : la bibliotheque)
         if button == "RightButton" then
-            if DWE.Library and DWE.Library.Enabled() then DWE.Library.Toggle() end
+            if DWE.Library and DWE.Library.Enabled() then DWE.Library.Toggle("minimap") end
             return
         end
         if DWE.NATIVE_OPTIONS and DWE.ToggleOptionsWindow then DWE.ToggleOptionsWindow() else OpenOptions() end

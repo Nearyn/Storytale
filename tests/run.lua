@@ -2799,9 +2799,59 @@ do
         local more = (table.concat(toks, "", 1, nWords + 1):gsub("%s+$", ""))
         fs:SetText(more)
         local hHead = (DWE.textHeader:GetStringHeight() or 20) + 10
-        check(DWE.IS_CJK or fs:GetStringHeight() + hHead > 268 + 24, "first column filled to the brim (" .. nWords .. " words)")
+        check(DWE.IS_CJK or fs:GetStringHeight() + hHead > (268 + 24) * 0.5, "first column well filled (" .. nWords .. " words)")
+        -- texte reparti a parts egales : la derniere double page n'est pas presque vide
+        local function H(t) fs:SetText(t); return fs:GetStringHeight() end
+        local sps = DWE.bookSub.spreads
+        local hFirst = H(sps[1][1]) + H(sps[1][2])
+        local hLast = H(sps[#sps][1]) + H(sps[#sps][2])
+        check(#sps < 2 or hLast >= hFirst * 0.45, "sub-pages balanced, no near-empty last spread (" .. hFirst .. " / " .. hLast .. ")")
         DWE.UpdateTextPanelVisuals()
         check(DWE.bookPageNumText() == "1  · a", "long first page numbered 1 · a: '" .. tostring(DWE.bookPageNumText()) .. "'")
+    end
+    do -- page courte d'une seule phrase : pas coupee au milieu, entiere sur la page de gauche
+        local one = "The bewildered Doomhammer, having lost nearly half of his standing forces to Gul'dan's treachery, was forced to pull back and forsake his greatest chance at victory over the Alliance."
+        DWE.bookSub.key = nil
+        local stA = DWE.BookSubPaginate(one, 13, "")
+        check(#stA.spreads == 1 and stA.spreads[1][1] == one and stA.spreads[1][2] == "", "one-sentence short page kept whole on the left")
+        local two = "The first sentence of this page is here and it is rather long for the purpose of this test. The second sentence follows it right away and it is long enough too, by design."
+        DWE.bookSub.key = nil
+        local stB = DWE.BookSubPaginate(two, 13, "")
+        check(#stB.spreads == 1 and stB.spreads[1][2] ~= "" and stB.spreads[1][1]:match("%.$"), "two-sentence page still shared at the sentence end")
+        DWE.bookSub.key = nil
+        DWE.UpdateTextPanelVisuals()
+    end
+    do -- une page qui deborde d'un rien : deux doubles pages a moitie pleines, pas une ligne seule
+        local fsx = DWE.textBody
+        local toks = DWE.BookSubTokens(string.rep("Lorem ipsum dolor sit amet, consectetur adipiscing elit. ", 40))
+        local st2, k = nil, 20
+        repeat
+            k = k + 1
+            DWE.bookSub.key = nil
+            st2 = DWE.BookSubPaginate((table.concat(toks, "", 1, k):gsub("%s+$", "")), 13, "")
+        until #st2.spreads >= 2 or k >= #toks
+        check(#st2.spreads == 2, "first overflow found: " .. #st2.spreads)
+        if #st2.spreads == 2 then
+            fsx:SetText(st2.spreads[2][1] .. " " .. st2.spreads[2][2])
+            local h2 = fsx:GetStringHeight()
+            fsx:SetText(st2.spreads[1][1] .. " " .. st2.spreads[1][2])
+            local h1 = fsx:GetStringHeight()
+            check(DWE.IS_CJK or h2 >= h1 * 0.45, "small overflow spread evenly over both spreads (" .. h1 .. " / " .. h2 .. ")")
+        end
+        DWE.bookSub.key = nil
+        DWE.UpdateTextPanelVisuals()
+    end
+    do -- la page de droite s'arrete au-dessus du numero de page (grande police : pas de chevauchement)
+        local fs2, num = DWE.textBody2, DWE.bookPageNum
+        local numH = num and num:GetStringHeight() or 16
+        local ok = numH > 0
+        for _, sp in ipairs(DWE.bookSub.spreads) do
+            fs2:SetText(sp[2])
+            -- texte : du haut (-2) vers le bas ; numero : sa base 26 sous la zone de 268
+            if 2 + fs2:GetStringHeight() > 268 + 26 - numH - 2 then ok = false end
+        end
+        check(ok, "right page text stays above the page number")
+        DWE.UpdateTextPanelVisuals()
     end
     local seen = {}
     for step = 1, n + 1 do
@@ -2854,6 +2904,24 @@ do
     M.FireEvent("ITEM_TEXT_BEGIN"); M.FireEvent("ITEM_TEXT_READY")
     check(DWE.BookLook() == "book", "several pages: open book look")
     check(not (DWE.textHeader:GetText() or ""):find("%(%d+/%d+%)"), "open book: page number out of the title")
+    check((DWE.textHeader:GetText() or ""):find("War of the Spider", 1, true) ~= nil, "open book: title on the first page")
+    local function Press(label)
+        for _, o in ipairs(DWE.currentOptions or {}) do
+            if o.rawLabel == label and o.action then o.action(); M.FlushPending(); return true end
+        end
+    end
+    -- (une page du jeu peut s'etaler en sous-pages : on avance jusqu'a la page 2 du jeu)
+    for _ = 1, 6 do
+        if (DWE.bookPageNumText and DWE.bookPageNumText() or ""):match("^%s*2") then break end
+        if not Press(DWE.L.NEXT_PAGE) then break end
+    end
+    local pn = DWE.bookPageNumText and DWE.bookPageNumText() or ""
+    check(pn:match("^%s*2") and (DWE.textHeader:GetText() or "") == "", "open book: no title on the next pages (" .. tostring(pn) .. " / " .. tostring(DWE.textHeader:GetText()) .. ")")
+    for _ = 1, 6 do
+        if (DWE.bookPageNumText and DWE.bookPageNumText() or ""):match("^%s*1") and (DWE.textHeader:GetText() or "") ~= "" then break end
+        if not Press(DWE.L.PREV_PAGE) then break end
+    end
+    check((DWE.textHeader:GetText() or ""):find("War of the Spider", 1, true) ~= nil, "open book: title back on page 1")
     check(DWE.textBody2:IsShown() and (DWE.textBody2:GetText() or "") ~= "", "open book: text on the right page too")
     check(#DWE.textBody:GetText() + #DWE.textBody2:GetText() >= #long - 2, "open book: no text lost in the split")
     local pt = DWE.textBox._points[#DWE.textBox._points]
@@ -3922,9 +3990,33 @@ do
         if Lib.frame then Lib.frame:Hide() end
         Lib.PadSync()
     end
-    -- Menu du ruban d'un livre du jeu : une entree ouvre la bibliotheque (le livre se ferme).
+    -- Menu du ruban d'un livre du jeu : une entree ouvre la bibliotheque (le livre se ferme) ;
+    -- a la manette seulement (a la souris, le bouton de la mini-carte l'ouvre deja).
     do
         local oldBook, oldPage = M.book, M.bookPage
+        local oldInUse = DWE.PadInUse
+        DWE.PadInUse = function() return false end
+        M.book = { title = "Ribbon Mouse", pages = { "Some page." } }
+        M.FireEvent("ITEM_TEXT_BEGIN"); M.FireEvent("ITEM_TEXT_READY"); M.RunTimers()
+        local function LibEntry()
+            for _, it in ipairs(DWE.RibbonItems and DWE.RibbonItems() or {}) do
+                if it.label == (DWE.L.LIBRARY or "Library") then return it end
+            end
+        end
+        local oldKnown, oldSeen = DialogueWheelE_LibraryKnown, DialogueWheelE_LibraryRibbonSeen
+        DialogueWheelE_LibraryKnown, DialogueWheelE_LibraryRibbonSeen = nil, nil
+        local e = LibEntry()
+        check(e ~= nil and e.isNew, "book ribbon: Library entry shown (and new) while the player knows no other way")
+        DWE.Library.Toggle(); DWE.Library.frame:Hide()
+        check(LibEntry() ~= nil, "book ribbon: opening the library by command keeps the entry")
+        DWE.Library.Toggle("minimap"); DWE.Library.frame:Hide()
+        check(LibEntry() == nil, "book ribbon: no Library entry with the mouse once opened by the minimap button")
+        DialogueWheelE_LibraryKnown = nil
+        DWE.Library.Toggle("key"); DWE.Library.frame:Hide()
+        check(LibEntry() == nil, "book ribbon: no Library entry with the mouse once opened by its key")
+        DialogueWheelE_LibraryKnown, DialogueWheelE_LibraryRibbonSeen = oldKnown, oldSeen
+        M.FireEvent("ITEM_TEXT_CLOSED"); M.RunTimers()
+        DWE.PadInUse = function() return true end
         M.book = { title = "Ribbon Test", pages = { "Some page.", "Another page." } }
         M.FireEvent("ITEM_TEXT_BEGIN"); M.FireEvent("ITEM_TEXT_READY"); M.RunTimers()
         local opened = DWE.RibbonPadToggle and DWE.RibbonPadToggle()
@@ -3948,6 +4040,7 @@ do
         end
         M.FireEvent("ITEM_TEXT_CLOSED"); M.RunTimers()
         M.book, M.bookPage = oldBook, oldPage
+        DWE.PadInUse = oldInUse
     end
     -- Disposition libre : chaque bloc a sa poignee et sa taille
     check(ui.handles and ui.handles.case1 and ui.handles.case2 and ui.handles.lectern and ui.handles.header and ui.handles.lectern.dweGrip ~= nil, "library: each block can be moved and resized")
@@ -6416,6 +6509,99 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
     NumTaxiNodes, TaxiNodeGetType, TaxiNodeCost, TaxiNodeName, TakeTaxiNode = oN, oT, oC, oNm, oTake
     STBU_OpenMapFlightViewport = nil
 end
+do -- Spoken avec GetPlayerOptions / SetPlayerDefaultPlace (#1543) : lus et donnes par l'API
+    local oldSp, oldDui = rawget(_G, "Spoken"), rawget(_G, "SpokenDialogueUIPlayerFrame")
+    local sent = {}
+    _G.Spoken = setmetatable({
+        GetPlayerOptions = function() return { scale = 0.9, lines = 1, hidePortrait = true, subtitleShadow = 0.3, style = "minimal" } end,
+        SetPlayerDefaultPlace = function(_, w, p, x, y) sent[#sent + 1] = { w, p, x, y } return true end,
+        IsPlayerPlaced = function() return false end,
+    }, { __index = oldSp })
+    check(DWE.SpokenPlayerOpt("scale") == 0.9 and DWE.SpokenPlayerOpt("lines") == 1 and DWE.SpokenPlayerOpt("hidePortrait") == true,
+        "Spoken player options read through GetPlayerOptions when Spoken has it")
+    local dui = CreateFrame("Frame")
+    dui:SetWidth(360)
+    _G.SpokenDialogueUIPlayerFrame = dui
+    DWE.SpokenPlayersPlace()
+    local n = #sent
+    DWE.SpokenPlayersPlace()
+    local got
+    for _, c in ipairs(sent) do if c[1] == "dialogueui" then got = c end end
+    check(got and got[2] == "TOPLEFT" and #sent == n, "Spoken player placed through SetPlayerDefaultPlace, given again only when the place changes")
+    _G.Spoken, _G.SpokenDialogueUIPlayerFrame = oldSp, oldDui
+end
+do -- Spoken avec SetCaptionStyle / GetPlayerFrames (#1427) : utilises quand Spoken les a
+    local oldSp = rawget(_G, "Spoken")
+    local got
+    local shown = CreateFrame("Frame"); shown:Show()
+    _G.Spoken = setmetatable({
+        SetCaptionStyle = function(_, st) got = st return true end,
+        GetPlayerFrames = function() return { window = shown } end,
+    }, { __index = oldSp })
+    DWE.SpokenCaptionStyle({ color = { 1, 0, 0 }, lines = 2 })
+    check(got and got.lines == 2, "Spoken captions styled through SetCaptionStyle when Spoken has it")
+    check(DWE.SpokenPlayerShown() == true, "Spoken player seen on screen through GetPlayerFrames")
+    shown:Hide()
+    _G.Spoken = oldSp
+end
+do -- Spoken avec GetBookPage / ReadBookFrom / SetBookButtonsHidden (#1398) : utilises quand Spoken les a
+    local oldSp = rawget(_G, "Spoken")
+    local read, hidden
+    _G.Spoken = setmetatable({
+        GetBookPage = function() return { book = 7, page = 1, pages = 3, reading = true } end,
+        ReadBookFrom = function(_, n, b) read = { n, b } return 2 end,
+        GetQueue = function() return {} end,
+        SetBookButtonsHidden = function(_, h) hidden = h end,
+    }, { __index = oldSp })
+    local wasMuted = DWE.SpokenFocus and DWE.SpokenFocus.bookMuted
+    if DWE.SpokenFocus then DWE.SpokenFocus.bookMuted = nil end
+    check(DWE.SpokenGoPage(2) == true and read and read[1] == 2 and read[2] == 7, "voice follows the page through Spoken:ReadBookFrom when Spoken has it")
+    check(DWE.SpokenFocus.PageNumber({ book = { id = 7, page = 3 } }) == 3, "a book line's page read from clip.book")
+    if DWE.SpokenFocus then DWE.SpokenFocus.bookMuted = wasMuted end
+    _G.Spoken = oldSp
+end
+do -- Bibliotheque lue par Spoken (#1398) : livre retrouve par FindBook, lu, suivi, arrete
+    local oldSp, oldStop = rawget(_G, "Spoken"), DialogueWheelE_BookStopOnClose
+    local reading, read, stopped = false, nil, nil
+    _G.Spoken = setmetatable({
+        FindBook = function(_, title, first) return title == "Lib Test Book" and 42 or nil end,
+        IsReadingBook = function(_, id) return reading end,
+        ReadBookFrom = function(_, n, id) read = { n, id } reading = true return 2 end,
+        StopBook = function(_, id) stopped = id reading = false end,
+        GetQueue = function() return {} end,
+    }, { __index = oldSp })
+    local wasMuted = DWE.SpokenFocus and DWE.SpokenFocus.bookMuted
+    if DWE.SpokenFocus then DWE.SpokenFocus.bookMuted = nil end
+    if DWE.OpenLibraryBook and DWE.OpenLibraryBook("Lib Test Book", { "Page one words.", "Page two words.", "Page three." }) then
+        check(DWE.LibrarySpokenId() == 42, "library book: found in Spoken by its title")
+        check(read and read[2] == 42 and read[1] >= 1, "library book: the voice reads it from the page shown")
+        read = nil
+        check(DWE.SpokenGoPage(3) == true and read and read[1] == 3 and read[2] == 42, "library book: the voice follows the page turned")
+        DialogueWheelE_BookStopOnClose = true
+        DWE.CloseLibraryBook()
+        check(stopped == 42, "library book: closing it stops its voice (option)")
+        read = nil
+        DWE.OpenLibraryBook("Unknown Lib Book", { "Nothing here." })
+        check(DWE.LibrarySpokenId() == nil and read == nil, "library book Spoken does not know: no voice, no error")
+        DWE.CloseLibraryBook()
+    end
+    DialogueWheelE_BookStopOnClose = oldStop
+    if DWE.SpokenFocus then DWE.SpokenFocus.bookMuted = wasMuted end
+    _G.Spoken = oldSp
+end
+-- Livre du monde ouvert pendant un livre de la bibliotheque : il prend sa place, et le fermer
+-- ne rouvre pas la bibliotheque (video Nearyn 11/12 : la fenetre du jeu restait ouverte).
+do
+    if DWE.OpenLibraryBook and DWE.OpenLibraryBook("Lib Over Book", { "Library page." }) then
+        if DWE.Library and DWE.Library.state then DWE.Library.state.reopen = true end
+        M.book = { title = "World Over Book", pages = { "w1" } }
+        M.bookPage = 1
+        M.FireEvent("ITEM_TEXT_BEGIN"); M.FireEvent("ITEM_TEXT_READY"); M.RunTimers()
+        check(DWE.libraryBook == nil, "world book over a library book: library reading ends")
+        check(not (DWE.Library and DWE.Library.state and DWE.Library.state.reopen), "world book over a library book: closing it will not reopen the library")
+        M.FireEvent("ITEM_TEXT_CLOSED"); M.RunTimers()
+    end
+end
 -- (sans le fondu du jeu, NOGRADIENT : lettres entieres, pas de bord adouci a mesurer)
 if os.getenv("NOGRADIENT") ~= "1" then -- Balayage de fluidite (Nearyn 10/12, « in | book », « he|re ») : texte visible mesure image
     -- par image, retours a la ligne decales lettre par lettre. Aucun arret hors ponctuation.
@@ -6457,6 +6643,64 @@ if os.getenv("NOGRADIENT") ~= "1" then -- Balayage de fluidite (Nearyn 10/12, «
     end
     check(worst <= 2, "fluidity sweep: no stall at line ends (worst " .. worst .. " frames at " .. worstAt .. ")")
     _G.Spoken = oldSp
+end
+-- Tri "trouves d'abord" : par defaut avec "Tous les livres", A-Z sinon ; libelle dans chaque langue.
+do
+    local Lib = DWE.Library
+    check(DWE.L.LIB_SORT_FOUND ~= nil and DWE.L.LIB_SORT_FOUND ~= "", "library sort: found-first label translated")
+    local old = DialogueWheelE_LibraryUnlock
+    DialogueWheelE_LibraryUnlock = true
+    Lib.SyncSort()
+    check(Lib.state.sort == "found", "library sort: found first by default with every book shown")
+    local rows = Lib.List("all", "", "found")
+    local seenGrey, order = false, true
+    for _, r in ipairs(rows) do
+        if not r.entry then seenGrey = true elseif seenGrey then order = false end
+    end
+    check(order, "library sort: found books come before the others")
+    DialogueWheelE_LibraryUnlock = nil
+    Lib.SyncSort()
+    check(Lib.state.sort == "az", "library sort: back to A-Z without every book")
+    DialogueWheelE_LibraryUnlock = old
+    Lib.SyncSort()
+end
+-- Ecrit pas encore trouve : gris decolore, pas transparent.
+do
+    local Lib = DWE.Library
+    local f = CreateFrame("Frame")
+    local t = f:CreateTexture()
+    t:SetVertexColor(0.6, 0.2, 0.1, 1)
+    local b = { ghost = true, tex = t }
+    Lib.ApplyGhost(b)
+    local vc = t._vc or {}
+    check(vc[1] and vc[1] == vc[2] and vc[2] == vc[3] and vc[1] < 0.3, "library ghost: painted spine turns dark grey")
+end
+-- Reliure de la couleur du livre du jeu : une image par couleur ; brun ou inconnu = livre peint.
+do
+    local t = DWE.bookSpreadTex
+    check(t ~= nil and DWE.TintBookLeather ~= nil, "book colour: book texture exists")
+    if t then
+        DWE.TintBookLeather(t, 200905)
+        check((t:GetTexture() or ""):find("BookSpread_Red", 1, true) ~= nil, "book colour: red book uses the red image")
+        DWE.TintBookLeather(t, 200903)
+        check((t:GetTexture() or ""):find("BookSpread.png", 1, true) ~= nil, "book colour: brown book keeps the painted book")
+        DWE.TintBookLeather(t, nil)
+        check((t:GetTexture() or ""):find("BookSpread.png", 1, true) ~= nil, "book colour: unknown model keeps the painted book")
+        DialogueWheelE_BookColours = false
+        DWE.TintBookLeather(t, 200905)
+        check((t:GetTexture() or ""):find("BookSpread.png", 1, true) ~= nil, "book colour: option off keeps the painted book")
+        DialogueWheelE_BookColours = nil
+        check(DWE.L.BOOK_COLOURS ~= nil and DWE.L.BOOK_COLOURS ~= "", "book colour: option label translated")
+        local old = DWE.libraryBook
+        DWE.libraryBook = { title = "x", model = 200902 }
+        check(DWE.OpenBookModel() == 200902, "book colour: library book uses its lectern model")
+        DWE.libraryBook = old
+    end
+    for _, f in pairs(DWE.BOOK_SPREADS) do
+        local fh = io.open("../" .. f, "rb")
+        check(fh ~= nil, "book colour: image " .. f .. " shipped")
+        if fh then fh:close() end
+    end
 end
 print(string.format("[%s DUI=%s Spoken=%s] %d checks, %d failed, %d runtime errors", locale, tostring(withDUI), tostring(withSpoken), checks, failed, #M.errors))
 for _, e in ipairs(M.errors) do print("  ERROR: " .. e) end

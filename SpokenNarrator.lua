@@ -26,8 +26,7 @@ N.Width = Width
 local LINE_H = CARD.wordsSize + CARD.wordsGap
 -- Echelle : celle de la petite fenetre habillee (Taille de la fenetre de Spoken x la carte).
 function N.Scale()
-    local fs
-    pcall(function() fs = SpokenEnv.Addon:Profile("Frame").FrameScale end)
+    local fs = DWE.SpokenPlayerOpt and DWE.SpokenPlayerOpt("scale")
     return (tonumber(fs) or 0.7) * CARD.scale
 end
 
@@ -241,7 +240,7 @@ local function InkCaptions()
     -- propre bouton +/- le remplace, et la poignee regle la hauteur de chaque mode)
     N.linesSet = true
     -- (taille : celle du texte de Storytale, comme sa bulle et son cadre ; Nearyn 06/12)
-    pcall(tr.SetStyle, tr, { color = cfg.body, shadow = cfg.shadow == 1, font = face, size = CARD.wordsSize,
+    DWE.SpokenCaptionStyle({ color = cfg.body, shadow = cfg.shadow == 1, font = face, size = CARD.wordsSize,
         lineGap = CARD.wordsGap, lines = N.Rows(),
         highlight = DWE.ThemeMark and DWE.ThemeMark(cfg) or nil })
 end
@@ -632,6 +631,11 @@ function N.Register()
         Update = function(clip) N.Update(clip) end,
     })
     N.registered = ok or nil
+    -- Options du lecteur de Spoken changees (#1543) : le narrateur suit tout de suite.
+    if ok and type(api.RegisterCallback) == "function" and type(api.GetPlayerOptions) == "function" and not N.optWatch then
+        N.optWatch = true
+        pcall(api.RegisterCallback, api, "PLAYER_OPTIONS_CHANGED", function() N.Relayout() end)
+    end
     return ok
 end
 N.Register()

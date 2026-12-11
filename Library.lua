@@ -392,6 +392,7 @@ function Lib.List(filter, search, sort)
     end
     table.sort(out, function(a, b)
         if (a.locked or false) ~= (b.locked or false) then return not a.locked end
+        if sort == "found" and (a.entry ~= nil) ~= (b.entry ~= nil) then return a.entry ~= nil end
         if sort == "recent" and a.entry and b.entry and (a.entry.d or 0) ~= (b.entry.d or 0) then
             return (a.entry.d or 0) > (b.entry.d or 0)
         end
@@ -461,6 +462,16 @@ local LECTERN = { size = 360, top = { 187, 861, 18, 215 } } -- (plateau mesure s
 
 local room, reader, ui
 local state = { filter = "all", search = "", sort = "az", shelf = 1, page = 1 }
+Lib.state = state
+-- Tri par defaut : "trouves d'abord" quand "Tous les livres" est coche, A-Z sinon, tant que le
+-- joueur n'a pas choisi lui-meme (son choix est garde ; recocher l'option revient au defaut).
+local sortUnlock
+function Lib.SyncSort()
+    local on = DialogueWheelE_LibraryUnlock == true
+    if on ~= sortUnlock then state.sortChosen = nil; sortUnlock = on; state.shelf = 1 end
+    if not on and state.sort == "found" then state.sort = "az" end
+    if not state.sortChosen then state.sort = on and "found" or "az" end
+end
 Lib.state = state
 
 local function Font(fs, size, color)
@@ -1071,9 +1082,31 @@ function Lib.Glow(sc, on)
     if on then
         pcall(sc.SetLightAmbientColor, sc, 1.0, 0.95, 0.8)
         if sc.SetLightDiffuseColor then pcall(sc.SetLightDiffuseColor, sc, 1.6, 1.5, 1.3) end
+    elseif sc.ghost then
+        -- (pas encore trouve : eclairage terne, le modele reste lisible mais efface)
+        pcall(sc.SetLightAmbientColor, sc, 0.42, 0.42, 0.42)
+        if sc.SetLightDiffuseColor then pcall(sc.SetLightDiffuseColor, sc, 0.45, 0.45, 0.45) end
     else
         pcall(sc.SetLightAmbientColor, sc, 0.7, 0.7, 0.7)
         if sc.SetLightDiffuseColor then pcall(sc.SetLightDiffuseColor, sc, 0.8, 0.8, 0.8) end
+    end
+end
+-- Ecrit pas encore trouve (option "tous les livres") : gris decolore et assombri, plein (plus
+-- transparent). Modele 3D : decoloration de l'acteur et lumiere terne ; dos peint : gris.
+function Lib.ApplyGhost(b)
+    local on = b.ghost and true or false
+    local m = b.model
+    if m then
+        if m.actor and m.actor.SetDesaturation then pcall(m.actor.SetDesaturation, m.actor, on and 1 or 0) end
+        if m.ghost ~= on or on then
+            m.ghost = on or nil
+            if not m.glow then Lib.Glow(m, false) end
+        end
+    end
+    if on and b.tex and b.tex.GetVertexColor then
+        local r, g, bl = b.tex:GetVertexColor()
+        local l = ((r or 0.5) * 0.3 + (g or 0.5) * 0.59 + (bl or 0.5) * 0.11) * 0.6
+        b.tex:SetVertexColor(l, l, l, 1)
     end
 end
 -- Poses : livre fermé pose a plat et incline vers nous (pupitre), debout tranche face a nous
@@ -1171,6 +1204,7 @@ local function RunQueue()
             if b.model then b.model:SetShown(ok); b.model.fileID = ok and job.id or nil end
             b.tex:SetShown(not ok); b.shade:SetShown(not ok)
             b.job = nil
+            Lib.ApplyGhost(b)
             n = n + 1
         end
     end
@@ -1368,7 +1402,6 @@ local function Build()
             -- (couche dans une pile : il grossit un peu et passe devant ses voisins)
             if self.pose and self.pose.scroll then Lib.PlaceModel(self, 1.45)
             elseif self.flat then Lib.PlaceModel(self, 1.2) end
-            if self.found == false then self:SetAlpha(1) end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(r.title, 1, 0.86, 0.55, 1, true)
             if r.locked then
@@ -1382,7 +1415,6 @@ local function Build()
             Lib.Glow(self.model, false)
             self:SetPoint("BOTTOMLEFT", self:GetParent(), "BOTTOMLEFT", self.x, self.y)
             if self.pose and (self.pose.scroll or self.flat) then Lib.PlaceModel(self) end
-            if self.found == false then self:SetAlpha(0.4) end
             if GameTooltip then GameTooltip:Hide() end
         end)
         b:SetScript("OnClick", function(self)
@@ -1441,7 +1473,13 @@ local function Build()
         ui.filters[#ui.filters + 1] = b
     end
     local sort = TextButton(head, L.LIB_SORT_AZ or "A-Z", function()
-        state.sort = state.sort == "az" and "recent" or "az"
+        -- (A-Z, recents ; avec "Tous les livres", aussi les trouves d'abord, choisi par defaut)
+        if DialogueWheelE_LibraryUnlock == true then
+            state.sort = (state.sort == "found" and "az") or (state.sort == "az" and "recent") or "found"
+        else
+            state.sort = state.sort == "az" and "recent" or "az"
+        end
+        state.sortChosen = true
         state.shelf = 1
         Refresh()
     end)
@@ -1575,6 +1613,7 @@ local function Build()
     rb:SetAllPoints()
     rb:SetTexture(ADDON .. "BookSpread.png")
     rb:SetTexCoord(0, 1, 0, 576 / 1024)
+    ui.leather = rb -- (meme image, prise dans la couleur du livre)
     local PAGES = { { 120 * RS + 22, 512 * RS - 24 }, { 516 * RS + 26, 930 * RS - 28 } }
     local TOP, BOTTOM = 40 * RS + 24, 490 * RS - 22
     local bt = reader:CreateFontString(nil, "OVERLAY")
@@ -2308,6 +2347,9 @@ function RefreshReader()
     state.page = math.max(1, math.min(state.page, math.max(1, n)))
     if state.page % 2 == 0 then state.page = state.page - 1 end
     ui.bookTitle:SetText(row.title)
+    if ui.leather and DWE.TintBookLeather then
+        DWE.TintBookLeather(ui.leather, row.kind == "book" and Lib.ModelFor(row, "lectern") or nil)
+    end
     local e = row.entry
     local meta = {}
     if e and e.z then meta[#meta + 1] = e.z end
@@ -2340,6 +2382,7 @@ end
 function Refresh()
     if not room then return end
     ApplyStyle()
+    Lib.SyncSort()
     local rows, found, total = Lib.List(state.filter, state.search, state.sort)
     ui.count:SetText(found .. " / " .. total)
     for _, b in ipairs(ui.filters) do
@@ -2347,7 +2390,8 @@ function Refresh()
         b.color = on and GOLD or PALE
         b.text:SetTextColor(b.color[1], b.color[2], b.color[3])
     end
-    ui.sort:SetText(state.sort == "az" and (L.LIB_SORT_AZ or "A-Z") or (L.LIB_SORT_RECENT or "Recent"))
+    ui.sort:SetText((state.sort == "found" and (L.LIB_SORT_FOUND or "Found first"))
+        or (state.sort == "az" and (L.LIB_SORT_AZ or "A-Z")) or (L.LIB_SORT_RECENT or "Recent"))
     ui.sort:SetWidth((ui.sort.text:GetStringWidth() or 30) + 10)
 
     -- Dos des livres, etagere apres etagere ; une "vue" = les deux bibliotheques pleines.
@@ -2587,6 +2631,8 @@ function Refresh()
             if b:GetParent() ~= box then b:SetParent(box); b:SetFrameLevel(room:GetFrameLevel() + 6) end
             b:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", b.x, b.y)
             b.tex:SetVertexColor(color[1], color[2], color[3], 1)
+            -- (pas encore trouve : en mode "Tous les livres", la liste vient de la base de Spoken)
+            b.ghost = (row.locked or (row.spoken and not row.entry)) and true or nil
             local is3d = use3d and Lib.ShowShelfModel(b, row)
             if b.pose then
                 -- Pose sur le plancher du rayon : le modele, centre dans son cadre, en occupe
@@ -2614,9 +2660,10 @@ function Refresh()
             if not use3d and b.model then b.model:Hide(); b.tex:Show(); b.shade:Show() end
             b.band:SetShown(row.kind == "book" and not is3d)
             b.band2:SetShown(row.kind == "book" and not is3d)
-            -- (pas encore trouve en jeu, montre grace a Spoken : a demi transparent)
+            -- (pas encore trouve en jeu : gris, voir Lib.ApplyGhost)
             b.found = not (row.spoken and not row.entry) and true or false
-            b:SetAlpha(row.locked and 0.28 or (b.found == false and 0.4) or 1)
+            b:SetAlpha(1)
+            Lib.ApplyGhost(b)
             b.row, b.slot = row, pl.slot -- (rangee : la manette passe de l'une a l'autre)
             b:Show()
         end
@@ -2666,6 +2713,11 @@ function Lib.Read(key)
         if #pages > 0 then
             local back = room:IsShown()
             if DWE.OpenLibraryBook(row.title, pages, row.entry and row.entry.m) then
+                -- (reliure du livre ouvert : la couleur du modele pose sur le pupitre)
+                if DWE.libraryBook then
+                    DWE.libraryBook.model = row.kind == "book" and Lib.ModelFor(row, "lectern") or nil
+                    if DWE.RefreshBookLeather then DWE.RefreshBookLeather() end
+                end
                 state.reopen = back
                 state.key = key
                 if back then room:Hide() end
@@ -2676,6 +2728,12 @@ function Lib.Read(key)
     state.readKey, state.page = key, 1
     reader:Show()
     RefreshReader()
+end
+-- Un livre du monde s'ouvre pendant la lecture d'un livre de la bibliotheque : il prend sa
+-- place ; a sa fermeture, ni la bibliotheque ni le carnet ne se rouvrent.
+function Lib.ForgetReopen()
+    state.reopen = nil
+    if Lib.rubState then Lib.rubState.reopen = nil end
 end
 function Lib.OnBookClosed()
     if state.reopen then
@@ -2809,10 +2867,15 @@ function Lib.Open()
     Refresh()
     WatchOpen(Now() - t0)
 end
-function Lib.Toggle()
+-- `via` : "key" (raccourci) ou "minimap" (clic droit sur le bouton) : le joueur connait alors un
+-- chemin rapide, l'entree Bibliotheque du ruban des livres peut partir (a la souris).
+function Lib.Toggle(via)
     if not Lib.Enabled() then if room then room:Hide() end return end
     Build()
-    if room:IsShown() and not Lib.warmShow then room:Hide() else Lib.Open() end
+    if room:IsShown() and not Lib.warmShow then room:Hide() else
+        if via == "key" or via == "minimap" then DialogueWheelE_LibraryKnown = true end
+        Lib.Open()
+    end
 end
 -- Ouvre la bibliotheque sur l'ecrit `title`, ouvert pour la lecture.
 function Lib.Show(title)

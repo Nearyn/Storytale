@@ -883,8 +883,18 @@ local LIBRARY = {
 local LIB_SCROLLS = { enUS = "Scrolls", frFR = "Parchemins", deDE = "Schriftrollen", esES = "Pergaminos",
     esMX = "Pergaminos", itIT = "Pergamene", ptBR = "Pergaminhos", ruRU = "Свитки", koKR = "두루마리",
     zhCN = "卷轴", zhTW = "卷軸" }
+-- (tri "Tous les livres" : les ecrits trouves d'abord, puis les autres, chacun de A a Z)
+local LIB_SORT_FOUND = { enUS = "Found first", frFR = "Trouvés d'abord", deDE = "Gefundene zuerst",
+    esES = "Encontrados primero", esMX = "Encontrados primero", itIT = "Trovati prima", ptBR = "Encontrados primeiro",
+    ruRU = "Сначала найденные", koKR = "찾은 책 먼저", zhCN = "已找到优先", zhTW = "已找到優先" }
+-- (option : reliure de la couleur du livre du jeu)
+local BOOK_COLOURS = { enUS = "Coloured books", frFR = "Livres colorés", deDE = "Farbige Bücher",
+    esES = "Libros de colores", esMX = "Libros de colores", itIT = "Libri colorati", ptBR = "Livros coloridos",
+    ruRU = "Цветные книги", koKR = "색깔 있는 책", zhCN = "彩色书籍", zhTW = "彩色書籍" }
 for loc, v in pairs(LIBRARY) do
     if LIB_SCROLLS[loc] then v[4] = LIB_SCROLLS[loc] end
+    local destF = (loc == "enUS") and enUS or T[loc]
+    if destF then destF.LIB_SORT_FOUND = LIB_SORT_FOUND[loc]; destF.BOOK_COLOURS = BOOK_COLOURS[loc] end
     local dest = (loc == "enUS") and enUS or T[loc]
     if dest then
         dest.LIBRARY, dest.LIB_ALL, dest.LIB_BOOKS, dest.LIB_LETTERS, dest.LIB_PLATES = v[1], v[2], v[3], v[4], v[5]

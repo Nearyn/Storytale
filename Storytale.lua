@@ -12,7 +12,7 @@ do
     local EXTRA = { "BookAutoScroll", "BookHighlight", "BookTurnFX", "BookVoiceTurn", "BookStopOnClose",
         "BookVoiceOff", "RibbonSeen", "GamePad", "PadTipSeen", "PadTips", "DUIPos", "SpokenStyleChosen",
         "SpokenSkin", "SpokenButton", "BookSkin", "PlateSkin", "CustomColors", "CustomPresets", "HideUI", "HideKeep", "NameCVars", "ZoneArt", "ZoneArtPaper", "MinimapHide", "MinimapAngle", "DefaultsV", "SpokenTipSeen", "RoundScale", "RoundPos", "RoundRibbonSeen", "Profiles", "PlateRestore", "BubbleHighlight", "BubbleMode",
-        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound", "PadHints", "PaperOpaque", "PadHintsKeep", "ModelOffset", "ModelWheel", "BubbleProgress", "WheelWait", "ConvCam", "ConvCamSaved", "ConvCamShoulder", "ConvCamHeight", "ConvCamFocus", "ConvCamFov", "ModelHeights", "NPCSeen", "CamOrig", "CamClean", "CamViews", "CamViewActive", "CamMigrated", "LostOff", "InstOff", "CineTextW", "TextWs", "CamOff", "NpcPlaces", "FlightOff", "FlightFold", "LostOffPad", "InstOffPad", "CineDetailsOff", "ConvCamNpcRel", "CamBackLog", "NarratorW", "NarratorPlace", "NarratorAt", "NarratorSpot", "NarratorCW", "NarratorBig", "NarratorRowsS", "NarratorRowsL", "CineClassic", "NarratorMigrated", "SellCoin", "WheelShade", "FlightSort", "HideNames", "ThemePos", "ThemePosV", "WheelH" }
+        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound", "PadHints", "PaperOpaque", "PadHintsKeep", "ModelOffset", "ModelWheel", "BubbleProgress", "WheelWait", "ConvCam", "ConvCamSaved", "ConvCamShoulder", "ConvCamHeight", "ConvCamFocus", "ConvCamFov", "ModelHeights", "NPCSeen", "CamOrig", "CamClean", "CamViews", "CamViewActive", "CamMigrated", "LostOff", "InstOff", "CineTextW", "TextWs", "CamOff", "NpcPlaces", "FlightOff", "FlightFold", "LostOffPad", "InstOffPad", "CineDetailsOff", "ConvCamNpcRel", "CamBackLog", "NarratorW", "NarratorPlace", "NarratorAt", "NarratorSpot", "NarratorCW", "NarratorBig", "NarratorRowsS", "NarratorRowsL", "CineClassic", "NarratorMigrated", "SellCoin", "WheelShade", "FlightSort", "HideNames", "ThemePos", "ThemePosV", "WheelH", "BookColours", "LibraryKnown", "LibraryRibbonSeen" }
     DWE.EXTRA_VARS = EXTRA
     local me = ...
 
@@ -1542,6 +1542,32 @@ end
 
 -- Fait lire a Spoken la page `n` du livre ouvert (s'il lit ce livre). Renvoie true si relance.
 function DWE.SpokenGoPage(n)
+    -- Spoken avec GetBookPage / ReadBookFrom (#1398) : sans passer par Spoken Readables.
+    local sp = rawget(_G, "Spoken")
+    -- Livre de la bibliotheque : il n'est pas dans la fenetre du jeu, on nomme le livre.
+    local libId = DWE.LibrarySpokenId and DWE.LibrarySpokenId()
+    if n and libId and type(sp) == "table" and type(sp.ReadBookFrom) == "function" and type(sp.IsReadingBook) == "function" then
+        local focus = DWE.SpokenFocus
+        if focus and focus.bookMuted then return false end
+        local okR, reading = pcall(sp.IsReadingBook, sp, libId)
+        if not (okR and reading) then return false end
+        local q = type(sp.GetQueue) == "function" and select(2, pcall(sp.GetQueue, sp))
+        local head = type(q) == "table" and q[1]
+        if type(head) == "table" and type(head.book) == "table" and head.book.id == libId and head.book.page == n then return false end
+        local okP, count = pcall(sp.ReadBookFrom, sp, n, libId)
+        return okP and (tonumber(count) or 0) > 0
+    end
+    if n and type(sp) == "table" and type(sp.GetBookPage) == "function" and type(sp.ReadBookFrom) == "function" then
+        local focus = DWE.SpokenFocus
+        if focus and focus.bookMuted then return false end
+        local ok, open = pcall(sp.GetBookPage, sp)
+        if not (ok and type(open) == "table" and open.reading) then return false end -- la voix ne lit pas ce livre
+        local q = type(sp.GetQueue) == "function" and select(2, pcall(sp.GetQueue, sp))
+        local head = type(q) == "table" and q[1]
+        if type(head) == "table" and type(head.book) == "table" and head.book.id == open.book and head.book.page == n then return false end -- deja lue
+        local okR, count = pcall(sp.ReadBookFrom, sp, n, open.book)
+        return okR and (tonumber(count) or 0) > 0
+    end
     local sr = rawget(_G, "SpokenReadables")
     if not n or type(sr) ~= "table" or not (sr.PageOnScreen and sr.PlaceOf and sr.BookOf and sr.IsNarrating
         and sr.StopReading and sr.PlayFrom) then return false end
@@ -4406,7 +4432,10 @@ f:SetScript("OnEvent", function(_, event, arg1)
             -- Option : fermer le livre coupe sa lecture par Spoken (le reste de la file continue).
             if DialogueWheelE_BookStopOnClose == true then
                 local sr = rawget(_G, "SpokenReadables")
-                if type(sr) == "table" and sr.lastPage and sr.PlaceOf and sr.StopReading then
+                local sp = rawget(_G, "Spoken")
+                if type(sp) == "table" and type(sp.StopBook) == "function" and DWE.spokenOpenBook then
+                    pcall(sp.StopBook, sp, DWE.spokenOpenBook)
+                elseif type(sr) == "table" and sr.lastPage and sr.PlaceOf and sr.StopReading then
                     local ok, place = pcall(sr.PlaceOf, sr, sr.lastPage)
                     if ok and place then pcall(sr.StopReading, sr, place) end
                 end
@@ -4424,6 +4453,14 @@ f:SetScript("OnEvent", function(_, event, arg1)
 
     -- Livres : selon l'option, la roue de l'addon (avec un theme parchemin, jamais en bulle),
     -- ou on laisse faire le livre de DialogueUI / la fenetre du jeu.
+    if event == "ITEM_TEXT_BEGIN" and DWE.libraryBook then
+        -- Livre du monde ouvert par-dessus un livre de la bibliotheque : la lecture de la
+        -- bibliotheque s'arrete la (sinon le livre du monde etait pris pour elle : "Fermer" rouvrait
+        -- la bibliotheque et laissait la fenetre du jeu ouverte).
+        DWE.libraryBook = nil
+        DWE.bookResumeHold = nil
+        if DWE.Library and DWE.Library.ForgetReopen then DWE.Library.ForgetReopen() end
+    end
     if event == "ITEM_TEXT_BEGIN" then
         DWE.lastBookStyle = DWE.BookStyleNow()
         DWE.MarkBook(ItemTextGetItem and ItemTextGetItem(), false)
@@ -4565,10 +4602,18 @@ function DWE.OpenLibraryBook(title, pages, material, centered)
     DWE.bookResumeHold = nil
     if page and page > 1 and page <= #bookState.pages then bookState.currentPage = page end
     DWE.bookInfo = { page = bookState.currentPage, total = #bookState.pages, hasNext = bookState.currentPage < #bookState.pages or nil }
+    -- Spoken connait ce livre (FindBook, #1398) : la bibliotheque le lit comme un livre ouvert dans
+    -- le monde (voix, pages qui suivent, surbrillance, arret a la fermeture).
+    local sp = rawget(_G, "Spoken")
+    if type(sp) == "table" and type(sp.FindBook) == "function" then
+        local okF, id = pcall(sp.FindBook, sp, title or "", pages[1])
+        DWE.libraryBook.spokenId = okF and type(id) == "number" and id or nil
+    end
     ShowBookPage(bookState.currentPage)
     BuildOptions("ITEM_TEXT_CACHED")
     EnableKeys()
     ArmEscape()
+    DWE.LibraryVoiceStart()
     -- Ouverture : un bruit de papier (celui du grimoire), le livre place tout de suite, puis en fondu (il apparaissait une image ailleurs).
     if PlaySound then
         pcall(PlaySound, SOUNDKIT and SOUNDKIT.IG_SPELLBOOK_OPEN or 829)
@@ -4612,8 +4657,33 @@ function DWE.FadeInFrames(list, dur, holdFrames)
         if not any then self:SetScript("OnUpdate", nil) end
     end)
 end
+-- Livre de la bibliotheque connu de Spoken : la voix le lit depuis la page affichee, sauf voix
+-- coupee (« Lire a voix haute » decoche) ou deja en train de le lire.
+function DWE.LibrarySpokenId()
+    return DWE.libraryBook and DWE.libraryBook.spokenId or nil
+end
+function DWE.LibraryVoiceStart()
+    local id = DWE.LibrarySpokenId()
+    local sp = rawget(_G, "Spoken")
+    if not id or type(sp) ~= "table" or type(sp.ReadBookFrom) ~= "function" then return false end
+    local focus = DWE.SpokenFocus
+    if focus and focus.bookMuted then return false end
+    if type(sp.IsReadingBook) == "function" then
+        local okR, reading = pcall(sp.IsReadingBook, sp, id)
+        if okR and reading then return false end
+    end
+    local okP, n = pcall(sp.ReadBookFrom, sp, bookState.currentPage or 1, id)
+    return okP and (tonumber(n) or 0) > 0
+end
+
 function DWE.CloseLibraryBook()
     if not DWE.libraryBook then return end
+    -- Option : fermer le livre coupe sa lecture (comme un livre ouvert dans le monde).
+    local id = DWE.LibrarySpokenId()
+    local sp = rawget(_G, "Spoken")
+    if id and DialogueWheelE_BookStopOnClose == true and type(sp) == "table" and type(sp.StopBook) == "function" then
+        pcall(sp.StopBook, sp, id)
+    end
     DWE.closedBook = { title = bookState.title, look = DWE.lastLook, t = GetTime and GetTime() or 0 }
     DWE.libraryBook = nil
     DWE.bookResumeHold = nil

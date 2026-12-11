@@ -1864,6 +1864,12 @@ function DWE.HideExtras(frame, hidden)
     -- apparaissait un instant a gauche de l'ecran. Ils sont caches tant que la fenetre l'est.
     if frame == rawget(_G, "ItemTextFrame") then
         DWE.itfCut = hidden or nil
+        -- Spoken avec SetBookButtonsHidden (#1398) : il cache et rend ses boutons lui-meme.
+        local sp = rawget(_G, "Spoken")
+        if type(sp) == "table" and type(sp.SetBookButtonsHidden) == "function" then
+            pcall(sp.SetBookButtonsHidden, sp, hidden and true or false)
+            return
+        end
         local sr = rawget(_G, "SpokenReadables")
         if type(sr) ~= "table" then return end
         for _, b in ipairs({ sr.playButton, sr.openButton }) do
@@ -2403,7 +2409,46 @@ function DWE.PlayerFrameShown(fr)
     if type(fr) ~= "table" or not fr.IsVisible or not fr:IsVisible() then return false end
     return (fr.GetEffectiveAlpha and fr:GetEffectiveAlpha() or fr:GetAlpha() or 1) > 0.05
 end
+-- Options d'affichage du lecteur de Spoken : Spoken:GetPlayerOptions (#1543) s'il existe, sinon
+-- lues dans ses reglages (profil). nil si Spoken est absent.
+DWE.SPOKEN_OPT_PROFILE = { scale = { "Frame", "FrameScale" }, hidePortrait = { "Frame", "HidePortrait" },
+    lines = { "Transcript", "Lines" }, subtitleShadow = { "Transcript", "SubtitleShadow" } }
+function DWE.SpokenPlayerOpt(name)
+    local sp = rawget(_G, "Spoken")
+    if type(sp) == "table" and type(sp.GetPlayerOptions) == "function" then
+        local ok, o = pcall(sp.GetPlayerOptions, sp)
+        if ok and type(o) == "table" then return o[name] end
+    end
+    local where = DWE.SPOKEN_OPT_PROFILE[name]
+    local env = rawget(_G, "SpokenEnv")
+    if not where or type(env) ~= "table" then return nil end
+    local ok, v = pcall(function() return env.Addon:Profile(where[1])[where[2]] end)
+    if not ok then return nil end
+    if name == "lines" then return v == 1 and 1 or 2 end
+    return v
+end
+-- Style des sous-titres de Spoken : Spoken:SetCaptionStyle (#1427) s'il existe, sinon son
+-- Transcript directement (comme avant).
+function DWE.SpokenCaptionStyle(style)
+    local sp = rawget(_G, "Spoken")
+    if type(sp) == "table" and type(sp.SetCaptionStyle) == "function" then
+        return pcall(sp.SetCaptionStyle, sp, style)
+    end
+    local env = rawget(_G, "SpokenEnv")
+    local tr = type(env) == "table" and rawget(env, "Transcript")
+    if type(tr) == "table" and type(tr.SetStyle) == "function" then return pcall(tr.SetStyle, tr, style) end
+    return false
+end
 function DWE.SpokenPlayerShown()
+    -- Spoken avec GetPlayerFrames (#1427) : ses fenetres a l'ecran, sans lire ses noms internes.
+    local sp = rawget(_G, "Spoken")
+    if type(sp) == "table" and type(sp.GetPlayerFrames) == "function" then
+        local ok, fr = pcall(sp.GetPlayerFrames, sp)
+        if ok and type(fr) == "table" then
+            if DWE.PlayerFrameShown(fr.window) or DWE.PlayerFrameShown(fr.subtitles) then return true end
+            return DWE.PlayerFrameShown(type(spokenSkinRef) == "table" and spokenSkinRef.frame)
+        end
+    end
     if DWE.PlayerFrameShown(rawget(_G, "SpokenMinimalPlayerFrame")) then return true end
     if DWE.PlayerFrameShown(rawget(_G, "SpokenDialogueUIPlayerFrame")) then return true end
     if DWE.PlayerFrameShown(rawget(_G, "SpokenSubtitleFrame")) then return true end
@@ -2418,8 +2463,65 @@ end
 --  * avec DialogueUI, son lecteur : a droite, un peu sous le milieu (manette comme clavier).
 DWE.SPOKEN_MINI_Y = { pad = 0.315, kbm = 0.091 } -- bas du lecteur
 DWE.SPOKEN_DUI_POS = { right = 0.26, top = 0.427 }  -- bord droit et haut du lecteur
+-- Spoken avec SetPlayerDefaultPlace (#1543) : la place par defaut lui est donnee, Spoken garde
+-- celle du joueur en priorite. Une place n'est redonnee que si elle change (chaque appel replace
+-- la fenetre). Les anciennes places ecrites par Storytale (dwe) sont oubliees une fois.
+do
+local placeSent = {}
+local function SendPlace(sp, window, point, x, y)
+    local key = point and string.format("%s %.1f %.1f", point, x, y) or "nil"
+    if placeSent[window] == key then return end
+    placeSent[window] = key
+    pcall(sp.SetPlayerDefaultPlace, sp, window, point, x, y)
+end
+function DWE.SpokenPlacesByApi(env)
+    local sp = rawget(_G, "Spoken")
+    if type(sp) ~= "table" or type(sp.SetPlayerDefaultPlace) ~= "function" then return false end
+    if not placeSent.migrated then
+        placeSent.migrated = true
+        local addon = type(env) == "table" and env.Addon
+        local okL, layout = pcall(function() return addon:Layout() end)
+        if okL and type(layout) == "table" and type(layout.DialogueUI) == "table" and layout.DialogueUI.dwe then
+            layout.DialogueUI = nil
+        end
+    end
+    local H, W = UIParent:GetHeight() or 768, UIParent:GetWidth() or 1366
+    local fr = rawget(_G, "SpokenDialogueUIPlayerFrame")
+    if type(fr) == "table" and fr.GetWidth then
+        local k = fr.spokenBaseScale or 1
+        SendPlace(sp, "dialogueui", "TOPLEFT", W - DWE.SPOKEN_DUI_POS.right * H - (fr:GetWidth() or 360) * k, DWE.SPOKEN_DUI_POS.top * H - H)
+    end
+    local mini = rawget(_G, "SpokenMinimalPlayerFrame")
+    if DWE.Narrator and DWE.Narrator.registered then
+        SendPlace(sp, "minimal", nil)
+    elseif type(mini) == "table" and mini.GetWidth then
+        local rel = (mini.GetEffectiveScale and UIParent.GetEffectiveScale and mini:GetEffectiveScale() / UIParent:GetEffectiveScale()) or 1
+        if not rel or rel <= 0 then rel = 1 end
+        if DWE.SpokenCardOn and DWE.SpokenCardOn() then
+            -- Carte : Storytale change l'echelle de la fenetre apres Spoken ; elle est placee ici,
+            -- a chaque fois, comme avant (Spoken garde sa place par defaut a lui).
+            SendPlace(sp, "minimal", nil)
+            local okP, placed = pcall(sp.IsPlayerPlaced, sp, "minimal")
+            if not (okP and placed) and not (mini.IsDragging and mini:IsDragging()) then
+                local left = (W - DWE.SPOKEN_DUI_POS.right * H) / rel - (mini:GetWidth() or DWE.SPOKEN_CARD.width) + 9
+                local top = DWE.SPOKEN_DUI_POS.top * H / rel + 3
+                local p, to, rp, ox, oy = mini:GetPoint(1)
+                if not (p == "TOPLEFT" and to == UIParent and rp == "BOTTOMLEFT" and math.abs((ox or 0) - left) < 1 and math.abs((oy or 0) - top) < 1) then
+                    mini:ClearAllPoints()
+                    mini:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+                end
+            end
+        else
+            local key = (DWE.PadInUse and DWE.PadInUse()) and "pad" or "kbm"
+            SendPlace(sp, "minimal", "BOTTOM", 0, DWE.SPOKEN_MINI_Y[key] * H)
+        end
+    end
+    return true
+end
+end
 function DWE.SpokenPlayersPlace()
     local env = rawget(_G, "SpokenEnv")
+    if DWE.SpokenPlacesByApi(env) then return end
     local addon = type(env) == "table" and env.Addon
     if type(addon) ~= "table" or type(addon.Layout) ~= "function" then return end
     local ok, layout = pcall(addon.Layout, addon)
@@ -2928,8 +3030,7 @@ function DWE.PaintSpokenSubtitle()
         subArea:SetPoint("TOPLEFT", anchor, "TOPLEFT", SUB_REACH, -SUB_TOP)
         subArea:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -SUB_REACH, SUB_BOTTOM)
     end
-    local okB, base = pcall(function() return env.Addon:Profile("Transcript").SubtitleShadow end)
-    base = (okB and tonumber(base)) or 0.5
+    local base = tonumber(DWE.SpokenPlayerOpt("subtitleShadow")) or 0.5
     local id, cfg = SpokenOwnStyle()
     -- Sous-titres rendus a Spoken (Nearyn 06/12), comme la petite fenetre : le look Storytale
     -- passe par le Cadre du theme. L'ancien habillage reste en secours si celui-ci manque.
@@ -2983,8 +3084,7 @@ local function CardFont(fs, size, want)
     if face then SafeSetFont(fs, face, size, flags) end
 end
 local function CardScale(mp, env)
-    local okC, fs = pcall(function() return env.Addon:Profile("Frame").FrameScale end)
-    fs = (okC and tonumber(fs)) or 0.7
+    local fs = tonumber(DWE.SpokenPlayerOpt("scale")) or 0.7
     if mp.frame.SetScale then mp.frame:SetScale(fs * (cardOn and CARD.scale or 1)) end
 end
 -- Texte et barre de progression : Spoken les replace a chaque mise en page, on repasse apres.
@@ -3000,7 +3100,7 @@ local function CardDock(mp, env)
     -- Spoken mesure a sa taille de texte ; la carte ecrit plus grand : la hauteur de ses lignes.
     if words > 0 then
         local lines = 2
-        pcall(function() if env.Addon:Profile("Transcript").Lines == 1 then lines = 1 end end)
+        if DWE.SpokenPlayerOpt("lines") == 1 then lines = 1 end
         words = lines * (CARD.wordsSize + CARD.wordsGap) + 4
     end
     if type(tr) == "table" and type(tr.Dock) == "function" then
@@ -3018,7 +3118,7 @@ end
 local function CardOn(mp, env, palette, shadow)
     local frame, content = mp.frame, mp.content
     local hidePortrait = false
-    pcall(function() hidePortrait = env.Addon:Profile("Frame").HidePortrait end)
+    hidePortrait = DWE.SpokenPlayerOpt("hidePortrait") and true or false
     cardOn = true
     -- Largeur de la carte, tant que le joueur n'a pas elargi la fenetre lui-meme.
     local saved
@@ -3070,11 +3170,10 @@ local function CardOn(mp, env, palette, shadow)
     Ink(mp.name, ink.name, 0.8, shadow)
     Ink(mp.title and mp.title.text, ink.title, 1, shadow)
     for _, fs in ipairs({ mp.stopped, mp.count, mp.held }) do Ink(fs, ink.name, 0.7, shadow) end
-    local tr = rawget(env, "Transcript")
-    if type(tr) == "table" and type(tr.SetStyle) == "function" then
+    do
         local lines = 2
-        pcall(function() if env.Addon:Profile("Transcript").Lines == 1 then lines = 1 end end)
-        pcall(tr.SetStyle, tr, { color = ink.words, shadow = shadow, highlight = ink.highlight, lines = lines, size = CARD.wordsSize, lineGap = CARD.wordsGap, font = face })
+        if DWE.SpokenPlayerOpt("lines") == 1 then lines = 1 end
+        DWE.SpokenCaptionStyle({ color = ink.words, shadow = shadow, highlight = ink.highlight, lines = lines, size = CARD.wordsSize, lineGap = CARD.wordsGap, font = face })
     end
     CardDock(mp, env)
 end
@@ -4487,6 +4586,35 @@ bookL:SetTexCoord(0, 1, 0, 576 / 1024)
 bookL:SetSize(BOOK_W, BOOK_H)
 bookL:Hide()
 DWE.bookSpreadTex = bookL
+-- Reliure de la couleur du vrai livre du jeu : une image du livre par couleur, faite d'avance a
+-- partir de BookSpread.png par un filtre de teinte (seuls les rouge-brun du cuir changent ; pages
+-- et metal intacts). Brun ou modele inconnu : BookSpread.png tel quel.
+DWE.BOOK_SPREADS = {
+    [200901] = "BookSpread_Black.png", -- g_book01_black
+    [200902] = "BookSpread_Blue.png",  -- g_book01_blue
+    [200904] = "BookSpread_Green.png", -- g_book01_green
+    [200905] = "BookSpread_Red.png",   -- g_book01_red
+}
+-- Modele du livre ouvert : celui choisi par la bibliotheque, sinon celui de l'objet du monde.
+function DWE.OpenBookModel()
+    local lb = DWE.libraryBook
+    if lb then return lb.model end
+    local Lib = DWE.Library
+    if not (Lib and Lib.Get and Lib.OBJ_MODEL) then return nil end
+    local title = ItemTextGetItem and ItemTextGetItem()
+    if type(title) ~= "string" or title == "" then return nil end
+    local e = Lib.Get(title, false) or Lib.Get(title, true)
+    local obj = (e and e.o) or (Lib.TITLE_OBJ and Lib.TITLE_OBJ[title])
+    return obj and Lib.OBJ_MODEL[obj] or nil
+end
+function DWE.RefreshBookLeather()
+    if bookL:IsShown() then DWE.TintBookLeather(bookL, DWE.OpenBookModel()) end
+end
+function DWE.TintBookLeather(tex, model)
+    if not tex then return end
+    local f = (DialogueWheelE_BookColours ~= false and model and DWE.BOOK_SPREADS[model]) or "BookSpread.png"
+    if tex.dweSpread ~= f then tex.dweSpread = f; tex:SetTexture(ADDON_PATH .. f) end
+end
 local bookR = { Hide = function() end, Show = function() end, ClearAllPoints = function() end, SetPoint = function() end }
 local noteBg = textBox:CreateTexture(nil, "BACKGROUND", nil, -7)
 noteBg:SetTexture(ADDON_PATH .. "BookPaper.png")
@@ -4569,6 +4697,7 @@ bookPageNum:SetTextColor(0.40, 0.22, 0.08)
 bookPageNum:SetShadowOffset(0, 0)
 bookPageNum:Hide()
 function DWE.bookPageNumText() return bookPageNum:IsShown() and bookPageNum:GetText() or "" end
+DWE.bookPageNum = bookPageNum
 local textBody2 = textBox:CreateFontString(nil, "OVERLAY")
 textBody2:SetFontObject(questFontObj)
 textBody2:SetSpacing(5)
@@ -5316,7 +5445,14 @@ local function LayoutNote()
             fs:SetShadowOffset(0, 0)
         end
     end
-    noteRule:SetColorTexture(ruleC[1], ruleC[2], ruleC[3], ruleC[4])
+    -- Trait sous le titre : le meme degrade que celui des themes (bouts fondus), dans la couleur
+    -- du titre de la page ; un trait plein faisait regle posee sur le parchemin (Nearyn 10/12).
+    do
+        local hr, hg, hb = hdrC[1], hdrC[2], hdrC[3]
+        noteRule:SetTexture(ADDON_PATH .. "TitleRule.png")
+        noteRule:SetTexCoord(0, 1, 0, 1)
+        noteRule:SetVertexColor(hr or ruleC[1], hg or ruleC[2], hb or ruleC[3], ruleC[4] or 1)
+    end
     NOTE.noteThumb:SetColorTexture(ruleC[1], ruleC[2], ruleC[3], 0.5)
     -- Stele gravee de runes : ses runes d'abord, le texte apres "Traduire" (ou si Spoken la lit).
     local runesShown = DWE.PlateRunesShown and DWE.PlateRunesShown()
@@ -6146,7 +6282,13 @@ function DWE.BookSubFit(fs, toks, from, maxH)
 end
 function DWE.BookSubPaginate(raw, fsz, header)
     local st = DWE.bookSub
-    local key = raw .. "\0" .. fsz .. "\0" .. header .. "\0" .. tostring((textBody:GetFont())) .. "\0" .. tostring(BOOK_COL)
+    -- Le numero de page est sous la page de droite : celle-ci garde sa place libre (hauteur
+    -- mesuree du numero, elle suit la taille de police), pour qu'aucune ligne ne le chevauche.
+    local oldNum = bookPageNum:GetText()
+    bookPageNum:SetText("1 / 4  · a")
+    local numH = math.floor(TextHeight(bookPageNum, 16) + 0.5)
+    bookPageNum:SetText(oldNum or "")
+    local key = raw .. "\0" .. fsz .. "\0" .. header .. "\0" .. tostring((textBody:GetFont())) .. "\0" .. tostring(BOOK_COL) .. "\0" .. numH
     if st.key == key then return st end
     local samePage = st.raw == raw
     st.key, st.raw = key, raw
@@ -6156,6 +6298,7 @@ function DWE.BookSubPaginate(raw, fsz, header)
     st.cache = st.cache or {}
     local cached = st.cache[key]
     local maxH = BOOK_TEXT_H + 24
+    local maxR = maxH - numH - 4
     if cached then
         st.spreads = cached
     else
@@ -6164,22 +6307,48 @@ function DWE.BookSubPaginate(raw, fsz, header)
     textBody:SetText(l)
     textBody2:SetText(r)
     local hHead = TextHeight(textHeader, 20) + 10
-    if hHead + TextHeight(textBody, 0) <= maxH and TextHeight(textBody2, 0) <= maxH then
+    -- Coupe au milieu d'une phrase (page sans fin de phrase ou couper) : si toute la page tient
+    -- dans la colonne de gauche, elle y reste en entier (la droite blanche, fin de chapitre).
+    local midSentence = r ~= "" and not l:match("[%.!?;:][%s\"'\194\187\226\128\157%)]*$")
+    if midSentence then
+        textBody:SetText(raw)
+        if hHead + TextHeight(textBody, 0) <= maxH then l, r = raw, "" end
+        textBody:SetText(l)
+        textBody2:SetText(r)
+    end
+    if hHead + TextHeight(textBody, 0) <= maxH and TextHeight(textBody2, 0) <= maxR then
         st.spreads = { { l, r } }
     else
         local toks = DWE.BookSubTokens(raw)
-        st.spreads = {}
-        local i, guard = 1, 0
-        while i <= #toks and guard < 60 do
-            guard = guard + 1
-            local first = #st.spreads == 0
-            local nl = DWE.BookSubFit(textBody, toks, i, maxH - (first and hHead or 0))
-            local lt = table.concat(toks, "", i, i + nl - 1):gsub("%s+$", "")
-            i = i + nl
-            local nr = DWE.BookSubFit(textBody2, toks, i, maxH)
-            local rt = nr > 0 and table.concat(toks, "", i, i + nr - 1):gsub("%s+$", "") or ""
-            i = i + nr
-            st.spreads[#st.spreads + 1] = { lt, rt }
+        -- Decoupe en doubles pages, chaque colonne remplie jusqu'a f de sa hauteur.
+        local function Cut(f)
+            local out = {}
+            local i, guard = 1, 0
+            while i <= #toks and guard < 60 do
+                guard = guard + 1
+                local first = #out == 0
+                local nl = DWE.BookSubFit(textBody, toks, i, (maxH - (first and hHead or 0)) * f)
+                local lt = table.concat(toks, "", i, i + nl - 1):gsub("%s+$", "")
+                i = i + nl
+                local nr = DWE.BookSubFit(textBody2, toks, i, maxR * f)
+                local rt = nr > 0 and table.concat(toks, "", i, i + nr - 1):gsub("%s+$", "") or ""
+                i = i + nr
+                out[#out + 1] = { lt, rt }
+            end
+            return out
+        end
+        st.spreads = Cut(1)
+        -- Plusieurs doubles pages : le texte y est reparti a parts egales (pas une derniere
+        -- double page avec une ligne seule) ; meme nombre de doubles pages, colonnes moins pleines.
+        local n = #st.spreads
+        if n > 1 then
+            local lo, hi, best = 0.3, 1, nil
+            for _ = 1, 8 do
+                local mid = (lo + hi) / 2
+                local try = Cut(mid)
+                if #try <= n then best, hi = try, mid else lo = mid end
+            end
+            if best then st.spreads = best end
         end
         if #st.spreads == 0 then st.spreads = { { l, r } } end
     end
@@ -6239,8 +6408,11 @@ do
     local F = DWE.bookFlip
     local S = BOOK_W / 1024 -- echelle de l'image du livre
     -- Papier des pages dans BookSpread.png (pixels) : gauche, droite, haut, bas.
-    local LEFT_PAGE = { 120, 512, 40, 490 }
-    local RIGHT_PAGE = { 516, 930, 40, 490 }
+    -- (le haut part au-dessus du papier : BookSheet.png ne garde que les pages, la feuille reprend
+    -- ainsi la forme irreguliere de leur bord ; PAPER_TOP = le haut du papier plein, pour l'ombre)
+    local LEFT_PAGE = { 120, 512, 28, 490 }
+    local RIGHT_PAGE = { 516, 930, 28, 490 }
+    local PAPER_TOP = 40
     local DUR = 0.36
     -- La feuille : un cadre qui coupe ce qui depasse, avec le papier de la page et une copie de
     -- son texte, places comme les vrais. En se soulevant, elle emporte l'ancien texte (qui
@@ -6249,14 +6421,15 @@ do
     local sheet = CreateFrame("Frame", nil, F)
     if sheet.SetClipsChildren then sheet:SetClipsChildren(true) end
     local tex = sheet:CreateTexture(nil, "BACKGROUND")
-    tex:SetTexture(ADDON_PATH .. "BookSpread.png")
+    tex:SetTexture(ADDON_PATH .. "BookSheet.png")
     local copies = {}
     for _, src in ipairs({ textHeader, textBody, textBody2, bookPageNum }) do
         copies[src] = sheet:CreateFontString(nil, "OVERLAY")
     end
     local shade = sheet:CreateTexture(nil, "ARTWORK")
     shade:SetAllPoints(sheet)
-    shade:SetColorTexture(0.12, 0.08, 0.04, 1)
+    shade:SetTexture(ADDON_PATH .. "BookSheet.png") -- (assombrit la feuille seule, pas le vide au-dessus)
+    shade:SetVertexColor(0.12, 0.08, 0.04, 1)
     -- Ombre de la feuille soulevee sur la page en dessous.
     local shadow = F:CreateTexture(nil, "OVERLAY", nil, 5)
     shadow:SetTexture("Interface\\Buttons\\WHITE8X8")
@@ -6327,6 +6500,7 @@ do
             tex:ClearAllPoints()
             tex:SetAllPoints(sheet)
             tex:SetTexCoord(pg[1] / 1024, pg[2] / 1024, pg[3] / 1024, pg[4] / 1024)
+            shade:SetTexCoord(pg[1] / 1024, pg[2] / 1024, pg[3] / 1024, pg[4] / 1024)
         end
         sheet:ClearAllPoints()
         if fromRight then
@@ -6345,13 +6519,14 @@ do
         local shW = math.min(w * (1 - f), (14 + 46 * lift) * S)
         shadow:ClearAllPoints()
         if shW > 1 and lift > 0.02 then
+            local dy = (PAPER_TOP - pg[3]) * S
             if fromRight then
-                shadow:SetPoint("TOPLEFT", sheet, "TOPRIGHT", 0, 0)
+                shadow:SetPoint("TOPLEFT", sheet, "TOPRIGHT", 0, -dy)
             else
-                shadow:SetPoint("TOPRIGHT", sheet, "TOPLEFT", 0, 0)
+                shadow:SetPoint("TOPRIGHT", sheet, "TOPLEFT", 0, -dy)
             end
             ShadowFade(fromRight, 0.55 * lift)
-            shadow:SetSize(shW, h)
+            shadow:SetSize(shW, h - dy)
             shadow:Show()
         else
             shadow:Hide()
@@ -6363,11 +6538,21 @@ do
             DWE.bookTurnHold = nil
             if hold then
                 for _, h in ipairs(hold) do
-                    if h.fs:GetText() == h.old then h.fs:SetText(h.new) end
+                    if DWE.SameInk(h.fs:GetText(), h.old) then h.fs:SetText(h.new) end
                 end
             end
         end
     end)
+    -- Meme texte aux couleurs pres : la surbrillance de Spoken colore les mots de la page que la
+    -- feuille garde dessous ; la page doit quand meme prendre son nouveau texte quand la feuille se
+    -- pose (sinon la page de gauche restait l'ancienne, surlignee : Nearyn 10/12, « The World
+    -- Tree and the Emerald Dream »).
+    function DWE.SameInk(a, b)
+        if a == b then return true end
+        if type(a) ~= "string" or type(b) ~= "string" then return false end
+        local function Plain(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+        return Plain(a) == Plain(b)
+    end
     DWE.BookFlipHide = function(dir)
         Reveal(1)
         -- (le numero de page est sur la page de droite : il part et revient avec elle)
@@ -6397,7 +6582,7 @@ do
             end
             -- (une page encore retenue par une feuille precedente : on la libere d'abord)
             local prev = DWE.bookTurnHold
-            if prev then for _, h in ipairs(prev) do if h.fs:GetText() == h.old then h.fs:SetText(h.new) end end end
+            if prev then for _, h in ipairs(prev) do if DWE.SameInk(h.fs:GetText(), h.old) then h.fs:SetText(h.new) end end end
             DWE.bookTurnHold = hold
             -- (jamais plus longtemps que la feuille : livre ferme en plein tour, etc.)
             DWE.bookTurnHoldUntil = (GetTime and GetTime() or 0) + DUR + 0.05
@@ -6454,8 +6639,10 @@ local function LayoutBook()
     -- "(1/8)" quitte le titre et va en bas de la page de droite.
     local title = DWE.rawHeader or textHeader:GetText() or ""
     local plain, page = DWE.SplitPageTitle(title)
-    -- Toujours le titre complet ici : une sous-page b, c... l'efface, il doit revenir sur a.
-    textHeader:SetText(plain or title)
+    -- Le titre seulement sur la premiere page, comme un vrai livre (les suivantes gagnent la place
+    -- de ses lignes) ; sur la 1re, toujours complet ici : une sous-page b, c... l'efface.
+    local firstPage = (tonumber(page and page:match("^%s*(%d+)") or "1") or 1) <= 1
+    textHeader:SetText(firstPage and (plain or title) or "")
     bookPageNum:SetText(page or "")
     if not DWE.IS_CJK then
         SafeSetFont(bookPageNum, (DWE.IS_CYRILLIC and "Fonts\\MORPHEUS_CYR.TTF") or "Fonts\\MORPHEUS.TTF", math.floor(((tonumber(DialogueWheelE_FontSize) or 13) + 1) / math.min(1, DWE.BookScaleWanted()) ^ 0.8 + 0.5))
@@ -6498,7 +6685,7 @@ local function LayoutBook()
     -- nettement plus gros que lui.
     if hFont and not DWE.IS_CJK then SafeSetFont(textHeader, hFont, fsz + math.floor(9 * math.sqrt(math.min(1, sc)) + 0.5)) end
     local raw = DWE.bookRawBody or textBody:GetText() or ""
-    local sub = DWE.BookSubPaginate(raw, fsz, plain or title)
+    local sub = DWE.BookSubPaginate(raw, fsz, firstPage and (plain or title) or "")
     local spread = sub.spreads[sub.index] or { "", "" }
     if sub.index > 1 then textHeader:SetText("") end
     textBody:SetText(spread[1])
@@ -6513,6 +6700,7 @@ local function LayoutBook()
     bookL:ClearAllPoints()
     bookL:SetPoint("TOPLEFT", textBox, "TOPLEFT", -BOOK_LEFT, BOOK_TOP)
     bookL:Show()
+    DWE.TintBookLeather(bookL, DWE.OpenBookModel())
     -- Page tournee depuis le dernier affichage du meme livre : bruit + animation.
     do
         local pnum = tonumber(page and page:match("^(%d+)") or "1") or 1
@@ -6787,13 +6975,18 @@ do
     local function Items()
         local focus = DWE.SpokenFocus
         -- (ecrit relu depuis la bibliotheque : la voix ne le lit pas, pas de reglages de voix)
-        local spoken = focus and focus.Available() and not DWE.libraryBook
+        -- (sauf livre que Spoken connait : il le lit, voir DWE.LibraryVoiceStart)
+        local spoken = focus and focus.Available() and (not DWE.libraryBook or (DWE.LibrarySpokenId and DWE.LibrarySpokenId()))
         local muted = focus and focus.bookMuted
         local list = {}
         if spoken then
             list[#list + 1] = { label = L.MENU_VOICE, on = not muted,
                 icon = muted and "Interface\\Common\\VoiceChat-Muted" or "Interface\\Common\\VoiceChat-Speaker",
-                click = function() focus.SetBookMuted(not focus.bookMuted) end }
+                click = function()
+                    focus.SetBookMuted(not focus.bookMuted)
+                    -- (livre de la bibliotheque : rien n'attendait dans la file, la voix repart)
+                    if not focus.bookMuted and DWE.LibraryVoiceStart then DWE.LibraryVoiceStart() end
+                end }
             -- (Pas sur la stele ronde : tout son texte est affiche, il n'y a rien a faire defiler.)
             if not DWE.RoundNow() then
             list[#list + 1] = { label = L.AUTOSCROLL_START, on = DialogueWheelE_BookAutoScroll ~= false, off = muted,
@@ -6832,8 +7025,13 @@ do
         -- Bibliotheque : le livre se ferme et la bibliotheque s'ouvre (pratique a la manette).
         -- (pas pour un ecrit relu depuis la bibliotheque : le fermer y ramene deja)
         local lib = DWE.Library
-        if lib and lib.Enabled and lib.Enabled() and not DWE.libraryBook then
+        -- (toujours a la manette ; a la souris, tant que le joueur n'a pas ouvert la bibliotheque
+        -- par son raccourci ou le clic droit sur le bouton de la mini-carte : il ne connait que ce
+        -- chemin-ci. La premiere fois, l'entree brille doucement.)
+        local pad = DWE.PadInUse and DWE.PadInUse()
+        if lib and lib.Enabled and lib.Enabled() and not DWE.libraryBook and (pad or DialogueWheelE_LibraryKnown ~= true) then
             list[#list + 1] = { label = L.LIBRARY or "Library", on = true, action = true,
+                isNew = not pad and DialogueWheelE_LibraryRibbonSeen ~= true,
                 icon = "Interface\\Icons\\INV_Misc_Book_11",
                 click = function()
                     if DWE.CloseAllDialogue then DWE.CloseAllDialogue() end
@@ -6846,6 +7044,7 @@ do
         end
         return list
     end
+    DWE.RibbonItems = Items
 
     local function Paint(b, item)
         local dim = (not item.on) or item.off
@@ -6863,6 +7062,9 @@ do
         end
         if b.icon.SetDesaturated then b.icon:SetDesaturated(dim and true or false) end
         b.text:SetText(item.label)
+        -- Nouveaute (entree Bibliotheque a la souris, la premiere fois) : ses lettres respirent,
+        -- du blanc casse habituel a l'or, doucement (voir plus bas, apres la couleur normale).
+        local pulseNew = item.isNew and DialogueWheelE_LibraryRibbonSeen ~= true and not b.hover
         -- Choix a la manette : le reglage choisi s'allume, meme eteint (a la souris, un reglage
         -- eteint reste grise au survol, comme avant).
         if item.off then
@@ -6876,6 +7078,44 @@ do
         end
         -- Barre fine sous un reglage actif : on voit d'un coup d'oeil ce qui est allume.
         b.line:SetShown(item.on and not item.off and not item.action)
+        -- (halo qui suit la forme des lettres, comme une ombre doree : des copies du mot, un peu
+        -- decalees tout autour, tres transparentes ; il respire doucement)
+        if pulseNew then
+            if not b.halo then
+                b.halo = {}
+                for _, r in ipairs({ 1.2, 2.4, 3.6 }) do
+                    for k = 0, 7 do
+                        local fs = b:CreateFontString(nil, "BORDER")
+                        local ang = k * math.pi / 4
+                        fs.dx, fs.dy, fs.w = math.cos(ang) * r, math.sin(ang) * r, (r < 2 and 0.5) or (r < 3 and 0.28) or 0.14
+                        b.halo[#b.halo + 1] = fs
+                    end
+                end
+            end
+            local font, size, flags = b.text:GetFont()
+            for _, fs in ipairs(b.halo) do
+                if font then pcall(fs.SetFont, fs, font, size, flags or "") end
+                fs:SetText(item.label)
+                fs:SetTextColor(0.88, 0.62, 0.2)
+                fs:SetShadowOffset(0, 0)
+                fs:ClearAllPoints()
+                fs:SetPoint("LEFT", b.text, "LEFT", fs.dx, fs.dy)
+                fs:Show()
+            end
+            b.newT = b.newT or 0
+            b:SetScript("OnUpdate", function(self, el)
+                if not (self.item and self.item.isNew) or DialogueWheelE_LibraryRibbonSeen == true or self.hover then
+                    for _, fs in ipairs(self.halo or {}) do fs:Hide() end
+                    self:SetScript("OnUpdate", nil) return
+                end
+                self.newT = (self.newT or 0) + el
+                local k = 0.35 + 0.65 * (0.5 - 0.5 * math.cos(self.newT * 2 * math.pi / 1.8))
+                for _, fs in ipairs(self.halo) do fs:SetAlpha(fs.w * 0.45 * k) end
+            end)
+        else
+            for _, fs in ipairs(b.halo or {}) do fs:Hide() end
+            b:SetScript("OnUpdate", nil)
+        end
     end
 
     function DWE.RibbonBarRefresh()
@@ -6901,7 +7141,12 @@ do
                 b.line:SetHeight(1)
                 b.line:SetPoint("BOTTOMLEFT", b.text, "BOTTOMLEFT", 0, -3)
                 b.line:SetPoint("BOTTOMRIGHT", b.text, "BOTTOMRIGHT", 0, -3)
-                b:SetScript("OnEnter", function(self) self.hover = true; if self.item then Paint(self, self.item) end end)
+                b:SetScript("OnEnter", function(self)
+                    self.hover = true
+                    -- (vue : la lueur de nouveaute s'eteint pour de bon)
+                    if self.item and self.item.isNew then DialogueWheelE_LibraryRibbonSeen = true end
+                    if self.item then Paint(self, self.item) end
+                end)
                 b:SetScript("OnLeave", function(self) self.hover = nil; if self.item then Paint(self, self.item) end end)
                 b:SetScript("OnClick", function(self)
                     if self.item and not self.item.off then
@@ -7105,7 +7350,8 @@ do
         local focus = DWE.SpokenFocus
         -- (ecrit relu depuis la bibliotheque ou le carnet : pas encore de voix, donc rien dans le
         -- menu d'une note ou d'une plaque, pas de glyphe)
-        local useful = book == true or (focus and focus.Available and focus.Available() and not DWE.libraryBook)
+        local useful = book == true or (focus and focus.Available and focus.Available()
+            and (not DWE.libraryBook or (DWE.LibrarySpokenId and DWE.LibrarySpokenId())))
         -- Hommage a une personne disparue : ni gravure ni menu de lecture, la pierre seule.
         if not (active and useful and DWE.BookByAddon() and (book == true or book == "note"))
             or (DWE.MemorialOpen and DWE.MemorialOpen()) then
@@ -8809,10 +9055,10 @@ DWE.MODEL_BUBBLE = DWE.MODEL_BUBBLE or {
     [119376] = { pts = { { z = 0.45, x = -0.6, y = -14.4 }, { z = 0.58, x = 1.2, y = -75.1 }, { z = 1.31, x = -0.3, y = -79.3 }, { z = 2.40, x = -2.5, y = -129.2 } } },
     [123961] = { pts = { { z = 0.45, x = 2.8, y = -19.3 }, { z = 0.75, x = 3.6, y = -66.9 }, { z = 1.01, x = 0.7, y = -61.7 }, { z = 2.40, x = -1.8, y = -31.8 } } },
     [878772] = { pts = { { z = 0.45, x = 0.6, y = 12.7 }, { z = 0.77, x = 3.7, y = -26.0 }, { z = 2.40, x = -11.2, y = -43.3 } } },
-    [900914] = { pts = { { z = 0.47, x = -8.4, y = -134.7 }, { z = 0.81, x = -4.6, y = -129.5 }, { z = 1.84, x = 0.3, y = -145.8 }, { z = 2.40, x = -4.0, y = -159.5 } } },
+    [900914] = { pts = { { z = 0.45, x = -0.7, y = -24.9 }, { z = 1.38, x = -2.5, y = -80.8 }, { z = 1.64, x = 2.8, y = -100.6 }, { z = 1.84, x = 0.3, y = -145.8 }, { z = 2.40, x = -2.7, y = -144.3 } } },
     [917116] = { pts = { { z = 0.45, x = -1.3, y = -9.5 }, { z = 0.81, x = -3.1, y = -30.8 }, { z = 2.40, x = -1.9, y = -27.3 } } },
     [921844] = { pts = { { z = 0.45, x = 1.4, y = -3.5 }, { z = 0.65, x = 2.5, y = -31.5 }, { z = 0.92, x = 2.2, y = -30.2 }, { z = 1.33, x = 1.9, y = -30.7 }, { z = 2.40, x = 2.4, y = -32.7 } } },
-    [940356] = { pts = { { z = 0.45, x = 11.2, y = -67.9 }, { z = 0.76, x = 2.4, y = -117.8 }, { z = 0.99, x = -2.1, y = -134.4 }, { z = 1.31, x = -1.6, y = -119.4 }, { z = 2.40, x = -3.3, y = -187.2 } } },
+    [940356] = { pts = { { z = 0.45, x = 1.1, y = -24.1 }, { z = 0.76, x = 2.4, y = -117.8 }, { z = 0.99, x = -2.1, y = -134.4 }, { z = 1.31, x = -1.6, y = -119.4 }, { z = 2.40, x = -3.3, y = -187.2 } } },
     [949470] = { pts = { { z = 0.45, x = -0.8, y = -1.4 }, { z = 0.88, x = 1.9, y = -17.6 }, { z = 2.40, x = -1.2, y = -17.3 } } },
     [950080] = { pts = { { z = 0.45, x = -1.0, y = -3.9 }, { z = 1.20, x = 4.7, y = -68.2 }, { z = 2.40, x = 7.0, y = -105.4 } } },
     [959310] = { pts = { { z = 0.45, x = -7.0, y = -15.4 }, { z = 1.01, x = -19.7, y = -51.7 }, { z = 1.80, x = -14.0, y = -38.4 }, { z = 2.40, x = -17.2, y = -62.9 } } },
@@ -8870,7 +9116,7 @@ DWE.MODEL_WHEEL = DWE.MODEL_WHEEL or {
     [119376] = { pts = { { z = 0.45, x = 31.1, y = -120.5 }, { z = 0.65, x = 7.9, y = -138.6 }, { z = 1.20, x = -16.8, y = -68.5 }, { z = 2.40, x = -25.9, y = -115.5 } } },
     [123961] = { pts = { { z = 0.45, x = 133.6, y = -247.8 }, { z = 0.81, x = 253.0, y = -145.1 }, { z = 1.06, x = 228.5, y = -123.6 }, { z = 2.40, x = 203.9, y = -26.8 } } },
     [878772] = { pts = { { z = 0.45, x = 180.7, y = -232.0 }, { z = 0.65, x = 164.7, y = -169.7 }, { z = 0.83, x = 124.5, y = -105.0 }, { z = 1.52, x = 85.2, y = -139.1 }, { z = 2.40, x = 65.9, y = -68.8 } } },
-    [900914] = { pts = { { z = 0.45, x = 106.8, y = -308.3 }, { z = 0.81, x = 52.9, y = -220.7 }, { z = 1.03, x = 38.3, y = -195.7 }, { z = 2.40, x = 72.7, y = -276.8 } } },
+    [900914] = { pts = { { z = 0.70, x = 70.0, y = -276.6 }, { z = 1.06, x = 45.4, y = -198.2 }, { z = 1.30, x = 2.9, y = -104.0 }, { z = 1.64, x = 13.3, y = -152.9 }, { z = 2.40, x = 29.8, y = -228.8 } } },
     [917116] = { pts = { { z = 0.45, x = 15.5, y = 4.5 }, { z = 0.72, x = 16.6, y = 42.0 }, { z = 1.06, x = 5.5, y = 55.7 }, { z = 1.38, x = -7.4, y = 65.3 }, { z = 2.40, x = -14.8, y = 74.4 } } },
     [921844] = { pts = { { z = 0.48, x = 37.3, y = -14.9 }, { z = 1.06, x = 18.9, y = 8.6 }, { z = 1.38, x = 2.1, y = 24.4 }, { z = 2.00, x = -20.3, y = 46.5 }, { z = 2.40, x = -7.6, y = 40.0 } } },
     [940356] = { pts = { { z = 0.70, x = 45.8, y = -270.1 }, { z = 2.40, x = 39.9, y = -324.2 } } },
@@ -11464,7 +11710,7 @@ DWE.THEME_LIST = THEME_LIST
 -- deja entendus avec Spoken (ce n'est pas un reglage).
 -- (Liste en une chaine : un gros tableau ecrit d'un coup depasse la pile du chunk en Lua 5.1.)
 DWE.OPTION_VARS = {}
-for k in ("Pos TextPos Theme Font FontSize Opacity ShowText UseBlizzKey InteractKey ToggleKey WheelScroll SpokenTheme AttachNPC NPCOffset WheelWidth TextW TextH BubbleWidth Locked WheelTheme EscClose BookStyle ThemeFrames BookLook BookPos BookScale NoteScale QuestWidth QuestAuto PlaceSkin SpokenButton SpokenSkin SpokenStyleChosen BookSkin PlateSkin ChoiceSize WheelSide PlateStyle PlateLook ReadMarks BookTipCursor BookAutoScroll BookHighlight BookTurnFX BookVoiceTurn BookStopOnClose BookVoiceOff SpokenSmart BubbleHighlight BubbleMode CustomColors HideUI HideKeep LibraryAll LibraryUnlock LibraryStyle LibraryBg LibraryOff ZoneArt ZoneArtPaper MinimapHide DefaultsV RoundScale RoundPos NumberKeys NumberVisible NumberBright NumberIntensity BubbleProgress WheelWait ConvCam FlightOff SellCoin WheelShade HideNames ThemePos WheelH"):gmatch("%S+") do DWE.OPTION_VARS[#DWE.OPTION_VARS + 1] = k end
+for k in ("Pos TextPos Theme Font FontSize Opacity ShowText UseBlizzKey InteractKey ToggleKey WheelScroll SpokenTheme AttachNPC NPCOffset WheelWidth TextW TextH BubbleWidth Locked WheelTheme EscClose BookStyle ThemeFrames BookLook BookPos BookScale NoteScale QuestWidth QuestAuto PlaceSkin SpokenButton SpokenSkin SpokenStyleChosen BookSkin PlateSkin ChoiceSize WheelSide PlateStyle PlateLook ReadMarks BookTipCursor BookAutoScroll BookHighlight BookTurnFX BookVoiceTurn BookStopOnClose BookVoiceOff SpokenSmart BubbleHighlight BubbleMode CustomColors HideUI HideKeep LibraryAll LibraryUnlock LibraryStyle LibraryBg LibraryOff ZoneArt ZoneArtPaper MinimapHide DefaultsV RoundScale RoundPos NumberKeys NumberVisible NumberBright NumberIntensity BubbleProgress WheelWait ConvCam FlightOff SellCoin WheelShade HideNames ThemePos WheelH BookColours LibraryKnown LibraryRibbonSeen"):gmatch("%S+") do DWE.OPTION_VARS[#DWE.OPTION_VARS + 1] = k end
 function DWE.ResetAllOptions()
     for _, k in ipairs(DWE.OPTION_VARS) do _G["DialogueWheelE_" .. k] = nil end
     -- Voix des livres coupee : le reglage est remis, et aussi son etat en cours (sinon le livre
@@ -12534,6 +12780,12 @@ function DWE.InitOptionsPanel()
     local stopCloseCheck = AddCheck(L.BOOK_STOP_CLOSE, 16, y - 402, function() return DialogueWheelE_BookStopOnClose == true end, function(self)
         DialogueWheelE_BookStopOnClose = self:GetChecked() and true or nil
     end)
+    -- Reliure de la couleur du vrai livre du jeu (cochee par defaut) ; decochee : toujours le livre brun.
+    AddCheck(L.BOOK_COLOURS or "Coloured books", 16, y - 428, function() return DialogueWheelE_BookColours ~= false end, function(self)
+        DialogueWheelE_BookColours = self:GetChecked() and true or false
+        if DWE.RefreshBookLeather then DWE.RefreshBookLeather() end
+        if DWE.Library and DWE.Library.RefreshReader then pcall(DWE.Library.RefreshReader) end
+    end)
     -- Suivre la voix et l'animation des pages : seulement quand Storytale affiche les livres ou
     -- les plaques (grisees si les deux sont laisses a Blizzard ou a DialogueUI) ; les options de
     -- la voix, en plus, seulement avec Spoken.
@@ -12561,23 +12813,23 @@ function DWE.InitOptionsPanel()
     -- Bibliotheque : l'ouvrir, la partager entre personnages, montrer tous les livres.
     local libBtn = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
     libBtn:SetSize(210, 22)
-    libBtn:SetPoint("TOPLEFT", 16, y - 432)
+    libBtn:SetPoint("TOPLEFT", 16, y - 458)
     libBtn:SetText(L.LIB_OPEN or "Open the library")
     libBtn:SetScript("OnClick", function() if DWE.Library then DWE.Library.Open() end end)
-    local sharedCheck = AddCheck(L.LIB_SHARED or "Library shared by all my characters", 16, y - 460, function() return DialogueWheelE_LibraryAll == true end, function(self)
+    local sharedCheck = AddCheck(L.LIB_SHARED or "Library shared by all my characters", 16, y - 486, function() return DialogueWheelE_LibraryAll == true end, function(self)
         DialogueWheelE_LibraryAll = self:GetChecked() and true or nil
         if DWE.Library then DWE.Library.Refresh() end
     end)
-    local simpleCheck = AddCheck(L.LIB_SIMPLE or "Simple library (shelves only)", 300, y - 460, function() return DialogueWheelE_LibraryStyle == "simple" end, function(self)
+    local simpleCheck = AddCheck(L.LIB_SIMPLE or "Simple library (shelves only)", 300, y - 486, function() return DialogueWheelE_LibraryStyle == "simple" end, function(self)
         DialogueWheelE_LibraryStyle = self:GetChecked() and "simple" or nil
         if DWE.Library then DWE.Library.Refresh() end
     end)
-    local unlockCheck = AddCheck(L.LIB_UNLOCK or "Show every book", 16, y - 486, function() return DialogueWheelE_LibraryUnlock == true end, function(self)
+    local unlockCheck = AddCheck(L.LIB_UNLOCK or "Show every book", 16, y - 512, function() return DialogueWheelE_LibraryUnlock == true end, function(self)
         DialogueWheelE_LibraryUnlock = self:GetChecked() and true or nil
         if DWE.Library then DWE.Library.Refresh() end
     end)
     -- Fond de la piece : de plein a rien du tout (0 : ni fond ni bordure, les meubles seuls).
-    local bgSlider = AddSlider("DWESliderLibBg", L.LIB_BG or "Library background", 22, y - 532, 0, 1, 0.05,
+    local bgSlider = AddSlider("DWESliderLibBg", L.LIB_BG or "Library background", 22, y - 558, 0, 1, 0.05,
         function() return tonumber(DialogueWheelE_LibraryBg) or 0 end, "%.2f", function(v)
         DialogueWheelE_LibraryBg = (v > 0) and v or nil
         if DWE.Library and DWE.Library.ApplyBg then DWE.Library.ApplyBg() end
@@ -12606,7 +12858,7 @@ function DWE.InitOptionsPanel()
             for _, b in ipairs({ bgSlider.dweMinus, bgSlider.dwePlus }) do if b then if on then b:Enable() else b:Disable() end end end
         end
     end
-    AddCheck(L.LIB_ENABLE or "Enable the library", 300, y - 432, function() return DialogueWheelE_LibraryOff ~= true end, function(self)
+    AddCheck(L.LIB_ENABLE or "Enable the library", 300, y - 458, function() return DialogueWheelE_LibraryOff ~= true end, function(self)
         DialogueWheelE_LibraryOff = (not self:GetChecked()) and true or nil
         LibOptionsShown()
         if DialogueWheelE_LibraryOff and DWE.Library and DWE.Library.frame then DWE.Library.frame:Hide() end
@@ -12615,7 +12867,7 @@ function DWE.InitOptionsPanel()
     refreshers[#refreshers + 1] = LibOptionsShown
 
     ---------------------------------------------------------------- Placement
-    y = y - 580
+    y = y - 606
     NewPage(L.SEC_PLACE, y)
     AddSection(L.SEC_PLACE, y)
     AddCheck(L.ATTACH_NPC, 16, y - 32, function() return DialogueWheelE_AttachNPC ~= false end, function(self)
@@ -13211,7 +13463,7 @@ function DWE.InitOptionsPanel()
     local PAGE_VARS = {
         { "Theme", "Font", "FontSize", "Opacity", "ThemeFrames", "WheelTheme", "WheelShade", "HideUI", "HideNames", "HideKeep", "ChoiceSize", "MinimapHide", "BubbleMode", "BubbleProgress", "WheelWait", "ConvCam" }, -- (la vue enregistree reste : voir "Vue par defaut" dans le reglage) -- (position du bouton gardee : "MinimapAngle" n'est jamais remis par defaut)
         { "BookStyle", "BookLook", "PlateStyle", "PlateLook", "ReadMarks", "BookTipCursor", "BookAutoScroll", "BookTurnFX",
-            "BookVoiceTurn", "BookStopOnClose", "BookPos", "BookScale", "NoteScale", "RoundScale", "RoundPos",
+            "BookVoiceTurn", "BookStopOnClose", "BookColours", "BookPos", "BookScale", "NoteScale", "RoundScale", "RoundPos",
             "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryOff" },
         { "AttachNPC", "Locked", "WheelSide", "QuestAuto", "QuestWidth", "SellCoin", "NPCOffset", "Pos", "TextPos", "WheelWidth", "TextW", "TextH", "BubbleWidth" },
         { "UseBlizzKey", "InteractKey", "ToggleKey", "EscClose", "WheelScroll", "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "GamePad", "PadTips", "PadFreeLook", "FlightOff", "FlightSort" },
