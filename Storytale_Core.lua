@@ -6311,18 +6311,35 @@ function DWE.BookSubPaginate(raw, fsz, header)
         st.spreads = { { l, r } }
     else
         local toks = DWE.BookSubTokens(raw)
-        st.spreads = {}
-        local i, guard = 1, 0
-        while i <= #toks and guard < 60 do
-            guard = guard + 1
-            local first = #st.spreads == 0
-            local nl = DWE.BookSubFit(textBody, toks, i, maxH - (first and hHead or 0))
-            local lt = table.concat(toks, "", i, i + nl - 1):gsub("%s+$", "")
-            i = i + nl
-            local nr = DWE.BookSubFit(textBody2, toks, i, maxR)
-            local rt = nr > 0 and table.concat(toks, "", i, i + nr - 1):gsub("%s+$", "") or ""
-            i = i + nr
-            st.spreads[#st.spreads + 1] = { lt, rt }
+        -- Decoupe en doubles pages, chaque colonne remplie jusqu'a f de sa hauteur.
+        local function Cut(f)
+            local out = {}
+            local i, guard = 1, 0
+            while i <= #toks and guard < 60 do
+                guard = guard + 1
+                local first = #out == 0
+                local nl = DWE.BookSubFit(textBody, toks, i, (maxH - (first and hHead or 0)) * f)
+                local lt = table.concat(toks, "", i, i + nl - 1):gsub("%s+$", "")
+                i = i + nl
+                local nr = DWE.BookSubFit(textBody2, toks, i, maxR * f)
+                local rt = nr > 0 and table.concat(toks, "", i, i + nr - 1):gsub("%s+$", "") or ""
+                i = i + nr
+                out[#out + 1] = { lt, rt }
+            end
+            return out
+        end
+        st.spreads = Cut(1)
+        -- Plusieurs doubles pages : le texte y est reparti a parts egales (pas une derniere
+        -- double page avec une ligne seule) ; meme nombre de doubles pages, colonnes moins pleines.
+        local n = #st.spreads
+        if n > 1 then
+            local lo, hi, best = 0.3, 1, nil
+            for _ = 1, 8 do
+                local mid = (lo + hi) / 2
+                local try = Cut(mid)
+                if #try <= n then best, hi = try, mid else lo = mid end
+            end
+            if best then st.spreads = best end
         end
         if #st.spreads == 0 then st.spreads = { { l, r } } end
     end

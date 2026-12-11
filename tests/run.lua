@@ -2799,9 +2799,35 @@ do
         local more = (table.concat(toks, "", 1, nWords + 1):gsub("%s+$", ""))
         fs:SetText(more)
         local hHead = (DWE.textHeader:GetStringHeight() or 20) + 10
-        check(DWE.IS_CJK or fs:GetStringHeight() + hHead > 268 + 24, "first column filled to the brim (" .. nWords .. " words)")
+        check(DWE.IS_CJK or fs:GetStringHeight() + hHead > (268 + 24) * 0.5, "first column well filled (" .. nWords .. " words)")
+        -- texte reparti a parts egales : la derniere double page n'est pas presque vide
+        local function H(t) fs:SetText(t); return fs:GetStringHeight() end
+        local sps = DWE.bookSub.spreads
+        local hFirst = H(sps[1][1]) + H(sps[1][2])
+        local hLast = H(sps[#sps][1]) + H(sps[#sps][2])
+        check(#sps < 2 or hLast >= hFirst * 0.45, "sub-pages balanced, no near-empty last spread (" .. hFirst .. " / " .. hLast .. ")")
         DWE.UpdateTextPanelVisuals()
         check(DWE.bookPageNumText() == "1  · a", "long first page numbered 1 · a: '" .. tostring(DWE.bookPageNumText()) .. "'")
+    end
+    do -- une page qui deborde d'un rien : deux doubles pages a moitie pleines, pas une ligne seule
+        local fsx = DWE.textBody
+        local toks = DWE.BookSubTokens(string.rep("Lorem ipsum dolor sit amet, consectetur adipiscing elit. ", 40))
+        local st2, k = nil, 20
+        repeat
+            k = k + 1
+            DWE.bookSub.key = nil
+            st2 = DWE.BookSubPaginate((table.concat(toks, "", 1, k):gsub("%s+$", "")), 13, "")
+        until #st2.spreads >= 2 or k >= #toks
+        check(#st2.spreads == 2, "first overflow found: " .. #st2.spreads)
+        if #st2.spreads == 2 then
+            fsx:SetText(st2.spreads[2][1] .. " " .. st2.spreads[2][2])
+            local h2 = fsx:GetStringHeight()
+            fsx:SetText(st2.spreads[1][1] .. " " .. st2.spreads[1][2])
+            local h1 = fsx:GetStringHeight()
+            check(DWE.IS_CJK or h2 >= h1 * 0.45, "small overflow spread evenly over both spreads (" .. h1 .. " / " .. h2 .. ")")
+        end
+        DWE.bookSub.key = nil
+        DWE.UpdateTextPanelVisuals()
     end
     do -- la page de droite s'arrete au-dessus du numero de page (grande police : pas de chevauchement)
         local fs2, num = DWE.textBody2, DWE.bookPageNum
