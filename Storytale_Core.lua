@@ -7028,26 +7028,9 @@ do
         end
         if b.icon.SetDesaturated then b.icon:SetDesaturated(dim and true or false) end
         b.text:SetText(item.label)
-        -- Nouveaute (entree Bibliotheque a la souris, la premiere fois) : lueur douce qui respire.
-        if item.isNew and DialogueWheelE_LibraryRibbonSeen ~= true then
-            if not b.newGlow then
-                b.newGlow = b:CreateTexture(nil, "BACKGROUND")
-                b.newGlow:SetTexture(ADDON_PATH .. "SoftGlow.png")
-                b.newGlow:SetBlendMode("ADD")
-                b.newGlow:SetPoint("TOPLEFT", b, "TOPLEFT", -34, 22)
-                b.newGlow:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 34, -22)
-            end
-            b.newGlow:Show()
-            b.newT = b.newT or 0
-            b:SetScript("OnUpdate", function(self, el)
-                if not (self.newGlow and self.newGlow:IsShown()) then self:SetScript("OnUpdate", nil) return end
-                self.newT = (self.newT or 0) + el
-                self.newGlow:SetAlpha(0.08 + 0.16 * (0.5 - 0.5 * math.cos(self.newT * 2 * math.pi / 1.6)))
-            end)
-        elseif b.newGlow then
-            b.newGlow:Hide()
-            b:SetScript("OnUpdate", nil)
-        end
+        -- Nouveaute (entree Bibliotheque a la souris, la premiere fois) : ses lettres respirent,
+        -- du blanc casse habituel a l'or, doucement (voir plus bas, apres la couleur normale).
+        local pulseNew = item.isNew and DialogueWheelE_LibraryRibbonSeen ~= true and not b.hover
         -- Choix a la manette : le reglage choisi s'allume, meme eteint (a la souris, un reglage
         -- eteint reste grise au survol, comme avant).
         if item.off then
@@ -7061,6 +7044,19 @@ do
         end
         -- Barre fine sous un reglage actif : on voit d'un coup d'oeil ce qui est allume.
         b.line:SetShown(item.on and not item.off and not item.action)
+        if pulseNew then
+            b.newT = b.newT or 0
+            b:SetScript("OnUpdate", function(self, el)
+                if not (self.item and self.item.isNew) or DialogueWheelE_LibraryRibbonSeen == true or self.hover then
+                    self:SetScript("OnUpdate", nil) return
+                end
+                self.newT = (self.newT or 0) + el
+                local k = 0.5 - 0.5 * math.cos(self.newT * 2 * math.pi / 1.8)
+                self.text:SetTextColor(0.95 + 0.05 * k, 0.92 - 0.12 * k, 0.85 - 0.55 * k)
+            end)
+        else
+            b:SetScript("OnUpdate", nil)
+        end
     end
 
     function DWE.RibbonBarRefresh()
