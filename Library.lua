@@ -1575,6 +1575,12 @@ local function Build()
     rb:SetAllPoints()
     rb:SetTexture(ADDON .. "BookSpread.png")
     rb:SetTexCoord(0, 1, 0, 576 / 1024)
+    local rl = reader:CreateTexture(nil, "BACKGROUND", nil, 1)
+    rl:SetAllPoints()
+    rl:SetTexture(ADDON .. "BookLeather.png")
+    rl:SetTexCoord(0, 1, 0, 576 / 1024)
+    rl:Hide()
+    ui.leather = rl
     local PAGES = { { 120 * RS + 22, 512 * RS - 24 }, { 516 * RS + 26, 930 * RS - 28 } }
     local TOP, BOTTOM = 40 * RS + 24, 490 * RS - 22
     local bt = reader:CreateFontString(nil, "OVERLAY")
@@ -2308,6 +2314,9 @@ function RefreshReader()
     state.page = math.max(1, math.min(state.page, math.max(1, n)))
     if state.page % 2 == 0 then state.page = state.page - 1 end
     ui.bookTitle:SetText(row.title)
+    if ui.leather and DWE.TintBookLeather then
+        DWE.TintBookLeather(ui.leather, row.kind == "book" and Lib.ModelFor(row, "lectern") or nil)
+    end
     local e = row.entry
     local meta = {}
     if e and e.z then meta[#meta + 1] = e.z end
@@ -2666,6 +2675,11 @@ function Lib.Read(key)
         if #pages > 0 then
             local back = room:IsShown()
             if DWE.OpenLibraryBook(row.title, pages, row.entry and row.entry.m) then
+                -- (reliure du livre ouvert : la couleur du modele pose sur le pupitre)
+                if DWE.libraryBook then
+                    DWE.libraryBook.model = row.kind == "book" and Lib.ModelFor(row, "lectern") or nil
+                    if DWE.RefreshBookLeather then DWE.RefreshBookLeather() end
+                end
                 state.reopen = back
                 state.key = key
                 if back then room:Hide() end

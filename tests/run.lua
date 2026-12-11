@@ -6538,6 +6538,25 @@ if os.getenv("NOGRADIENT") ~= "1" then -- Balayage de fluidite (Nearyn 10/12, «
     check(worst <= 2, "fluidity sweep: no stall at line ends (worst " .. worst .. " frames at " .. worstAt .. ")")
     _G.Spoken = oldSp
 end
+-- Reliure teinte : couleur du modele du jeu ; brun ou inconnu = livre peint tel quel.
+do
+    local t = DWE.bookLeatherTex
+    check(t ~= nil and DWE.TintBookLeather ~= nil, "book leather: layer exists")
+    if t then
+        DWE.TintBookLeather(t, 200905)
+        local vc = t._vc or {}
+        local r, g, b = vc[1], vc[2], vc[3]
+        check(t:IsShown() and r and r > g and r > b, "book leather: red book tinted red")
+        DWE.TintBookLeather(t, 200903)
+        check(not t:IsShown(), "book leather: brown book keeps the painted leather")
+        DWE.TintBookLeather(t, nil)
+        check(not t:IsShown(), "book leather: unknown model keeps the painted leather")
+        local old = DWE.libraryBook
+        DWE.libraryBook = { title = "x", model = 200902 }
+        check(DWE.OpenBookModel() == 200902, "book leather: library book uses its lectern model")
+        DWE.libraryBook = old
+    end
+end
 print(string.format("[%s DUI=%s Spoken=%s] %d checks, %d failed, %d runtime errors", locale, tostring(withDUI), tostring(withSpoken), checks, failed, #M.errors))
 for _, e in ipairs(M.errors) do print("  ERROR: " .. e) end
 os.exit((failed == 0 and #M.errors == 0) and 0 or 1)

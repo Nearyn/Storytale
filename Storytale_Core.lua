@@ -4586,6 +4586,41 @@ bookL:SetTexCoord(0, 1, 0, 576 / 1024)
 bookL:SetSize(BOOK_W, BOOK_H)
 bookL:Hide()
 DWE.bookSpreadTex = bookL
+-- Cuir de la reliure, teint de la couleur du vrai livre du jeu (pages, coins et signet intacts).
+-- BookLeather.png : le cuir seul, en gris, decoupe dans BookSpread.png ; la couleur vient du
+-- modele du livre (relevee dans la texture du jeu books.blp, assombrie comme sous la lumiere
+-- du decor). Brun ou modele inconnu : le livre peint tel quel.
+DWE.bookLeatherTex = textBox:CreateTexture(nil, "BACKGROUND", nil, -6)
+DWE.bookLeatherTex:SetTexture(ADDON_PATH .. "BookLeather.png")
+DWE.bookLeatherTex:SetTexCoord(0, 1, 0, 576 / 1024)
+DWE.bookLeatherTex:SetAllPoints(bookL)
+DWE.bookLeatherTex:Hide()
+DWE.BOOK_LEATHER = {
+    [200901] = { 0.392, 0.398, 0.392 }, -- g_book01_black
+    [200902] = { 0.483, 0.582, 0.948 }, -- g_book01_blue
+    [200904] = { 0.432, 0.660, 0.483 }, -- g_book01_green
+    [200905] = { 0.895, 0.418, 0.405 }, -- g_book01_red
+}
+-- Modele du livre ouvert : celui choisi par la bibliotheque, sinon celui de l'objet du monde.
+function DWE.OpenBookModel()
+    local lb = DWE.libraryBook
+    if lb then return lb.model end
+    local Lib = DWE.Library
+    if not (Lib and Lib.Get and Lib.OBJ_MODEL) then return nil end
+    local title = ItemTextGetItem and ItemTextGetItem()
+    if type(title) ~= "string" or title == "" then return nil end
+    local e = Lib.Get(title, false) or Lib.Get(title, true)
+    local obj = (e and e.o) or (Lib.TITLE_OBJ and Lib.TITLE_OBJ[title])
+    return obj and Lib.OBJ_MODEL[obj] or nil
+end
+function DWE.RefreshBookLeather()
+    if bookL:IsShown() then DWE.TintBookLeather(DWE.bookLeatherTex, DWE.OpenBookModel()) end
+end
+function DWE.TintBookLeather(tex, model)
+    local c = model and DWE.BOOK_LEATHER[model]
+    if not tex then return end
+    if c then tex:SetVertexColor(c[1], c[2], c[3], 1); tex:Show() else tex:Hide() end
+end
 local bookR = { Hide = function() end, Show = function() end, ClearAllPoints = function() end, SetPoint = function() end }
 local noteBg = textBox:CreateTexture(nil, "BACKGROUND", nil, -7)
 noteBg:SetTexture(ADDON_PATH .. "BookPaper.png")
@@ -5187,6 +5222,7 @@ local function RestoreTextAnchors()
     textBody:SetPoint("TOPLEFT", textHeader, "BOTTOMLEFT", 0, -DWE.TitleGap())
     textBody:SetPoint("TOPRIGHT", textHeader, "BOTTOMRIGHT", 0, -DWE.TitleGap())
     bookL:Hide()
+    DWE.bookLeatherTex:Hide()
     bookR:Hide()
     noteBg:Hide()
     DWE.memorialPetals:Hide()
@@ -5360,6 +5396,7 @@ end
 local function LayoutNote()
     ClearThemeParts(textParts)
     bookL:Hide()
+    DWE.bookLeatherTex:Hide()
     textBody2:Hide()
     textBox.dweBook = "note"
     local early = DWE.PLATES[DWE.PlateMaterial() or ""]
@@ -6629,6 +6666,7 @@ local function LayoutBook()
     bookL:ClearAllPoints()
     bookL:SetPoint("TOPLEFT", textBox, "TOPLEFT", -BOOK_LEFT, BOOK_TOP)
     bookL:Show()
+    DWE.TintBookLeather(DWE.bookLeatherTex, DWE.OpenBookModel())
     -- Page tournee depuis le dernier affichage du meme livre : bruit + animation.
     do
         local pnum = tonumber(page and page:match("^(%d+)") or "1") or 1
