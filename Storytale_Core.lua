@@ -6989,7 +6989,8 @@ do
         -- Bibliotheque : le livre se ferme et la bibliotheque s'ouvre (pratique a la manette).
         -- (pas pour un ecrit relu depuis la bibliotheque : le fermer y ramene deja)
         local lib = DWE.Library
-        if lib and lib.Enabled and lib.Enabled() and not DWE.libraryBook then
+        -- (manette seulement : a la souris, le clic droit sur le bouton de la mini-carte l'ouvre deja)
+        if lib and lib.Enabled and lib.Enabled() and not DWE.libraryBook and DWE.PadInUse and DWE.PadInUse() then
             list[#list + 1] = { label = L.LIBRARY or "Library", on = true, action = true,
                 icon = "Interface\\Icons\\INV_Misc_Book_11",
                 click = function()
@@ -7003,6 +7004,7 @@ do
         end
         return list
     end
+    DWE.RibbonItems = Items
 
     local function Paint(b, item)
         local dim = (not item.on) or item.off

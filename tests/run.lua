@@ -3922,9 +3922,21 @@ do
         if Lib.frame then Lib.frame:Hide() end
         Lib.PadSync()
     end
-    -- Menu du ruban d'un livre du jeu : une entree ouvre la bibliotheque (le livre se ferme).
+    -- Menu du ruban d'un livre du jeu : une entree ouvre la bibliotheque (le livre se ferme) ;
+    -- a la manette seulement (a la souris, le bouton de la mini-carte l'ouvre deja).
     do
         local oldBook, oldPage = M.book, M.bookPage
+        local oldInUse = DWE.PadInUse
+        DWE.PadInUse = function() return false end
+        M.book = { title = "Ribbon Mouse", pages = { "Some page." } }
+        M.FireEvent("ITEM_TEXT_BEGIN"); M.FireEvent("ITEM_TEXT_READY"); M.RunTimers()
+        local hasLib = false
+        for _, it in ipairs(DWE.RibbonItems and DWE.RibbonItems() or {}) do
+            if it.label == (DWE.L.LIBRARY or "Library") then hasLib = true end
+        end
+        check(not hasLib, "book ribbon: no Library entry with the mouse")
+        M.FireEvent("ITEM_TEXT_CLOSED"); M.RunTimers()
+        DWE.PadInUse = function() return true end
         M.book = { title = "Ribbon Test", pages = { "Some page.", "Another page." } }
         M.FireEvent("ITEM_TEXT_BEGIN"); M.FireEvent("ITEM_TEXT_READY"); M.RunTimers()
         local opened = DWE.RibbonPadToggle and DWE.RibbonPadToggle()
@@ -3948,6 +3960,7 @@ do
         end
         M.FireEvent("ITEM_TEXT_CLOSED"); M.RunTimers()
         M.book, M.bookPage = oldBook, oldPage
+        DWE.PadInUse = oldInUse
     end
     -- Disposition libre : chaque bloc a sa poignee et sa taille
     check(ui.handles and ui.handles.case1 and ui.handles.case2 and ui.handles.lectern and ui.handles.header and ui.handles.lectern.dweGrip ~= nil, "library: each block can be moved and resized")
