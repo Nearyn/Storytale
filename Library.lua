@@ -1391,7 +1391,6 @@ local function Build()
             -- (couche dans une pile : il grossit un peu et passe devant ses voisins)
             if self.pose and self.pose.scroll then Lib.PlaceModel(self, 1.45)
             elseif self.flat then Lib.PlaceModel(self, 1.2) end
-            if self.found == false then self:SetAlpha(1) end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(r.title, 1, 0.86, 0.55, 1, true)
             if r.locked then
@@ -1405,7 +1404,6 @@ local function Build()
             Lib.Glow(self.model, false)
             self:SetPoint("BOTTOMLEFT", self:GetParent(), "BOTTOMLEFT", self.x, self.y)
             if self.pose and (self.pose.scroll or self.flat) then Lib.PlaceModel(self) end
-            if self.found == false and not (self.row and self.row.locked) then self:SetAlpha(0.4) end
             if GameTooltip then GameTooltip:Hide() end
         end)
         b:SetScript("OnClick", function(self)
@@ -2619,7 +2617,8 @@ function Refresh()
             if b:GetParent() ~= box then b:SetParent(box); b:SetFrameLevel(room:GetFrameLevel() + 6) end
             b:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", b.x, b.y)
             b.tex:SetVertexColor(color[1], color[2], color[3], 1)
-            b.ghost = row.locked and true or nil
+            -- (pas encore trouve : en mode "Tous les livres", la liste vient de la base de Spoken)
+            b.ghost = (row.locked or (row.spoken and not row.entry)) and true or nil
             local is3d = use3d and Lib.ShowShelfModel(b, row)
             if b.pose then
                 -- Pose sur le plancher du rayon : le modele, centre dans son cadre, en occupe
@@ -2647,9 +2646,9 @@ function Refresh()
             if not use3d and b.model then b.model:Hide(); b.tex:Show(); b.shade:Show() end
             b.band:SetShown(row.kind == "book" and not is3d)
             b.band2:SetShown(row.kind == "book" and not is3d)
-            -- (pas encore trouve en jeu, montre grace a Spoken : a demi transparent)
+            -- (pas encore trouve en jeu : gris, voir Lib.ApplyGhost)
             b.found = not (row.spoken and not row.entry) and true or false
-            b:SetAlpha((b.found == false and not row.locked) and 0.4 or 1)
+            b:SetAlpha(1)
             Lib.ApplyGhost(b)
             b.row, b.slot = row, pl.slot -- (rangee : la manette passe de l'une a l'autre)
             b:Show()
