@@ -6496,6 +6496,19 @@ do -- Bibliotheque lue par Spoken (#1398) : livre retrouve par FindBook, lu, sui
     if DWE.SpokenFocus then DWE.SpokenFocus.bookMuted = wasMuted end
     _G.Spoken = oldSp
 end
+-- Livre du monde ouvert pendant un livre de la bibliotheque : il prend sa place, et le fermer
+-- ne rouvre pas la bibliotheque (video Nearyn 11/12 : la fenetre du jeu restait ouverte).
+do
+    if DWE.OpenLibraryBook and DWE.OpenLibraryBook("Lib Over Book", { "Library page." }) then
+        if DWE.Library and DWE.Library.state then DWE.Library.state.reopen = true end
+        M.book = { title = "World Over Book", pages = { "w1" } }
+        M.bookPage = 1
+        M.FireEvent("ITEM_TEXT_BEGIN"); M.FireEvent("ITEM_TEXT_READY"); M.RunTimers()
+        check(DWE.libraryBook == nil, "world book over a library book: library reading ends")
+        check(not (DWE.Library and DWE.Library.state and DWE.Library.state.reopen), "world book over a library book: closing it will not reopen the library")
+        M.FireEvent("ITEM_TEXT_CLOSED"); M.RunTimers()
+    end
+end
 -- (sans le fondu du jeu, NOGRADIENT : lettres entieres, pas de bord adouci a mesurer)
 if os.getenv("NOGRADIENT") ~= "1" then -- Balayage de fluidite (Nearyn 10/12, « in | book », « he|re ») : texte visible mesure image
     -- par image, retours a la ligne decales lettre par lettre. Aucun arret hors ponctuation.

@@ -4453,6 +4453,14 @@ f:SetScript("OnEvent", function(_, event, arg1)
 
     -- Livres : selon l'option, la roue de l'addon (avec un theme parchemin, jamais en bulle),
     -- ou on laisse faire le livre de DialogueUI / la fenetre du jeu.
+    if event == "ITEM_TEXT_BEGIN" and DWE.libraryBook then
+        -- Livre du monde ouvert par-dessus un livre de la bibliotheque : la lecture de la
+        -- bibliotheque s'arrete la (sinon le livre du monde etait pris pour elle : "Fermer" rouvrait
+        -- la bibliotheque et laissait la fenetre du jeu ouverte).
+        DWE.libraryBook = nil
+        DWE.bookResumeHold = nil
+        if DWE.Library and DWE.Library.ForgetReopen then DWE.Library.ForgetReopen() end
+    end
     if event == "ITEM_TEXT_BEGIN" then
         DWE.lastBookStyle = DWE.BookStyleNow()
         DWE.MarkBook(ItemTextGetItem and ItemTextGetItem(), false)

@@ -6374,8 +6374,11 @@ do
     local F = DWE.bookFlip
     local S = BOOK_W / 1024 -- echelle de l'image du livre
     -- Papier des pages dans BookSpread.png (pixels) : gauche, droite, haut, bas.
-    local LEFT_PAGE = { 120, 512, 40, 490 }
-    local RIGHT_PAGE = { 516, 930, 40, 490 }
+    -- (le haut part au-dessus du papier : BookSheet.png ne garde que les pages, la feuille reprend
+    -- ainsi la forme irreguliere de leur bord ; PAPER_TOP = le haut du papier plein, pour l'ombre)
+    local LEFT_PAGE = { 120, 512, 28, 490 }
+    local RIGHT_PAGE = { 516, 930, 28, 490 }
+    local PAPER_TOP = 40
     local DUR = 0.36
     -- La feuille : un cadre qui coupe ce qui depasse, avec le papier de la page et une copie de
     -- son texte, places comme les vrais. En se soulevant, elle emporte l'ancien texte (qui
@@ -6384,14 +6387,15 @@ do
     local sheet = CreateFrame("Frame", nil, F)
     if sheet.SetClipsChildren then sheet:SetClipsChildren(true) end
     local tex = sheet:CreateTexture(nil, "BACKGROUND")
-    tex:SetTexture(ADDON_PATH .. "BookSpread.png")
+    tex:SetTexture(ADDON_PATH .. "BookSheet.png")
     local copies = {}
     for _, src in ipairs({ textHeader, textBody, textBody2, bookPageNum }) do
         copies[src] = sheet:CreateFontString(nil, "OVERLAY")
     end
     local shade = sheet:CreateTexture(nil, "ARTWORK")
     shade:SetAllPoints(sheet)
-    shade:SetColorTexture(0.12, 0.08, 0.04, 1)
+    shade:SetTexture(ADDON_PATH .. "BookSheet.png") -- (assombrit la feuille seule, pas le vide au-dessus)
+    shade:SetVertexColor(0.12, 0.08, 0.04, 1)
     -- Ombre de la feuille soulevee sur la page en dessous.
     local shadow = F:CreateTexture(nil, "OVERLAY", nil, 5)
     shadow:SetTexture("Interface\\Buttons\\WHITE8X8")
@@ -6462,6 +6466,7 @@ do
             tex:ClearAllPoints()
             tex:SetAllPoints(sheet)
             tex:SetTexCoord(pg[1] / 1024, pg[2] / 1024, pg[3] / 1024, pg[4] / 1024)
+            shade:SetTexCoord(pg[1] / 1024, pg[2] / 1024, pg[3] / 1024, pg[4] / 1024)
         end
         sheet:ClearAllPoints()
         if fromRight then
@@ -6480,13 +6485,14 @@ do
         local shW = math.min(w * (1 - f), (14 + 46 * lift) * S)
         shadow:ClearAllPoints()
         if shW > 1 and lift > 0.02 then
+            local dy = (PAPER_TOP - pg[3]) * S
             if fromRight then
-                shadow:SetPoint("TOPLEFT", sheet, "TOPRIGHT", 0, 0)
+                shadow:SetPoint("TOPLEFT", sheet, "TOPRIGHT", 0, -dy)
             else
-                shadow:SetPoint("TOPRIGHT", sheet, "TOPLEFT", 0, 0)
+                shadow:SetPoint("TOPRIGHT", sheet, "TOPLEFT", 0, -dy)
             end
             ShadowFade(fromRight, 0.55 * lift)
-            shadow:SetSize(shW, h)
+            shadow:SetSize(shW, h - dy)
             shadow:Show()
         else
             shadow:Hide()

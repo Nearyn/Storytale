@@ -2729,6 +2729,12 @@ function Lib.Read(key)
     reader:Show()
     RefreshReader()
 end
+-- Un livre du monde s'ouvre pendant la lecture d'un livre de la bibliotheque : il prend sa
+-- place ; a sa fermeture, ni la bibliotheque ni le carnet ne se rouvrent.
+function Lib.ForgetReopen()
+    state.reopen = nil
+    if Lib.rubState then Lib.rubState.reopen = nil end
+end
 function Lib.OnBookClosed()
     if state.reopen then
         state.reopen = nil
