@@ -2803,6 +2803,18 @@ do
         DWE.UpdateTextPanelVisuals()
         check(DWE.bookPageNumText() == "1  · a", "long first page numbered 1 · a: '" .. tostring(DWE.bookPageNumText()) .. "'")
     end
+    do -- la page de droite s'arrete au-dessus du numero de page (grande police : pas de chevauchement)
+        local fs2, num = DWE.textBody2, DWE.bookPageNum
+        local numH = num and num:GetStringHeight() or 16
+        local ok = numH > 0
+        for _, sp in ipairs(DWE.bookSub.spreads) do
+            fs2:SetText(sp[2])
+            -- texte : du haut (-2) vers le bas ; numero : sa base 26 sous la zone de 268
+            if 2 + fs2:GetStringHeight() > 268 + 26 - numH - 2 then ok = false end
+        end
+        check(ok, "right page text stays above the page number")
+        DWE.UpdateTextPanelVisuals()
+    end
     local seen = {}
     for step = 1, n + 1 do
         local nextOpt

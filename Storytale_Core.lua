@@ -4697,6 +4697,7 @@ bookPageNum:SetTextColor(0.40, 0.22, 0.08)
 bookPageNum:SetShadowOffset(0, 0)
 bookPageNum:Hide()
 function DWE.bookPageNumText() return bookPageNum:IsShown() and bookPageNum:GetText() or "" end
+DWE.bookPageNum = bookPageNum
 local textBody2 = textBox:CreateFontString(nil, "OVERLAY")
 textBody2:SetFontObject(questFontObj)
 textBody2:SetSpacing(5)
@@ -6281,7 +6282,13 @@ function DWE.BookSubFit(fs, toks, from, maxH)
 end
 function DWE.BookSubPaginate(raw, fsz, header)
     local st = DWE.bookSub
-    local key = raw .. "\0" .. fsz .. "\0" .. header .. "\0" .. tostring((textBody:GetFont())) .. "\0" .. tostring(BOOK_COL)
+    -- Le numero de page est sous la page de droite : celle-ci garde sa place libre (hauteur
+    -- mesuree du numero, elle suit la taille de police), pour qu'aucune ligne ne le chevauche.
+    local oldNum = bookPageNum:GetText()
+    bookPageNum:SetText("1 / 4  · a")
+    local numH = math.floor(TextHeight(bookPageNum, 16) + 0.5)
+    bookPageNum:SetText(oldNum or "")
+    local key = raw .. "\0" .. fsz .. "\0" .. header .. "\0" .. tostring((textBody:GetFont())) .. "\0" .. tostring(BOOK_COL) .. "\0" .. numH
     if st.key == key then return st end
     local samePage = st.raw == raw
     st.key, st.raw = key, raw
@@ -6291,6 +6298,7 @@ function DWE.BookSubPaginate(raw, fsz, header)
     st.cache = st.cache or {}
     local cached = st.cache[key]
     local maxH = BOOK_TEXT_H + 24
+    local maxR = maxH - numH - 4
     if cached then
         st.spreads = cached
     else
@@ -6299,7 +6307,7 @@ function DWE.BookSubPaginate(raw, fsz, header)
     textBody:SetText(l)
     textBody2:SetText(r)
     local hHead = TextHeight(textHeader, 20) + 10
-    if hHead + TextHeight(textBody, 0) <= maxH and TextHeight(textBody2, 0) <= maxH then
+    if hHead + TextHeight(textBody, 0) <= maxH and TextHeight(textBody2, 0) <= maxR then
         st.spreads = { { l, r } }
     else
         local toks = DWE.BookSubTokens(raw)
@@ -6311,7 +6319,7 @@ function DWE.BookSubPaginate(raw, fsz, header)
             local nl = DWE.BookSubFit(textBody, toks, i, maxH - (first and hHead or 0))
             local lt = table.concat(toks, "", i, i + nl - 1):gsub("%s+$", "")
             i = i + nl
-            local nr = DWE.BookSubFit(textBody2, toks, i, maxH)
+            local nr = DWE.BookSubFit(textBody2, toks, i, maxR)
             local rt = nr > 0 and table.concat(toks, "", i, i + nr - 1):gsub("%s+$", "") or ""
             i = i + nr
             st.spreads[#st.spreads + 1] = { lt, rt }
