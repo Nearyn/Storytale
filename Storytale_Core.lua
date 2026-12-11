@@ -6605,8 +6605,10 @@ local function LayoutBook()
     -- "(1/8)" quitte le titre et va en bas de la page de droite.
     local title = DWE.rawHeader or textHeader:GetText() or ""
     local plain, page = DWE.SplitPageTitle(title)
-    -- Toujours le titre complet ici : une sous-page b, c... l'efface, il doit revenir sur a.
-    textHeader:SetText(plain or title)
+    -- Le titre seulement sur la premiere page, comme un vrai livre (les suivantes gagnent la place
+    -- de ses lignes) ; sur la 1re, toujours complet ici : une sous-page b, c... l'efface.
+    local firstPage = (tonumber(page and page:match("^%s*(%d+)") or "1") or 1) <= 1
+    textHeader:SetText(firstPage and (plain or title) or "")
     bookPageNum:SetText(page or "")
     if not DWE.IS_CJK then
         SafeSetFont(bookPageNum, (DWE.IS_CYRILLIC and "Fonts\\MORPHEUS_CYR.TTF") or "Fonts\\MORPHEUS.TTF", math.floor(((tonumber(DialogueWheelE_FontSize) or 13) + 1) / math.min(1, DWE.BookScaleWanted()) ^ 0.8 + 0.5))
@@ -6649,7 +6651,7 @@ local function LayoutBook()
     -- nettement plus gros que lui.
     if hFont and not DWE.IS_CJK then SafeSetFont(textHeader, hFont, fsz + math.floor(9 * math.sqrt(math.min(1, sc)) + 0.5)) end
     local raw = DWE.bookRawBody or textBody:GetText() or ""
-    local sub = DWE.BookSubPaginate(raw, fsz, plain or title)
+    local sub = DWE.BookSubPaginate(raw, fsz, firstPage and (plain or title) or "")
     local spread = sub.spreads[sub.index] or { "", "" }
     if sub.index > 1 then textHeader:SetText("") end
     textBody:SetText(spread[1])

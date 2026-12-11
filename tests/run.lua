@@ -2854,6 +2854,24 @@ do
     M.FireEvent("ITEM_TEXT_BEGIN"); M.FireEvent("ITEM_TEXT_READY")
     check(DWE.BookLook() == "book", "several pages: open book look")
     check(not (DWE.textHeader:GetText() or ""):find("%(%d+/%d+%)"), "open book: page number out of the title")
+    check((DWE.textHeader:GetText() or ""):find("War of the Spider", 1, true) ~= nil, "open book: title on the first page")
+    local function Press(label)
+        for _, o in ipairs(DWE.currentOptions or {}) do
+            if o.rawLabel == label and o.action then o.action(); M.FlushPending(); return true end
+        end
+    end
+    -- (une page du jeu peut s'etaler en sous-pages : on avance jusqu'a la page 2 du jeu)
+    for _ = 1, 6 do
+        if (DWE.bookPageNumText and DWE.bookPageNumText() or ""):match("^%s*2") then break end
+        if not Press(DWE.L.NEXT_PAGE) then break end
+    end
+    local pn = DWE.bookPageNumText and DWE.bookPageNumText() or ""
+    check(pn:match("^%s*2") and (DWE.textHeader:GetText() or "") == "", "open book: no title on the next pages (" .. tostring(pn) .. " / " .. tostring(DWE.textHeader:GetText()) .. ")")
+    for _ = 1, 6 do
+        if (DWE.bookPageNumText and DWE.bookPageNumText() or ""):match("^%s*1") and (DWE.textHeader:GetText() or "") ~= "" then break end
+        if not Press(DWE.L.PREV_PAGE) then break end
+    end
+    check((DWE.textHeader:GetText() or ""):find("War of the Spider", 1, true) ~= nil, "open book: title back on page 1")
     check(DWE.textBody2:IsShown() and (DWE.textBody2:GetText() or "") ~= "", "open book: text on the right page too")
     check(#DWE.textBody:GetText() + #DWE.textBody2:GetText() >= #long - 2, "open book: no text lost in the split")
     local pt = DWE.textBox._points[#DWE.textBox._points]
