@@ -6569,23 +6569,26 @@ do
     local vc = t._vc or {}
     check(vc[1] and vc[1] == vc[2] and vc[2] == vc[3] and vc[1] < 0.3, "library ghost: painted spine turns dark grey")
 end
--- Reliure teinte : couleur du modele du jeu ; brun ou inconnu = livre peint tel quel.
+-- Reliure de la couleur du livre du jeu : une image par couleur ; brun ou inconnu = livre peint.
 do
-    local t = DWE.bookLeatherTex
-    check(t ~= nil and DWE.TintBookLeather ~= nil, "book leather: layer exists")
+    local t = DWE.bookSpreadTex
+    check(t ~= nil and DWE.TintBookLeather ~= nil, "book colour: book texture exists")
     if t then
         DWE.TintBookLeather(t, 200905)
-        local vc = t._vc or {}
-        local r, g, b = vc[1], vc[2], vc[3]
-        check(t:IsShown() and r and r > g and r > b, "book leather: red book tinted red")
+        check((t:GetTexture() or ""):find("BookSpread_Red", 1, true) ~= nil, "book colour: red book uses the red image")
         DWE.TintBookLeather(t, 200903)
-        check(not t:IsShown(), "book leather: brown book keeps the painted leather")
+        check((t:GetTexture() or ""):find("BookSpread.png", 1, true) ~= nil, "book colour: brown book keeps the painted book")
         DWE.TintBookLeather(t, nil)
-        check(not t:IsShown(), "book leather: unknown model keeps the painted leather")
+        check((t:GetTexture() or ""):find("BookSpread.png", 1, true) ~= nil, "book colour: unknown model keeps the painted book")
         local old = DWE.libraryBook
         DWE.libraryBook = { title = "x", model = 200902 }
-        check(DWE.OpenBookModel() == 200902, "book leather: library book uses its lectern model")
+        check(DWE.OpenBookModel() == 200902, "book colour: library book uses its lectern model")
         DWE.libraryBook = old
+    end
+    for _, f in pairs(DWE.BOOK_SPREADS) do
+        local fh = io.open("../" .. f, "rb")
+        check(fh ~= nil, "book colour: image " .. f .. " shipped")
+        if fh then fh:close() end
     end
 end
 print(string.format("[%s DUI=%s Spoken=%s] %d checks, %d failed, %d runtime errors", locale, tostring(withDUI), tostring(withSpoken), checks, failed, #M.errors))

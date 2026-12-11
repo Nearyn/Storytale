@@ -1613,12 +1613,7 @@ local function Build()
     rb:SetAllPoints()
     rb:SetTexture(ADDON .. "BookSpread.png")
     rb:SetTexCoord(0, 1, 0, 576 / 1024)
-    local rl = reader:CreateTexture(nil, "BACKGROUND", nil, 1)
-    rl:SetAllPoints()
-    rl:SetTexture(ADDON .. "BookLeather.png")
-    rl:SetTexCoord(0, 1, 0, 576 / 1024)
-    rl:Hide()
-    ui.leather = rl
+    ui.leather = rb -- (meme image, prise dans la couleur du livre)
     local PAGES = { { 120 * RS + 22, 512 * RS - 24 }, { 516 * RS + 26, 930 * RS - 28 } }
     local TOP, BOTTOM = 40 * RS + 24, 490 * RS - 22
     local bt = reader:CreateFontString(nil, "OVERLAY")
