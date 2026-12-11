@@ -7062,7 +7062,7 @@ do
             for _, fs in ipairs(b.halo) do
                 if font then pcall(fs.SetFont, fs, font, size, flags or "") end
                 fs:SetText(item.label)
-                fs:SetTextColor(1, 0.78, 0.32)
+                fs:SetTextColor(0.88, 0.62, 0.2)
                 fs:SetShadowOffset(0, 0)
                 fs:ClearAllPoints()
                 fs:SetPoint("LEFT", b.text, "LEFT", fs.dx, fs.dy)
