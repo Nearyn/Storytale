@@ -2809,6 +2809,18 @@ do
         DWE.UpdateTextPanelVisuals()
         check(DWE.bookPageNumText() == "1  · a", "long first page numbered 1 · a: '" .. tostring(DWE.bookPageNumText()) .. "'")
     end
+    do -- page courte d'une seule phrase : pas coupee au milieu, entiere sur la page de gauche
+        local one = "The bewildered Doomhammer, having lost nearly half of his standing forces to Gul'dan's treachery, was forced to pull back and forsake his greatest chance at victory over the Alliance."
+        DWE.bookSub.key = nil
+        local stA = DWE.BookSubPaginate(one, 13, "")
+        check(#stA.spreads == 1 and stA.spreads[1][1] == one and stA.spreads[1][2] == "", "one-sentence short page kept whole on the left")
+        local two = "The first sentence of this page is here and it is rather long for the purpose of this test. The second sentence follows it right away and it is long enough too, by design."
+        DWE.bookSub.key = nil
+        local stB = DWE.BookSubPaginate(two, 13, "")
+        check(#stB.spreads == 1 and stB.spreads[1][2] ~= "" and stB.spreads[1][1]:match("%.$"), "two-sentence page still shared at the sentence end")
+        DWE.bookSub.key = nil
+        DWE.UpdateTextPanelVisuals()
+    end
     do -- une page qui deborde d'un rien : deux doubles pages a moitie pleines, pas une ligne seule
         local fsx = DWE.textBody
         local toks = DWE.BookSubTokens(string.rep("Lorem ipsum dolor sit amet, consectetur adipiscing elit. ", 40))

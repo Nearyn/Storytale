@@ -6307,6 +6307,15 @@ function DWE.BookSubPaginate(raw, fsz, header)
     textBody:SetText(l)
     textBody2:SetText(r)
     local hHead = TextHeight(textHeader, 20) + 10
+    -- Coupe au milieu d'une phrase (page sans fin de phrase ou couper) : si toute la page tient
+    -- dans la colonne de gauche, elle y reste en entier (la droite blanche, fin de chapitre).
+    local midSentence = r ~= "" and not l:match("[%.!?;:][%s\"'\194\187\226\128\157%)]*$")
+    if midSentence then
+        textBody:SetText(raw)
+        if hHead + TextHeight(textBody, 0) <= maxH then l, r = raw, "" end
+        textBody:SetText(l)
+        textBody2:SetText(r)
+    end
     if hHead + TextHeight(textBody, 0) <= maxH and TextHeight(textBody2, 0) <= maxR then
         st.spreads = { { l, r } }
     else
