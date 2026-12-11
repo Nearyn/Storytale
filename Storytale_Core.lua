@@ -6991,9 +6991,13 @@ do
         -- Bibliotheque : le livre se ferme et la bibliotheque s'ouvre (pratique a la manette).
         -- (pas pour un ecrit relu depuis la bibliotheque : le fermer y ramene deja)
         local lib = DWE.Library
-        -- (manette seulement : a la souris, le clic droit sur le bouton de la mini-carte l'ouvre deja)
-        if lib and lib.Enabled and lib.Enabled() and not DWE.libraryBook and DWE.PadInUse and DWE.PadInUse() then
+        -- (toujours a la manette ; a la souris, tant que le joueur n'a pas ouvert la bibliotheque
+        -- par son raccourci ou le clic droit sur le bouton de la mini-carte : il ne connait que ce
+        -- chemin-ci. La premiere fois, l'entree brille doucement.)
+        local pad = DWE.PadInUse and DWE.PadInUse()
+        if lib and lib.Enabled and lib.Enabled() and not DWE.libraryBook and (pad or DialogueWheelE_LibraryKnown ~= true) then
             list[#list + 1] = { label = L.LIBRARY or "Library", on = true, action = true,
+                isNew = not pad and DialogueWheelE_LibraryRibbonSeen ~= true,
                 icon = "Interface\\Icons\\INV_Misc_Book_11",
                 click = function()
                     if DWE.CloseAllDialogue then DWE.CloseAllDialogue() end
@@ -7024,6 +7028,26 @@ do
         end
         if b.icon.SetDesaturated then b.icon:SetDesaturated(dim and true or false) end
         b.text:SetText(item.label)
+        -- Nouveaute (entree Bibliotheque a la souris, la premiere fois) : lueur douce qui respire.
+        if item.isNew and DialogueWheelE_LibraryRibbonSeen ~= true then
+            if not b.newGlow then
+                b.newGlow = b:CreateTexture(nil, "BACKGROUND")
+                b.newGlow:SetTexture(ADDON_PATH .. "SoftGlow.png")
+                b.newGlow:SetBlendMode("ADD")
+                b.newGlow:SetPoint("TOPLEFT", b, "TOPLEFT", -14, 8)
+                b.newGlow:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 14, -8)
+            end
+            b.newGlow:Show()
+            b.newT = b.newT or 0
+            b:SetScript("OnUpdate", function(self, el)
+                if not (self.newGlow and self.newGlow:IsShown()) then self:SetScript("OnUpdate", nil) return end
+                self.newT = (self.newT or 0) + el
+                self.newGlow:SetAlpha(0.25 + 0.35 * (0.5 - 0.5 * math.cos(self.newT * 2 * math.pi / 1.6)))
+            end)
+        elseif b.newGlow then
+            b.newGlow:Hide()
+            b:SetScript("OnUpdate", nil)
+        end
         -- Choix a la manette : le reglage choisi s'allume, meme eteint (a la souris, un reglage
         -- eteint reste grise au survol, comme avant).
         if item.off then
@@ -7062,7 +7086,12 @@ do
                 b.line:SetHeight(1)
                 b.line:SetPoint("BOTTOMLEFT", b.text, "BOTTOMLEFT", 0, -3)
                 b.line:SetPoint("BOTTOMRIGHT", b.text, "BOTTOMRIGHT", 0, -3)
-                b:SetScript("OnEnter", function(self) self.hover = true; if self.item then Paint(self, self.item) end end)
+                b:SetScript("OnEnter", function(self)
+                    self.hover = true
+                    -- (vue : la lueur de nouveaute s'eteint pour de bon)
+                    if self.item and self.item.isNew then DialogueWheelE_LibraryRibbonSeen = true end
+                    if self.item then Paint(self, self.item) end
+                end)
                 b:SetScript("OnLeave", function(self) self.hover = nil; if self.item then Paint(self, self.item) end end)
                 b:SetScript("OnClick", function(self)
                     if self.item and not self.item.off then
@@ -11626,7 +11655,7 @@ DWE.THEME_LIST = THEME_LIST
 -- deja entendus avec Spoken (ce n'est pas un reglage).
 -- (Liste en une chaine : un gros tableau ecrit d'un coup depasse la pile du chunk en Lua 5.1.)
 DWE.OPTION_VARS = {}
-for k in ("Pos TextPos Theme Font FontSize Opacity ShowText UseBlizzKey InteractKey ToggleKey WheelScroll SpokenTheme AttachNPC NPCOffset WheelWidth TextW TextH BubbleWidth Locked WheelTheme EscClose BookStyle ThemeFrames BookLook BookPos BookScale NoteScale QuestWidth QuestAuto PlaceSkin SpokenButton SpokenSkin SpokenStyleChosen BookSkin PlateSkin ChoiceSize WheelSide PlateStyle PlateLook ReadMarks BookTipCursor BookAutoScroll BookHighlight BookTurnFX BookVoiceTurn BookStopOnClose BookVoiceOff SpokenSmart BubbleHighlight BubbleMode CustomColors HideUI HideKeep LibraryAll LibraryUnlock LibraryStyle LibraryBg LibraryOff ZoneArt ZoneArtPaper MinimapHide DefaultsV RoundScale RoundPos NumberKeys NumberVisible NumberBright NumberIntensity BubbleProgress WheelWait ConvCam FlightOff SellCoin WheelShade HideNames ThemePos WheelH BookColours"):gmatch("%S+") do DWE.OPTION_VARS[#DWE.OPTION_VARS + 1] = k end
+for k in ("Pos TextPos Theme Font FontSize Opacity ShowText UseBlizzKey InteractKey ToggleKey WheelScroll SpokenTheme AttachNPC NPCOffset WheelWidth TextW TextH BubbleWidth Locked WheelTheme EscClose BookStyle ThemeFrames BookLook BookPos BookScale NoteScale QuestWidth QuestAuto PlaceSkin SpokenButton SpokenSkin SpokenStyleChosen BookSkin PlateSkin ChoiceSize WheelSide PlateStyle PlateLook ReadMarks BookTipCursor BookAutoScroll BookHighlight BookTurnFX BookVoiceTurn BookStopOnClose BookVoiceOff SpokenSmart BubbleHighlight BubbleMode CustomColors HideUI HideKeep LibraryAll LibraryUnlock LibraryStyle LibraryBg LibraryOff ZoneArt ZoneArtPaper MinimapHide DefaultsV RoundScale RoundPos NumberKeys NumberVisible NumberBright NumberIntensity BubbleProgress WheelWait ConvCam FlightOff SellCoin WheelShade HideNames ThemePos WheelH BookColours LibraryKnown LibraryRibbonSeen"):gmatch("%S+") do DWE.OPTION_VARS[#DWE.OPTION_VARS + 1] = k end
 function DWE.ResetAllOptions()
     for _, k in ipairs(DWE.OPTION_VARS) do _G["DialogueWheelE_" .. k] = nil end
     -- Voix des livres coupee : le reglage est remis, et aussi son etat en cours (sinon le livre

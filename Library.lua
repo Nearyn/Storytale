@@ -2867,10 +2867,15 @@ function Lib.Open()
     Refresh()
     WatchOpen(Now() - t0)
 end
-function Lib.Toggle()
+-- `via` : "key" (raccourci) ou "minimap" (clic droit sur le bouton) : le joueur connait alors un
+-- chemin rapide, l'entree Bibliotheque du ruban des livres peut partir (a la souris).
+function Lib.Toggle(via)
     if not Lib.Enabled() then if room then room:Hide() end return end
     Build()
-    if room:IsShown() and not Lib.warmShow then room:Hide() else Lib.Open() end
+    if room:IsShown() and not Lib.warmShow then room:Hide() else
+        if via == "key" or via == "minimap" then DialogueWheelE_LibraryKnown = true end
+        Lib.Open()
+    end
 end
 -- Ouvre la bibliotheque sur l'ecrit `title`, ouvert pour la lecture.
 function Lib.Show(title)

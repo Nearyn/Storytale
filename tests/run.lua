@@ -3948,11 +3948,23 @@ do
         DWE.PadInUse = function() return false end
         M.book = { title = "Ribbon Mouse", pages = { "Some page." } }
         M.FireEvent("ITEM_TEXT_BEGIN"); M.FireEvent("ITEM_TEXT_READY"); M.RunTimers()
-        local hasLib = false
-        for _, it in ipairs(DWE.RibbonItems and DWE.RibbonItems() or {}) do
-            if it.label == (DWE.L.LIBRARY or "Library") then hasLib = true end
+        local function LibEntry()
+            for _, it in ipairs(DWE.RibbonItems and DWE.RibbonItems() or {}) do
+                if it.label == (DWE.L.LIBRARY or "Library") then return it end
+            end
         end
-        check(not hasLib, "book ribbon: no Library entry with the mouse")
+        local oldKnown, oldSeen = DialogueWheelE_LibraryKnown, DialogueWheelE_LibraryRibbonSeen
+        DialogueWheelE_LibraryKnown, DialogueWheelE_LibraryRibbonSeen = nil, nil
+        local e = LibEntry()
+        check(e ~= nil and e.isNew, "book ribbon: Library entry shown (and new) while the player knows no other way")
+        DWE.Library.Toggle(); DWE.Library.frame:Hide()
+        check(LibEntry() ~= nil, "book ribbon: opening the library by command keeps the entry")
+        DWE.Library.Toggle("minimap"); DWE.Library.frame:Hide()
+        check(LibEntry() == nil, "book ribbon: no Library entry with the mouse once opened by the minimap button")
+        DialogueWheelE_LibraryKnown = nil
+        DWE.Library.Toggle("key"); DWE.Library.frame:Hide()
+        check(LibEntry() == nil, "book ribbon: no Library entry with the mouse once opened by its key")
+        DialogueWheelE_LibraryKnown, DialogueWheelE_LibraryRibbonSeen = oldKnown, oldSeen
         M.FireEvent("ITEM_TEXT_CLOSED"); M.RunTimers()
         DWE.PadInUse = function() return true end
         M.book = { title = "Ribbon Test", pages = { "Some page.", "Another page." } }
