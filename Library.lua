@@ -1071,9 +1071,31 @@ function Lib.Glow(sc, on)
     if on then
         pcall(sc.SetLightAmbientColor, sc, 1.0, 0.95, 0.8)
         if sc.SetLightDiffuseColor then pcall(sc.SetLightDiffuseColor, sc, 1.6, 1.5, 1.3) end
+    elseif sc.ghost then
+        -- (pas encore trouve : eclairage terne, le modele reste lisible mais efface)
+        pcall(sc.SetLightAmbientColor, sc, 0.42, 0.42, 0.42)
+        if sc.SetLightDiffuseColor then pcall(sc.SetLightDiffuseColor, sc, 0.45, 0.45, 0.45) end
     else
         pcall(sc.SetLightAmbientColor, sc, 0.7, 0.7, 0.7)
         if sc.SetLightDiffuseColor then pcall(sc.SetLightDiffuseColor, sc, 0.8, 0.8, 0.8) end
+    end
+end
+-- Ecrit pas encore trouve (option "tous les livres") : gris decolore et assombri, plein (plus
+-- transparent). Modele 3D : decoloration de l'acteur et lumiere terne ; dos peint : gris.
+function Lib.ApplyGhost(b)
+    local on = b.ghost and true or false
+    local m = b.model
+    if m then
+        if m.actor and m.actor.SetDesaturation then pcall(m.actor.SetDesaturation, m.actor, on and 1 or 0) end
+        if m.ghost ~= on or on then
+            m.ghost = on or nil
+            if not m.glow then Lib.Glow(m, false) end
+        end
+    end
+    if on and b.tex and b.tex.GetVertexColor then
+        local r, g, bl = b.tex:GetVertexColor()
+        local l = ((r or 0.5) * 0.3 + (g or 0.5) * 0.59 + (bl or 0.5) * 0.11) * 0.6
+        b.tex:SetVertexColor(l, l, l, 1)
     end
 end
 -- Poses : livre fermé pose a plat et incline vers nous (pupitre), debout tranche face a nous
@@ -1171,6 +1193,7 @@ local function RunQueue()
             if b.model then b.model:SetShown(ok); b.model.fileID = ok and job.id or nil end
             b.tex:SetShown(not ok); b.shade:SetShown(not ok)
             b.job = nil
+            Lib.ApplyGhost(b)
             n = n + 1
         end
     end
@@ -1382,7 +1405,7 @@ local function Build()
             Lib.Glow(self.model, false)
             self:SetPoint("BOTTOMLEFT", self:GetParent(), "BOTTOMLEFT", self.x, self.y)
             if self.pose and (self.pose.scroll or self.flat) then Lib.PlaceModel(self) end
-            if self.found == false then self:SetAlpha(0.4) end
+            if self.found == false and not (self.row and self.row.locked) then self:SetAlpha(0.4) end
             if GameTooltip then GameTooltip:Hide() end
         end)
         b:SetScript("OnClick", function(self)
@@ -2596,6 +2619,7 @@ function Refresh()
             if b:GetParent() ~= box then b:SetParent(box); b:SetFrameLevel(room:GetFrameLevel() + 6) end
             b:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", b.x, b.y)
             b.tex:SetVertexColor(color[1], color[2], color[3], 1)
+            b.ghost = row.locked and true or nil
             local is3d = use3d and Lib.ShowShelfModel(b, row)
             if b.pose then
                 -- Pose sur le plancher du rayon : le modele, centre dans son cadre, en occupe
@@ -2625,7 +2649,8 @@ function Refresh()
             b.band2:SetShown(row.kind == "book" and not is3d)
             -- (pas encore trouve en jeu, montre grace a Spoken : a demi transparent)
             b.found = not (row.spoken and not row.entry) and true or false
-            b:SetAlpha(row.locked and 0.28 or (b.found == false and 0.4) or 1)
+            b:SetAlpha((b.found == false and not row.locked) and 0.4 or 1)
+            Lib.ApplyGhost(b)
             b.row, b.slot = row, pl.slot -- (rangee : la manette passe de l'une a l'autre)
             b:Show()
         end

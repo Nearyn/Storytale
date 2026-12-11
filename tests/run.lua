@@ -6538,6 +6538,17 @@ if os.getenv("NOGRADIENT") ~= "1" then -- Balayage de fluidite (Nearyn 10/12, «
     check(worst <= 2, "fluidity sweep: no stall at line ends (worst " .. worst .. " frames at " .. worstAt .. ")")
     _G.Spoken = oldSp
 end
+-- Ecrit pas encore trouve : gris decolore, pas transparent.
+do
+    local Lib = DWE.Library
+    local f = CreateFrame("Frame")
+    local t = f:CreateTexture()
+    t:SetVertexColor(0.6, 0.2, 0.1, 1)
+    local b = { ghost = true, tex = t }
+    Lib.ApplyGhost(b)
+    local vc = t._vc or {}
+    check(vc[1] and vc[1] == vc[2] and vc[2] == vc[3] and vc[1] < 0.3, "library ghost: painted spine turns dark grey")
+end
 -- Reliure teinte : couleur du modele du jeu ; brun ou inconnu = livre peint tel quel.
 do
     local t = DWE.bookLeatherTex
