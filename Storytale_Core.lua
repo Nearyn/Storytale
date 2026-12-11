@@ -4612,7 +4612,7 @@ function DWE.RefreshBookLeather()
 end
 function DWE.TintBookLeather(tex, model)
     if not tex then return end
-    local f = (model and DWE.BOOK_SPREADS[model]) or "BookSpread.png"
+    local f = (DialogueWheelE_BookColours ~= false and model and DWE.BOOK_SPREADS[model]) or "BookSpread.png"
     if tex.dweSpread ~= f then tex.dweSpread = f; tex:SetTexture(ADDON_PATH .. f) end
 end
 local bookR = { Hide = function() end, Show = function() end, ClearAllPoints = function() end, SetPoint = function() end }
@@ -11616,7 +11616,7 @@ DWE.THEME_LIST = THEME_LIST
 -- deja entendus avec Spoken (ce n'est pas un reglage).
 -- (Liste en une chaine : un gros tableau ecrit d'un coup depasse la pile du chunk en Lua 5.1.)
 DWE.OPTION_VARS = {}
-for k in ("Pos TextPos Theme Font FontSize Opacity ShowText UseBlizzKey InteractKey ToggleKey WheelScroll SpokenTheme AttachNPC NPCOffset WheelWidth TextW TextH BubbleWidth Locked WheelTheme EscClose BookStyle ThemeFrames BookLook BookPos BookScale NoteScale QuestWidth QuestAuto PlaceSkin SpokenButton SpokenSkin SpokenStyleChosen BookSkin PlateSkin ChoiceSize WheelSide PlateStyle PlateLook ReadMarks BookTipCursor BookAutoScroll BookHighlight BookTurnFX BookVoiceTurn BookStopOnClose BookVoiceOff SpokenSmart BubbleHighlight BubbleMode CustomColors HideUI HideKeep LibraryAll LibraryUnlock LibraryStyle LibraryBg LibraryOff ZoneArt ZoneArtPaper MinimapHide DefaultsV RoundScale RoundPos NumberKeys NumberVisible NumberBright NumberIntensity BubbleProgress WheelWait ConvCam FlightOff SellCoin WheelShade HideNames ThemePos WheelH"):gmatch("%S+") do DWE.OPTION_VARS[#DWE.OPTION_VARS + 1] = k end
+for k in ("Pos TextPos Theme Font FontSize Opacity ShowText UseBlizzKey InteractKey ToggleKey WheelScroll SpokenTheme AttachNPC NPCOffset WheelWidth TextW TextH BubbleWidth Locked WheelTheme EscClose BookStyle ThemeFrames BookLook BookPos BookScale NoteScale QuestWidth QuestAuto PlaceSkin SpokenButton SpokenSkin SpokenStyleChosen BookSkin PlateSkin ChoiceSize WheelSide PlateStyle PlateLook ReadMarks BookTipCursor BookAutoScroll BookHighlight BookTurnFX BookVoiceTurn BookStopOnClose BookVoiceOff SpokenSmart BubbleHighlight BubbleMode CustomColors HideUI HideKeep LibraryAll LibraryUnlock LibraryStyle LibraryBg LibraryOff ZoneArt ZoneArtPaper MinimapHide DefaultsV RoundScale RoundPos NumberKeys NumberVisible NumberBright NumberIntensity BubbleProgress WheelWait ConvCam FlightOff SellCoin WheelShade HideNames ThemePos WheelH BookColours"):gmatch("%S+") do DWE.OPTION_VARS[#DWE.OPTION_VARS + 1] = k end
 function DWE.ResetAllOptions()
     for _, k in ipairs(DWE.OPTION_VARS) do _G["DialogueWheelE_" .. k] = nil end
     -- Voix des livres coupee : le reglage est remis, et aussi son etat en cours (sinon le livre
@@ -12686,6 +12686,12 @@ function DWE.InitOptionsPanel()
     local stopCloseCheck = AddCheck(L.BOOK_STOP_CLOSE, 16, y - 402, function() return DialogueWheelE_BookStopOnClose == true end, function(self)
         DialogueWheelE_BookStopOnClose = self:GetChecked() and true or nil
     end)
+    -- Reliure de la couleur du vrai livre du jeu (cochee par defaut) ; decochee : toujours le livre brun.
+    AddCheck(L.BOOK_COLOURS or "Coloured books", 16, y - 428, function() return DialogueWheelE_BookColours ~= false end, function(self)
+        DialogueWheelE_BookColours = self:GetChecked() and true or false
+        if DWE.RefreshBookLeather then DWE.RefreshBookLeather() end
+        if DWE.Library and DWE.Library.RefreshReader then pcall(DWE.Library.RefreshReader) end
+    end)
     -- Suivre la voix et l'animation des pages : seulement quand Storytale affiche les livres ou
     -- les plaques (grisees si les deux sont laisses a Blizzard ou a DialogueUI) ; les options de
     -- la voix, en plus, seulement avec Spoken.
@@ -12713,23 +12719,23 @@ function DWE.InitOptionsPanel()
     -- Bibliotheque : l'ouvrir, la partager entre personnages, montrer tous les livres.
     local libBtn = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
     libBtn:SetSize(210, 22)
-    libBtn:SetPoint("TOPLEFT", 16, y - 432)
+    libBtn:SetPoint("TOPLEFT", 16, y - 458)
     libBtn:SetText(L.LIB_OPEN or "Open the library")
     libBtn:SetScript("OnClick", function() if DWE.Library then DWE.Library.Open() end end)
-    local sharedCheck = AddCheck(L.LIB_SHARED or "Library shared by all my characters", 16, y - 460, function() return DialogueWheelE_LibraryAll == true end, function(self)
+    local sharedCheck = AddCheck(L.LIB_SHARED or "Library shared by all my characters", 16, y - 486, function() return DialogueWheelE_LibraryAll == true end, function(self)
         DialogueWheelE_LibraryAll = self:GetChecked() and true or nil
         if DWE.Library then DWE.Library.Refresh() end
     end)
-    local simpleCheck = AddCheck(L.LIB_SIMPLE or "Simple library (shelves only)", 300, y - 460, function() return DialogueWheelE_LibraryStyle == "simple" end, function(self)
+    local simpleCheck = AddCheck(L.LIB_SIMPLE or "Simple library (shelves only)", 300, y - 486, function() return DialogueWheelE_LibraryStyle == "simple" end, function(self)
         DialogueWheelE_LibraryStyle = self:GetChecked() and "simple" or nil
         if DWE.Library then DWE.Library.Refresh() end
     end)
-    local unlockCheck = AddCheck(L.LIB_UNLOCK or "Show every book", 16, y - 486, function() return DialogueWheelE_LibraryUnlock == true end, function(self)
+    local unlockCheck = AddCheck(L.LIB_UNLOCK or "Show every book", 16, y - 512, function() return DialogueWheelE_LibraryUnlock == true end, function(self)
         DialogueWheelE_LibraryUnlock = self:GetChecked() and true or nil
         if DWE.Library then DWE.Library.Refresh() end
     end)
     -- Fond de la piece : de plein a rien du tout (0 : ni fond ni bordure, les meubles seuls).
-    local bgSlider = AddSlider("DWESliderLibBg", L.LIB_BG or "Library background", 22, y - 532, 0, 1, 0.05,
+    local bgSlider = AddSlider("DWESliderLibBg", L.LIB_BG or "Library background", 22, y - 558, 0, 1, 0.05,
         function() return tonumber(DialogueWheelE_LibraryBg) or 0 end, "%.2f", function(v)
         DialogueWheelE_LibraryBg = (v > 0) and v or nil
         if DWE.Library and DWE.Library.ApplyBg then DWE.Library.ApplyBg() end
@@ -12758,7 +12764,7 @@ function DWE.InitOptionsPanel()
             for _, b in ipairs({ bgSlider.dweMinus, bgSlider.dwePlus }) do if b then if on then b:Enable() else b:Disable() end end end
         end
     end
-    AddCheck(L.LIB_ENABLE or "Enable the library", 300, y - 432, function() return DialogueWheelE_LibraryOff ~= true end, function(self)
+    AddCheck(L.LIB_ENABLE or "Enable the library", 300, y - 458, function() return DialogueWheelE_LibraryOff ~= true end, function(self)
         DialogueWheelE_LibraryOff = (not self:GetChecked()) and true or nil
         LibOptionsShown()
         if DialogueWheelE_LibraryOff and DWE.Library and DWE.Library.frame then DWE.Library.frame:Hide() end
@@ -12767,7 +12773,7 @@ function DWE.InitOptionsPanel()
     refreshers[#refreshers + 1] = LibOptionsShown
 
     ---------------------------------------------------------------- Placement
-    y = y - 580
+    y = y - 606
     NewPage(L.SEC_PLACE, y)
     AddSection(L.SEC_PLACE, y)
     AddCheck(L.ATTACH_NPC, 16, y - 32, function() return DialogueWheelE_AttachNPC ~= false end, function(self)
@@ -13363,7 +13369,7 @@ function DWE.InitOptionsPanel()
     local PAGE_VARS = {
         { "Theme", "Font", "FontSize", "Opacity", "ThemeFrames", "WheelTheme", "WheelShade", "HideUI", "HideNames", "HideKeep", "ChoiceSize", "MinimapHide", "BubbleMode", "BubbleProgress", "WheelWait", "ConvCam" }, -- (la vue enregistree reste : voir "Vue par defaut" dans le reglage) -- (position du bouton gardee : "MinimapAngle" n'est jamais remis par defaut)
         { "BookStyle", "BookLook", "PlateStyle", "PlateLook", "ReadMarks", "BookTipCursor", "BookAutoScroll", "BookTurnFX",
-            "BookVoiceTurn", "BookStopOnClose", "BookPos", "BookScale", "NoteScale", "RoundScale", "RoundPos",
+            "BookVoiceTurn", "BookStopOnClose", "BookColours", "BookPos", "BookScale", "NoteScale", "RoundScale", "RoundPos",
             "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryOff" },
         { "AttachNPC", "Locked", "WheelSide", "QuestAuto", "QuestWidth", "SellCoin", "NPCOffset", "Pos", "TextPos", "WheelWidth", "TextW", "TextH", "BubbleWidth" },
         { "UseBlizzKey", "InteractKey", "ToggleKey", "EscClose", "WheelScroll", "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "GamePad", "PadTips", "PadFreeLook", "FlightOff", "FlightSort" },

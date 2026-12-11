@@ -6580,6 +6580,11 @@ do
         check((t:GetTexture() or ""):find("BookSpread.png", 1, true) ~= nil, "book colour: brown book keeps the painted book")
         DWE.TintBookLeather(t, nil)
         check((t:GetTexture() or ""):find("BookSpread.png", 1, true) ~= nil, "book colour: unknown model keeps the painted book")
+        DialogueWheelE_BookColours = false
+        DWE.TintBookLeather(t, 200905)
+        check((t:GetTexture() or ""):find("BookSpread.png", 1, true) ~= nil, "book colour: option off keeps the painted book")
+        DialogueWheelE_BookColours = nil
+        check(DWE.L.BOOK_COLOURS ~= nil and DWE.L.BOOK_COLOURS ~= "", "book colour: option label translated")
         local old = DWE.libraryBook
         DWE.libraryBook = { title = "x", model = 200902 }
         check(DWE.OpenBookModel() == 200902, "book colour: library book uses its lectern model")
