@@ -4599,7 +4599,7 @@ DWE.BOOK_LEATHER = {
     [200901] = { 0.393, 0.397, 0.393 }, -- g_book01_black
     [200902] = { 0.533, 0.587, 0.789 }, -- g_book01_blue
     [200904] = { 0.495, 0.620, 0.523 }, -- g_book01_green
-    [200905] = { 0.744, 0.482, 0.474 }, -- g_book01_red
+    [200905] = { 0.976, 0.427, 0.409 }, -- g_book01_red (mesure sur le livre rouge en jeu)
 }
 -- Modele du livre ouvert : celui choisi par la bibliotheque, sinon celui de l'objet du monde.
 function DWE.OpenBookModel()
