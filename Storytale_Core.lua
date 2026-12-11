@@ -7044,17 +7044,42 @@ do
         end
         -- Barre fine sous un reglage actif : on voit d'un coup d'oeil ce qui est allume.
         b.line:SetShown(item.on and not item.off and not item.action)
+        -- (halo qui suit la forme des lettres, comme une ombre doree : des copies du mot, un peu
+        -- decalees tout autour, tres transparentes ; il respire doucement)
         if pulseNew then
+            if not b.halo then
+                b.halo = {}
+                for _, r in ipairs({ 1.2, 2.4, 3.6 }) do
+                    for k = 0, 7 do
+                        local fs = b:CreateFontString(nil, "BORDER")
+                        local ang = k * math.pi / 4
+                        fs.dx, fs.dy, fs.w = math.cos(ang) * r, math.sin(ang) * r, (r < 2 and 0.5) or (r < 3 and 0.28) or 0.14
+                        b.halo[#b.halo + 1] = fs
+                    end
+                end
+            end
+            local font, size, flags = b.text:GetFont()
+            for _, fs in ipairs(b.halo) do
+                if font then pcall(fs.SetFont, fs, font, size, flags or "") end
+                fs:SetText(item.label)
+                fs:SetTextColor(1, 0.78, 0.32)
+                fs:SetShadowOffset(0, 0)
+                fs:ClearAllPoints()
+                fs:SetPoint("LEFT", b.text, "LEFT", fs.dx, fs.dy)
+                fs:Show()
+            end
             b.newT = b.newT or 0
             b:SetScript("OnUpdate", function(self, el)
                 if not (self.item and self.item.isNew) or DialogueWheelE_LibraryRibbonSeen == true or self.hover then
+                    for _, fs in ipairs(self.halo or {}) do fs:Hide() end
                     self:SetScript("OnUpdate", nil) return
                 end
                 self.newT = (self.newT or 0) + el
-                local k = 0.5 - 0.5 * math.cos(self.newT * 2 * math.pi / 1.8)
-                self.text:SetTextColor(0.95 + 0.05 * k, 0.92 - 0.12 * k, 0.85 - 0.55 * k)
+                local k = 0.35 + 0.65 * (0.5 - 0.5 * math.cos(self.newT * 2 * math.pi / 1.8))
+                for _, fs in ipairs(self.halo) do fs:SetAlpha(fs.w * 0.45 * k) end
             end)
         else
+            for _, fs in ipairs(b.halo or {}) do fs:Hide() end
             b:SetScript("OnUpdate", nil)
         end
     end
