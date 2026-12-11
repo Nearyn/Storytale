@@ -7034,15 +7034,15 @@ do
                 b.newGlow = b:CreateTexture(nil, "BACKGROUND")
                 b.newGlow:SetTexture(ADDON_PATH .. "SoftGlow.png")
                 b.newGlow:SetBlendMode("ADD")
-                b.newGlow:SetPoint("TOPLEFT", b, "TOPLEFT", -16, 18)
-                b.newGlow:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 16, -18)
+                b.newGlow:SetPoint("TOPLEFT", b, "TOPLEFT", -34, 22)
+                b.newGlow:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 34, -22)
             end
             b.newGlow:Show()
             b.newT = b.newT or 0
             b:SetScript("OnUpdate", function(self, el)
                 if not (self.newGlow and self.newGlow:IsShown()) then self:SetScript("OnUpdate", nil) return end
                 self.newT = (self.newT or 0) + el
-                self.newGlow:SetAlpha(0.12 + 0.24 * (0.5 - 0.5 * math.cos(self.newT * 2 * math.pi / 1.6)))
+                self.newGlow:SetAlpha(0.08 + 0.16 * (0.5 - 0.5 * math.cos(self.newT * 2 * math.pi / 1.6)))
             end)
         elseif b.newGlow then
             b.newGlow:Hide()
