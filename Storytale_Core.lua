@@ -4588,18 +4588,18 @@ bookL:Hide()
 DWE.bookSpreadTex = bookL
 -- Cuir de la reliure, teint de la couleur du vrai livre du jeu (pages, coins et signet intacts).
 -- BookLeather.png : le cuir seul, en gris, decoupe dans BookSpread.png ; la couleur vient du
--- modele du livre (relevee dans la texture du jeu books.blp, assombrie comme sous la lumiere
--- du decor). Brun ou modele inconnu : le livre peint tel quel.
+-- modele du livre (relevee dans la texture du jeu books.blp, assombrie et desaturee comme sous
+-- la lumiere du decor, comparee a une capture du livre bleu en jeu). Brun ou modele inconnu : le livre peint tel quel.
 DWE.bookLeatherTex = textBox:CreateTexture(nil, "BACKGROUND", nil, -6)
 DWE.bookLeatherTex:SetTexture(ADDON_PATH .. "BookLeather.png")
 DWE.bookLeatherTex:SetTexCoord(0, 1, 0, 576 / 1024)
 DWE.bookLeatherTex:SetAllPoints(bookL)
 DWE.bookLeatherTex:Hide()
 DWE.BOOK_LEATHER = {
-    [200901] = { 0.392, 0.398, 0.392 }, -- g_book01_black
-    [200902] = { 0.483, 0.582, 0.948 }, -- g_book01_blue
-    [200904] = { 0.432, 0.660, 0.483 }, -- g_book01_green
-    [200905] = { 0.895, 0.418, 0.405 }, -- g_book01_red
+    [200901] = { 0.393, 0.397, 0.393 }, -- g_book01_black
+    [200902] = { 0.533, 0.587, 0.789 }, -- g_book01_blue
+    [200904] = { 0.495, 0.620, 0.523 }, -- g_book01_green
+    [200905] = { 0.744, 0.482, 0.474 }, -- g_book01_red
 }
 -- Modele du livre ouvert : celui choisi par la bibliotheque, sinon celui de l'objet du monde.
 function DWE.OpenBookModel()
