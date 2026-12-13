@@ -578,16 +578,6 @@ function DWE.FlightPadSetFocus(on)
         pcall(fk.SetFrameStrata, fk, padFocus and "TOOLTIP" or "DIALOG")
         if padFocus then pcall(fk.SetFrameLevel, fk, 9000) end
     end
-    -- Navigation manette du jeu : elle pilote la carte de vol a la croix. Dans la liste, on la lui
-    -- retire (la croix sert alors a la liste) ; en sortant, la carte la reprend (Nearyn 13/12).
-    local m = DWE.PadFCM and DWE.PadFCM()
-    if m and not (InCombatLockdown and InCombatLockdown()) then
-        if padFocus then
-            if type(m.SetUIFocusState) == "function" then pcall(m.SetUIFocusState, m, false) end
-        elseif DWE.PadFocusService then
-            pcall(DWE.PadFocusService, 0)
-        end
-    end
     if padFocus and not sel and DWE.FlightPadStep then DWE.FlightPadStep(1) end
     if not padFocus and sel then
         -- (en sortant : plus de ligne allumee ni de trajet dessine par la liste)
