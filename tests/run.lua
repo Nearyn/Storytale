@@ -6780,7 +6780,7 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         check(not fk:GetPropagateGamePadInput(), "flight zoom: the D-pad kept by Storytale while L1 + R1 are held")
         DWE.FlightPadZoomTick(0.1)
         local u1 = sets[#sets][1]
-        check(#sets == n + 1 and u1 > 0.4 and math.abs(sets[#sets][2] - 0.4) < 1e-6 and sets[#sets][3] == nil, "flight zoom: L1 + R1 + right moves the view right")
+        check(#sets == n + 1 and u1 > 0.4 and math.abs(sets[#sets][2] - 0.4) < 1e-6 and sets[#sets][3] ~= nil, "flight zoom: L1 + R1 + right moves the view right")
         DWE.FlightPadZoomTick(0.1)
         check(sets[#sets][1] > u1, "flight zoom: held, it keeps moving (own target, not the gliding view)")
         Release("PADDRIGHT")
@@ -6788,13 +6788,22 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         held.PADDUP = true; fk._scripts.OnGamePadButtonDown(fk, "PADDUP")
         DWE.FlightPadZoomTick(0.1)
         check(sets[#sets][2] < 0.4, "flight zoom: L1 + R1 + up moves the view up")
+        local panU, panV, panZ = sets[#sets][1], sets[#sets][2], sets[#sets][3]
         Release("PADDUP"); Release("PADRSHOULDER")
         DWE.FlightPadZoomTick(0.02)
-        check(M.bindings.PADDUP == nil, "flight zoom: L1 + R1 released, the D-pad goes back to the game")
+        check(M.bindings.PADDUP == "DWE_FlightPadNop", "flight zoom: R1 released, L1 still held: the D-pad stays with Storytale")
         n = #sets
-        DWE.FlightPadZoomTick(0.5)
-        check(#sets == n, "flight zoom: releasing one of L1 + R1 does not zoom")
-        Release("PADLSHOULDER")
+        check(#sets == n, "flight zoom: right after moving, releasing one of L1 + R1 does not zoom at once")
+        DWE.FlightPadZoomTick(0.1)
+        check(#sets > n and sets[#sets][1] == panU and sets[#sets][2] == panV and sets[#sets][3] > panZ,
+            "flight zoom: moving then L1: zooms in at once around the moved centre, no jump")
+        Press("PADRSHOULDER"); held.PADDLEFT = true; fk._scripts.OnGamePadButtonDown(fk, "PADDLEFT")
+        DWE.FlightPadZoomTick(0.05)
+        check(M.bindings.PADDLEFT == "DWE_FlightPadNop" and sets[#sets][1] < panU, "flight zoom: then L1 + R1 + left again: moves at once")
+        Release("PADDLEFT")
+        DWE.FlightPadZoomTick(0.02)
+        Release("PADLSHOULDER"); Release("PADRSHOULDER")
+        DWE.FlightPadZoomTick(0.02)
         -- croix enfoncee avant L1 + R1 : elle reste a la navigation du jeu jusqu'a son relacher
         -- (sinon le jeu garde la direction enfoncee : croix bloquee)
         held.PADDLEFT = true
@@ -6810,8 +6819,10 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         check(M.bindings.PADDLEFT == "DWE_FlightPadNop", "flight zoom: a D-pad press begun under L1 + R1 ends with Storytale")
         held.PADDLEFT = nil
         DWE.FlightPadZoomTick(0.05)
-        check(M.bindings.PADDLEFT == nil, "flight zoom: then the D-pad goes back to the game")
+        check(M.bindings.PADDLEFT == "DWE_FlightPadNop", "flight zoom: still one shoulder held: the D-pad stays ready (zoom, then L1 + R1 + D-pad)")
         Release("PADLSHOULDER")
+        DWE.FlightPadZoomTick(0.05)
+        check(M.bindings.PADDLEFT == nil, "flight zoom: no shoulder held: the D-pad goes back to the game")
         -- Pas de zoom camera par Storytale sur la carte de vol (il faisait tourner la camera)
         Press("PADLSHOULDER"); Press("PADRSHOULDER")
         fk._scripts.OnUpdate(fk, 0.02)
