@@ -2841,6 +2841,27 @@ do
         DWE.bookSub.key = nil
         DWE.UpdateTextPanelVisuals()
     end
+    do -- manette, camera reculee : la remontee de la roue s'arrete sous la bulle (13/12)
+        local b, cb = DWE.bubble, DWE.choiceBox
+        if b and cb and DWE.PadLiftCap then
+            local wasShown, oldH = b:IsShown(), cb:GetHeight()
+            local oldDY = DWE.bubbleTipDY
+            DWE.bubbleTipDY = 0
+            cb:SetHeight(100)
+            b:Show()
+            local o = { bubbleX = 0, bubbleY = 100, wheelX = 40 }
+            -- bas de la bulle a 94 (100 - 6) ; haut de la roue a -20 + 50 = 30 : 54 de place (marge 10)
+            local lift = DWE.PadLiftCap(350, -20, o, 1, 1, 40, 6, 1, 1, nil)
+            check(math.abs(lift - 54) < 0.01, "pad lift stops under the bubble: " .. tostring(lift))
+            check(DWE.PadLiftCap(350, 200, o, 1, 1, 40, 6, 1, 1, nil) == 0, "wheel already at the bubble: no lift")
+            check(DWE.PadLiftCap(350, -20, o, 1, 1, 5000, 6, 1, 1, nil) == 350, "wheel far beside the bubble: full lift")
+            b:Hide()
+            check(DWE.PadLiftCap(350, -20, o, 1, 1, 40, 6, 1, 1, nil) == 350, "no bubble: full lift")
+            if wasShown then b:Show() end
+            cb:SetHeight(oldH or 0)
+            DWE.bubbleTipDY = oldDY
+        end
+    end
     do -- la page de droite s'arrete au-dessus du numero de page (grande police : pas de chevauchement)
         local fs2, num = DWE.textBody2, DWE.bookPageNum
         local numH = num and num:GetStringHeight() or 16

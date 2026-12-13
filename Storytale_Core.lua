@@ -9237,6 +9237,30 @@ function DWE.PlaceNpcSpot(nx, sf)
     spot:SetPoint("CENTER", UIParent, "CENTER", nx * half, gy * hh)
     follow.spotOn = true
 end
+-- Remontee de la roue a la manette, plafonnee par la bulle : wyc = milieu de la roue sans la
+-- remontee (ecart vertical depuis la plaque, unites d'ecran). Rend la remontee permise.
+function DWE.PadLiftCap(lift, wyc, o, k, kx, wheelX, closeDrop, ws, bs, co)
+    if not (DWE.bubble and DWE.bubble:IsShown()) then return lift end
+    local okH, wh = pcall(choiceBox.GetHeight, choiceBox)
+    wh = (okH and type(wh) == "number") and wh * ws or 0
+    local bw = 0
+    if DWE.BubbleMaxWidth then
+        local okW, w = pcall(DWE.BubbleMaxWidth)
+        if okW and type(w) == "number" then bw = w end
+    end
+    local mx, my = 0, 0
+    if DWE.ModelBubbleOffset then
+        local okM, a, b = pcall(DWE.ModelBubbleOffset)
+        if okM then mx, my = tonumber(a) or 0, tonumber(b) or 0 end
+    end
+    -- Cote : la roue part du bras vers l'exterieur ; la bulle, centree sur la tete, deborde de
+    -- la moitie de sa largeur. Pas de chevauchement possible : remontee libre.
+    local bubbleSide = math.abs(o.bubbleX + mx) * k + bw * bs / 2
+    if bubbleSide <= wheelX * kx - 4 then return lift end
+    local bubbleBottom = (o.bubbleY + my) * k - closeDrop + (co and co.by or 0) + (DWE.bubbleTipDY or 0) * bs
+    local room = bubbleBottom - 10 - (wyc + wh / 2)
+    return math.max(0, math.min(lift, room))
+end
 local function AnchorTo(plate)
     if follow.instLaid then
         follow.instLaid, follow.lostLaid = nil, nil
@@ -9367,6 +9391,10 @@ local function AnchorTo(plate)
     -- quand on tourne autour ou qu'on s'approche, car le zoom suit la camera, pas la distance.)
     local kx = f * math.min(0.7, sf)
     local cwx, cwy = co and co.wx or 0, co and co.wy or 0
+    -- Remontee manette plafonnee : le haut de la roue reste sous le bas de la bulle quand elles
+    -- se touchent sur le cote. Elle passait dans la bulle camera reculee, et tremblait contre elle
+    -- en bougeant la camera (Nearyn 13/12, a la manette).
+    if padLift > 0 then padLift = DWE.PadLiftCap(padLift, wy + cwy, o, k, kx, wheelX, closeDrop, ws, bs, co) end
     choiceBox:SetPoint(m == 1 and "LEFT" or "RIGHT", plate, "CENTER", m * (wheelX * kx + cwx) / ws, (wy + cwy + padLift) / ws)
     DWE.SnapToPixels(choiceBox)
     if not DWE.IsCinema() then
