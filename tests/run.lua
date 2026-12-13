@@ -6720,7 +6720,7 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         check(#sets == 0 and #deltas == 0 and not fk:IsGamePadStickEnabled(), "flight zoom: nothing without L1 + R1, sticks left to the game")
         held.PADLSHOULDER, held.PADRSHOULDER = true, true
         DWE.FlightPadZoomTick(0.05)
-        check(fk:IsGamePadStickEnabled(), "flight zoom: L1 + R1 held, Storytale keeps both sticks (no walking, no camera)")
+        check(fk:IsGamePadStickEnabled() and not fk:GetPropagateGamePadInput(), "flight zoom: L1 + R1 held, Storytale keeps both sticks (no walking, no camera)")
         fk._scripts.OnGamePadStick(fk, "Movement", 1, 0)
         DWE.FlightPadZoomTick(0.1)
         local last = sets[#sets]
@@ -6734,7 +6734,7 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         check(deltas[#deltas] == -1, "flight zoom: right stick down zooms out")
         held.PADLSHOULDER = nil
         DWE.FlightPadZoomTick(0.1)
-        check(not fk:IsGamePadStickEnabled(), "flight zoom: L1 + R1 released, the sticks go back to the game")
+        check(not fk:IsGamePadStickEnabled() and fk:GetPropagateGamePadInput(), "flight zoom: L1 + R1 released, the sticks go back to the game")
         IsKeyDown, GetTime = oK, oT
         view:SetScript("OnMouseWheel", nil)
         STBU_OpenMapFlightmap = nil

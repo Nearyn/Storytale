@@ -906,12 +906,16 @@ end
 local function TakeSticks(on)
     if zoomPad.taken == on or not keys.EnableGamePadStick or (InCombatLockdown and InCombatLockdown()) then return end
     zoomPad.taken = on
+    -- (ce cadre laisse passer la manette au jeu pour tout le reste : pendant L1 + R1 il la garde,
+    -- sinon les sticks bougeaient aussi le personnage et la camera. Nearyn 13/12)
     if on then
         keys:SetScript("OnGamePadStick", StickRead)
         pcall(keys.EnableGamePadStick, keys, true)
+        if keys.SetPropagateGamePadInput then pcall(keys.SetPropagateGamePadInput, keys, false) end
     else
         pcall(keys.EnableGamePadStick, keys, false)
         keys:SetScript("OnGamePadStick", nil)
+        if keys.SetPropagateGamePadInput then pcall(keys.SetPropagateGamePadInput, keys, true) end
         wipe(zoomPad.sticks)
     end
 end

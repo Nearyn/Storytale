@@ -50,6 +50,8 @@ function Object:SetParent(p)
     if p and p[key] then table.insert(p[key], self) end
 end
 function Object:IsForbidden() return false end
+function Object:SetPropagateGamePadInput(on) self._padPropagate = on and true or false end
+function Object:GetPropagateGamePadInput() return self._padPropagate == true end
 function Object:EnableGamePadStick(on) self._padStick = on and true or false end
 function Object:IsGamePadStickEnabled() return self._padStick == true end
 function Object:LockHighlight() self._hlLocked = true end
