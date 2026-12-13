@@ -445,6 +445,7 @@ function DWE.FlightListRefresh()
         list:Hide()
         tab:Hide()
         if fold:GetParent() ~= anchor then fold:SetParent(anchor) end
+        if not fold.navOff then fold.navOff = DWE.FlightListIgnore(true) end
         fold:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 6, -34)
         fold:Show()
         return
@@ -629,7 +630,9 @@ function DWE.FlightInList() return inListMode end
 function DWE.FlightListIgnore(on)
     local mark, clear = rawget(_G, "SmartNavigation_MarkFrameIgnored"), rawget(_G, "SmartNavigation_ClearIgnoreStatus")
     if type(mark) ~= "function" or type(clear) ~= "function" or (InCombatLockdown and InCombatLockdown()) then return false end
-    if on then pcall(mark, list); pcall(mark, fold) else pcall(clear, list); pcall(clear, fold) end
+    if on then pcall(mark, list) else pcall(clear, list) end
+    -- (la fleche qui replie la liste : jamais a la manette, le curseur s'y coincait ; Nearyn 13/12)
+    pcall(mark, fold)
     return true
 end
 -- Dans la liste, le reste de la carte est ignore aussi : les verrous de direction ne valent que pour

@@ -6552,8 +6552,10 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
             function sn.SetTargetButtonForFrame(self, panel, b) self.panel = panel; self.cur = b end
             fl.navRows = nil; DWE.FlightListRefresh()
             check(ign[fl] == true, "flight list: on the map, the game's cursor can't enter the list")
+            check(ign[DWE_FlightFold] == true, "flight list: the fold arrow is never reached by the game's cursor")
             press(fk, "PAD4")
             check(sn.cur == fl.rows[1] and sn.panel == TaxiFrame and not ign[fl], "flight list: Triangle moves the game's cursor into the list")
+            check(ign[DWE_FlightFold] == true, "flight list: in the list too, the fold arrow stays out of reach")
             check(DWE.FlightInList(), "flight list: in the list after Triangle")
             local other = CreateFrame("Button", nil, TaxiFrame)
             other:Show()
