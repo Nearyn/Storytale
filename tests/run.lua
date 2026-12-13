@@ -6515,6 +6515,7 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         local press = fk._scripts.OnGamePadButtonDown
         local function Sel() for k = 1, 3 do if fl.rows[k] and Lit(fl.rows[k]) then return k end end end
         if DWE.FlightPadSetFocus then DWE.FlightPadSetFocus(false) end
+        STBU_OpenMapFlightViewport:Hide()
         DaylightUI = {}
         press(fk, "PADDDOWN"); press(fk, "PAD1")
         check(Sel() == nil and took == nil, "flight list: with DaylightUI, the cross and A are left to its map")
@@ -6537,6 +6538,12 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         check(not DWE.FlightPadFocus(), "flight list: Y again leaves the list")
         press(fk, "PAD1")
         check(took == nil, "flight list: out of the list, A is left to DaylightUI")
+        -- DaylightUI installe mais carte d'OpenMap Flightmap affichee : la croix reste a la liste
+        local omv = STBU_OpenMapFlightViewport
+        omv:Show()
+        check(not DWE.FlightPadElsewhere(), "flight list: OpenMap's map shown, the list keeps the cross")
+        omv:Hide()
+        check(DWE.FlightPadElsewhere(), "flight list: DaylightUI's map shown, the cross is its own")
         DaylightUI = nil
         press(fk, "PADDDOWN"); press(fk, "PAD1")
         check(took ~= nil, "flight list: without DaylightUI, the pad still drives the list")

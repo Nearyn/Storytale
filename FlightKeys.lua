@@ -563,7 +563,12 @@ end
 -- de la liste, pas vers le vol choisi sur la carte (LoboOokami, CurseForge, 13/12). Touches 1 a 0 :
 -- inchangees, leurs numeros sont aussi sur la carte.
 function DWE.FlightPadElsewhere()
-    return rawget(_G, "DaylightUI") ~= nil
+    if rawget(_G, "DaylightUI") == nil then return false end
+    -- (carte d'OpenMap Flightmap affichee : ce n'est pas celle de DaylightUI, la croix reste a la
+    -- liste ; Nearyn 13/12)
+    local view = rawget(_G, "STBU_OpenMapFlightViewport")
+    if view and view.IsVisible and view:IsVisible() then return false end
+    return true
 end
 -- Y (comme le marque-page des livres) : entrer dans la liste ou en sortir. Dans la liste, L1 / R1
 -- choisissent et A part ; B ou Y rend la main a sa carte (Nearyn 13/12).
