@@ -6555,8 +6555,13 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
             press(fk, "PAD4")
             check(sn.cur == fl.rows[1] and sn.panel == TaxiFrame and not ign[fl], "flight list: Triangle moves the game's cursor into the list")
             check(DWE.FlightInList(), "flight list: in the list after Triangle")
+            local other = CreateFrame("Button", nil, TaxiFrame)
+            other:Show()
+            DWE.FlightMapIgnore(true)
+            check(ign[other] == true and not ign[fl], "flight list: in the list, the rest of the map is out of the cursor's reach (stick too)")
             press(fk, "PAD4")
             check(sn.cur == TaxiButton2 and ign[fl] == true and not DWE.FlightInList(), "flight list: Triangle again goes back to the map point, list ignored again")
+            check(not ign[other], "flight list: back on the map, the map is reachable again")
             fk._scripts.OnEvent(fk, "TAXIMAP_CLOSED"); fk._scripts.OnEvent(fk, "TAXIMAP_OPENED"); DWE.FlightListRefresh()
             check(not DWE.FlightInList() and ign[fl] == true, "flight list: a new map starts on the map, list ignored")
             SmartNavigation, SmartNavigation_MarkFrameIgnored, SmartNavigation_ClearIgnoreStatus = nil, nil, nil

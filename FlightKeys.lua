@@ -632,12 +632,34 @@ function DWE.FlightListIgnore(on)
     if on then pcall(mark, list); pcall(mark, fold) else pcall(clear, list); pcall(clear, fold) end
     return true
 end
+-- Dans la liste, le reste de la carte est ignore aussi : les verrous de direction ne valent que pour
+-- les 4 directions exactes de la croix, le stick passait a cote (Nearyn 13/12). On ne rend que ce
+-- qu'on a marque nous-memes.
+local mapIgnored = {}
+function DWE.FlightMapIgnore(on)
+    local mark, clear = rawget(_G, "SmartNavigation_MarkFrameIgnored"), rawget(_G, "SmartNavigation_ClearIgnoreStatus")
+    local anchor = rawget(_G, "TaxiFrame")
+    if type(mark) ~= "function" or type(clear) ~= "function" or (InCombatLockdown and InCombatLockdown()) then return false end
+    if on and anchor and anchor.GetChildren then
+        for _, c in ipairs({ anchor:GetChildren() }) do
+            if c ~= list and c ~= fold and not mapIgnored[c] and rawget(c, "smartNavigationIgnored") ~= true then
+                mapIgnored[c] = true
+                pcall(mark, c)
+            end
+        end
+    elseif not on then
+        for c in pairs(mapIgnored) do pcall(clear, c) end
+        wipe(mapIgnored)
+    end
+    return true
+end
 function DWE.FlightPadJump()
     local sn, anchor = rawget(_G, "SmartNavigation"), rawget(_G, "TaxiFrame")
     if not (sn and anchor and type(sn.SetTargetButtonForFrame) == "function") then return false end
     if InCombatLockdown and InCombatLockdown() then return false end
     if inListMode then
         inListMode = false
+        DWE.FlightMapIgnore(false)
         if mapButton and mapButton.IsShown and mapButton:IsShown() then
             pcall(sn.SetTargetButtonForFrame, sn, anchor, mapButton)
         end
@@ -651,6 +673,7 @@ function DWE.FlightPadJump()
     mapButton = okC and cur or nil
     inListMode = true
     DWE.FlightListIgnore(false)
+    DWE.FlightMapIgnore(true)
     pcall(sn.SetTargetButtonForFrame, sn, anchor, row)
     pcall(DWE.FlightListRefresh)
     return true
@@ -718,6 +741,7 @@ keys:SetScript("OnEvent", function(self, ev)
     end
     list.navRows = nil
     inListMode = false
+    DWE.FlightMapIgnore(false)
     -- (le jeu deplace le curseur sur la carte qui s'ouvre : ce n'est pas la souris)
     if ev == "TAXIMAP_OPENED" and GetTime then DWE.padMouseGraceUntil = GetTime() + 1.0 end
     if ev == "TAXIMAP_OPENED" then
