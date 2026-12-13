@@ -6709,53 +6709,72 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         local cu, cv, pu, pv = DWE.FlightOpenMapFrame(view)
         check(cu and math.abs(cu - 0.4) < 1e-6 and math.abs(cv - 0.4) < 1e-6 and math.abs(pu - 1000) < 1e-6 and math.abs(pv - 1000) < 1e-6,
             "flight zoom: view centre and scale read from OpenMap's pins (" .. tostring(cu) .. "," .. tostring(cv) .. ")")
-        local sets, deltas = {}, {}
-        STBU_OpenMapFlightmap = { TaxiMap = { SetViewTarget = function(u, v, z) sets[#sets + 1] = { u, v, z } end } }
-        view:SetScript("OnMouseWheel", function(_, d) deltas[#deltas + 1] = d end)
+        local sets = {}
+        -- carte 1000 x 1000, vue 800 x 500 : min(0.8, 0.5) = 0.5 ; 1000 px par unite -> zoom 2
+        STBU_OpenMapFlightmap = { TaxiMap = { SetViewTarget = function(u, v, z) sets[#sets + 1] = { u, v, z } end },
+            MapEngine = { Size = function() return 1000, 1000 end }, Config = { Get = function() return 48 end } }
+        local _, _, _, _, z0 = DWE.FlightOpenMapFrame(view)
+        check(z0 and math.abs(z0 - 2) < 1e-6, "flight zoom: OpenMap's zoom read from its pins (" .. tostring(z0) .. ")")
         local oK, oT = IsKeyDown, GetTime
         local held, now = {}, 100
         IsKeyDown = function(k) return held[k] == true end
         GetTime = function() return now end
         local function Press(b) held[b] = true; fk._scripts.OnGamePadButtonDown(fk, b) end
-        -- L1 seul : zoome (apres un court instant), et continue tenu ; Storytale garde le bouton
+        local function Release(b) held[b] = nil; if fk._scripts.OnGamePadButtonUp then fk._scripts.OnGamePadButtonUp(fk, b) end end
+        -- L1 : zoom continu (chaque image, un peu plus), autour du centre ; Storytale garde L1
         Press("PADLSHOULDER")
         check(not fk:GetPropagateGamePadInput(), "flight zoom: L1 kept by Storytale on OpenMap's map")
         DWE.FlightPadZoomTick(0.05)
-        check(#deltas == 0, "flight zoom: not at once (R1 may follow for L1 + R1)")
+        check(#sets == 0, "flight zoom: not at once (R1 may follow for L1 + R1)")
         DWE.FlightPadZoomTick(0.1)
-        check(deltas[1] == 1 and sets[#sets] and math.abs(sets[#sets][1] - 0.4) < 1e-6 and sets[#sets][3] == nil,
-            "flight zoom: L1 zooms in, around the view's centre")
+        local z1 = sets[#sets] and sets[#sets][3]
+        check(z1 and z1 > 2 and z1 < 2.5 and math.abs(sets[#sets][1] - 0.4) < 1e-6, "flight zoom: L1 zooms in a little, around the view's centre")
+        DWE.FlightPadZoomTick(0.02)
+        local z2 = sets[#sets][3]
+        check(z2 > z1 and z2 - z1 < 0.1, "flight zoom: smooth, a little more each frame")
+        Release("PADLSHOULDER")
+        local n = #sets
         DWE.FlightPadZoomTick(0.3)
-        check(#deltas == 2 and deltas[2] == 1, "flight zoom: L1 held keeps zooming")
-        held.PADLSHOULDER = nil
-        DWE.FlightPadZoomTick(0.3)
-        check(#deltas == 2, "flight zoom: L1 released, zoom stops")
+        check(#sets == n, "flight zoom: L1 released, zoom stops")
         Press("PADRSHOULDER")
         DWE.FlightPadZoomTick(0.15)
-        check(deltas[3] == -1, "flight zoom: R1 zooms out")
+        check(sets[#sets][3] < 2, "flight zoom: R1 zooms out")
         -- L1 + R1 : pas de zoom ; la croix deplace la vue, et Storytale garde la croix
         Press("PADLSHOULDER")
-        local n = #deltas
+        n = #sets
         DWE.FlightPadZoomTick(0.3)
-        check(#deltas == n, "flight zoom: L1 + R1 together never zoom")
-        local ns = #sets
+        check(#sets == n, "flight zoom: L1 + R1 together never zoom")
+        check(not fk:GetPropagateGamePadInput(), "flight zoom: L1 + R1 held, the whole pad stays with Storytale")
         Press("PADDRIGHT")
         check(not fk:GetPropagateGamePadInput(), "flight zoom: the D-pad kept by Storytale while L1 + R1 are held")
         DWE.FlightPadZoomTick(0.1)
-        check(#sets == ns + 1 and sets[#sets][1] > 0.4 and math.abs(sets[#sets][2] - 0.4) < 1e-6, "flight zoom: L1 + R1 + right moves the view right")
-        held.PADDRIGHT = nil; held.PADDUP = true
+        local u1 = sets[#sets][1]
+        check(#sets == n + 1 and u1 > 0.4 and math.abs(sets[#sets][2] - 0.4) < 1e-6 and sets[#sets][3] == nil, "flight zoom: L1 + R1 + right moves the view right")
+        DWE.FlightPadZoomTick(0.1)
+        check(sets[#sets][1] > u1, "flight zoom: held, it keeps moving (own target, not the gliding view)")
+        Release("PADDRIGHT")
+        check(not fk:GetPropagateGamePadInput(), "flight zoom: the D-pad release kept too (no flight path chosen)")
+        held.PADDUP = true; fk._scripts.OnGamePadButtonDown(fk, "PADDUP")
         DWE.FlightPadZoomTick(0.1)
         check(sets[#sets][2] < 0.4, "flight zoom: L1 + R1 + up moves the view up")
-        held.PADDUP = nil; held.PADRSHOULDER = nil
+        Release("PADDUP"); Release("PADRSHOULDER")
+        n = #sets
         DWE.FlightPadZoomTick(0.5)
-        check(#deltas == n, "flight zoom: releasing one of L1 + R1 does not zoom")
-        held.PADLSHOULDER = nil
+        check(#sets == n, "flight zoom: releasing one of L1 + R1 does not zoom")
+        Release("PADLSHOULDER")
+        -- l'aide, manette en main
+        DWE.FlightNumbersSet(false)
+        DWE.FlightMapHint()
+        local hint = fk.mapHint and fk.mapHint:IsShown() and fk.mapHint:GetText() or ""
+        check(hint:find(DWE.L.FLIGHT_HINT_MAP:match("^%%s (.-) ·"), 1, true) ~= nil, "flight zoom: the map tells how to zoom and move it (" .. hint .. ")")
+        DWE.FlightNumbersSet(true)
+        DWE.FlightMapHint()
+        check(not fk.mapHint:IsShown(), "flight zoom: no pad help with keyboard / mouse")
         -- sans L1 + R1, la croix reste a la navigation du jeu
         Press("PADDDOWN")
         check(fk:GetPropagateGamePadInput(), "flight zoom: the D-pad alone goes to the game's navigation")
         held.PADDDOWN = nil
         IsKeyDown, GetTime = oK, oT
-        view:SetScript("OnMouseWheel", nil)
         STBU_OpenMapFlightmap = nil
         for _, c in ipairs({ view:GetChildren() }) do if rawget(c, "node") and c.node.slot == 9 then c:Hide() end end
     end

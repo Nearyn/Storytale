@@ -1129,6 +1129,24 @@ local FLIGHT_HINT_OUT = {
     ptBR = "Buscar · %s lista · %s ordenar", ruRU = "Поиск · %s список · %s сортировка", koKR = "검색 · %s 목록 · %s 정렬",
     zhCN = "搜索 · %s 列表 · %s 排序", zhTW = "搜尋 · %s 列表 · %s 排序",
 }
+-- (carte d'OpenMap Flightmap a la manette : L1, R1, L1, R1, croix)
+local FLIGHT_HINT_MAP = {
+    enUS = "%s zoom in · %s zoom out · %s + %s + %s move the map",
+    frFR = "%s zoomer · %s dézoomer · %s + %s + %s déplacer la carte",
+    deDE = "%s vergrößern · %s verkleinern · %s + %s + %s Karte verschieben",
+    esES = "%s acercar · %s alejar · %s + %s + %s mover el mapa",
+    esMX = "%s acercar · %s alejar · %s + %s + %s mover el mapa",
+    itIT = "%s ingrandisci · %s riduci · %s + %s + %s sposta la mappa",
+    ptBR = "%s aproximar · %s afastar · %s + %s + %s mover o mapa",
+    ruRU = "%s приблизить · %s отдалить · %s + %s + %s сдвинуть карту",
+    koKR = "%s 확대 · %s 축소 · %s + %s + %s 지도 이동",
+    zhCN = "%s 放大 · %s 缩小 · %s + %s + %s 移动地图",
+    zhTW = "%s 放大 · %s 縮小 · %s + %s + %s 移動地圖",
+}
+for loc, t in pairs(FLIGHT_HINT_MAP) do
+    local dest = (loc == "enUS") and enUS or T[loc]
+    if dest then dest.FLIGHT_HINT_MAP = t end
+end
 for loc, t in pairs(FLIGHT_HINT_OUT) do
     local dest = (loc == "enUS") and enUS or T[loc]
     if dest then dest.FLIGHT_HINT_OUT = t end

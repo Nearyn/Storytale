@@ -193,6 +193,7 @@ function DWE.FlightNumbersSet(on, why)
     end
     pcall(DWE.FlightKeysBadges)
     pcall(DWE.FlightListRefresh)
+    pcall(DWE.FlightMapHint)
 end
 function DWE.FlightKeysBadges()
     local n = (NumTaxiNodes and NumTaxiNodes()) or 0
@@ -826,7 +827,7 @@ if keys.EnableGamePadButton then
         end
         -- (croix, A, B : a la navigation du jeu, qui parcourt carte et liste ; X / Carre : le tri ;
         -- Y / Triangle : son curseur saute de la carte a la liste et retour)
-        if DWE.FlightOpenMapButton(button) then mine = true end
+        if DWE.FlightOpenMapButton(button, true) then mine = true end
         if list:IsShown() and button == "PAD3" then pcall(DWE.FlightSortNext); mine = true end
         if list:IsShown() and button == "PAD4" then mine = DWE.FlightPadJump() end
         if self.SetPropagateGamePadInput and not (InCombatLockdown and InCombatLockdown()) then
@@ -850,20 +851,22 @@ function DWE.FlightHotSlot()
         if b and b:IsVisible() and b.IsMouseOver and b:IsMouseOver() then return i end
     end
 end
--- Carte d'OpenMap Flightmap a la manette (Nearyn 13/12) : L1 zoome, R1 dezoome (tenu : ca
--- continue) ; L1 + R1 tenus, la croix deplace la vue. Les sticks restent au jeu : WoW les envoie
--- au jeu quoi qu'un addon fasse ; les boutons, eux, Storytale les garde (rien ne bouge en jeu).
--- Par la vue d'OpenMap (TaxiMap.SetViewTarget) et la place de ses points de vol (node.u / node.v) :
--- ni curseur ni rien de son interieur.
-local zoomPad = {}
+-- Carte d'OpenMap Flightmap a la manette (Nearyn 13/12) : L1 zoome, R1 dezoome, en continu tant
+-- qu'on tient ; L1 + R1 tenus, la croix deplace la vue. Les sticks restent au jeu (WoW les lui
+-- envoie quoi qu'un addon fasse) ; les boutons, Storytale les garde : rien ne bouge en jeu.
+-- Par la vue d'OpenMap (TaxiMap.SetViewTarget, MapEngine.Size) et la place de ses points de vol
+-- (node.u / node.v) : ni curseur ni rien de son interieur.
+local zoomPad = { held = {} }
 local function OpenMapView()
     local view = rawget(_G, "STBU_OpenMapFlightViewport")
     local om = rawget(_G, "STBU_OpenMapFlightmap")
     local tm = type(om) == "table" and om.TaxiMap
     if not (view and view.IsVisible and view:IsVisible() and type(tm) == "table" and type(tm.SetViewTarget) == "function") then return nil end
-    return view, tm
+    return view, tm, om
 end
--- Ou en est la vue : centre (u, v) et pixels par unite, d'apres les points de vol affiches.
+DWE.FlightOpenMapView = OpenMapView
+-- Ou en est la vue : centre (u, v), pixels d'ecran par unite (pu, pv) et zoom, d'apres les points
+-- de vol affiches (positions ramenees a l'ecran : la carte d'OpenMap est a l'echelle du zoom).
 function DWE.FlightOpenMapFrame(view)
     local pins = {}
     local function Walk(f, depth)
@@ -872,7 +875,8 @@ function DWE.FlightOpenMapFrame(view)
             local node = rawget(c, "node")
             if type(node) == "table" and node.u and node.v and c.IsVisible and c:IsVisible() then
                 local x, y = c:GetCenter()
-                if x and y then pins[#pins + 1] = { u = node.u, v = node.v, x = x, y = y } end
+                local k = c.GetEffectiveScale and c:GetEffectiveScale() or 1
+                if x and y then pins[#pins + 1] = { u = node.u, v = node.v, x = x * k, y = y * k } end
             end
             Walk(c, depth + 1)
         end
@@ -891,60 +895,127 @@ function DWE.FlightOpenMapFrame(view)
     if math.abs(pu) < 1e-3 or math.abs(pv) < 1e-3 then return nil end
     local cx, cy = view:GetCenter()
     if not (cx and cy) then return nil end
-    return a.u + (cx - a.x) / pu, a.v + (a.y - cy) / pv, pu, pv
+    local vk = view.GetEffectiveScale and view:GetEffectiveScale() or 1
+    cx, cy = cx * vk, cy * vk
+    -- zoom d'OpenMap : pixels par unite = largeur de la carte x min(vw / W, vh / H) x zoom
+    local z
+    local om = rawget(_G, "STBU_OpenMapFlightmap")
+    local eng = type(om) == "table" and om.MapEngine
+    if type(eng) == "table" and type(eng.Size) == "function" then
+        local okS, W, H = pcall(eng.Size)
+        local vw, vh = view:GetSize()
+        if okS and W and H and W > 0 and H > 0 and vw and vh and vw > 0 and vh > 0 then
+            z = pu / (vk * W * math.min(vw / W, vh / H))
+        end
+    end
+    return a.u + (cx - a.x) / pu, a.v + (a.y - cy) / pv, pu, pv, z
 end
-local function PadDown(k) local ok, d = pcall(IsKeyDown, k) return ok and d == true end
--- Un cran de molette d'OpenMap, puis la vue remise sur son centre (sa molette zoome au curseur).
-local function ZoomStep(view, tm, delta)
-    local u, v = DWE.FlightOpenMapFrame(view)
-    local wheel = view:GetScript("OnMouseWheel")
-    if not wheel then return end
-    pcall(wheel, view, delta)
-    if u then pcall(tm.SetViewTarget, u, v, nil, false) end
+local function PadDown(k)
+    if zoomPad.held[k] then return true end
+    local ok, d = pcall(IsKeyDown, k)
+    return ok and d == true
+end
+local function MaxZoom(om)
+    local cfg = type(om) == "table" and om.Config
+    local ok, z = pcall(function() return cfg.Get("maxZoom") end)
+    return (ok and tonumber(z)) or 48
 end
 -- Boutons pris par la carte d'OpenMap (appele a chaque appui) : vrai = Storytale le garde.
-function DWE.FlightOpenMapButton(button)
-    if not OpenMapView() then return false end
+function DWE.FlightOpenMapButton(button, down)
+    if not OpenMapView() then zoomPad.held[button] = nil return false end
+    if down == false then
+        local mine = zoomPad.held[button] ~= nil
+        zoomPad.held[button] = nil
+        return mine
+    end
     if button == "PADLSHOULDER" or button == "PADRSHOULDER" then
+        zoomPad.held[button] = true
         zoomPad.press = { b = button, t = 0 }
         return true
     end
     if type(button) == "string" and button:find("^PADD[UDLR]") and PadDown("PADLSHOULDER") and PadDown("PADRSHOULDER") then
+        zoomPad.held[button] = true
         return true
     end
     return false
 end
 function DWE.FlightPadZoomTick(el)
-    local view, tm = OpenMapView()
-    if not view then zoomPad.press = nil return false end
+    local view, tm, om = OpenMapView()
+    if not view then zoomPad.press, zoomPad.pan, zoomPad.zoom = nil, nil, nil wipe(zoomPad.held) return false end
+    -- (relache pendant que Storytale n'ecoutait pas : IsKeyDown fait foi)
+    for k in pairs(zoomPad.held) do
+        local ok, d = pcall(IsKeyDown, k)
+        if ok and d == false then zoomPad.held[k] = nil end
+    end
     local L, R = PadDown("PADLSHOULDER"), PadDown("PADRSHOULDER")
     if L and R then
-        -- (les deux ensemble : pas de zoom, ni au relacher de l'un des deux)
-        zoomPad.press = nil
+        -- (les deux ensemble : pas de zoom, ni au relacher de l'un des deux ; toute la manette
+        -- reste a Storytale, la croix ne va pas aux points de vol)
+        zoomPad.press, zoomPad.zoom = nil, nil
+        if keys.SetPropagateGamePadInput and not (InCombatLockdown and InCombatLockdown()) then
+            pcall(keys.SetPropagateGamePadInput, keys, false)
+        end
         local dx = (PadDown("PADDRIGHT") and 1 or 0) - (PadDown("PADDLEFT") and 1 or 0)
         local dy = (PadDown("PADDUP") and 1 or 0) - (PadDown("PADDDOWN") and 1 or 0)
-        if dx == 0 and dy == 0 then return true end
-        local u, v, pu, pv = DWE.FlightOpenMapFrame(view)
-        if not u then return true end
+        if dx == 0 and dy == 0 then zoomPad.pan = nil return true end
+        local p = zoomPad.pan
+        if not p then
+            local u, v, pu, pv = DWE.FlightOpenMapFrame(view)
+            if not u then return true end
+            p = { u = u, v = v, pu = pu, pv = pv }
+            zoomPad.pan = p
+        end
         local speed = (DWE.FLIGHT_PAN_PX or 500) * el
-        pcall(tm.SetViewTarget, u + dx * speed / pu, v - dy * speed / pv, nil, false)
+        p.u = p.u + dx * speed / p.pu
+        p.v = p.v - dy * speed / p.pv
+        pcall(tm.SetViewTarget, p.u, p.v, nil, false)
         return true
     end
+    zoomPad.pan = nil
     local p = zoomPad.press
-    if not p or not PadDown(p.b) then zoomPad.press = nil return false end
+    if not p or not PadDown(p.b) then zoomPad.press, zoomPad.zoom = nil, nil return false end
     -- (un court instant d'abord : l'autre gachette peut suivre, et ce sera L1 + R1)
     p.t = p.t + el
-    local first, every = 0.12, 0.25
-    if not p.fired then
-        if p.t < first then return true end
-        p.fired, p.t = true, 0
-    elseif p.t < every then
-        return true
-    else
-        p.t = 0
+    if p.t < 0.12 then return true end
+    -- Zoom continu, autour du centre de la vue : x2 en 0,6 s environ.
+    local zp = zoomPad.zoom
+    if not zp then
+        local u, v, _, _, z = DWE.FlightOpenMapFrame(view)
+        if not (u and z) then return true end
+        zp = { u = u, v = v, z = z }
+        zoomPad.zoom = zp
     end
-    ZoomStep(view, tm, p.b == "PADLSHOULDER" and 1 or -1)
+    local dir = p.b == "PADLSHOULDER" and 1 or -1
+    zp.z = math.max(0.85, math.min(MaxZoom(om), zp.z * 2 ^ (dir * (DWE.FLIGHT_ZOOM_RATE or 1.6) * el)))
+    pcall(tm.SetViewTarget, zp.u, zp.v, zp.z, false)
     return true
+end
+-- Aide sur la carte d'OpenMap, manette en main : comment zoomer et la deplacer.
+function DWE.FlightMapHint()
+    local view = OpenMapView()
+    local Lc = DWE.L or {}
+    local show = view and not DWE.FlightNumbersShown() and Lc.FLIGHT_HINT_MAP and DWE.PadKeyText
+    if not show then
+        if keys.mapHint then keys.mapHint:Hide() end
+        return
+    end
+    local function K(k) local ok, t = pcall(DWE.PadKeyText, k); return ok and t or nil end
+    local l1, r1 = K("PADLSHOULDER"), K("PADRSHOULDER")
+    local dpad = (K("PADDUP") or "") .. (K("PADDDOWN") or "") .. (K("PADDLEFT") or "") .. (K("PADDRIGHT") or "")
+    if not (l1 and r1) then if keys.mapHint then keys.mapHint:Hide() end return end
+    local fs = keys.mapHint
+    if not fs then
+        fs = keys:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        keys.mapHint = fs
+    end
+    local pal = (DWE.WheelPalette and DWE.WheelPalette()) or {}
+    local c = pal.normal or { 1, 1, 1 }
+    if DWE.ApplyWheelFont then pcall(DWE.ApplyWheelFont, fs, GameFontHighlightSmall, DWE.FlightFontSize and DWE.FlightFontSize() or 12, true) end
+    fs:SetTextColor(c[1] or 1, c[2] or 1, c[3] or 1)
+    fs:ClearAllPoints()
+    fs:SetPoint("BOTTOM", view, "BOTTOM", 0, 10)
+    fs:SetText(string.format(Lc.FLIGHT_HINT_MAP, l1, r1, l1, r1, dpad))
+    fs:Show()
 end
 
 -- Bascule manette <-> clavier / souris de la carte de vol (numeros, aides), sur toutes les entrees
@@ -968,6 +1039,15 @@ function DWE.FlightInputTick()
     curX, curY = x, y
 end
 function DWE.FlightPadPressed() lastPadAt = GetTime and GetTime() or 0 end
+if keys.EnableGamePadButton and keys.HasScript and keys:HasScript("OnGamePadButtonUp") then
+    keys:SetScript("OnGamePadButtonUp", function(self, button)
+        -- (relacher d'un bouton que la carte d'OpenMap a garde : il ne va pas non plus au jeu)
+        local mine = DWE.FlightOpenMapButton(button, false)
+        if self.SetPropagateGamePadInput and not (InCombatLockdown and InCombatLockdown()) then
+            pcall(self.SetPropagateGamePadInput, self, not mine)
+        end
+    end)
+end
 keys:SetScript("OnUpdate", function(self, el)
     pcall(DWE.FlightInputTick)
     pcall(DWE.FlightPadZoomTick, el)
@@ -985,6 +1065,7 @@ keys:SetScript("OnUpdate", function(self, el)
     self.t = 0
     pcall(DWE.FlightKeysBadges)
     pcall(DWE.FlightListRefresh)
+    pcall(DWE.FlightMapHint)
 end)
 keys:SetScript("OnEvent", function(self, ev)
     if ev == "GLOBAL_MOUSE_DOWN" then
@@ -1013,7 +1094,9 @@ keys:SetScript("OnEvent", function(self, ev)
     else
         wipe(keyOf); wipe(slotOf); wipe(all)
         DWE.flightHot, DWE.flightHotFromList = nil, nil
-        zoomPad.press = nil
+        zoomPad.press, zoomPad.pan, zoomPad.zoom = nil, nil, nil
+        wipe(zoomPad.held)
+        if keys.mapHint then keys.mapHint:Hide() end
         for i = 1, 60 do
             local b = rawget(_G, "TaxiButton" .. i)
             if b and b.dweLit and b.UnlockHighlight then b:UnlockHighlight(); b.dweLit = nil end
