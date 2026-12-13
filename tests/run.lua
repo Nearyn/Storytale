@@ -6536,6 +6536,19 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
             check(sn.cur == TaxiButton2, "flight list: Triangle again jumps back to the map point it came from")
             SmartNavigation = nil
         end
+        -- curseur verrouille dans la liste : haut / bas bouclent, gauche / droite bloques
+        do
+            local over = {}
+            SMART_NAV_INPUT_DIRECTION = { UP = { dirKey = "up" }, DOWN = { dirKey = "down" }, LEFT = { dirKey = "left" }, RIGHT = { dirKey = "right" } }
+            SmartNavigation_AddJumpNavigationOverride = function(b, d, t) over[b] = over[b] or {}; over[b][d.dirKey] = t end
+            SmartNavigation_ClearJumpNavigationOverrides = function(b) over[b] = nil end
+            DWE.FlightLockRows(3)
+            local r1, r2, r3 = fl.rows[1], fl.rows[2], fl.rows[3]
+            check(over[r1].down == r2 and over[r2].up == r1, "flight list: up / down move line to line in the list")
+            check(over[r3].down == r1 and over[r1].up == r3, "flight list: the list wraps from last to first")
+            check(over[r2].left == true and over[r2].right == true, "flight list: left / right can't leave the list")
+            SMART_NAV_INPUT_DIRECTION, SmartNavigation_AddJumpNavigationOverride, SmartNavigation_ClearJumpNavigationOverrides = nil, nil, nil
+        end
         check(nav.calls == 0 and nav.isUIFocused == true, "flight list: the game's pad navigation is never touched")
         local sort0 = DWE.FlightSortMode()
         press(fk, "PAD3")

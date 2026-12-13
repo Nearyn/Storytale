@@ -583,6 +583,7 @@ function DWE.FlightListRefresh()
     fold:Show()
     if was ~= n then
         list.navRows = n
+        pcall(DWE.FlightLockRows, n)
         local sn = rawget(_G, "SmartNavigation")
         if sn and type(sn.RefreshButtonGroups) == "function" and sn.IsVisible and sn:IsVisible() then
             pcall(sn.RefreshButtonGroups, sn, anchor)
@@ -590,6 +591,26 @@ function DWE.FlightListRefresh()
     end
 end
 function DWE.FlightPadFocus() return false end
+-- Curseur du jeu verrouille dans la liste (Nearyn 13/12 : il en sortait en la parcourant) : haut /
+-- bas restent dans la liste et bouclent, gauche / droite ne font rien ; Triangle en ressort. Par les
+-- renvois de direction que le jeu prevoit pour les addons (sans danger hors combat, d'apres lui).
+function DWE.FlightLockRows(n)
+    local add, dirs = rawget(_G, "SmartNavigation_AddJumpNavigationOverride"), rawget(_G, "SMART_NAV_INPUT_DIRECTION")
+    local clear = rawget(_G, "SmartNavigation_ClearJumpNavigationOverrides")
+    if type(add) ~= "function" or type(dirs) ~= "table" or (InCombatLockdown and InCombatLockdown()) then return false end
+    local rows = list.rows or {}
+    for k, row in ipairs(rows) do
+        if k <= n then
+            add(row, dirs.UP, rows[k > 1 and k - 1 or n])
+            add(row, dirs.DOWN, rows[k < n and k + 1 or 1])
+            add(row, dirs.LEFT, true)
+            add(row, dirs.RIGHT, true)
+        elseif type(clear) == "function" then
+            clear(row)
+        end
+    end
+    return true
+end
 -- Triangle / Y : le curseur manette du jeu saute de la carte a la premiere ligne de la liste, et de
 -- la liste au point de la carte d'ou il venait (Nearyn 13/12). Par SetTargetButtonForFrame, que le
 -- jeu prevoit pour les addons (sa navigation n'est ni mise en pause ni re-selectionnee).
