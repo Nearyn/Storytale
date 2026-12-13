@@ -443,6 +443,7 @@ function DWE.FlightListRefresh()
         -- (liste repliee : la fleche seule contre la carte, sans cadre ; Nearyn 06/12)
         list:Hide()
         tab:Hide()
+        if fold:GetParent() ~= anchor then fold:SetParent(anchor) end
         fold:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 6, -34)
         fold:Show()
         return
@@ -465,12 +466,11 @@ function DWE.FlightListRefresh()
         if DWE.PadInUse and DWE.PadInUse() and DWE.PadKeyText and Lc.FLIGHT_HINT_PAD then
             local function K(k) local ok, t = pcall(DWE.PadKeyText, k); return ok and t or nil end
             local up, dn, a, b, y = K("PADDUP"), K("PADDDOWN"), K("PAD1"), K("PAD2"), K("PAD4")
-            if DWE.FlightPadFocus() then
-                local l1, r1, x = K("PADLSHOULDER"), K("PADRSHOULDER"), K("PAD3")
-                local mv = (rawget(_G, "DaylightUI") == nil and up and dn) and (up .. dn) or (l1 and r1 and l1 .. r1)
-                if mv and a and b and x and Lc.FLIGHT_HINT_FOCUS then hint = string.format(Lc.FLIGHT_HINT_FOCUS, mv, a, x, b) end
-            elseif y and Lc.FLIGHT_HINT_LIST then
-                hint = string.format(Lc.FLIGHT_HINT_LIST, y)
+            local x = K("PAD3")
+            if up and dn and a and b and x and Lc.FLIGHT_HINT_FOCUS then
+                hint = string.format(Lc.FLIGHT_HINT_FOCUS, up .. dn, a, x, b)
+            elseif up and dn and a then
+                hint = string.format(Lc.FLIGHT_HINT_PAD, up .. dn, a)
             end
         end
         eb.hint:SetText(hint)
@@ -565,52 +565,32 @@ function DWE.FlightListRefresh()
     if eb and eb.hint then w = math.max(w, (eb.hint:GetStringWidth() or 0) + 44 + SORT_W) end
     for k = 1, n do if list.rows[k] then list.rows[k]:SetWidth(w + 8) end end
     list:SetSize(w + 16, SEARCH_H + math.max(1, n) * ROW_H + 12)
+    -- La liste fait partie de la carte de vol : la navigation manette du jeu parcourt ses lignes
+    -- comme les points de la carte (un seul curseur : droite / gauche entre carte et liste, haut /
+    -- bas dans la liste, A part). Le jeu interdit a un addon de mettre sa navigation en pause
+    -- (ADDON_ACTION_FORBIDDEN, Nearyn 13/12) : on ne la touche pas, on s'y insere.
+    if list:GetParent() ~= anchor then
+        list:SetParent(anchor)
+        fold:SetParent(anchor)
+    end
+    list:SetFrameLevel((anchor:GetFrameLevel() or 0) + 20)
     list:ClearAllPoints()
     list:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 2, -30)
+    local was = list:IsShown() and list.navRows
     list:Show()
     fold:SetFrameLevel(list:GetFrameLevel() + 10)
     fold:SetPoint("TOPLEFT", list, "TOPLEFT", 8, -7)
     fold:Show()
-end
--- Y / Triangle (comme le marque-page des livres) : entrer dans la liste ou en sortir. La carte de vol
--- se pilote deja a la croix (le jeu, DaylightUI) : deux selections bougeaient ensemble et A partait
--- vers la ligne de la liste (LoboOokami, CurseForge, 13/12). Dans la liste : L1 / R1, A, X, B.
-local padFocus = false
-local mapClosing = false
-function DWE.FlightPadFocus() return padFocus end
-function DWE.FlightPadSetFocus(on)
-    padFocus = on and true or false
-    -- Dans la liste, notre cadre passe tout en haut (couche TOOLTIP) : la manette lui arrive avant
-    -- la carte de DaylightUI, qui ne la recoit plus (sa selection bougeait aussi, Nearyn 13/12).
-    local fk = rawget(_G, "DWE_FlightKeys")
-    if fk and not (InCombatLockdown and InCombatLockdown()) then
-        pcall(fk.SetFrameStrata, fk, padFocus and "TOOLTIP" or "DIALOG")
-        if padFocus then pcall(fk.SetFrameLevel, fk, 9000) end
-    end
-    -- Navigation manette du jeu (elle pilote la carte a la croix) : en pause dans la liste, puis
-    -- rendue telle qu'elle etait en sortant (seulement si la carte est encore ouverte), sans rien
-    -- re-selectionner : le 13/12, re-selectionner la carte bloquait la manette apres coup.
-    local m = DWE.PadFCM and DWE.PadFCM()
-    if m and type(m.SetUIFocusState) == "function" and not (InCombatLockdown and InCombatLockdown()) then
-        if padFocus then
-            local okF, foc = pcall(rawget, m, "isUIFocused")
-            DWE.flightNavPaused = (okF and foc == true) and true or nil
-            if DWE.flightNavPaused then pcall(m.SetUIFocusState, m, false) end
-        elseif DWE.flightNavPaused then
-            DWE.flightNavPaused = nil
-            local tf = rawget(_G, "TaxiFrame")
-            if not mapClosing and tf and tf:IsVisible() then pcall(m.SetUIFocusState, m, true) end
+    if was ~= n then
+        list.navRows = n
+        local sn = rawget(_G, "SmartNavigation")
+        if sn and type(sn.RefreshButtonGroups) == "function" and sn.IsVisible and sn:IsVisible() then
+            pcall(sn.RefreshButtonGroups, sn, anchor)
         end
     end
-    if padFocus and not sel and DWE.FlightPadStep then DWE.FlightPadStep(1) end
-    if not padFocus and sel then
-        -- (en sortant : plus de ligne allumee ni de trajet dessine par la liste)
-        local row = list.rows and list.rows[sel]
-        if row and row:GetScript("OnLeave") then pcall(row:GetScript("OnLeave"), row) end
-        sel = nil
-    end
-    pcall(DWE.FlightListRefresh)
 end
+-- (ancien mode "liste" a Triangle retire le 13/12 : la liste fait maintenant partie de la carte)
+function DWE.FlightPadFocus() return false end
 -- Manette : croix haut / bas = choisir une ligne (le trajet se dessine), A / Croix = partir.
 function DWE.FlightPadStep(d)
     local n = #slotOf
@@ -651,23 +631,8 @@ if keys.EnableGamePadButton then
     keys:SetScript("OnGamePadButtonDown", function(self, button)
         local mine = false
         DWE.FlightNumbersSet(false)
-        if list:IsShown() then
-            -- Triangle / Y bascule entre la carte (le jeu, DaylightUI... la pilotent a la croix) et
-            -- la liste. Dans la liste : L1 / R1 choisissent, A part, X (Carre) change le tri, B
-            -- revient a la carte. La croix reste toujours a la carte (Nearyn 13/12).
-            if button == "PAD4" then
-                DWE.FlightPadSetFocus(not padFocus); mine = true
-            elseif padFocus then
-                -- (la croix aussi, la carte du jeu etant en pause ; sauf avec DaylightUI, dont la
-                -- carte lit la croix quoi qu'on fasse : L1 / R1 seulement)
-                local dpad = rawget(_G, "DaylightUI") == nil
-                if button == "PADLSHOULDER" or (dpad and button == "PADDUP") then mine = DWE.FlightPadStep(-1)
-                elseif button == "PADRSHOULDER" or (dpad and button == "PADDDOWN") then mine = DWE.FlightPadStep(1)
-                elseif button == "PAD1" then mine = DWE.FlightPadTake()
-                elseif button == "PAD3" then pcall(DWE.FlightSortNext); mine = true
-                elseif button == "PAD2" then DWE.FlightPadSetFocus(false); mine = true end
-            end
-        end
+        -- (croix, A, B : a la navigation du jeu, qui parcourt carte et liste ; X / Carre : le tri)
+        if list:IsShown() and button == "PAD3" then pcall(DWE.FlightSortNext); mine = true end
         if self.SetPropagateGamePadInput and not (InCombatLockdown and InCombatLockdown()) then
             pcall(self.SetPropagateGamePadInput, self, not mine)
         end
@@ -685,10 +650,7 @@ keys:SetScript("OnEvent", function(self, ev)
         if self:IsShown() then DWE.FlightNumbersSet(true) end
         return
     end
-    -- (carte qui se ferme : on sort de la liste sans rendre la navigation, le jeu la libere)
-    if padFocus then mapClosing = ev ~= "TAXIMAP_OPENED"; DWE.FlightPadSetFocus(false); mapClosing = false end
-    DWE.flightNavPaused = nil
-    padFocus = false
+    list.navRows = nil
     -- (le jeu deplace le curseur sur la carte qui s'ouvre : ce n'est pas la souris)
     if ev == "TAXIMAP_OPENED" and GetTime then DWE.padMouseGraceUntil = GetTime() + 1.0 end
     if ev == "TAXIMAP_OPENED" then

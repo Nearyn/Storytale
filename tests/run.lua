@@ -6509,82 +6509,36 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
     DWE.FlightPadTake()
     check(took == 5, "flight list: A takes the selected flight")
     took = nil
-    -- Manette : la croix reste a la carte (le jeu ou DaylightUI la pilotent) ; Triangle / Y entre
-    -- dans la liste : L1 / R1, A, Carre / X pour le tri, B ou Y pour revenir (13/12).
+    -- Manette : la liste fait partie de la carte, la navigation du jeu la parcourt (un seul curseur) ;
+    -- Storytale ne prend que Carre / X pour le tri, et ne touche jamais a la navigation du jeu (13/12).
     if fk._scripts.OnGamePadButtonDown then
         local press = fk._scripts.OnGamePadButtonDown
-        local function Sel() for k = 1, 3 do if fl.rows[k] and Lit(fl.rows[k]) then return k end end end
+        check(fl:GetParent() == TaxiFrame, "flight list: part of the flight map (the game's pad navigation reaches its lines)")
         local nav = { isUIFocused = true, calls = 0 }
         function nav.SetUIFocusState(self, on) self.isUIFocused = on; self.calls = self.calls + 1 end
-        function nav.FocusFrame() nav.refocused = true end
-        function nav.FrameShown() nav.refocused = true end
         local oFCM = DWE.PadFCM
         DWE.PadFCM = function() return nav end
-        DWE.FlightPadSetFocus(false)
-        press(fk, "PADDDOWN"); press(fk, "PAD1")
-        check(Sel() == nil and took == nil, "flight list: the cross and A are left to the map")
-        check(nav.isUIFocused == true and nav.calls == 0, "flight list: out of the list, the game's map navigation is untouched")
-        press(fk, "PAD4")
-        check(DWE.FlightPadFocus() and Sel() == 1, "flight list: Y enters the list (first line lit)")
-        check(nav.isUIFocused == false, "flight list: in the list, the game's map navigation is paused")
-        check(fk:GetFrameStrata() == "TOOLTIP", "flight list: in the list, the pad reaches Storytale first (top layer)")
-        press(fk, "PADDDOWN")
-        check(Sel() == 2, "flight list: in the list, the cross moves the list")
-        press(fk, "PADDUP")
-        check(Sel() == 1, "flight list: in the list, cross up moves up")
-        DaylightUI = {}
-        press(fk, "PADDDOWN")
-        check(Sel() == 1, "flight list: with DaylightUI, the cross stays its map's")
-        DaylightUI = nil
-        press(fk, "PADRSHOULDER"); press(fk, "PADRSHOULDER")
-        check(Sel() == 3, "flight list: in the list, R1 moves down")
-        press(fk, "PADLSHOULDER")
-        check(Sel() == 2, "flight list: in the list, L1 moves up")
+        local function Sel() for k = 1, 3 do if fl.rows[k] and Lit(fl.rows[k]) then return k end end end
+        local sel0 = Sel()
+        for _, b in ipairs({ "PADDDOWN", "PADDUP", "PAD4", "PADLSHOULDER", "PAD2" }) do press(fk, b) end
+        press(fk, "PAD1")
+        check(Sel() == sel0 and took == nil, "flight list: cross, A, B, Y, L1 are left to the game")
+        check(nav.calls == 0 and nav.isUIFocused == true, "flight list: the game's pad navigation is never touched")
         local sort0 = DWE.FlightSortMode()
         press(fk, "PAD3")
-        check(DWE.FlightSortMode() ~= sort0, "flight list: in the list, X changes the sort")
+        check(DWE.FlightSortMode() ~= sort0, "flight list: X / Square changes the sort")
         press(fk, "PAD3"); press(fk, "PAD3")
         check(DWE.FlightSortMode() == sort0, "flight list: X cycles back to the first sort")
-        press(fk, "PAD1")
-        check(took ~= nil, "flight list: in the list, A takes the chosen line")
-        took = nil
-        press(fk, "PAD2")
-        check(not DWE.FlightPadFocus() and Sel() == nil, "flight list: B leaves the list, no line lit")
-        check(nav.isUIFocused == true and not nav.refocused, "flight list: leaving gives the map navigation back as it was, nothing re-selected")
-        check(fk:GetFrameStrata() == "DIALOG", "flight list: out of the list, back to its usual layer")
-        press(fk, "PAD4"); press(fk, "PAD4")
-        check(not DWE.FlightPadFocus(), "flight list: Y again leaves the list")
-        -- carte fermee pendant qu'on est dans la liste : la navigation n'est pas rendue (le jeu la libere)
-        press(fk, "PAD4")
-        TaxiFrame:Hide()
-        fk._scripts.OnEvent(fk, "TAXIMAP_CLOSED")
-        check(nav.isUIFocused == false and not DWE.FlightPadFocus(), "flight list: map closed from the list, the game's navigation is not turned back on")
-        TaxiFrame:Show(); fk._scripts.OnEvent(fk, "TAXIMAP_OPENED"); DWE.FlightListRefresh()
-        nav.isUIFocused = true
         DWE.PadFCM = oFCM
-        press(fk, "PAD3")
-        check(DWE.FlightSortMode() == sort0, "flight list: out of the list, X is left to the map")
-        -- Carte ouverte a la manette : le jeu deplace le curseur dessus, ce n'est pas la souris
-    do
-        local sense = rawget(_G, "DWE_PadSense")
-        local watch = sense and sense._scripts and sense._scripts.OnUpdate
-        if watch and DWE.PadModeSet then
-            local oT, oC, oG = DWE.PadReallyTouched, M.cursor, GetTime
-            GetTime = GetTime or function() return 1000 end
-            DWE.PadReallyTouched = function() return false end
-            sense.waiting = nil
-            DWE.PadModeSet(true, true)
-            fk._scripts.OnEvent(fk, "TAXIMAP_OPENED")
-            M.cursor = { 0, 0 }; watch(sense, 0.02)
-            M.cursor = { 300, 200 }; watch(sense, 0.02)
-            check(DWE.padUsed == true, "pad mode: the game moving the cursor onto the flight map is not the mouse")
-            DWE.padMouseGraceUntil = 0
-            M.cursor = { 0, 0 }; watch(sense, 0.02)
-            check(DWE.padUsed == false, "pad mode: a real mouse move later goes back to mouse mode")
-            DWE.PadReallyTouched, M.cursor = oT, oC
-            DWE.PadModeSet(false, false)
-            GetTime = oG
-        end
+        -- la navigation du jeu recalcule ses boutons quand la liste change
+        local refreshed
+        SmartNavigation = CreateFrame("Frame", "SmartNavigation", UIParent)
+        SmartNavigation:Show()
+        function SmartNavigation.RefreshButtonGroups(_, panel) refreshed = panel end
+        fl.navRows = nil
+        DWE.FlightListRefresh()
+        check(refreshed == TaxiFrame, "flight list: the game's pad navigation is told about the list lines")
+        SmartNavigation:Hide(); SmartNavigation = nil
     end
     -- Manette : chiffres caches des l'ouverture ; un clic ou une touche du clavier les rend
     do
@@ -6606,7 +6560,6 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         fk._scripts.OnEvent(fk, "TAXIMAP_CLOSED"); fk._scripts.OnEvent(fk, "TAXIMAP_OPENED")
         DWE.FlightKeysBadges(); DWE.FlightListRefresh()
         check(TaxiButton3.dweFlightKey and TaxiButton3.dweFlightKey:IsShown(), "flight keys: numbers shown at opening without gamepad")
-    end
     end
     -- Fleche : la liste se replie et le reste
     DWE_FlightFold._scripts.OnClick(DWE_FlightFold)
