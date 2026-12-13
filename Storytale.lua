@@ -12,7 +12,7 @@ do
     local EXTRA = { "BookAutoScroll", "BookHighlight", "BookTurnFX", "BookVoiceTurn", "BookStopOnClose",
         "BookVoiceOff", "RibbonSeen", "GamePad", "PadTipSeen", "PadTips", "DUIPos", "SpokenStyleChosen",
         "SpokenSkin", "SpokenButton", "BookSkin", "PlateSkin", "CustomColors", "CustomPresets", "HideUI", "HideKeep", "NameCVars", "ZoneArt", "ZoneArtPaper", "MinimapHide", "MinimapAngle", "DefaultsV", "SpokenTipSeen", "RoundScale", "RoundPos", "RoundRibbonSeen", "Profiles", "PlateRestore", "BubbleHighlight", "BubbleMode",
-        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound", "PadHints", "PaperOpaque", "PadHintsKeep", "ModelOffset", "ModelWheel", "BubbleProgress", "WheelWait", "ConvCam", "ConvCamSaved", "ConvCamShoulder", "ConvCamHeight", "ConvCamFocus", "ConvCamFov", "ModelHeights", "NPCSeen", "CamOrig", "CamClean", "CamViews", "CamViewActive", "CamMigrated", "LostOff", "InstOff", "CineTextW", "TextWs", "CamOff", "NpcPlaces", "FlightOff", "FlightFold", "LostOffPad", "InstOffPad", "CineDetailsOff", "ConvCamNpcRel", "CamBackLog", "NarratorW", "NarratorPlace", "NarratorAt", "NarratorSpot", "NarratorCW", "NarratorBig", "NarratorRowsS", "NarratorRowsL", "CineClassic", "NarratorMigrated", "SellCoin", "WheelShade", "FlightSort", "HideNames", "ThemePos", "ThemePosV", "WheelH", "BookColours", "LibraryKnown", "LibraryRibbonSeen" }
+        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound", "PadHints", "PaperOpaque", "PadHintsKeep", "ModelOffset", "ModelWheel", "BubbleProgress", "WheelWait", "ConvCam", "ConvCamSaved", "ConvCamShoulder", "ConvCamHeight", "ConvCamFocus", "ConvCamFov", "ModelHeights", "NPCSeen", "CamOrig", "CamClean", "CamViews", "CamViewActive", "CamMigrated", "LostOff", "InstOff", "CineTextW", "TextWs", "CamOff", "NpcPlaces", "FlightOff", "FlightFold", "LostOffPad", "InstOffPad", "CineDetailsOff", "ConvCamNpcRel", "CamBackLog", "NarratorW", "NarratorPlace", "NarratorAt", "NarratorSpot", "NarratorCW", "NarratorBig", "NarratorRowsS", "NarratorRowsL", "CineClassic", "NarratorMigrated", "SellCoin", "WheelShade", "FlightSort", "HideNames", "ThemePos", "ThemePosV", "WheelH", "BookColours", "LibraryKnown", "LibraryRibbonSeen", "PadLookRestore" }
     DWE.EXTRA_VARS = EXTRA
     local me = ...
 
@@ -23,7 +23,7 @@ do
     local NOT_IN_PROFILE = { CustomPresets = true, SpokenStyleChosen = true,
         RibbonSeen = true, PadTipSeen = true, SpokenTipSeen = true, RoundRibbonSeen = true, Profiles = true, PlateRestore = true,
         SpokenHeard = true, ReadBooks = true, Bookmarks = true,
-        MinimapAngle = true, PadOptionsBound = true } -- (le bouton de la mini-carte reste a sa place, quel que soit le profil)
+        MinimapAngle = true, PadOptionsBound = true, PadLookRestore = true } -- (le bouton de la mini-carte reste a sa place, quel que soit le profil)
     local function ProfileVars()
         local list, seen = {}, {}
         local function Add(k) if not seen[k] and not NOT_IN_PROFILE[k] then seen[k] = true; list[#list + 1] = k end end
@@ -2980,7 +2980,12 @@ DWE.padCatcher:HookScript("OnHide", function() DWE.PadStickRestore(); if DWE.Pad
 -- tant que sa fenetre (cachee sous la roue) est ouverte. Storytale zoome alors lui-meme, sauf si
 -- le jeu zoome deja (on regarde d'abord si la camera bouge seule).
 local padZoom = {}
-function DWE.PadZoomTick(el)
+-- (catcher : le cadre qui ecoute le stick ; la carte de vol passe le sien : le jeu y bloque aussi
+-- son zoom L1 + R1 + stick droit, meme sans addon. Nearyn 13/12)
+function DWE.PadZoomTick(el, catcher)
+    catcher = catcher or DWE.padCatcher
+    if padZoom.stick and padZoom.catcher ~= catcher then padZoom.stick = nil DWE.PadZoomStick(false, padZoom.catcher) end
+    padZoom.catcher = catcher
     local held = DWE.padHeld or {}
     -- IsKeyDown d'abord : un bouton relache pendant que Storytale n'ecoutait pas restait
     -- "tenu" et le stick droit restait pris (camera bloquee).
@@ -2998,15 +3003,15 @@ function DWE.PadZoomTick(el)
         padZoom.t, padZoom.drive, padZoom.game, padZoom.evY, padZoom.evSeen, padZoom.base = nil, nil, nil, nil, nil, nil
         if padZoom.stick then
             padZoom.stick = nil
-            DWE.PadZoomStick(false)
+            DWE.PadZoomStick(false, catcher)
         end
         return
     end
     -- Stick lu par evenement (l'etat de la manette donnait 0) : pendant L1 + R1, le stick
     -- droit est pris par Storytale pour zoomer.
-    if not padZoom.stick and DWE.padCatcher.EnableGamePadStick and not InCombatLockdown() then
+    if not padZoom.stick and catcher.EnableGamePadStick and not InCombatLockdown() then
         padZoom.stick = true
-        DWE.PadZoomStick(true)
+        DWE.PadZoomStick(true, catcher)
     end
     local okS, st = pcall(gp.GetDeviceMappedState)
     local y = padZoom.evY or 0
@@ -3048,7 +3053,16 @@ function DWE.PadZoomTick(el)
         padZoom.drive = true
     end
     local step = math.abs(y) * el * 15
-    if y > 0 then pcall(CameraZoomIn, step) else pcall(CameraZoomOut, step) end
+    local okC, err
+    if y > 0 then okC, err = pcall(CameraZoomIn, step) else okC, err = pcall(CameraZoomOut, step) end
+    -- (journal : l'appel a-t-il marche, et la camera a-t-elle bouge ; Nearyn 13/12, carte de vol)
+    padZoom.logZ = (padZoom.logZ or 0) + el
+    if DWE.FLog and padZoom.logZ > 0.5 then
+        padZoom.logZ = 0
+        local okZ2, z2 = pcall(GetCameraZoom)
+        DWE.FLog(("zoom camera : appel %s%s, zoom avant=%.2f apres=%s"):format(okC and "ok" or "ERREUR ", okC and "" or tostring(err),
+            z, tostring(okZ2 and z2)))
+    end
 end
 
 -- Le stick n'est ecoute (script pose) que pendant L1 + R1 : un script de stick pose en
@@ -3064,8 +3078,35 @@ local function ZoomStick(_, stick, x, y)
     padZoom.evT = GetTime and GetTime() or 0
     if math.abs(padZoom.evY) > 0.4 then padZoom.evSeen = true end
 end
-function DWE.PadZoomStick(on)
-    local c = DWE.padCatcher
+-- Pendant L1 + R1 + stick droit (zoom), la camera ne tourne pas : le stick va aussi au jeu (un
+-- addon ne peut pas l'en empecher), donc sa vitesse de rotation au stick passe a 0 le temps de
+-- l'appui, puis revient. Valeurs d'origine gardees en sauvegarde : rendues a la connexion si le
+-- jeu s'est ferme pendant l'appui (Nearyn 13/12).
+local LOOK_CVARS = { "GamePadCameraYawSpeed", "GamePadCameraPitchSpeed" }
+function DWE.PadLookFreeze(on)
+    if not (GetCVar and SetCVar) or (InCombatLockdown and InCombatLockdown()) then return end
+    if on then
+        if DialogueWheelE_PadLookRestore then return end
+        local saved = {}
+        for _, k in ipairs(LOOK_CVARS) do
+            local ok, v = pcall(GetCVar, k)
+            if ok and v ~= nil then saved[k] = v end
+        end
+        if not next(saved) then return end
+        DialogueWheelE_PadLookRestore = saved
+        for k in pairs(saved) do pcall(SetCVar, k, "0") end
+    else
+        local saved = DialogueWheelE_PadLookRestore
+        if type(saved) ~= "table" then DialogueWheelE_PadLookRestore = nil return end
+        for k, v in pairs(saved) do pcall(SetCVar, k, v) end
+        DialogueWheelE_PadLookRestore = nil
+    end
+end
+function DWE.PadZoomStick(on, c)
+    -- (vitesse de rotation a 0 : ne suffisait pas, Nearyn 13/12 ; plus posee, seulement rendue
+    -- si une ancienne version l'avait laissee)
+    if not on and DialogueWheelE_PadLookRestore then pcall(DWE.PadLookFreeze, false) end
+    c = c or DWE.padCatcher
     if not c.EnableGamePadStick or InCombatLockdown() then return end
     if not (c.HasScript and c:HasScript("OnGamePadStick")) then return end -- (client sans ce script)
     if on then
@@ -3077,8 +3118,13 @@ function DWE.PadZoomStick(on)
         pcall(c.EnableGamePadStick, c, false)
     end
 end
+-- (cadre qui se cache : son stick lache, et le zoom remis a zero)
+function DWE.PadZoomRelease(catcher)
+    if padZoom.stick and padZoom.catcher == catcher then padZoom.stick = nil DWE.PadZoomStick(false, catcher) end
+    padZoom.t, padZoom.drive, padZoom.game, padZoom.evY, padZoom.evSeen, padZoom.base = nil, nil, nil, nil, nil, nil
+end
 DWE.padCatcher:HookScript("OnHide", function()
-    if padZoom.stick then padZoom.stick = nil DWE.PadZoomStick(false) end
+    if padZoom.stick then padZoom.stick = nil DWE.PadZoomStick(false, padZoom.catcher) end
     padZoom.evY = nil
     if DWE.padHeld then wipe(DWE.padHeld) end
 end)
@@ -3327,12 +3373,19 @@ function DWE.GamePadOn()
 end
 
 -- Un bouton de la manette appuye, ou un stick pousse franchement ? (sans l'API : oui)
-function DWE.PadReallyTouched()
-    if not (C_GamePad and C_GamePad.GetActiveDeviceID and C_GamePad.GetDeviceMappedState) then return true end
+-- Directions de stick envoyees comme des touches (PADLSTICKUP, PADRSTICKLEFT...) : un stick qui
+-- derive un peu au repos en envoie sans qu'on touche la manette.
+function DWE.PadStickKey(key)
+    return type(key) == "string" and key:find("^PAD[LR]STICK[UDLR]") ~= nil
+end
+-- strict : sans manette lisible, reponse "non" (pour la veille de chaque image) au lieu de "oui".
+function DWE.PadReallyTouched(strict)
+    local unknown = not strict
+    if not (C_GamePad and C_GamePad.GetActiveDeviceID and C_GamePad.GetDeviceMappedState) then return unknown end
     local okI, id = pcall(C_GamePad.GetActiveDeviceID)
-    if not okI or not id then return true end
+    if not okI or not id then return unknown end
     local okS, st = pcall(C_GamePad.GetDeviceMappedState, id)
-    if not okS or type(st) ~= "table" then return true end
+    if not okS or type(st) ~= "table" then return unknown end
     for _, b in pairs(st.buttons or {}) do if b == true then return true end end
     for _, a in pairs(st.sticks or {}) do
         if type(a) == "table" and ((tonumber(a.len) or 0) > 0.35 or math.abs(tonumber(a.x) or 0) > 0.35
@@ -3363,8 +3416,11 @@ do
         sense:EnableKeyboard(true)
         if sense.SetPropagateKeyboardInput then pcall(sense.SetPropagateKeyboardInput, sense, true) end
         sense:SetScript("OnKeyDown", function(_, key)
+            -- (un stick qui derive au repos envoie des "touches" de direction : pas un geste ; les
+            -- sticks sont lus a part, avec un vrai seuil. Nearyn 13/12)
+            if DWE.PadStickKey(key) then return end
             local pad = type(key) == "string" and key:find("^PAD") ~= nil
-            DWE.PadModeSet(pad, pad)
+            DWE.PadModeSet(pad, pad, "touche " .. tostring(key))
         end)
     end
     -- Le jeu dit la manette "active" des qu'un stick bouge un peu (derive, manette posee) : on
@@ -3377,15 +3433,34 @@ do
         if sense.waiting then
             if DWE.PadReallyTouched() then
                 sense.waiting = nil
-                DWE.PadModeSet(true, true)
+                DWE.PadModeSet(true, true, "manette touchee (attente)")
             end
             return
         end
-        if not DWE.padUsed or not GetCursorPosition then lastX = nil return end
-        local x, y = GetCursorPosition()
-        if lastX and (math.abs(x - lastX) + math.abs(y - lastY)) > 6 and not DWE.PadReallyTouched() then
+        -- Au clavier / souris : n'importe quel geste a la manette (bouton ou stick pousse) repasse
+        -- en mode manette, meme quand le jeu ne signale rien (Nearyn 13/12).
+        if not DWE.padUsed then
             lastX = nil
-            DWE.PadModeSet(false, false)
+            if DWE.GamePadOn() and DWE.PadReallyTouched(true) then
+                DWE.PadModeSet(true, true, "manette touchee (bouton ou stick)")
+            end
+            return
+        end
+        if not GetCursorPosition then lastX = nil return end
+        local x, y = GetCursorPosition()
+        -- Curseur deplace par le jeu, pas par la souris : la navigation manette du jeu le pose sur
+        -- une fenetre qui s'ouvre (carte de vol). On l'ignore un instant apres l'ouverture, et tant
+        -- que le jeu dit piloter le curseur a la manette (Nearyn 13/12 : les numeros de vol
+        -- revenaient a l'ouverture de la carte, manette en main).
+        local okC, padCursor = pcall(rawget(_G, "IsGamePadCursorControlEnabled") or function() return false end)
+        if (okC and padCursor == true) or (GetTime and (DWE.padMouseGraceUntil or 0) > GetTime()) then
+            lastX, lastY = x, y
+            return
+        end
+        if lastX and (math.abs(x - lastX) + math.abs(y - lastY)) > 6 and not DWE.PadReallyTouched() then
+            local moved = math.floor(math.abs(x - lastX) + math.abs(y - lastY))
+            lastX = nil
+            DWE.PadModeSet(false, false, "curseur deplace (" .. moved .. " px)")
             return
         end
         lastX, lastY = x, y
@@ -3394,21 +3469,27 @@ do
     pcall(sense.RegisterEvent, sense, "GAME_PAD_ACTIVE_CHANGED")
     pcall(sense.RegisterEvent, sense, "GAME_PAD_DISCONNECTED")
     pcall(sense.RegisterEvent, sense, "GLOBAL_MOUSE_DOWN")
+    pcall(sense.RegisterEvent, sense, "GLOBAL_MOUSE_UP")
     sense:SetScript("OnEvent", function(_, event, active)
         if event == "GAME_PAD_ACTIVE_CHANGED" and active then
-            if DWE.PadReallyTouched() then DWE.PadModeSet(true, true)
+            if DWE.PadReallyTouched() then DWE.PadModeSet(true, true, "evenement manette active")
             else sense.waiting = true end
             return
         end
         -- le jeu repasse au clavier/souris, un clic, ou la manette debranchee
         sense.waiting = nil
-        DWE.PadModeSet(false, false)
+        DWE.PadModeSet(false, false, "evenement " .. tostring(event) .. " " .. tostring(active))
     end)
 end
 -- Passage manette <-> clavier/souris : la roue est redessinee tout de suite (numeros 1. 2. 3.),
 -- sans attendre le prochain choix (06/12).
-function DWE.PadModeSet(used, active)
+function DWE.PadModeSet(used, active, why)
     local was = DWE.PadInUse()
+    -- (journal : chaque bascule manette <-> clavier / souris et sa cause, /storytale padlog)
+    if DWE.padLog and (DWE.padUsed and true or false) ~= (used and true or false) then
+        DWE.padLog[#DWE.padLog + 1] = { t = GetTime and GetTime() or 0, line = "mode " .. (used and "manette" or "clavier/souris") .. " : " .. tostring(why or "?") }
+        if #DWE.padLog > 300 then table.remove(DWE.padLog, 1) end
+    end
     DWE.padUsed = used and true or false
     DWE.padActive = active and true or nil
     if used then DWE.padUsedAt = GetTime and GetTime() or 0 end
@@ -4340,6 +4421,7 @@ f:SetScript("OnEvent", function(_, event, arg1)
     end
     if event == "PLAYER_LOGIN" then
         if DWE.RestoreLeftoverPlates then pcall(DWE.RestoreLeftoverPlates) end
+        if DialogueWheelE_PadLookRestore and DWE.PadLookFreeze then pcall(DWE.PadLookFreeze, false) end
         -- L'ancien dossier DialogueWheelE (avant le nom Storytale) ne doit plus etre installe.
         local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
         if loaded and loaded("DialogueWheelE") then

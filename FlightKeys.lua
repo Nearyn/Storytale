@@ -94,8 +94,22 @@ local function Entry(slot)
     for _, e in ipairs(all) do if e.slot == slot then return e end end
 end
 
+-- Icone du trajet choisi en surbrillance, comme au survol (Nearyn 13/12) ; on ne rend que ce
+-- qu'on a allume nous-memes.
+local function IconHot(btn)
+    local hot = DWE.flightHot ~= nil and btn.dweSlot == DWE.flightHot
+    if hot and not btn.dweLit and btn.LockHighlight then
+        btn.dweLit = true
+        pcall(btn.LockHighlight, btn)
+    elseif not hot and btn.dweLit then
+        btn.dweLit = nil
+        if btn.UnlockHighlight then pcall(btn.UnlockHighlight, btn) end
+    end
+end
+DWE.FlightIconHot = IconHot
 -- Pastille numerotee posee sur un bouton de destination.
 local function Badge(btn, k)
+    IconHot(btn)
     local b = btn.dweFlightKey
     if not k then
         if b then b:Hide() end
@@ -108,14 +122,34 @@ local function Badge(btn, k)
         -- centre, est pose contre l'icone : tous les chiffres a la meme distance (un "1" etroit
         -- centre dans une case paraissait plus loin qu'un "2", 06/12).
         local fs = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        fs:SetJustifyH("RIGHT")
-        fs:SetPoint("BOTTOMRIGHT", btn, "TOPLEFT", DWE.FLIGHT_BADGE_DX or 3, DWE.FLIGHT_BADGE_DY or -3)
+        -- (13/12 : par le centre du chiffre, un peu plus loin du coin de l'icone. Pose par son coin
+        -- bas-droit, un "2" ou un "1" dont le trait touche ce coin paraissait colle a l'icone, un "4"
+        -- plus loin ; le centre met tous les chiffres a la meme distance a l'oeil, et le chiffre
+        -- grossi en surbrillance grandit autour de sa place.)
+        fs:SetJustifyH("CENTER")
+        fs:SetPoint("CENTER", btn, "TOPLEFT", DWE.FLIGHT_BADGE_DX or -1, DWE.FLIGHT_BADGE_DY or 1)
+        -- (11 : un peu plus petits, ils couvraient la carte ; Nearyn 13/12)
         local font = fs:GetFont()
-        if font then fs:SetFont(font, 13, "OUTLINE") end
-        fs:SetTextColor(1, 0.82, 0)
+        if font then fs:SetFont(font, DWE.FLIGHT_BADGE_SIZE or 11, "OUTLINE") end
         b.text = fs
         btn.dweFlightKey = b
     end
+    -- Couleur des numeros de la liste (celle du theme choisi), pas un jaune fixe (Nearyn 13/12).
+    -- Trajet choisi (survol, ligne de la liste ou curseur manette) : son numero en surbrillance,
+    -- plus clair et un peu plus grand.
+    local hot = DWE.flightHot ~= nil and btn.dweSlot == DWE.flightHot
+    if b.hot ~= hot then
+        b.hot = hot
+        local font = b.text:GetFont()
+        if font then b.text:SetFont(font, hot and (DWE.FLIGHT_BADGE_HOT or 14) or (DWE.FLIGHT_BADGE_SIZE or 11), "OUTLINE") end
+    end
+    -- (surbrillance : la meme couleur en plus clair, pas du blanc ; Nearyn 13/12)
+    local c = DWE.flightKeyColor or { 1, 0.82, 0 }
+    if hot then
+        local t = DWE.FLIGHT_BADGE_HOT_LIGHTEN or 0.45
+        c = { c[1] + (1 - c[1]) * t, c[2] + (1 - c[2]) * t, c[3] + (1 - c[3]) * t }
+    end
+    b.text:SetTextColor(c[1] or 1, c[2] or 0.82, c[3] or 0)
     b:SetFrameLevel((btn:GetFrameLevel() or 1) + 5)
     b.text:SetText(k == 10 and "0" or tostring(k))
     b:Show()
@@ -128,7 +162,8 @@ local function ScanStbu(fr, depth, seen)
         local node = rawget(c, "node")
         if type(node) == "table" and node.slot then
             seen[c] = true
-            Badge(c, node.isTaxiSlot ~= false and keyOf[node.slot] or nil)
+            c.dweSlot = node.slot
+            Badge(c, node.isTaxiSlot ~= false and DWE.FlightNumbersShown() and keyOf[node.slot] or nil)
         end
         ScanStbu(c, depth + 1, seen)
     end
@@ -142,11 +177,38 @@ function DWE.FlightStbuPin(slot)
         if type(node) == "table" and node.slot == slot and pin:IsShown() then return pin end
     end
 end
+-- Manette en main : les chiffres 1 a 0 (raccourcis clavier) sont caches, sur la carte et dans la
+-- liste ; ils reviennent des que la souris ou le clavier reprend la main (Nearyn 13/12).
+-- (etat propre a la carte : decide a l'ouverture, puis seulement par une vraie entree ; le jeu
+-- deplace le curseur a l'ouverture, ce n'est pas la souris. Nearyn 13/12)
+local numbersShown = true
+function DWE.FlightNumbersShown() return numbersShown end
+function DWE.FlightNumbersSet(on, why)
+    on = on and true or false
+    if on == numbersShown then return end
+    numbersShown = on
+    if DWE.padLog then
+        DWE.padLog[#DWE.padLog + 1] = { t = GetTime and GetTime() or 0, line = "carte de vol : " .. (on and "clavier/souris" or "manette") .. " (" .. tostring(why or "?") .. ")" }
+        if #DWE.padLog > 300 then table.remove(DWE.padLog, 1) end
+    end
+    pcall(DWE.FlightKeysBadges)
+    pcall(DWE.FlightListRefresh)
+    pcall(DWE.FlightMapHint)
+end
 function DWE.FlightKeysBadges()
     local n = (NumTaxiNodes and NumTaxiNodes()) or 0
+    local show = DWE.FlightNumbersShown()
     for i = 1, n do
         local btn = rawget(_G, "TaxiButton" .. i)
-        if btn then Badge(btn, keyOf[i]) end
+        if btn then
+            btn.dweSlot = i
+            Badge(btn, show and keyOf[i] or nil)
+            -- Icone du trajet choisi dans la liste en surbrillance, comme a son survol (Nearyn 13/12).
+            -- On ne rend que ce qu'on a allume nous-memes.
+            local on = DWE.flightHot == i and DWE.flightHotFromList
+            if on and not btn.dweLit and btn.LockHighlight then btn:LockHighlight(); btn.dweLit = true
+            elseif not on and btn.dweLit and btn.UnlockHighlight then btn:UnlockHighlight(); btn.dweLit = nil end
+        end
     end
     local view = rawget(_G, "STBU_OpenMapFlightViewport")
     if view then
@@ -250,6 +312,7 @@ function DWE.FlightFontSize()
 end
 -- Active par defaut ; case dans les options (Commandes) pour tout couper.
 function DWE.FlightKeysEnabled() return DialogueWheelE_FlightOff ~= true end
+local inListMode = false -- (Triangle : curseur du jeu dans la liste, voir DWE.FlightPadJump)
 local list = CreateFrame("Frame", "DWE_FlightList", UIParent)
 list:Hide()
 list:SetClampedToScreen(true)
@@ -412,6 +475,17 @@ function DWE.FlightRowHi(row, on)
     row.selTex:SetColorTexture(c[1] or 1, c[2] or 0.82, c[3] or 0, 0.22)
     row.selTex:SetShown(on and true or false)
 end
+-- Replace un cadre seulement si sa place change : la liste est rafraichie 4 fois par seconde, et un
+-- cadre decroche (ClearAllPoints) n'a plus de place valable jusqu'a l'image suivante. La navigation
+-- manette du jeu renvoyait alors son curseur sur le premier bouton (Nearyn 13/12, video).
+local function Place(f, point, rel, relPoint, x, y)
+    local key = point .. "|" .. tostring(rel) .. "|" .. relPoint .. "|" .. x .. "|" .. y
+    if f.dwePlace == key then return end
+    f.dwePlace = key
+    f:ClearAllPoints()
+    f:SetPoint(point, rel, relPoint, x, y)
+end
+DWE.FlightPlace = Place
 function DWE.FlightListRefresh()
     local anchor = rawget(_G, "TaxiFrame")
     if not (anchor and anchor:IsShown()) or not all[1] or not DWE.FlightKeysEnabled() then
@@ -424,12 +498,13 @@ function DWE.FlightListRefresh()
     fold.icon:SetVertexColor(nc[1] or 1, nc[2] or 1, nc[3] or 1)
     -- (image : fleche vers la droite ; retournee vers la gauche pour replier)
     if folded then fold.icon:SetTexCoord(0, 1, 0, 1) else fold.icon:SetTexCoord(1, 0, 0, 1) end
-    fold:ClearAllPoints()
     if folded then
         -- (liste repliee : la fleche seule contre la carte, sans cadre ; Nearyn 06/12)
         list:Hide()
         tab:Hide()
-        fold:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 6, -34)
+        if fold:GetParent() ~= anchor then fold:SetParent(anchor) end
+        if not fold.exitsSet then fold.exitsSet = DWE.FlightFoldExits() end
+        Place(fold, "TOPLEFT", anchor, "TOPRIGHT", 6, -34)
         fold:Show()
         return
     end
@@ -448,11 +523,19 @@ function DWE.FlightListRefresh()
         -- (texte grise : dit que les touches 1-0, ou la manette, prennent un vol ; Nearyn 06/12)
         local Lc = DWE.L or {}
         local hint = Lc.FLIGHT_HINT_KEYS or (rawget(_G, "SEARCH") or "Search")
-        if DWE.PadInUse and DWE.PadInUse() and DWE.PadKeyText and Lc.FLIGHT_HINT_PAD then
-            local okU, up = pcall(DWE.PadKeyText, "PADDUP")
-            local okD, dn = pcall(DWE.PadKeyText, "PADDDOWN")
-            local okA, a = pcall(DWE.PadKeyText, "PAD1")
-            if okU and okD and okA and up and dn and a then hint = string.format(Lc.FLIGHT_HINT_PAD, up .. dn, a) end
+        -- (meme etat que les numeros : manette des l'ouverture, sans attendre un bouton ; Nearyn 13/12)
+        if not DWE.FlightNumbersShown() and DWE.PadKeyText and Lc.FLIGHT_HINT_PAD then
+            local function K(k) local ok, t = pcall(DWE.PadKeyText, k); return ok and t or nil end
+            local up, dn, a, b, y = K("PADDUP"), K("PADDDOWN"), K("PAD1"), K("PAD2"), K("PAD4")
+            local x = K("PAD3")
+            if DWE.FlightInList() then
+                if up and dn and a and y and x and Lc.FLIGHT_HINT_FOCUS then
+                    hint = string.format(Lc.FLIGHT_HINT_FOCUS, up .. dn, a, x, y)
+                end
+            elseif y and x and Lc.FLIGHT_HINT_OUT then
+                -- (hors de la liste : seulement ce qui y marche, entrer dans la liste et trier)
+                hint = string.format(Lc.FLIGHT_HINT_OUT, y, x)
+            end
         end
         eb.hint:SetText(hint)
         DWE.FlightFadeLine(eb.lineL, nc, true)
@@ -471,6 +554,18 @@ function DWE.FlightListRefresh()
         sb:SetWidth(math.max(SORT_W - 6, (sb.fs:GetStringWidth() or 0) + 2))
     end
     local cName = Hex(pal.normal or { 1, 1, 1 })
+    -- Numeros de la carte : la couleur des numeros de la liste, eclaircie si elle est sombre (themes
+    -- clairs : Velin dore, Bulle enluminee, Arcane, Sylvestre, Vieux parchemin, Folio... ; foncee,
+    -- elle ne se lisait pas sur la carte, Nearyn 13/12). Changee : les numeros suivent aussitot.
+    local kc = pal.selected or { 1, 0.82, 0 }
+    local lum = 0.299 * (kc[1] or 1) + 0.587 * (kc[2] or 1) + 0.114 * (kc[3] or 1)
+    if lum < 0.55 then
+        local t = DWE.FLIGHT_BADGE_LIGHTEN or 0.6
+        kc = { (kc[1] or 0) + (1 - (kc[1] or 0)) * t, (kc[2] or 0) + (1 - (kc[2] or 0)) * t, (kc[3] or 0) + (1 - (kc[3] or 0)) * t }
+    end
+    local old = DWE.flightKeyColor
+    DWE.flightKeyColor = kc
+    if not (old and old[1] == kc[1] and old[2] == kc[2] and old[3] == kc[3]) then pcall(DWE.FlightKeysBadges) end
     local cKey = Hex(pal.selected or { 1, 0.82, 0 })
     local cDim = Hex(pal.dim or pal.disabled or { 0.63, 0.63, 0.63 })
     local w = 150
@@ -502,13 +597,14 @@ function DWE.FlightListRefresh()
                     DWE.FlightRowHi(self, true)
                     local pin = self.slot and DWE.FlightStbuPin(self.slot)
                     local h = pin and pin:GetScript("OnEnter")
+                    self.pinEntered = h and true or nil
                     if h then pcall(h, pin) return end
                     local b = self.slot and rawget(_G, "TaxiButton" .. self.slot)
                     local fn = rawget(_G, "TaxiNodeOnButtonEnter")
                     if b and fn then pcall(fn, b) end
                 end)
                 row:SetScript("OnLeave", function(self)
-                    self.hover = nil
+                    self.hover, self.pinEntered = nil, nil
                     DWE.FlightRowHi(self, sel ~= nil and list.rows[sel] == self)
                     local pin = self.slot and DWE.FlightStbuPin(self.slot)
                     local h = pin and pin:GetScript("OnLeave")
@@ -520,14 +616,14 @@ function DWE.FlightListRefresh()
                 list.rows[k] = row
             end
             row.slot = slot
-            row:ClearAllPoints()
-            row:SetPoint("TOPLEFT", list, "TOPLEFT", 4, -SEARCH_H - 6 - (k - 1) * ROW_H)
+            Place(row, "TOPLEFT", list, "TOPLEFT", 4, -SEARCH_H - 6 - (k - 1) * ROW_H)
             row:SetHeight(ROW_H)
             local e = Entry(slot) or {}
             local name = e.name and e.name:match("^[^,]+") or "?"
             if DWE.ApplyWheelFont then pcall(DWE.ApplyWheelFont, row.fs, GameFontHighlightSmall, fsize, true) end
-            DWE.FlightRowHi(row, row.hover or sel == k)
-            local parts = { string.format("%s%s.|r  %s%s|r", cKey, k == 10 and "0" or tostring(k), cName, name) }
+            DWE.FlightRowHi(row, row.hover or sel == k or (DWE.flightHot ~= nil and slot == DWE.flightHot))
+            local parts = { DWE.FlightNumbersShown() and string.format("%s%s.|r  %s%s|r", cKey, k == 10 and "0" or tostring(k), cName, name)
+                or string.format("%s%s|r", cName, name) }
             if e.yd then
                 -- (temps mesure par OpenMap : sans "~" ; estime : avec)
                 parts[#parts + 1] = cDim .. Dist(e.yd) .. "  " .. (e.measured and "" or "~") .. Time(e.sec or e.yd / DWE.FLIGHT_YD_PER_SEC) .. "|r"
@@ -545,12 +641,147 @@ function DWE.FlightListRefresh()
     if eb and eb.hint then w = math.max(w, (eb.hint:GetStringWidth() or 0) + 44 + SORT_W) end
     for k = 1, n do if list.rows[k] then list.rows[k]:SetWidth(w + 8) end end
     list:SetSize(w + 16, SEARCH_H + math.max(1, n) * ROW_H + 12)
-    list:ClearAllPoints()
-    list:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 2, -30)
+    -- La liste fait partie de la carte de vol : la navigation manette du jeu parcourt ses lignes
+    -- comme les points de la carte (un seul curseur : droite / gauche entre carte et liste, haut /
+    -- bas dans la liste, A part). Le jeu interdit a un addon de mettre sa navigation en pause
+    -- (ADDON_ACTION_FORBIDDEN, Nearyn 13/12) : on ne la touche pas, on s'y insere.
+    if list:GetParent() ~= anchor then
+        list:SetParent(anchor)
+        fold:SetParent(anchor)
+    end
+    -- Liste mise a part pour la navigation du jeu (sous-section) : le curseur de la carte ne peut
+    -- pas y entrer a la croix ; seul Triangle l'y fait entrer et sortir (Nearyn 13/12 : deux menus
+    -- separes, rien d'autre).
+    if not list.navApart and not (InCombatLockdown and InCombatLockdown()) then
+        local mark = rawget(_G, "SmartNavigation_MarkFrameSubSection")
+        if type(mark) == "function" and pcall(mark, list, "StorytaleFlightList") then list.navApart = true end
+    end
+    list:SetFrameLevel((anchor:GetFrameLevel() or 0) + 20)
+    Place(list, "TOPLEFT", anchor, "TOPRIGHT", 2, -30)
+    local was = list:IsShown() and list.navRows
     list:Show()
     fold:SetFrameLevel(list:GetFrameLevel() + 10)
-    fold:SetPoint("TOPLEFT", list, "TOPLEFT", 8, -7)
+    Place(fold, "TOPLEFT", list, "TOPLEFT", 8, -7)
     fold:Show()
+    if was ~= n then
+        list.navRows = n
+        pcall(DWE.FlightLockRows, n)
+        DWE.FlightListIgnore(not inListMode)
+        local sn = rawget(_G, "SmartNavigation")
+        if sn and type(sn.RefreshButtonGroups) == "function" and sn.IsVisible and sn:IsVisible() then
+            pcall(sn.RefreshButtonGroups, sn, anchor)
+        end
+    end
+end
+function DWE.FlightPadFocus() return false end
+-- Curseur du jeu verrouille dans la liste (Nearyn 13/12 : il en sortait en la parcourant) : haut /
+-- bas restent dans la liste et bouclent, gauche / droite ne font rien ; Triangle en ressort. Par les
+-- renvois de direction que le jeu prevoit pour les addons (sans danger hors combat, d'apres lui).
+function DWE.FlightLockRows(n)
+    local add, dirs = rawget(_G, "SmartNavigation_AddJumpNavigationOverride"), rawget(_G, "SMART_NAV_INPUT_DIRECTION")
+    local clear = rawget(_G, "SmartNavigation_ClearJumpNavigationOverrides")
+    if type(add) ~= "function" or type(dirs) ~= "table" or (InCombatLockdown and InCombatLockdown()) then return false end
+    local rows = list.rows or {}
+    for k, row in ipairs(rows) do
+        if k <= n then
+            add(row, dirs.UP, rows[k > 1 and k - 1 or n])
+            add(row, dirs.DOWN, rows[k < n and k + 1 or 1])
+            add(row, dirs.LEFT, true)
+            add(row, dirs.RIGHT, true)
+        elseif type(clear) == "function" then
+            clear(row)
+        end
+    end
+    return true
+end
+-- Deux menus separes (Nearyn 13/12) : sur la carte, la navigation manette du jeu ignore la liste
+-- (le curseur ne peut pas y entrer) ; Triangle / Y passe dans la liste, seule accessible, curseur
+-- verrouille dedans ; Triangle / Y de nouveau revient au point de la carte d'ou il venait. Par les
+-- marques que le jeu prevoit pour les addons (sans danger hors combat, d'apres lui).
+local mapButton
+function DWE.FlightInList() return inListMode end
+function DWE.FlightListIgnore(on)
+    local mark, clear = rawget(_G, "SmartNavigation_MarkFrameIgnored"), rawget(_G, "SmartNavigation_ClearIgnoreStatus")
+    if type(mark) ~= "function" or type(clear) ~= "function" or (InCombatLockdown and InCombatLockdown()) then return false end
+    if on then pcall(mark, list) else pcall(clear, list) end
+    -- (la fleche qui replie la liste fait partie du menu de la carte : jamais marquee ici. Le
+    -- 13/12, la marquer pendant que le curseur etait dessus l'y coincait.)
+    pcall(clear, fold)
+    -- Dans la liste, seules les lignes : la recherche (on ne tape pas a la manette) et le bouton de
+    -- tri (Carre trie) accrochaient le curseur, sans issue (Nearyn 13/12).
+    if list.search then pcall(mark, list.search) end
+    local sb = rawget(_G, "DWE_FlightSort")
+    if sb then pcall(mark, sb) end
+    DWE.FlightFoldExits()
+    return true
+end
+-- Fleche (menu de la carte) : gauche, haut et bas ramenent sur un vol de la carte, droite rien ;
+-- elle n'a ni voisin fiable ni verrou sinon.
+function DWE.FlightMapFirst()
+    for k = 1, #slotOf do
+        local b = rawget(_G, "TaxiButton" .. slotOf[k])
+        if b and b:IsShown() then return b end
+    end
+end
+function DWE.FlightFoldExits()
+    local add, dirs = rawget(_G, "SmartNavigation_AddJumpNavigationOverride"), rawget(_G, "SMART_NAV_INPUT_DIRECTION")
+    if type(add) ~= "function" or type(dirs) ~= "table" or (InCombatLockdown and InCombatLockdown()) then return false end
+    local function back() return DWE.FlightMapFirst() or true end
+    pcall(add, fold, dirs.LEFT, back)
+    pcall(add, fold, dirs.UP, back)
+    pcall(add, fold, dirs.DOWN, back)
+    pcall(add, fold, dirs.RIGHT, true)
+    return true
+end
+-- Dans la liste, le reste de la carte est ignore aussi : les verrous de direction ne valent que pour
+-- les 4 directions exactes de la croix, le stick passait a cote (Nearyn 13/12). On ne rend que ce
+-- qu'on a marque nous-memes.
+local mapIgnored = {}
+function DWE.FlightMapIgnore(on)
+    local mark, clear = rawget(_G, "SmartNavigation_MarkFrameIgnored"), rawget(_G, "SmartNavigation_ClearIgnoreStatus")
+    local anchor = rawget(_G, "TaxiFrame")
+    if type(mark) ~= "function" or type(clear) ~= "function" or (InCombatLockdown and InCombatLockdown()) then return false end
+    if on and anchor and anchor.GetChildren then
+        for _, c in ipairs({ anchor:GetChildren() }) do
+            if c ~= list and not mapIgnored[c] and rawget(c, "smartNavigationIgnored") ~= true then
+                mapIgnored[c] = true
+                pcall(mark, c)
+            end
+        end
+    elseif not on then
+        for c in pairs(mapIgnored) do pcall(clear, c) end
+        wipe(mapIgnored)
+    end
+    return true
+end
+function DWE.FlightPadJump()
+    local sn, anchor = rawget(_G, "SmartNavigation"), rawget(_G, "TaxiFrame")
+    if not (sn and anchor and type(sn.SetTargetButtonForFrame) == "function") then return false end
+    if InCombatLockdown and InCombatLockdown() then return false end
+    if inListMode then
+        inListMode = false
+        DWE.FlightMapIgnore(false)
+        -- (point de depart plus valable, ou la fleche : le premier vol de la carte ; sans cible, le
+        -- curseur restait sur la liste devenue inaccessible, Nearyn 13/12)
+        local target = mapButton
+        if not (target and target ~= fold and target.IsShown and target:IsShown()) then
+            target = DWE.FlightMapFirst()
+        end
+        if target then pcall(sn.SetTargetButtonForFrame, sn, anchor, target) end
+        DWE.FlightListIgnore(true)
+        pcall(DWE.FlightListRefresh)
+        return true
+    end
+    local row = list.rows and list.rows[1]
+    if not (row and row:IsShown()) then return false end
+    local okC, cur = pcall(sn.GetCurrentButton, sn)
+    mapButton = okC and cur or nil
+    inListMode = true
+    DWE.FlightListIgnore(false)
+    DWE.FlightMapIgnore(true)
+    pcall(sn.SetTargetButtonForFrame, sn, anchor, row)
+    pcall(DWE.FlightListRefresh)
+    return true
 end
 -- Manette : croix haut / bas = choisir une ligne (le trajet se dessine), A / Croix = partir.
 function DWE.FlightPadStep(d)
@@ -578,6 +809,7 @@ if keys.SetPropagateKeyboardInput then pcall(keys.SetPropagateKeyboardInput, key
 local DIGIT = { ["1"] = 1, ["2"] = 2, ["3"] = 3, ["4"] = 4, ["5"] = 5, ["6"] = 6, ["7"] = 7, ["8"] = 8, ["9"] = 9, ["0"] = 10,
     NUMPAD1 = 1, NUMPAD2 = 2, NUMPAD3 = 3, NUMPAD4 = 4, NUMPAD5 = 5, NUMPAD6 = 6, NUMPAD7 = 7, NUMPAD8 = 8, NUMPAD9 = 9, NUMPAD0 = 10 }
 keys:SetScript("OnKeyDown", function(self, key)
+    if type(key) == "string" and not key:find("^PAD") then DWE.FlightNumbersSet(true, "touche " .. key) end
     local k = DIGIT[key]
     local mods = (IsShiftKeyDown and IsShiftKeyDown()) or (IsControlKeyDown and IsControlKeyDown()) or (IsAltKeyDown and IsAltKeyDown())
     local slot = k and not mods and slotOf[k]
@@ -590,24 +822,398 @@ if keys.EnableGamePadButton then
     if keys.SetPropagateGamePadInput then pcall(keys.SetPropagateGamePadInput, keys, true) end
     keys:SetScript("OnGamePadButtonDown", function(self, button)
         local mine = false
-        if list:IsShown() then
-            if button == "PADDUP" then mine = DWE.FlightPadStep(-1)
-            elseif button == "PADDDOWN" then mine = DWE.FlightPadStep(1)
-            elseif button == "PAD1" then mine = DWE.FlightPadTake() end
+        if not (DWE.PadStickKey and DWE.PadStickKey(button)) then
+            DWE.FlightPadPressed()
+            DWE.FlightNumbersSet(false, "bouton " .. tostring(button))
         end
+        -- (croix, A, B : a la navigation du jeu, qui parcourt carte et liste ; X / Carre : le tri ;
+        -- Y / Triangle : son curseur saute de la carte a la liste et retour)
+        if DWE.FlightOpenMapButton(button, true) then mine = true end
+        if list:IsShown() and button == "PAD3" then pcall(DWE.FlightSortNext); mine = true end
+        if list:IsShown() and button == "PAD4" then mine = DWE.FlightPadJump() end
+        if self.SetPropagateGamePadInput and not (InCombatLockdown and InCombatLockdown()) then
+            pcall(self.SetPropagateGamePadInput, self, not mine)
+        end
+    end)
+end
+-- Trajet choisi en ce moment : ligne de la liste survolee (souris ou curseur manette), point de la
+-- carte sous la souris ou sous le curseur manette du jeu.
+function DWE.FlightHotSlot()
+    for _, r in ipairs(list.rows or {}) do
+        if r:IsShown() and r.hover and r.slot then return r.slot, true end
+    end
+    local sn = rawget(_G, "SmartNavigation")
+    if sn and type(sn.GetCurrentButton) == "function" then
+        local okC, cur = pcall(sn.GetCurrentButton, sn)
+        if okC and type(cur) == "table" and cur.dweSlot and cur.IsVisible and cur:IsVisible() then return cur.dweSlot end
+    end
+    for i = 1, ((NumTaxiNodes and NumTaxiNodes()) or 0) do
+        local b = rawget(_G, "TaxiButton" .. i)
+        if b and b:IsVisible() and b.IsMouseOver and b:IsMouseOver() then return i end
+    end
+end
+-- Carte d'OpenMap Flightmap a la manette (Nearyn 13/12) : L1 zoome, R1 dezoome, en continu tant
+-- qu'on tient ; L1 + R1 tenus, la croix deplace la vue. Les sticks restent au jeu (WoW les lui
+-- envoie quoi qu'un addon fasse) ; les boutons, Storytale les garde : rien ne bouge en jeu.
+-- Par la vue d'OpenMap (TaxiMap.SetViewTarget, MapEngine.Size) et la place de ses points de vol
+-- (node.u / node.v) : ni curseur ni rien de son interieur.
+local zoomPad = { held = {} }
+local function OpenMapView()
+    local view = rawget(_G, "STBU_OpenMapFlightViewport")
+    local om = rawget(_G, "STBU_OpenMapFlightmap")
+    local tm = type(om) == "table" and om.TaxiMap
+    if not (view and view.IsVisible and view:IsVisible() and type(tm) == "table" and type(tm.SetViewTarget) == "function") then return nil end
+    return view, tm, om
+end
+DWE.FlightOpenMapView = OpenMapView
+-- Ou en est la vue : centre (u, v), pixels d'ecran par unite (pu, pv) et zoom, d'apres les points
+-- de vol affiches (positions ramenees a l'ecran : la carte d'OpenMap est a l'echelle du zoom).
+function DWE.FlightOpenMapFrame(view)
+    -- D'abord par le fond de carte lui-meme (cadre de la taille de la carte, a l'echelle du zoom) :
+    -- marche a tous les zooms, meme sans point de vol a l'ecran (Nearyn 13/12 : trop zoome, plus
+    -- rien ne marchait).
+    local om = rawget(_G, "STBU_OpenMapFlightmap")
+    local eng = type(om) == "table" and om.MapEngine
+    local vk = view.GetEffectiveScale and view:GetEffectiveScale() or 1
+    local W, H
+    if type(eng) == "table" and type(eng.Size) == "function" then
+        local okS, w, h = pcall(eng.Size)
+        if okS and tonumber(w) and tonumber(h) and w > 0 and h > 0 then W, H = w, h end
+    end
+    local vw, vh = view:GetSize()
+    local vcx, vcy = view:GetCenter()
+    if W and vw and vh and vw > 0 and vh > 0 and vcx and vcy and view.GetChildren then
+        for _, c in ipairs({ view:GetChildren() }) do
+            local cw, ch = c:GetSize()
+            if cw and ch and math.abs(cw - W) < 0.5 and math.abs(ch - H) < 0.5 then
+                local l, t = c:GetLeft(), c:GetTop()
+                local ce = c.GetEffectiveScale and c:GetEffectiveScale() or 1
+                if l and t and ce > 0 then
+                    local pu, pv = W * ce, H * ce
+                    local u = (vcx * vk - l * ce) / pu
+                    local v = (t * ce - vcy * vk) / pv
+                    local z = (ce / vk) / math.min(vw / W, vh / H)
+                    return u, v, pu, pv, z
+                end
+            end
+        end
+    end
+    local pins = {}
+    local function Walk(f, depth)
+        if not f or depth > 6 or not f.GetChildren then return end
+        for _, c in ipairs({ f:GetChildren() }) do
+            local node = rawget(c, "node")
+            if type(node) == "table" and node.u and node.v and c.IsVisible and c:IsVisible() then
+                local x, y = c:GetCenter()
+                local k = c.GetEffectiveScale and c:GetEffectiveScale() or 1
+                if x and y then pins[#pins + 1] = { u = node.u, v = node.v, x = x * k, y = y * k } end
+            end
+            Walk(c, depth + 1)
+        end
+    end
+    Walk(view, 1)
+    if #pins < 2 then return nil end
+    local a, bu, bv = pins[1], nil, nil
+    for i = 2, #pins do
+        local p = pins[i]
+        if math.abs(p.u - a.u) > 1e-4 and (not bu or math.abs(p.u - a.u) > math.abs(bu.u - a.u)) then bu = p end
+        if math.abs(p.v - a.v) > 1e-4 and (not bv or math.abs(p.v - a.v) > math.abs(bv.v - a.v)) then bv = p end
+    end
+    if not (bu and bv) then return nil end
+    local pu = (bu.x - a.x) / (bu.u - a.u)
+    local pv = (a.y - bv.y) / (bv.v - a.v) -- (v grandit vers le bas de l'ecran)
+    if math.abs(pu) < 1e-3 or math.abs(pv) < 1e-3 then return nil end
+    local cx, cy = view:GetCenter()
+    if not (cx and cy) then return nil end
+    local vk = view.GetEffectiveScale and view:GetEffectiveScale() or 1
+    cx, cy = cx * vk, cy * vk
+    -- zoom d'OpenMap : pixels par unite = largeur de la carte x min(vw / W, vh / H) x zoom
+    local z
+    local om = rawget(_G, "STBU_OpenMapFlightmap")
+    local eng = type(om) == "table" and om.MapEngine
+    if type(eng) == "table" and type(eng.Size) == "function" then
+        local okS, W, H = pcall(eng.Size)
+        local vw, vh = view:GetSize()
+        if okS and W and H and W > 0 and H > 0 and vw and vh and vw > 0 and vh > 0 then
+            z = pu / (vk * W * math.min(vw / W, vh / H))
+        end
+    end
+    return a.u + (cx - a.x) / pu, a.v + (a.y - cy) / pv, pu, pv, z
+end
+local function PadDown(k)
+    if zoomPad.held[k] then return true end
+    local ok, d = pcall(IsKeyDown, k)
+    return ok and d == true
+end
+-- (croix : l'etat du jeu seul, jamais un "tenu" garde de cote)
+local function RawDown(k) local ok, d = pcall(IsKeyDown, k) return ok and d == true end
+local function MaxZoom(om)
+    local cfg = type(om) == "table" and om.Config
+    local ok, z = pcall(function() return cfg.Get("maxZoom") end)
+    return (ok and tonumber(z)) or 48
+end
+-- Boutons pris par la carte d'OpenMap (appele a chaque appui) : vrai = Storytale le garde.
+function DWE.FlightOpenMapButton(button, down)
+    if not OpenMapView() then zoomPad.held[button] = nil return false end
+    if down == false then
+        local mine = zoomPad.held[button] ~= nil
+        zoomPad.held[button] = nil
+        return mine
+    end
+    if button == "PADLSHOULDER" or button == "PADRSHOULDER" then
+        zoomPad.held[button] = true
+        zoomPad.press = { b = button, t = 0 }
+        return true
+    end
+    if type(button) == "string" and button:find("^PADD[UDLR]") and PadDown("PADLSHOULDER") and PadDown("PADRSHOULDER") then
+        zoomPad.held[button] = true
+        return true
+    end
+    return false
+end
+-- Croix prise a la navigation manette du jeu pendant L1 + R1 : elle passe par des raccourcis
+-- prioritaires (comme la roue en conversation) ; un cadre ne la recoit pas avant elle (video de
+-- Nearyn 13/12 : la croix choisissait les points de vol au lieu de deplacer la carte).
+local padNop
+local function DpadTake(on)
+    on = on and true or false
+    if (zoomPad.dpad or false) == on or (InCombatLockdown and InCombatLockdown()) then return end
+    if not (SetOverrideBindingClick and ClearOverrideBindings) then return end
+    if on then
+        if not padNop then
+            padNop = CreateFrame("Button", "DWE_FlightPadNop", UIParent)
+            padNop:SetScript("OnClick", function() end)
+        end
+        for _, k in ipairs({ "PADDUP", "PADDDOWN", "PADDLEFT", "PADDRIGHT" }) do
+            pcall(SetOverrideBindingClick, keys, true, k, "DWE_FlightPadNop")
+        end
+    else
+        pcall(ClearOverrideBindings, keys)
+    end
+    zoomPad.dpad = on
+end
+DWE.FlightDpadTake = DpadTake
+-- Cible de la vue (centre u, v et zoom), lue sur la vue une fois puis tenue par Storytale tant
+-- qu'on enchaine : la vue d'OpenMap glisse vers elle avec du retard, la relire faisait sauter.
+-- ku / kv : pixels d'ecran par unite et par point de zoom (pour deplacer a vitesse d'ecran).
+local function Target(view)
+    local T = zoomPad.target
+    if T then return T end
+    local u, v, pu, pv, z = DWE.FlightOpenMapFrame(view)
+    if not (u and z and z > 0) then return nil end
+    T = { u = u, v = v, z = z, ku = pu / z, kv = pv / z }
+    zoomPad.target = T
+    return T
+end
+function DWE.FlightPadZoomTick(el)
+    local view, tm, om = OpenMapView()
+    if not view then
+        zoomPad.press, zoomPad.target = nil, nil
+        wipe(zoomPad.held)
+        DpadTake(false)
+        return false
+    end
+    -- (relache pendant que Storytale n'ecoutait pas : IsKeyDown fait foi)
+    for k in pairs(zoomPad.held) do
+        local ok, d = pcall(IsKeyDown, k)
+        if ok and not d then zoomPad.held[k] = nil end
+    end
+    local L, R = PadDown("PADLSHOULDER"), PadDown("PADRSHOULDER")
+    -- Croix prise des qu'une gachette est tenue (croix lachee), rendue quand plus aucune ne l'est
+    -- (croix lachee) : appuyer R1 et la croix presque ensemble, en zoomant a L1, la donnait encore
+    -- a la navigation du jeu. Un appui commence chez la navigation du jeu y finit, sinon elle
+    -- garde la direction enfoncee et la croix reste bloquee (Nearyn 13/12).
+    local dpadDown = RawDown("PADDUP") or RawDown("PADDDOWN") or RawDown("PADDLEFT") or RawDown("PADDRIGHT")
+    if (L or R) and not dpadDown then DpadTake(true)
+    elseif not (L or R) and not dpadDown then DpadTake(false) end
+    if L and R then
+        -- (les deux ensemble : pas de zoom ; toute la manette reste a Storytale, la croix ne va
+        -- pas aux points de vol)
+        zoomPad.wasChord = true
+        -- (prise seulement croix lachee, et rendue seulement croix lachee : un appui commence chez
+        -- la navigation du jeu y finit, sinon elle garde la direction enfoncee et la croix reste
+        -- bloquee ; Nearyn 13/12)
+        if not zoomPad.dpad then return true end
+        if keys.SetPropagateGamePadInput and not (InCombatLockdown and InCombatLockdown()) then
+            pcall(keys.SetPropagateGamePadInput, keys, false)
+        end
+        local dx = (RawDown("PADDRIGHT") and 1 or 0) - (RawDown("PADDLEFT") and 1 or 0)
+        local dy = (RawDown("PADDUP") and 1 or 0) - (RawDown("PADDDOWN") and 1 or 0)
+        if dx == 0 and dy == 0 then return true end
+        local T = Target(view)
+        if not T then return true end
+        zoomPad.panned, zoomPad.idle, zoomPad.oneT = true, 0, 0
+        local speed = (DWE.FLIGHT_PAN_PX or 500) * el
+        T.u = math.max(-0.15, math.min(1.15, T.u + dx * speed / (T.ku * T.z)))
+        T.v = math.max(-0.15, math.min(1.15, T.v - dy * speed / (T.kv * T.z)))
+        pcall(tm.SetViewTarget, T.u, T.v, T.z, false)
+        return true
+    end
+    -- Zoom : la gachette tenue decide, a chaque image (Nearyn 13/12 : alterner vite L1 / R1, ou
+    -- deplacer puis zoomer, bloquait). Deplacement et zoom partagent une seule cible (centre +
+    -- zoom), gardee de l'un a l'autre : on enchaine sans saut ni attente.
+    local dir = (L and not R) and 1 or (R and not L) and -1 or nil
+    if not dir then
+        zoomPad.panned, zoomPad.wasChord, zoomPad.oneT = nil, nil, nil
+        zoomPad.idle = (zoomPad.idle or 0) + el
+        if zoomPad.idle > 0.4 then zoomPad.target = nil end
+        return false
+    end
+    zoomPad.oneT = (zoomPad.oneT or 0) + el
+    -- (un court instant au tout premier appui : l'autre gachette peut suivre pour L1 + R1 ; et
+    -- juste apres un deplacement, le temps de relacher l'autre gachette ; pas quand on enchaine)
+    if not zoomPad.target and not zoomPad.wasChord and zoomPad.oneT < 0.12 then return true end
+    if zoomPad.panned and zoomPad.oneT < 0.08 then return true end
+    local T = Target(view)
+    if not T then return true end
+    zoomPad.idle = 0
+    -- Zoom continu, autour du centre de la vue : x2 en 0,6 s environ.
+    T.z = math.max(0.85, math.min(MaxZoom(om), T.z * 2 ^ (dir * (DWE.FLIGHT_ZOOM_RATE or 1.6) * el)))
+    pcall(tm.SetViewTarget, T.u, T.v, T.z, false)
+    return true
+end
+-- Ligne choisie dont le point d'OpenMap n'etait pas a l'ecran (cache hors de la vue) : son trajet
+-- ne se dessinait pas. Des que la vue l'a rejoint et que le point est affiche, on le survole
+-- comme a l'ordinaire : trajet et bulle d'aide d'OpenMap (Nearyn 13/12).
+function DWE.FlightRowPinRetry()
+    for _, r in ipairs(list.rows or {}) do
+        if r:IsShown() and r.hover and r.slot and not r.pinEntered then
+            local pin = DWE.FlightStbuPin(r.slot)
+            local h = pin and pin:GetScript("OnEnter")
+            if h then
+                r.pinEntered = true
+                pcall(h, pin)
+            end
+            return
+        end
+    end
+end
+-- Trajet choisi hors de la vue d'OpenMap (dans la liste) : la vue glisse jusqu'a lui, au meme
+-- zoom (Nearyn 13/12). Rien ne bouge s'il est deja a l'ecran.
+function DWE.FlightRevealSlot(slot)
+    local view, tm = OpenMapView()
+    if not (view and slot) then return false end
+    local node
+    local function Walk(f, depth)
+        if node or not f or depth > 6 or not f.GetChildren then return end
+        for _, c in ipairs({ f:GetChildren() }) do
+            local nd = rawget(c, "node")
+            if type(nd) == "table" and nd.slot == slot and nd.u and nd.v then node = nd return end
+            Walk(c, depth + 1)
+        end
+    end
+    Walk(view, 1)
+    if not node then return false end
+    local u, v, pu, pv, z = DWE.FlightOpenMapFrame(view)
+    if not u then return false end
+    local vw, vh = view:GetSize()
+    local vk = view.GetEffectiveScale and view:GetEffectiveScale() or 1
+    if not (vw and vh) then return false end
+    local margin = 40
+    local dx, dy = (node.u - u) * pu, (node.v - v) * pv
+    if math.abs(dx) <= vw * vk / 2 - margin and math.abs(dy) <= vh * vk / 2 - margin then return false end
+    pcall(tm.SetViewTarget, node.u, node.v, nil, false)
+    -- (la cible du zoom / deplacement a la manette repart de la nouvelle vue)
+    zoomPad.target = (z and z > 0) and { u = node.u, v = node.v, z = z, ku = pu / z, kv = pv / z } or nil
+    return true
+end
+-- Aide sur la carte d'OpenMap, manette en main : comment zoomer et la deplacer.
+function DWE.FlightMapHint()
+    local view = OpenMapView()
+    local Lc = DWE.L or {}
+    local show = view and not DWE.FlightNumbersShown() and Lc.FLIGHT_HINT_MAP and DWE.PadKeyText
+    if not show then
+        if keys.mapHint then keys.mapHint:Hide() end
+        return
+    end
+    local function K(k) local ok, t = pcall(DWE.PadKeyText, k); return ok and t or nil end
+    local l1, r1 = K("PADLSHOULDER"), K("PADRSHOULDER")
+    local dpad = (K("PADDUP") or "") .. (K("PADDDOWN") or "") .. (K("PADDLEFT") or "") .. (K("PADDRIGHT") or "")
+    if not (l1 and r1) then if keys.mapHint then keys.mapHint:Hide() end return end
+    local fs = keys.mapHint
+    if not fs then
+        fs = keys:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        keys.mapHint = fs
+    end
+    local pal = (DWE.WheelPalette and DWE.WheelPalette()) or {}
+    local c = pal.normal or { 1, 1, 1 }
+    if DWE.ApplyWheelFont then pcall(DWE.ApplyWheelFont, fs, GameFontHighlightSmall, DWE.FlightFontSize and DWE.FlightFontSize() or 12, true) end
+    fs:SetTextColor(c[1] or 1, c[2] or 1, c[3] or 1)
+    fs:ClearAllPoints()
+    fs:SetPoint("BOTTOM", view, "BOTTOM", 0, 10)
+    fs:SetText(string.format(Lc.FLIGHT_HINT_MAP, l1, r1, l1, r1, dpad))
+    fs:Show()
+end
+
+-- Bascule manette <-> clavier / souris de la carte de vol (numeros, aides), sur toutes les entrees
+-- (Nearyn 13/12) : touche ou clic, et aussi un vrai mouvement de souris ; bouton de manette, et
+-- aussi un stick pousse. Le curseur que la navigation manette du jeu deplace (sur le point choisi)
+-- ne compte pas comme la souris : seulement s'il bouge sans manette touchee depuis 0,6 s.
+local lastPadAt, curX, curY = 0, nil, nil
+function DWE.FlightInputTick()
+    local now = GetTime and GetTime() or 0
+    local okT, touched = pcall(DWE.PadReallyTouched or function() return false end, true)
+    if okT and touched then
+        lastPadAt = now
+        DWE.FlightNumbersSet(false, "manette touchee")
+    end
+    if not GetCursorPosition then return end
+    local x, y = GetCursorPosition()
+    if curX and (math.abs(x - curX) + math.abs(y - curY)) > 8 and now - lastPadAt > 0.6
+        and not ((DWE.padMouseGraceUntil or 0) > now) then
+        DWE.FlightNumbersSet(true, "souris deplacee")
+    end
+    curX, curY = x, y
+end
+function DWE.FlightPadPressed() lastPadAt = GetTime and GetTime() or 0 end
+if keys.EnableGamePadButton and keys.HasScript and keys:HasScript("OnGamePadButtonUp") then
+    keys:SetScript("OnGamePadButtonUp", function(self, button)
+        -- (relacher d'un bouton que la carte d'OpenMap a garde : il ne va pas non plus au jeu)
+        local mine = DWE.FlightOpenMapButton(button, false)
         if self.SetPropagateGamePadInput and not (InCombatLockdown and InCombatLockdown()) then
             pcall(self.SetPropagateGamePadInput, self, not mine)
         end
     end)
 end
 keys:SetScript("OnUpdate", function(self, el)
+    pcall(DWE.FlightInputTick)
+    pcall(DWE.FlightPadZoomTick, el)
+    -- (pas de zoom de la camera ici : le jeu le bloque carte ouverte, et l'imiter faisait aussi
+    -- tourner la camera ; lui rendre la main demande un appel interdit aux addons. Nearyn 13/12)
+    -- (surbrillance du numero suivie de pres ; le reste 4 fois par seconde)
+    local okH, hot, fromList = pcall(DWE.FlightHotSlot)
+    hot = okH and hot or nil
+    fromList = okH and fromList or nil
+    if hot ~= DWE.flightHot or fromList ~= DWE.flightHotFromList then
+        if hot and fromList and hot ~= DWE.flightHot then pcall(DWE.FlightRevealSlot, hot) end
+        -- (voir plus bas : trajet dessine quand le point arrive a l'ecran)
+        DWE.flightHot, DWE.flightHotFromList = hot, fromList
+        pcall(DWE.FlightKeysBadges)
+        pcall(DWE.FlightListRefresh)
+    end
+    pcall(DWE.FlightRowPinRetry)
     self.t = (self.t or 0) + el
     if self.t < 0.25 then return end
     self.t = 0
     pcall(DWE.FlightKeysBadges)
     pcall(DWE.FlightListRefresh)
+    pcall(DWE.FlightMapHint)
 end)
 keys:SetScript("OnEvent", function(self, ev)
+    if ev == "GLOBAL_MOUSE_DOWN" then
+        if self:IsShown() then DWE.FlightNumbersSet(true, "clic") end
+        return
+    end
+    list.navRows = nil
+    inListMode = false
+    DWE.FlightMapIgnore(false)
+    -- (le jeu deplace le curseur sur la carte qui s'ouvre : ce n'est pas la souris)
+    if ev == "TAXIMAP_OPENED" and GetTime then DWE.padMouseGraceUntil = GetTime() + 1.0 end
+    if ev == "TAXIMAP_OPENED" then
+        -- (manette branchee et mode manette : numeros caches d'office, la souris ou le clavier les
+        -- rend ; sinon montres)
+        numbersShown = not (DWE.GamePadOn and DWE.GamePadOn())
+    end
     if ev == "TAXIMAP_OPENED" and DWE.FlightKeysEnabled() then
         sel = nil
         DWE.flightFilter = ""
@@ -619,6 +1225,15 @@ keys:SetScript("OnEvent", function(self, ev)
         self:Show()
     else
         wipe(keyOf); wipe(slotOf); wipe(all)
+        DWE.flightHot, DWE.flightHotFromList = nil, nil
+        zoomPad.press, zoomPad.target = nil, nil
+        wipe(zoomPad.held)
+        pcall(DpadTake, false)
+        if keys.mapHint then keys.mapHint:Hide() end
+        for i = 1, 60 do
+            local b = rawget(_G, "TaxiButton" .. i)
+            if b and b.dweLit and b.UnlockHighlight then b:UnlockHighlight(); b.dweLit = nil end
+        end
         if list.search then list.search:ClearFocus() end
         pcall(DWE.FlightKeysBadges)
         list:Hide(); fold:Hide(); tab:Hide()
@@ -628,3 +1243,4 @@ keys:SetScript("OnEvent", function(self, ev)
 end)
 pcall(keys.RegisterEvent, keys, "TAXIMAP_OPENED")
 pcall(keys.RegisterEvent, keys, "TAXIMAP_CLOSED")
+pcall(keys.RegisterEvent, keys, "GLOBAL_MOUSE_DOWN")

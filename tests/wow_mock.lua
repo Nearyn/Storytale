@@ -38,8 +38,25 @@ function Object:GetName() return self._name end
 function Object:EnableMouse(on) self._mouse = on and true or false end
 function Object:IsMouseEnabled() return self._mouse == true end
 function Object:GetParent() return self._parent end
-function Object:SetParent(p) self._parent = p end
+function Object:SetParent(p)
+    -- (comme le jeu : le cadre change de liste d'enfants)
+    local old = self._parent
+    if self._kind == "Texture" or self._kind == "FontString" or self._kind == "MaskTexture" then self._parent = p return end
+    local key = "_children"
+    if old and old[key] then
+        for i = #old[key], 1, -1 do if old[key][i] == self then table.remove(old[key], i) end end
+    end
+    self._parent = p
+    if p and p[key] then table.insert(p[key], self) end
+end
 function Object:IsForbidden() return false end
+function Object:SetPropagateGamePadInput(on) self._padPropagate = on and true or false end
+function Object:GetPropagateGamePadInput() return self._padPropagate == true end
+function Object:EnableGamePadStick(on) self._padStick = on and true or false end
+function Object:IsGamePadStickEnabled() return self._padStick == true end
+function Object:LockHighlight() self._hlLocked = true end
+function Object:UnlockHighlight() self._hlLocked = nil end
+function Object:IsHighlightLocked() return self._hlLocked == true end
 function Object:SetToplevel(v) self._top = v and true or false end
 function Object:IsToplevel() return self._top == true end
 function Object:IsMovable() return self._movable == true end

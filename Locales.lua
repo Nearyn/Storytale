@@ -1110,21 +1110,50 @@ for loc, t in pairs(CINE_CLASSIC) do
 end
 -- Texte grise de la recherche des vols : dit que les touches marchent (Nearyn 06/12).
 local FLIGHT_HINT = {
-    enUS = { "Search · keys 1-0 to fly", "%s choose · %s fly" },
-    frFR = { "Rechercher · touches 1-0 pour voler", "%s choisir · %s voler" },
-    deDE = { "Suchen · Tasten 1-0 zum Fliegen", "%s wählen · %s fliegen" },
-    esES = { "Buscar · teclas 1-0 para volar", "%s elegir · %s volar" },
-    esMX = { "Buscar · teclas 1-0 para volar", "%s elegir · %s volar" },
-    itIT = { "Cerca · tasti 1-0 per volare", "%s scegli · %s vola" },
-    ptBR = { "Buscar · teclas 1-0 para voar", "%s escolher · %s voar" },
-    ruRU = { "Поиск · клавиши 1-0 для полета", "%s выбор · %s полет" },
-    koKR = { "검색 · 1-0 키로 비행", "%s 선택 · %s 비행" },
-    zhCN = { "搜索 · 按 1-0 飞行", "%s 选择 · %s 飞行" },
-    zhTW = { "搜尋 · 按 1-0 飛行", "%s 選擇 · %s 飛行" },
+    enUS = { "Search · keys 1-0 to fly", "%s choose · %s fly", "Search · %s list", "%s choose · %s fly · %s sort · %s list" },
+    frFR = { "Rechercher · touches 1-0 pour voler", "%s choisir · %s voler", "Rechercher · %s liste", "%s choisir · %s voler · %s trier · %s liste" },
+    deDE = { "Suchen · Tasten 1-0 zum Fliegen", "%s wählen · %s fliegen", "Suchen · %s Liste", "%s wählen · %s fliegen · %s sortieren · %s Liste" },
+    esES = { "Buscar · teclas 1-0 para volar", "%s elegir · %s volar", "Buscar · %s lista", "%s elegir · %s volar · %s ordenar · %s lista" },
+    esMX = { "Buscar · teclas 1-0 para volar", "%s elegir · %s volar", "Buscar · %s lista", "%s elegir · %s volar · %s ordenar · %s lista" },
+    itIT = { "Cerca · tasti 1-0 per volare", "%s scegli · %s vola", "Cerca · %s elenco", "%s scegli · %s vola · %s ordina · %s elenco" },
+    ptBR = { "Buscar · teclas 1-0 para voar", "%s escolher · %s voar", "Buscar · %s lista", "%s escolher · %s voar · %s ordenar · %s lista" },
+    ruRU = { "Поиск · клавиши 1-0 для полета", "%s выбор · %s полет", "Поиск · %s список", "%s выбор · %s полет · %s сортировка · %s список" },
+    koKR = { "검색 · 1-0 키로 비행", "%s 선택 · %s 비행", "검색 · %s 목록", "%s 선택 · %s 비행 · %s 정렬 · %s 목록" },
+    zhCN = { "搜索 · 按 1-0 飞行", "%s 选择 · %s 飞行", "搜索 · %s 列表", "%s 选择 · %s 飞行 · %s 排序 · %s 列表" },
+    zhTW = { "搜尋 · 按 1-0 飛行", "%s 選擇 · %s 飛行", "搜尋 · %s 列表", "%s 選擇 · %s 飛行 · %s 排序 · %s 列表" },
 }
+-- Hors de la liste de vols, a la manette : entrer dans la liste, trier (Nearyn 13/12).
+local FLIGHT_HINT_OUT = {
+    enUS = "Search · %s list · %s sort", frFR = "Rechercher · %s liste · %s trier", deDE = "Suchen · %s Liste · %s sortieren",
+    esES = "Buscar · %s lista · %s ordenar", esMX = "Buscar · %s lista · %s ordenar", itIT = "Cerca · %s elenco · %s ordina",
+    ptBR = "Buscar · %s lista · %s ordenar", ruRU = "Поиск · %s список · %s сортировка", koKR = "검색 · %s 목록 · %s 정렬",
+    zhCN = "搜索 · %s 列表 · %s 排序", zhTW = "搜尋 · %s 列表 · %s 排序",
+}
+-- (carte d'OpenMap Flightmap a la manette : L1, R1, L1, R1, croix)
+local FLIGHT_HINT_MAP = {
+    enUS = "%s zoom in · %s zoom out · %s + %s + %s move the map",
+    frFR = "%s zoomer · %s dézoomer · %s + %s + %s déplacer la carte",
+    deDE = "%s vergrößern · %s verkleinern · %s + %s + %s Karte verschieben",
+    esES = "%s acercar · %s alejar · %s + %s + %s mover el mapa",
+    esMX = "%s acercar · %s alejar · %s + %s + %s mover el mapa",
+    itIT = "%s ingrandisci · %s riduci · %s + %s + %s sposta la mappa",
+    ptBR = "%s aproximar · %s afastar · %s + %s + %s mover o mapa",
+    ruRU = "%s приблизить · %s отдалить · %s + %s + %s сдвинуть карту",
+    koKR = "%s 확대 · %s 축소 · %s + %s + %s 지도 이동",
+    zhCN = "%s 放大 · %s 缩小 · %s + %s + %s 移动地图",
+    zhTW = "%s 放大 · %s 縮小 · %s + %s + %s 移動地圖",
+}
+for loc, t in pairs(FLIGHT_HINT_MAP) do
+    local dest = (loc == "enUS") and enUS or T[loc]
+    if dest then dest.FLIGHT_HINT_MAP = t end
+end
+for loc, t in pairs(FLIGHT_HINT_OUT) do
+    local dest = (loc == "enUS") and enUS or T[loc]
+    if dest then dest.FLIGHT_HINT_OUT = t end
+end
 for loc, t in pairs(FLIGHT_HINT) do
     local dest = (loc == "enUS") and enUS or T[loc]
-    if dest then dest.FLIGHT_HINT_KEYS, dest.FLIGHT_HINT_PAD = t[1], t[2] end
+    if dest then dest.FLIGHT_HINT_KEYS, dest.FLIGHT_HINT_PAD, dest.FLIGHT_HINT_LIST, dest.FLIGHT_HINT_FOCUS = t[1], t[2], t[3], t[4] end
 end
 for loc, list in pairs(LIB_ENABLE) do
     local dest = (loc == "enUS") and enUS or T[loc]

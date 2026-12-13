@@ -529,6 +529,49 @@ do -- manette : croix, A et B pris seulement si le mode manette est actif
             SlashCmdList.SPOKEN = oldS
         end
         DWE.SpokenPlayerShown = realShown
+        -- File de lecture ouverte sans bouton de Spoken (narrateur Storytale, manette) : visible,
+        -- au-dessus du narrateur ; jamais accrochee sous le bas de l'ecran
+        do
+            local qui = DWE.SpokenQueueUI
+            local nf = DWE.Narrator and DWE.Narrator.frame
+            if qui and qui.Toggle and nf then
+                local keepB = qui.buttons
+                qui.buttons = {}
+                qui.list = qui.list or nil
+                if qui.list and qui.list:IsShown() then qui.list:Hide() end
+                local keepSub = rawget(_G, "SpokenSubtitleFrame"); _G.SpokenSubtitleFrame = nil
+                local wasN = nf:IsShown()
+                nf:Show()
+                qui.Toggle(nil)
+                local p, rel, rp = qui.list:GetPoint(1)
+                check(p == "BOTTOM" and rel == nf and rp == "TOP", "queue list opened without Spoken's button sits above the narrator")
+                qui.list:Hide()
+                nf:Hide()
+                qui.Toggle(nil)
+                p, rel, rp = qui.list:GetPoint(1)
+                check(rel == UIParent and rp == "BOTTOMRIGHT" and p == "BOTTOMRIGHT", "queue list without any player stays on screen")
+                qui.list:Hide()
+                if wasN then nf:Show() end
+                _G.SpokenSubtitleFrame = keepSub
+                qui.buttons = keepB
+            end
+        end
+        -- Narrateur Storytale de Spoken (sa fenetre a nous, aucune de Spoken) : Share le pilote aussi
+        -- (sans le faux Spoken du banc : son lecteur habille resterait affiche)
+        if DWE.Narrator and DWE.Narrator.frame and not withSpoken then
+            local nf = DWE.Narrator.frame
+            local keep = {}
+            for _, n in ipairs({ "Spoken", "SpokenMinimalPlayerFrame", "SpokenDialogueUIPlayerFrame", "SpokenSubtitleFrame" }) do
+                keep[n] = rawget(_G, n); _G[n] = nil
+            end
+            local wasShown = nf:IsShown()
+            nf:Hide()
+            check(not DWE.SpokenPlayerShown(), "no Spoken window, no narrator: no player for Share")
+            nf:Show(); nf:SetAlpha(1)
+            check(DWE.SpokenPlayerShown(), "the Storytale narrator on screen counts as Spoken's player (Share works)")
+            if not wasShown then nf:Hide() end
+            for n, v in pairs(keep) do _G[n] = v end
+        end
     end
     M.cvars.GamePadEnable = nil
     _G.GetBindingKey = oldKey
@@ -2840,6 +2883,27 @@ do
         end
         DWE.bookSub.key = nil
         DWE.UpdateTextPanelVisuals()
+    end
+    do -- manette, camera reculee : la remontee de la roue s'arrete sous la bulle (13/12)
+        local b, cb = DWE.bubble, DWE.choiceBox
+        if b and cb and DWE.PadLiftCap then
+            local wasShown, oldH = b:IsShown(), cb:GetHeight()
+            local oldDY = DWE.bubbleTipDY
+            DWE.bubbleTipDY = 0
+            cb:SetHeight(100)
+            b:Show()
+            local o = { bubbleX = 0, bubbleY = 100, wheelX = 40 }
+            -- bas de la bulle a 94 (100 - 6) ; haut de la roue a -20 + 50 = 30 : 54 de place (marge 10)
+            local lift = DWE.PadLiftCap(350, -20, o, 1, 1, 40, 6, 1, 1, nil)
+            check(math.abs(lift - 54) < 0.01, "pad lift stops under the bubble: " .. tostring(lift))
+            check(DWE.PadLiftCap(350, 200, o, 1, 1, 40, 6, 1, 1, nil) == 0, "wheel already at the bubble: no lift")
+            check(DWE.PadLiftCap(350, -20, o, 1, 1, 5000, 6, 1, 1, nil) == 350, "wheel far beside the bubble: full lift")
+            b:Hide()
+            check(DWE.PadLiftCap(350, -20, o, 1, 1, 40, 6, 1, 1, nil) == 350, "no bubble: full lift")
+            if wasShown then b:Show() end
+            cb:SetHeight(oldH or 0)
+            DWE.bubbleTipDY = oldDY
+        end
     end
     do -- la page de droite s'arrete au-dessus du numero de page (grande police : pas de chevauchement)
         local fs2, num = DWE.textBody2, DWE.bookPageNum
@@ -5578,6 +5642,31 @@ do
         local oldOn = DWE.GamePadOn
         DWE.GamePadOn = function() return true end
         check(DWE.PadInUse(), "gamepad active per the game: in use without a recent press")
+        -- Toutes les entrees comptent (13/12) : stick pousse au clavier/souris -> manette, sans
+        -- signal du jeu ; puis un mouvement de souris -> clavier/souris ; sans manette lisible, rien.
+        local watch = sense._scripts and sense._scripts.OnUpdate
+        if watch then
+            local oG, oT = C_GamePad, GetTime
+            local now = 900
+            GetTime = function() return now end
+            local stick = { x = 0, y = 0, len = 0 }
+            C_GamePad = { GetActiveDeviceID = function() return 1 end,
+                GetDeviceMappedState = function() return { buttons = {}, sticks = { stick }, axes = {} } end }
+            DWE.padActive, DWE.padUsed, DWE.padMouseGraceUntil = nil, false, nil
+            watch(sense, 0.02)
+            check(not DWE.padUsed, "pad sense: a pad at rest does not switch to gamepad")
+            stick.x, stick.len = 0.9, 0.9
+            watch(sense, 0.02)
+            check(DWE.padUsed == true, "pad sense: a stick pushed in keyboard / mouse mode switches to gamepad")
+            stick.x, stick.len = 0, 0
+            M.cursor = { 100, 100 }; now = now + 2; watch(sense, 0.02)
+            M.cursor = { 160, 140 }; watch(sense, 0.02)
+            check(DWE.padUsed == false, "pad sense: a mouse move switches back to keyboard / mouse")
+            C_GamePad = { GetActiveDeviceID = function() return nil end, GetDeviceMappedState = function() return nil end }
+            watch(sense, 0.02)
+            check(DWE.padUsed == false, "pad sense: no readable pad, the frame watch never switches to gamepad")
+            C_GamePad, GetTime = oG, oT
+        end
         DWE.GamePadOn = oldOn
         DWE.padActive, DWE.padUsed = nil, false
     end
@@ -6488,6 +6577,422 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
     DWE.FlightPadTake()
     check(took == 5, "flight list: A takes the selected flight")
     took = nil
+    -- Manette : la liste fait partie de la carte, la navigation du jeu la parcourt (un seul curseur) ;
+    -- Storytale ne prend que Carre / X pour le tri, et ne touche jamais a la navigation du jeu (13/12).
+    if fk._scripts.OnGamePadButtonDown then
+        local press = fk._scripts.OnGamePadButtonDown
+        check(fl:GetParent() == TaxiFrame, "flight list: part of the flight map (the game's pad navigation reaches its lines)")
+        local nav = { isUIFocused = true, calls = 0 }
+        function nav.SetUIFocusState(self, on) self.isUIFocused = on; self.calls = self.calls + 1 end
+        local oFCM = DWE.PadFCM
+        DWE.PadFCM = function() return nav end
+        local function Sel() for k = 1, 3 do if fl.rows[k] and Lit(fl.rows[k]) then return k end end end
+        local sel0 = Sel()
+        for _, b in ipairs({ "PADDDOWN", "PADDUP", "PADLSHOULDER", "PAD2" }) do press(fk, b) end
+        press(fk, "PAD1")
+        check(Sel() == sel0 and took == nil, "flight list: cross, A, B, L1 are left to the game")
+        -- Deux menus separes : sur la carte la liste est ignoree par le curseur du jeu ; Triangle
+        -- y entre (liste seule accessible), Triangle de nouveau revient au point de la carte
+        do
+            local ign = {}
+            SmartNavigation_MarkFrameIgnored = function(f) ign[f] = true end
+            SmartNavigation_ClearIgnoreStatus = function(f) ign[f] = nil end
+            local sn = CreateFrame("Frame", "SmartNavigation", UIParent)
+            SmartNavigation = sn
+            sn.cur = TaxiButton2
+            function sn.GetCurrentButton(self) return self.cur end
+            function sn.SetTargetButtonForFrame(self, panel, b) self.panel = panel; self.cur = b end
+            local over = {}
+            SMART_NAV_INPUT_DIRECTION = { UP = { dirKey = "up" }, DOWN = { dirKey = "down" }, LEFT = { dirKey = "left" }, RIGHT = { dirKey = "right" } }
+            SmartNavigation_AddJumpNavigationOverride = function(b, d, t) over[b] = over[b] or {}; over[b][d.dirKey] = t end
+            fl.navRows = nil; DWE.FlightListRefresh()
+            check(ign[fl] == true, "flight list: on the map, the game's cursor can't enter the list")
+            check(ign[DWE_FlightSearch] and ign[DWE_FlightSort], "flight list: search box and sort button never catch the pad cursor")
+            local fo = over[DWE_FlightFold] or {}
+            local function out(v) if type(v) == "function" then v = v() end return v end
+            check(fo.right == true and out(fo.left) and out(fo.left) ~= true and out(fo.left):GetName():find("^TaxiButton")
+                and out(fo.up) == out(fo.left) and out(fo.down) == out(fo.left), "flight list: from the fold arrow, left / up / down go back to a map flight")
+            check(not ign[DWE_FlightFold], "flight list: on the map, the fold arrow is reachable (part of the map menu)")
+            press(fk, "PAD4")
+            check(sn.cur == fl.rows[1] and sn.panel == TaxiFrame and not ign[fl], "flight list: Triangle moves the game's cursor into the list")
+            check(ign[DWE_FlightFold] == true, "flight list: in the list, the fold arrow is out of reach like the rest of the map")
+            check(DWE.FlightInList(), "flight list: in the list after Triangle")
+            local other = CreateFrame("Button", nil, TaxiFrame)
+            other:Show()
+            DWE.FlightMapIgnore(true)
+            check(ign[other] == true and not ign[fl], "flight list: in the list, the rest of the map is out of the cursor's reach (stick too)")
+            press(fk, "PAD4")
+            check(sn.cur == TaxiButton2 and ign[fl] == true and not DWE.FlightInList(), "flight list: Triangle again goes back to the map point, list ignored again")
+            check(not ign[other] and not ign[DWE_FlightFold], "flight list: back on the map, the map and the fold arrow are reachable again")
+            -- curseur sur la fleche : replier puis deplier ne la rend jamais inaccessible
+            DWE_FlightFold._scripts.OnClick(DWE_FlightFold); DWE.FlightListRefresh()
+            DWE_FlightFold._scripts.OnClick(DWE_FlightFold); fl.navRows = nil; DWE.FlightListRefresh()
+            check(not ign[DWE_FlightFold], "flight list: folding and unfolding never makes the arrow unreachable (cursor stuck)")
+            -- Triangle depuis la fleche (ou sans point de depart) : retour sur un vol de la carte
+            sn.cur = DWE_FlightFold
+            press(fk, "PAD4"); press(fk, "PAD4")
+            check(sn.cur and sn.cur:GetName() and sn.cur:GetName():find("^TaxiButton"), "flight list: Triangle back lands on a map flight, never stuck in the list")
+            sn.cur = nil
+            press(fk, "PAD4"); press(fk, "PAD4")
+            check(sn.cur and sn.cur:GetName() and sn.cur:GetName():find("^TaxiButton"), "flight list: Triangle back works with no starting point")
+            fk._scripts.OnEvent(fk, "TAXIMAP_CLOSED"); fk._scripts.OnEvent(fk, "TAXIMAP_OPENED"); DWE.FlightListRefresh()
+            check(not DWE.FlightInList() and ign[fl] == true, "flight list: a new map starts on the map, list ignored")
+            SmartNavigation, SmartNavigation_MarkFrameIgnored, SmartNavigation_ClearIgnoreStatus = nil, nil, nil
+            SMART_NAV_INPUT_DIRECTION, SmartNavigation_AddJumpNavigationOverride = nil, nil
+        end
+        -- rafraichissement (4 fois par seconde) : les lignes ne sont jamais decrochees si rien ne
+        -- bouge (sinon le curseur du jeu repartait sur le premier bouton)
+        do
+            local r2 = fl.rows[2]
+            local cleared = 0
+            local oCAP = r2.ClearAllPoints
+            r2.ClearAllPoints = function(self) cleared = cleared + 1; return oCAP(self) end
+            local oL = fl.ClearAllPoints
+            local lc = 0
+            fl.ClearAllPoints = function(self) lc = lc + 1; return oL(self) end
+            for _ = 1, 4 do DWE.FlightListRefresh() end
+            check(cleared == 0 and lc == 0, "flight list: refreshing never unhooks the lines (pad cursor stays put)")
+            r2.ClearAllPoints, fl.ClearAllPoints = nil, nil
+        end
+        -- curseur verrouille dans la liste : haut / bas bouclent, gauche / droite bloques
+        do
+            local over = {}
+            SMART_NAV_INPUT_DIRECTION = { UP = { dirKey = "up" }, DOWN = { dirKey = "down" }, LEFT = { dirKey = "left" }, RIGHT = { dirKey = "right" } }
+            SmartNavigation_AddJumpNavigationOverride = function(b, d, t) over[b] = over[b] or {}; over[b][d.dirKey] = t end
+            SmartNavigation_ClearJumpNavigationOverrides = function(b) over[b] = nil end
+            DWE.FlightLockRows(3)
+            local r1, r2, r3 = fl.rows[1], fl.rows[2], fl.rows[3]
+            check(over[r1].down == r2 and over[r2].up == r1, "flight list: up / down move line to line in the list")
+            check(over[r3].down == r1 and over[r1].up == r3, "flight list: the list wraps from last to first")
+            check(over[r2].left == true and over[r2].right == true, "flight list: left / right can't leave the list")
+            SMART_NAV_INPUT_DIRECTION, SmartNavigation_AddJumpNavigationOverride, SmartNavigation_ClearJumpNavigationOverrides = nil, nil, nil
+        end
+        check(nav.calls == 0 and nav.isUIFocused == true, "flight list: the game's pad navigation is never touched")
+        local sort0 = DWE.FlightSortMode()
+        press(fk, "PAD3")
+        check(DWE.FlightSortMode() ~= sort0, "flight list: X / Square changes the sort")
+        press(fk, "PAD3"); press(fk, "PAD3")
+        check(DWE.FlightSortMode() == sort0, "flight list: X cycles back to the first sort")
+        DWE.PadFCM = oFCM
+        -- liste mise a part : le curseur de la carte n'y entre pas a la croix
+        do
+            local marked
+            SmartNavigation_MarkFrameSubSection = function(f, key) marked = { f, key } end
+            fl.navApart = nil
+            DWE.FlightListRefresh()
+            check(marked and marked[1] == fl, "flight list: set apart from the map for the game's cursor (Triangle only)")
+            SmartNavigation_MarkFrameSubSection = nil
+        end
+        -- la navigation du jeu recalcule ses boutons quand la liste change
+        local refreshed
+        SmartNavigation = CreateFrame("Frame", "SmartNavigation", UIParent)
+        SmartNavigation:Show()
+        function SmartNavigation.RefreshButtonGroups(_, panel) refreshed = panel end
+        fl.navRows = nil
+        DWE.FlightListRefresh()
+        check(refreshed == TaxiFrame, "flight list: the game's pad navigation is told about the list lines")
+        SmartNavigation:Hide(); SmartNavigation = nil
+    end
+    -- Carte d'OpenMap a la manette : L1 zoome, R1 dezoome, L1 + R1 + croix = deplacer la vue
+    -- zoomer autour du centre ; les sticks sont gardes (personnage et camera immobiles) (13/12)
+    do
+        local view = STBU_OpenMapFlightViewport
+        view:Show(); view:SetSize(800, 500); view:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+        view.GetCenter = function() return 500, 400 end
+        -- deux points de vol : u 0.2 -> x 300, u 0.6 -> x 700 (1000 px par unite) ; v 0.3 -> y 500, v 0.5 -> y 300
+        local function Pin(u, v, x, y)
+            local p = CreateFrame("Button", nil, view); p.node = { u = u, v = v, slot = 9 }; p:Show()
+            p.GetCenter = function() return x, y end
+            return p
+        end
+        Pin(0.2, 0.3, 300, 500); Pin(0.6, 0.5, 700, 300)
+        local cu, cv, pu, pv = DWE.FlightOpenMapFrame(view)
+        check(cu and math.abs(cu - 0.4) < 1e-6 and math.abs(cv - 0.4) < 1e-6 and math.abs(pu - 1000) < 1e-6 and math.abs(pv - 1000) < 1e-6,
+            "flight zoom: view centre and scale read from OpenMap's pins (" .. tostring(cu) .. "," .. tostring(cv) .. ")")
+        local sets = {}
+        -- carte 1000 x 1000, vue 800 x 500 : min(0.8, 0.5) = 0.5 ; 1000 px par unite -> zoom 2
+        STBU_OpenMapFlightmap = { TaxiMap = { SetViewTarget = function(u, v, z) sets[#sets + 1] = { u, v, z } end },
+            MapEngine = { Size = function() return 1000, 1000 end }, Config = { Get = function() return 48 end } }
+        local _, _, _, _, z0 = DWE.FlightOpenMapFrame(view)
+        check(z0 and math.abs(z0 - 2) < 1e-6, "flight zoom: OpenMap's zoom read from its pins (" .. tostring(z0) .. ")")
+        -- trop zoome, plus aucun point de vol a l'ecran : par le fond de carte (1000 x 1000, a
+        -- l'echelle 4 = zoom 8, coin haut gauche a l'ecran pour u = v = 0.45 au centre)
+        do
+            local canvas = CreateFrame("Frame", nil, view); canvas:SetSize(1000, 1000); canvas:Show()
+            canvas.GetEffectiveScale = function() return 4 end
+            canvas.GetLeft = function() return (500 - 0.45 * 4000) / 4 end
+            canvas.GetTop = function() return (400 + 0.45 * 4000) / 4 end
+            local hidden = {}
+            for _, c in ipairs({ view:GetChildren() }) do if rawget(c, "node") and c:IsShown() then c:Hide(); hidden[#hidden + 1] = c end end
+            local cu2, cv2, pu2, _, z8 = DWE.FlightOpenMapFrame(view)
+            check(cu2 and math.abs(cu2 - 0.45) < 1e-6 and math.abs(cv2 - 0.45) < 1e-6 and math.abs(pu2 - 4000) < 1e-6 and math.abs(z8 - 8) < 1e-6,
+                "flight zoom: very zoomed in, no pin on screen: the view still read from the map itself")
+            for _, c in ipairs(hidden) do c:Show() end
+            canvas:SetSize(10, 10); canvas:Hide()
+        end
+        local oK, oT = IsKeyDown, GetTime
+        local held, now = {}, 100
+        IsKeyDown = function(k) return held[k] == true end
+        GetTime = function() return now end
+        local function Press(b) held[b] = true; fk._scripts.OnGamePadButtonDown(fk, b) end
+        local function Release(b) held[b] = nil; if fk._scripts.OnGamePadButtonUp then fk._scripts.OnGamePadButtonUp(fk, b) end end
+        -- L1 : zoom continu (chaque image, un peu plus), autour du centre ; Storytale garde L1
+        Press("PADLSHOULDER")
+        check(not fk:GetPropagateGamePadInput(), "flight zoom: L1 kept by Storytale on OpenMap's map")
+        DWE.FlightPadZoomTick(0.05)
+        check(#sets == 0, "flight zoom: not at once (R1 may follow for L1 + R1)")
+        DWE.FlightPadZoomTick(0.1)
+        local z1 = sets[#sets] and sets[#sets][3]
+        check(z1 and z1 > 2 and z1 < 2.5 and math.abs(sets[#sets][1] - 0.4) < 1e-6, "flight zoom: L1 zooms in a little, around the view's centre")
+        DWE.FlightPadZoomTick(0.02)
+        local z2 = sets[#sets][3]
+        check(z2 > z1 and z2 - z1 < 0.1, "flight zoom: smooth, a little more each frame")
+        Release("PADLSHOULDER")
+        local n = #sets
+        DWE.FlightPadZoomTick(0.3)
+        check(#sets == n, "flight zoom: L1 released, zoom stops")
+        Press("PADRSHOULDER")
+        DWE.FlightPadZoomTick(0.15)
+        check(sets[#sets][3] < 2, "flight zoom: R1 zooms out")
+        -- Alterner vite L1 / R1, en se chevauchant un instant : le zoom suit sans blocage ni attente
+        Release("PADRSHOULDER")
+        DWE.FlightPadZoomTick(0.5)
+        Press("PADLSHOULDER"); DWE.FlightPadZoomTick(0.15)
+        local za = sets[#sets][3]
+        Press("PADRSHOULDER"); DWE.FlightPadZoomTick(0.03)       -- chevauchement
+        Release("PADLSHOULDER"); DWE.FlightPadZoomTick(0.05)
+        local zb = sets[#sets][3]
+        check(zb < za, "flight zoom: L1 then R1 quickly (overlapping): zooms out at once, nothing blocked")
+        Press("PADLSHOULDER"); Release("PADRSHOULDER"); DWE.FlightPadZoomTick(0.05)
+        check(sets[#sets][3] > zb, "flight zoom: and back to L1 at once: zooms in again")
+        Release("PADLSHOULDER"); DWE.FlightPadZoomTick(0.02)
+        Press("PADRSHOULDER")
+        DWE.FlightPadZoomTick(0.5)
+        -- L1 + R1 : pas de zoom ; la croix deplace la vue, et Storytale garde la croix
+        Press("PADLSHOULDER")
+        n = #sets
+        DWE.FlightPadZoomTick(0.3)
+        check(#sets == n, "flight zoom: L1 + R1 together never zoom")
+        check(not fk:GetPropagateGamePadInput(), "flight zoom: L1 + R1 held, the whole pad stays with Storytale")
+        check(M.bindings.PADDUP == "DWE_FlightPadNop" and M.bindOwner.PADDLEFT == fk,
+            "flight zoom: L1 + R1 held, the D-pad taken from the game's navigation by priority bindings")
+        Press("PADDRIGHT")
+        check(not fk:GetPropagateGamePadInput(), "flight zoom: the D-pad kept by Storytale while L1 + R1 are held")
+        DWE.FlightPadZoomTick(0.1)
+        local u1 = sets[#sets][1]
+        check(#sets == n + 1 and u1 > 0.4 and math.abs(sets[#sets][2] - 0.4) < 1e-6 and sets[#sets][3] ~= nil, "flight zoom: L1 + R1 + right moves the view right")
+        DWE.FlightPadZoomTick(0.1)
+        check(sets[#sets][1] > u1, "flight zoom: held, it keeps moving (own target, not the gliding view)")
+        Release("PADDRIGHT")
+        check(not fk:GetPropagateGamePadInput(), "flight zoom: the D-pad release kept too (no flight path chosen)")
+        held.PADDUP = true; fk._scripts.OnGamePadButtonDown(fk, "PADDUP")
+        DWE.FlightPadZoomTick(0.1)
+        check(sets[#sets][2] < 0.4, "flight zoom: L1 + R1 + up moves the view up")
+        local panU, panV, panZ = sets[#sets][1], sets[#sets][2], sets[#sets][3]
+        Release("PADDUP"); Release("PADRSHOULDER")
+        DWE.FlightPadZoomTick(0.02)
+        check(M.bindings.PADDUP == "DWE_FlightPadNop", "flight zoom: R1 released, L1 still held: the D-pad stays with Storytale")
+        n = #sets
+        check(#sets == n, "flight zoom: right after moving, releasing one of L1 + R1 does not zoom at once")
+        DWE.FlightPadZoomTick(0.1)
+        check(#sets > n and sets[#sets][1] == panU and sets[#sets][2] == panV and sets[#sets][3] > panZ,
+            "flight zoom: moving then L1: zooms in at once around the moved centre, no jump")
+        Press("PADRSHOULDER"); held.PADDLEFT = true; fk._scripts.OnGamePadButtonDown(fk, "PADDLEFT")
+        DWE.FlightPadZoomTick(0.05)
+        check(M.bindings.PADDLEFT == "DWE_FlightPadNop" and sets[#sets][1] < panU, "flight zoom: then L1 + R1 + left again: moves at once")
+        Release("PADDLEFT")
+        DWE.FlightPadZoomTick(0.02)
+        Release("PADLSHOULDER"); Release("PADRSHOULDER")
+        DWE.FlightPadZoomTick(0.02)
+        -- croix enfoncee avant L1 + R1 : elle reste a la navigation du jeu jusqu'a son relacher
+        -- (sinon le jeu garde la direction enfoncee : croix bloquee)
+        held.PADDLEFT = true
+        Press("PADLSHOULDER"); Press("PADRSHOULDER")
+        DWE.FlightPadZoomTick(0.05)
+        check(M.bindings.PADDLEFT == nil, "flight zoom: a D-pad press begun before L1 + R1 ends with the game's navigation")
+        held.PADDLEFT = nil
+        DWE.FlightPadZoomTick(0.05)
+        check(M.bindings.PADDLEFT == "DWE_FlightPadNop", "flight zoom: once the D-pad is released, L1 + R1 take it")
+        held.PADDLEFT = true
+        Release("PADRSHOULDER")
+        DWE.FlightPadZoomTick(0.05)
+        check(M.bindings.PADDLEFT == "DWE_FlightPadNop", "flight zoom: a D-pad press begun under L1 + R1 ends with Storytale")
+        held.PADDLEFT = nil
+        DWE.FlightPadZoomTick(0.05)
+        check(M.bindings.PADDLEFT == "DWE_FlightPadNop", "flight zoom: still one shoulder held: the D-pad stays ready (zoom, then L1 + R1 + D-pad)")
+        Release("PADLSHOULDER")
+        DWE.FlightPadZoomTick(0.05)
+        check(M.bindings.PADDLEFT == nil, "flight zoom: no shoulder held: the D-pad goes back to the game")
+        -- Pas de zoom camera par Storytale sur la carte de vol (il faisait tourner la camera)
+        Press("PADLSHOULDER"); Press("PADRSHOULDER")
+        fk._scripts.OnUpdate(fk, 0.02)
+        check(not fk:IsGamePadStickEnabled(), "flight map: L1 + R1 never take the right stick (no camera zoom imitation)")
+        Release("PADLSHOULDER"); Release("PADRSHOULDER")
+        -- trajet choisi dans la liste, hors de la vue : la vue glisse jusqu'a lui (meme zoom) ;
+        -- deja a l'ecran : rien ne bouge
+        do
+            local far = CreateFrame("Button", nil, view); far.node = { u = 0.95, v = 0.4, slot = 7 }; far:Hide()
+            local near = CreateFrame("Button", nil, view); near.node = { u = 0.45, v = 0.42, slot = 8 }; near:Hide()
+            n = #sets
+            DWE.FlightRevealSlot(8)
+            check(#sets == n, "flight map: a chosen path already on screen: the view does not move")
+            DWE.FlightRevealSlot(7)
+            check(#sets == n + 1 and sets[#sets][1] == 0.95 and sets[#sets][2] == 0.4 and sets[#sets][3] == nil,
+                "flight map: a chosen path off screen: the view glides to it, same zoom")
+            -- ligne survolee alors que son point est cache hors de la vue : son trajet d'OpenMap
+            -- se dessine des que le point arrive a l'ecran
+            local row = fl.rows and fl.rows[1]
+            if row and row.slot then
+                local entered = 0
+                far.node.slot = row.slot
+                far:SetScript("OnEnter", function() entered = entered + 1 end)
+                far:SetScript("OnLeave", function() end)
+                DWE.FlightKeysBadges()
+                row._scripts.OnEnter(row)
+                check(entered == 0, "flight map: the hovered row's pin is off screen (hidden): not hovered yet")
+                far:Show()
+                DWE.FlightKeysBadges()
+                DWE.FlightRowPinRetry()
+                DWE.FlightRowPinRetry()
+                check(entered == 1, "flight map: once the pin is on screen, it is hovered once: OpenMap draws the route")
+                row._scripts.OnLeave(row)
+                far:Hide()
+            end
+            far.node, near.node = nil, nil
+        end
+        -- l'aide, manette en main
+        DWE.FlightNumbersSet(false)
+        DWE.FlightMapHint()
+        local hint = fk.mapHint and fk.mapHint:IsShown() and fk.mapHint:GetText() or ""
+        check(hint:find(DWE.L.FLIGHT_HINT_MAP:match("^%%s (.-) ·"), 1, true) ~= nil, "flight zoom: the map tells how to zoom and move it (" .. hint .. ")")
+        DWE.FlightNumbersSet(true)
+        DWE.FlightMapHint()
+        check(not fk.mapHint:IsShown(), "flight zoom: no pad help with keyboard / mouse")
+        -- sans L1 + R1, la croix reste a la navigation du jeu
+        Press("PADDDOWN")
+        check(fk:GetPropagateGamePadInput(), "flight zoom: the D-pad alone goes to the game's navigation")
+        held.PADDDOWN = nil
+        IsKeyDown, GetTime = oK, oT
+        STBU_OpenMapFlightmap = nil
+        for _, c in ipairs({ view:GetChildren() }) do if rawget(c, "node") and c.node.slot == 9 then c:Hide() end end
+    end
+    -- Manette : chiffres caches des l'ouverture ; un clic ou une touche du clavier les rend
+    do
+        local oG = DWE.GamePadOn
+        DWE.GamePadOn = function() return true end
+        fk._scripts.OnEvent(fk, "TAXIMAP_CLOSED"); fk._scripts.OnEvent(fk, "TAXIMAP_OPENED")
+        DWE.FlightKeysBadges(); DWE.FlightListRefresh()
+        check(not (TaxiButton3.dweFlightKey and TaxiButton3.dweFlightKey:IsShown()), "flight keys: numbers hidden on the map as soon as it opens on gamepad")
+        check(not fl.rows[1].fs:GetText():find("1.", 1, true), "flight list: numbers hidden in the list on gamepad")
+        check(not DWE_FlightSearch.hint:GetText():find("1-0", 1, true), "flight list: gamepad help in the header as soon as the map opens (no keyboard help)")
+        local h = DWE_FlightSearch.hint:GetText()
+        check(h:find(DWE.L.FLIGHT_HINT_OUT:match("· %%s (%S+) ·"), 1, true) and not h:find((DWE.L.FLIGHT_HINT_FOCUS:match("^%%s (%S+)")), 1, true),
+            "flight list: out of the list, the header shows only list and sort (no choose / fly): " .. h)
+        local bfs = TaxiButton3.dweFlightKey and TaxiButton3.dweFlightKey.text
+        if bfs then
+            local _, size = bfs:GetFont()
+            local r, g, b = bfs:GetTextColor()
+            local c = DWE.flightKeyColor or {}
+            check(size == 11 and math.abs(r - (c[1] or -1)) < 0.01 and math.abs(g - (c[2] or -1)) < 0.01 and math.abs(b - (c[3] or -1)) < 0.01,
+                "flight keys: map numbers a bit smaller (11) and in the theme's colour")
+        end
+        -- theme clair (numeros fonces) : eclaircis sur la carte, et changes aussitot que la liste
+        do
+            local oP = DWE.WheelPalette
+            local oT = DialogueWheelE_Theme
+            DWE.WheelPalette = function() return { selected = { 0.30, 0.15, 0.05 }, normal = { 0.2, 0.1, 0.05 } } end
+            DWE.FlightNumbersSet(true)
+            DWE.FlightListRefresh()
+            local tb3 = TaxiButton3.dweFlightKey and TaxiButton3.dweFlightKey.text
+            local r, g, b = tb3:GetTextColor()
+            local lum = 0.299 * r + 0.587 * g + 0.114 * b
+            local c = DWE.flightKeyColor
+            check(c[1] > 0.5 and math.abs(r - c[1]) < 0.01 and lum > 0.55, "flight keys: dark theme number colour lightened on the map, applied right away (" .. lum .. ")")
+            DWE.WheelPalette = oP
+            DWE.FlightListRefresh()
+        end
+        -- trajet choisi dans la liste : son numero sur la carte en surbrillance, son icone allumee
+        do
+            local oPRT0 = DWE.PadReallyTouched
+            DWE.PadReallyTouched = function() return false end
+            DWE.FlightNumbersSet(true)
+            local row1 = fl.rows[1]
+            local slot = row1.slot
+            local tb = _G["TaxiButton" .. slot]
+            row1.hover = true
+            fk._scripts.OnUpdate(fk, 0.01)
+            local _, sz = tb.dweFlightKey.text:GetFont()
+            local r, g, b = tb.dweFlightKey.text:GetTextColor()
+            local c = DWE.flightKeyColor
+            local function L(x) return x + (1 - x) * 0.45 end
+            check(sz == 14 and math.abs(r - L(c[1])) < 0.01 and math.abs(g - L(c[2])) < 0.01 and math.abs(b - L(c[3])) < 0.01,
+                "flight keys: the chosen path's number is highlighted on the map (same colour, lighter)")
+            check(tb:IsHighlightLocked(), "flight keys: the chosen path's icon is lit on the map (chosen in the list)")
+            row1.hover = nil
+            fk._scripts.OnUpdate(fk, 0.01)
+            local _, sz2 = tb.dweFlightKey.text:GetFont()
+            check(sz2 == 11 and not tb:IsHighlightLocked(), "flight keys: number and icon back to normal once the line is left")
+            DWE.PadReallyTouched = oPRT0
+        end
+        -- trajet choisi (ligne de la liste survolee) : son numero et son icone en surbrillance
+        do
+            local row = fl.rows[1]
+            local sl = row.slot
+            local oPRT0 = DWE.PadReallyTouched
+            DWE.PadReallyTouched = function() return false end
+            DWE.FlightNumbersSet(true)
+            row.hover = true
+            fk._scripts.OnUpdate(fk, 0.01)
+            local bt = _G["TaxiButton" .. sl]
+            local _, size = bt.dweFlightKey.text:GetFont()
+            local r, g = bt.dweFlightKey.text:GetTextColor()
+            local kc = DWE.flightKeyColor
+            check(DWE.flightHot == sl and size == 14 and math.abs(r - (kc[1] + (1 - kc[1]) * 0.45)) < 0.01
+                and math.abs(g - (kc[2] + (1 - kc[2]) * 0.45)) < 0.01, "flight keys: the chosen path's number lights up (same colour, lighter, bigger)")
+            check(bt.dweLit == true, "flight keys: the chosen path's icon lights up too")
+            row.hover = nil
+            fk._scripts.OnUpdate(fk, 0.01)
+            DWE.PadReallyTouched = oPRT0
+            check(DWE.flightHot ~= sl and not bt.dweLit, "flight keys: number and icon back to normal when the path is left")
+        end
+        fk._scripts.OnEvent(fk, "GLOBAL_MOUSE_DOWN")
+        check(TaxiButton3.dweFlightKey and TaxiButton3.dweFlightKey:IsShown(), "flight keys: a mouse click brings the numbers back")
+        if fk._scripts.OnGamePadButtonDown then
+            fk._scripts.OnGamePadButtonDown(fk, "PADLSHOULDER")
+            check(not TaxiButton3.dweFlightKey:IsShown(), "flight keys: a pad button hides them again")
+        end
+        fk._scripts.OnKeyDown(fk, "LSHIFT")
+        check(TaxiButton3.dweFlightKey:IsShown(), "flight keys: a keyboard key brings them back")
+        -- stick pousse -> manette ; vrai mouvement de souris -> clavier / souris (curseur bouge
+        -- juste apres la manette : c'est le jeu, pas la souris)
+        do
+            local oT, oP = GetTime, DWE.PadReallyTouched
+            local now, touched = 500, false
+            GetTime = function() return now end
+            DWE.PadReallyTouched = function() return touched end
+            touched = true; DWE.FlightInputTick()
+            check(not DWE.FlightNumbersShown(), "flight keys: a stick pushed switches to gamepad")
+            touched = false
+            M.cursor = { 10, 10 }; DWE.FlightInputTick()
+            now = now + 0.1; M.cursor = { 200, 200 }; DWE.FlightInputTick()
+            check(not DWE.FlightNumbersShown(), "flight keys: the cursor moved right after the pad (the game's cursor) is not the mouse")
+            now = now + 1; M.cursor = { 400, 380 }; DWE.FlightInputTick()
+            check(DWE.FlightNumbersShown(), "flight keys: a real mouse move switches back to keyboard / mouse")
+            fk._scripts.OnGamePadButtonDown(fk, "PADRSTICKLEFT")
+            check(DWE.FlightNumbersShown(), "flight keys: a drifting stick's direction 'key' is not a pad press")
+            sense0 = rawget(_G, "DWE_PadSense")
+            if sense0 and sense0._scripts.OnKeyDown then
+                DWE.padUsed = false
+                sense0._scripts.OnKeyDown(sense0, "PADLSTICKUP")
+                check(DWE.padUsed == false, "pad sense: a drifting stick's direction 'key' does not switch to gamepad")
+            end
+            GetTime, DWE.PadReallyTouched = oT, oP
+        end
+        DWE.GamePadOn = oG
+        fk._scripts.OnEvent(fk, "TAXIMAP_CLOSED"); fk._scripts.OnEvent(fk, "TAXIMAP_OPENED")
+        DWE.FlightKeysBadges(); DWE.FlightListRefresh()
+        check(TaxiButton3.dweFlightKey and TaxiButton3.dweFlightKey:IsShown(), "flight keys: numbers shown at opening without gamepad")
+    end
     -- Fleche : la liste se replie et le reste
     DWE_FlightFold._scripts.OnClick(DWE_FlightFold)
     check(DialogueWheelE_FlightFold == true and not fl:IsShown() and DWE_FlightFold:IsShown(), "flight list: the arrow folds the list")
