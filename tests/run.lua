@@ -6766,6 +6766,23 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         DWE.FlightPadZoomTick(0.5)
         check(#sets == n, "flight zoom: releasing one of L1 + R1 does not zoom")
         Release("PADLSHOULDER")
+        -- croix enfoncee avant L1 + R1 : elle reste a la navigation du jeu jusqu'a son relacher
+        -- (sinon le jeu garde la direction enfoncee : croix bloquee)
+        held.PADDLEFT = true
+        Press("PADLSHOULDER"); Press("PADRSHOULDER")
+        DWE.FlightPadZoomTick(0.05)
+        check(M.bindings.PADDLEFT == nil, "flight zoom: a D-pad press begun before L1 + R1 ends with the game's navigation")
+        held.PADDLEFT = nil
+        DWE.FlightPadZoomTick(0.05)
+        check(M.bindings.PADDLEFT == "DWE_FlightPadNop", "flight zoom: once the D-pad is released, L1 + R1 take it")
+        held.PADDLEFT = true
+        Release("PADRSHOULDER")
+        DWE.FlightPadZoomTick(0.05)
+        check(M.bindings.PADDLEFT == "DWE_FlightPadNop", "flight zoom: a D-pad press begun under L1 + R1 ends with Storytale")
+        held.PADDLEFT = nil
+        DWE.FlightPadZoomTick(0.05)
+        check(M.bindings.PADDLEFT == nil, "flight zoom: then the D-pad goes back to the game")
+        Release("PADLSHOULDER")
         -- l'aide, manette en main
         DWE.FlightNumbersSet(false)
         DWE.FlightMapHint()

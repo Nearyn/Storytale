@@ -915,6 +915,8 @@ local function PadDown(k)
     local ok, d = pcall(IsKeyDown, k)
     return ok and d == true
 end
+-- (croix : l'etat du jeu seul, jamais un "tenu" garde de cote)
+local function RawDown(k) local ok, d = pcall(IsKeyDown, k) return ok and d == true end
 local function MaxZoom(om)
     local cfg = type(om) == "table" and om.Config
     local ok, z = pcall(function() return cfg.Get("maxZoom") end)
@@ -972,19 +974,24 @@ function DWE.FlightPadZoomTick(el)
     -- (relache pendant que Storytale n'ecoutait pas : IsKeyDown fait foi)
     for k in pairs(zoomPad.held) do
         local ok, d = pcall(IsKeyDown, k)
-        if ok and d == false then zoomPad.held[k] = nil end
+        if ok and not d then zoomPad.held[k] = nil end
     end
     local L, R = PadDown("PADLSHOULDER"), PadDown("PADRSHOULDER")
     if L and R then
         -- (les deux ensemble : pas de zoom, ni au relacher de l'un des deux ; toute la manette
         -- reste a Storytale, la croix ne va pas aux points de vol)
         zoomPad.press, zoomPad.zoom = nil, nil
+        -- (prise seulement croix lachee, et rendue seulement croix lachee : un appui commence chez
+        -- la navigation du jeu y finit, sinon elle garde la direction enfoncee et la croix reste
+        -- bloquee ; Nearyn 13/12)
+        local dpadDown = RawDown("PADDUP") or RawDown("PADDDOWN") or RawDown("PADDLEFT") or RawDown("PADDRIGHT")
+        if not zoomPad.dpad and dpadDown then return true end
         DpadTake(true)
         if keys.SetPropagateGamePadInput and not (InCombatLockdown and InCombatLockdown()) then
             pcall(keys.SetPropagateGamePadInput, keys, false)
         end
-        local dx = (PadDown("PADDRIGHT") and 1 or 0) - (PadDown("PADDLEFT") and 1 or 0)
-        local dy = (PadDown("PADDUP") and 1 or 0) - (PadDown("PADDDOWN") and 1 or 0)
+        local dx = (RawDown("PADDRIGHT") and 1 or 0) - (RawDown("PADDLEFT") and 1 or 0)
+        local dy = (RawDown("PADDUP") and 1 or 0) - (RawDown("PADDDOWN") and 1 or 0)
         if dx == 0 and dy == 0 then zoomPad.pan = nil return true end
         local p = zoomPad.pan
         if not p then
@@ -1002,7 +1009,7 @@ function DWE.FlightPadZoomTick(el)
     zoomPad.pan = nil
     -- (la croix rendue au jeu seulement une fois relachee : sinon, encore tenue, elle partirait
     -- aussitot dans les points de vol)
-    if not (PadDown("PADDUP") or PadDown("PADDDOWN") or PadDown("PADDLEFT") or PadDown("PADDRIGHT")) then DpadTake(false) end
+    if not (RawDown("PADDUP") or RawDown("PADDDOWN") or RawDown("PADDLEFT") or RawDown("PADDRIGHT")) then DpadTake(false) end
     local p = zoomPad.press
     if not p or not PadDown(p.b) then zoomPad.press, zoomPad.zoom = nil, nil return false end
     -- (un court instant d'abord : l'autre gachette peut suivre, et ce sera L1 + R1)
