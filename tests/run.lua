@@ -6509,14 +6509,32 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
     DWE.FlightPadTake()
     check(took == 5, "flight list: A takes the selected flight")
     took = nil
-    -- Manette avec DaylightUI : sa carte se pilote a la croix et A ; la liste les lui laisse (13/12)
+    -- Manette avec DaylightUI : sa carte se pilote a la croix et A ; Y entre dans la liste de
+    -- Storytale (croix ou L1/R1 et A), B ou Y en ressort (13/12).
     if fk._scripts.OnGamePadButtonDown then
         local press = fk._scripts.OnGamePadButtonDown
         local function Sel() for k = 1, 3 do if fl.rows[k] and Lit(fl.rows[k]) then return k end end end
-        local before = Sel()
+        if DWE.FlightPadSetFocus then DWE.FlightPadSetFocus(false) end
         DaylightUI = {}
         press(fk, "PADDDOWN"); press(fk, "PAD1")
-        check(Sel() == before and took == nil, "flight list: with DaylightUI, the cross and A are left to its map")
+        check(Sel() == nil and took == nil, "flight list: with DaylightUI, the cross and A are left to its map")
+        press(fk, "PAD4")
+        check(DWE.FlightPadFocus() and Sel() == 1, "flight list: Y enters the list (first line lit)")
+        press(fk, "PADDDOWN")
+        check(Sel() == 2, "flight list: in the list, the cross moves down")
+        press(fk, "PADRSHOULDER")
+        check(Sel() == 3, "flight list: in the list, R1 moves down too")
+        press(fk, "PADLSHOULDER")
+        check(Sel() == 2, "flight list: in the list, L1 moves up")
+        press(fk, "PAD1")
+        check(took == 5, "flight list: in the list, A takes the chosen line")
+        took = nil
+        press(fk, "PAD2")
+        check(not DWE.FlightPadFocus() and Sel() == nil, "flight list: B leaves the list, no line lit")
+        press(fk, "PAD4"); press(fk, "PAD4")
+        check(not DWE.FlightPadFocus(), "flight list: Y again leaves the list")
+        press(fk, "PAD1")
+        check(took == nil, "flight list: out of the list, A is left to DaylightUI")
         DaylightUI = nil
         press(fk, "PADDDOWN"); press(fk, "PAD1")
         check(took ~= nil, "flight list: without DaylightUI, the pad still drives the list")

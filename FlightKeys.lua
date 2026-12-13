@@ -448,11 +448,16 @@ function DWE.FlightListRefresh()
         -- (texte grise : dit que les touches 1-0, ou la manette, prennent un vol ; Nearyn 06/12)
         local Lc = DWE.L or {}
         local hint = Lc.FLIGHT_HINT_KEYS or (rawget(_G, "SEARCH") or "Search")
-        if DWE.PadInUse and DWE.PadInUse() and DWE.PadKeyText and Lc.FLIGHT_HINT_PAD and not DWE.FlightPadElsewhere() then
-            local okU, up = pcall(DWE.PadKeyText, "PADDUP")
-            local okD, dn = pcall(DWE.PadKeyText, "PADDDOWN")
-            local okA, a = pcall(DWE.PadKeyText, "PAD1")
-            if okU and okD and okA and up and dn and a then hint = string.format(Lc.FLIGHT_HINT_PAD, up .. dn, a) end
+        if DWE.PadInUse and DWE.PadInUse() and DWE.PadKeyText and Lc.FLIGHT_HINT_PAD then
+            local function K(k) local ok, t = pcall(DWE.PadKeyText, k); return ok and t or nil end
+            local up, dn, a, b, y = K("PADDUP"), K("PADDDOWN"), K("PAD1"), K("PAD2"), K("PAD4")
+            if not DWE.FlightPadElsewhere() then
+                if up and dn and a then hint = string.format(Lc.FLIGHT_HINT_PAD, up .. dn, a) end
+            elseif DWE.FlightPadFocus() then
+                if up and dn and a and b and Lc.FLIGHT_HINT_FOCUS then hint = string.format(Lc.FLIGHT_HINT_FOCUS, up .. dn, a, b) end
+            elseif y and Lc.FLIGHT_HINT_LIST then
+                hint = string.format(Lc.FLIGHT_HINT_LIST, y)
+            end
         end
         eb.hint:SetText(hint)
         DWE.FlightFadeLine(eb.lineL, nc, true)
@@ -559,6 +564,21 @@ end
 function DWE.FlightPadElsewhere()
     return rawget(_G, "DaylightUI") ~= nil
 end
+-- Y (comme le marque-page des livres) : entrer dans la liste ou en sortir. Dans la liste, la croix
+-- (ou L1 / R1) choisit et A part, meme avec DaylightUI ; B ou Y rend la main a sa carte (Nearyn 13/12).
+local padFocus = false
+function DWE.FlightPadFocus() return padFocus end
+function DWE.FlightPadSetFocus(on)
+    padFocus = on and true or false
+    if padFocus and not sel and DWE.FlightPadStep then DWE.FlightPadStep(1) end
+    if not padFocus and sel then
+        -- (en sortant : plus de ligne allumee ni de trajet dessine par la liste)
+        local row = list.rows and list.rows[sel]
+        if row and row:GetScript("OnLeave") then pcall(row:GetScript("OnLeave"), row) end
+        sel = nil
+    end
+    pcall(DWE.FlightListRefresh)
+end
 -- Manette : croix haut / bas = choisir une ligne (le trajet se dessine), A / Croix = partir.
 function DWE.FlightPadStep(d)
     local n = #slotOf
@@ -597,10 +617,16 @@ if keys.EnableGamePadButton then
     if keys.SetPropagateGamePadInput then pcall(keys.SetPropagateGamePadInput, keys, true) end
     keys:SetScript("OnGamePadButtonDown", function(self, button)
         local mine = false
-        if list:IsShown() and not DWE.FlightPadElsewhere() then
-            if button == "PADDUP" then mine = DWE.FlightPadStep(-1)
-            elseif button == "PADDDOWN" then mine = DWE.FlightPadStep(1)
-            elseif button == "PAD1" then mine = DWE.FlightPadTake() end
+        if list:IsShown() then
+            local other = DWE.FlightPadElsewhere()
+            if other and button == "PAD4" then
+                DWE.FlightPadSetFocus(not padFocus); mine = true
+            elseif not other or padFocus then
+                if button == "PADDUP" or button == "PADLSHOULDER" then mine = DWE.FlightPadStep(-1)
+                elseif button == "PADDDOWN" or button == "PADRSHOULDER" then mine = DWE.FlightPadStep(1)
+                elseif button == "PAD1" then mine = DWE.FlightPadTake()
+                elseif other and button == "PAD2" then DWE.FlightPadSetFocus(false); mine = true end
+            end
         end
         if self.SetPropagateGamePadInput and not (InCombatLockdown and InCombatLockdown()) then
             pcall(self.SetPropagateGamePadInput, self, not mine)
@@ -615,6 +641,7 @@ keys:SetScript("OnUpdate", function(self, el)
     pcall(DWE.FlightListRefresh)
 end)
 keys:SetScript("OnEvent", function(self, ev)
+    padFocus = false
     if ev == "TAXIMAP_OPENED" and DWE.FlightKeysEnabled() then
         sel = nil
         DWE.flightFilter = ""
