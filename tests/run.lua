@@ -6550,8 +6550,16 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
             sn.cur = TaxiButton2
             function sn.GetCurrentButton(self) return self.cur end
             function sn.SetTargetButtonForFrame(self, panel, b) self.panel = panel; self.cur = b end
+            local over = {}
+            SMART_NAV_INPUT_DIRECTION = { UP = { dirKey = "up" }, DOWN = { dirKey = "down" }, LEFT = { dirKey = "left" }, RIGHT = { dirKey = "right" } }
+            SmartNavigation_AddJumpNavigationOverride = function(b, d, t) over[b] = over[b] or {}; over[b][d.dirKey] = t end
             fl.navRows = nil; DWE.FlightListRefresh()
             check(ign[fl] == true, "flight list: on the map, the game's cursor can't enter the list")
+            check(ign[DWE_FlightSearch] and ign[DWE_FlightSort], "flight list: search box and sort button never catch the pad cursor")
+            local fo = over[DWE_FlightFold] or {}
+            local function out(v) if type(v) == "function" then v = v() end return v end
+            check(fo.right == true and out(fo.left) and out(fo.left) ~= true and out(fo.left):GetName():find("^TaxiButton")
+                and out(fo.up) == out(fo.left) and out(fo.down) == out(fo.left), "flight list: from the fold arrow, left / up / down go back to a map flight")
             check(not ign[DWE_FlightFold], "flight list: on the map, the fold arrow is reachable (part of the map menu)")
             press(fk, "PAD4")
             check(sn.cur == fl.rows[1] and sn.panel == TaxiFrame and not ign[fl], "flight list: Triangle moves the game's cursor into the list")
@@ -6578,6 +6586,7 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
             fk._scripts.OnEvent(fk, "TAXIMAP_CLOSED"); fk._scripts.OnEvent(fk, "TAXIMAP_OPENED"); DWE.FlightListRefresh()
             check(not DWE.FlightInList() and ign[fl] == true, "flight list: a new map starts on the map, list ignored")
             SmartNavigation, SmartNavigation_MarkFrameIgnored, SmartNavigation_ClearIgnoreStatus = nil, nil, nil
+            SMART_NAV_INPUT_DIRECTION, SmartNavigation_AddJumpNavigationOverride = nil, nil
         end
         -- curseur verrouille dans la liste : haut / bas bouclent, gauche / droite bloques
         do

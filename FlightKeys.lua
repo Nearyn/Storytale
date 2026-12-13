@@ -445,6 +445,7 @@ function DWE.FlightListRefresh()
         list:Hide()
         tab:Hide()
         if fold:GetParent() ~= anchor then fold:SetParent(anchor) end
+        if not fold.exitsSet then fold.exitsSet = DWE.FlightFoldExits() end
         fold:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 6, -34)
         fold:Show()
         return
@@ -633,6 +634,30 @@ function DWE.FlightListIgnore(on)
     -- (la fleche qui replie la liste fait partie du menu de la carte : jamais marquee ici. Le
     -- 13/12, la marquer pendant que le curseur etait dessus l'y coincait.)
     pcall(clear, fold)
+    -- Dans la liste, seules les lignes : la recherche (on ne tape pas a la manette) et le bouton de
+    -- tri (Carre trie) accrochaient le curseur, sans issue (Nearyn 13/12).
+    if list.search then pcall(mark, list.search) end
+    local sb = rawget(_G, "DWE_FlightSort")
+    if sb then pcall(mark, sb) end
+    DWE.FlightFoldExits()
+    return true
+end
+-- Fleche (menu de la carte) : gauche, haut et bas ramenent sur un vol de la carte, droite rien ;
+-- elle n'a ni voisin fiable ni verrou sinon.
+function DWE.FlightMapFirst()
+    for k = 1, #slotOf do
+        local b = rawget(_G, "TaxiButton" .. slotOf[k])
+        if b and b:IsShown() then return b end
+    end
+end
+function DWE.FlightFoldExits()
+    local add, dirs = rawget(_G, "SmartNavigation_AddJumpNavigationOverride"), rawget(_G, "SMART_NAV_INPUT_DIRECTION")
+    if type(add) ~= "function" or type(dirs) ~= "table" or (InCombatLockdown and InCombatLockdown()) then return false end
+    local function back() return DWE.FlightMapFirst() or true end
+    pcall(add, fold, dirs.LEFT, back)
+    pcall(add, fold, dirs.UP, back)
+    pcall(add, fold, dirs.DOWN, back)
+    pcall(add, fold, dirs.RIGHT, true)
     return true
 end
 -- Dans la liste, le reste de la carte est ignore aussi : les verrous de direction ne valent que pour
@@ -667,11 +692,7 @@ function DWE.FlightPadJump()
         -- curseur restait sur la liste devenue inaccessible, Nearyn 13/12)
         local target = mapButton
         if not (target and target ~= fold and target.IsShown and target:IsShown()) then
-            target = nil
-            for k = 1, #slotOf do
-                local b = rawget(_G, "TaxiButton" .. slotOf[k])
-                if b and b:IsShown() then target = b break end
-            end
+            target = DWE.FlightMapFirst()
         end
         if target then pcall(sn.SetTargetButtonForFrame, sn, anchor, target) end
         DWE.FlightListIgnore(true)
