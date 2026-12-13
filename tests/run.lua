@@ -6520,6 +6520,7 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         check(Sel() == nil and took == nil, "flight list: with DaylightUI, the cross and A are left to its map")
         press(fk, "PAD4")
         check(DWE.FlightPadFocus() and Sel() == 1, "flight list: Y enters the list (first line lit)")
+        check(fk:GetFrameStrata() == "TOOLTIP", "flight list: in the list, the pad reaches Storytale first (top layer)")
         press(fk, "PADDDOWN")
         check(Sel() == 2, "flight list: in the list, the cross moves down")
         press(fk, "PADRSHOULDER")
@@ -6531,6 +6532,7 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         took = nil
         press(fk, "PAD2")
         check(not DWE.FlightPadFocus() and Sel() == nil, "flight list: B leaves the list, no line lit")
+        check(fk:GetFrameStrata() == "DIALOG", "flight list: out of the list, back to its usual layer")
         press(fk, "PAD4"); press(fk, "PAD4")
         check(not DWE.FlightPadFocus(), "flight list: Y again leaves the list")
         press(fk, "PAD1")

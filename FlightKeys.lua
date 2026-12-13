@@ -570,6 +570,13 @@ local padFocus = false
 function DWE.FlightPadFocus() return padFocus end
 function DWE.FlightPadSetFocus(on)
     padFocus = on and true or false
+    -- Dans la liste, notre cadre passe tout en haut (couche TOOLTIP) : la manette lui arrive avant
+    -- la carte de DaylightUI, qui ne la recoit plus (sa selection bougeait aussi, Nearyn 13/12).
+    local fk = rawget(_G, "DWE_FlightKeys")
+    if fk and not (InCombatLockdown and InCombatLockdown()) then
+        pcall(fk.SetFrameStrata, fk, padFocus and "TOOLTIP" or "DIALOG")
+        if padFocus then pcall(fk.SetFrameLevel, fk, 9000) end
+    end
     if padFocus and not sel and DWE.FlightPadStep then DWE.FlightPadStep(1) end
     if not padFocus and sel then
         -- (en sortant : plus de ligne allumee ni de trajet dessine par la liste)
@@ -641,6 +648,7 @@ keys:SetScript("OnUpdate", function(self, el)
     pcall(DWE.FlightListRefresh)
 end)
 keys:SetScript("OnEvent", function(self, ev)
+    if padFocus then DWE.FlightPadSetFocus(false) end
     padFocus = false
     if ev == "TAXIMAP_OPENED" and DWE.FlightKeysEnabled() then
         sel = nil
