@@ -6758,7 +6758,9 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
             local bt = _G["TaxiButton" .. sl]
             local _, size = bt.dweFlightKey.text:GetFont()
             local r, g = bt.dweFlightKey.text:GetTextColor()
-            check(DWE.flightHot == sl and size == 14 and r == 1 and g == 1, "flight keys: the chosen path's number lights up (white, bigger)")
+            local kc = DWE.flightKeyColor
+            check(DWE.flightHot == sl and size == 14 and math.abs(r - (kc[1] + (1 - kc[1]) * 0.45)) < 0.01
+                and math.abs(g - (kc[2] + (1 - kc[2]) * 0.45)) < 0.01, "flight keys: the chosen path's number lights up (same colour, lighter, bigger)")
             check(bt.dweLit == true, "flight keys: the chosen path's icon lights up too")
             row.hover = nil
             fk._scripts.OnUpdate(fk, 0.01)
