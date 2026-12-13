@@ -6738,7 +6738,10 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
             fk._scripts.OnUpdate(fk, 0.01)
             local _, sz = tb.dweFlightKey.text:GetFont()
             local r, g, b = tb.dweFlightKey.text:GetTextColor()
-            check(sz == 14 and r == 1 and g == 1 and b == 1, "flight keys: the chosen path's number is highlighted on the map")
+            local c = DWE.flightKeyColor
+            local function L(x) return x + (1 - x) * 0.45 end
+            check(sz == 14 and math.abs(r - L(c[1])) < 0.01 and math.abs(g - L(c[2])) < 0.01 and math.abs(b - L(c[3])) < 0.01,
+                "flight keys: the chosen path's number is highlighted on the map (same colour, lighter)")
             check(tb:IsHighlightLocked(), "flight keys: the chosen path's icon is lit on the map (chosen in the list)")
             row1.hover = nil
             fk._scripts.OnUpdate(fk, 0.01)

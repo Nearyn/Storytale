@@ -136,14 +136,19 @@ local function Badge(btn, k)
     end
     -- Couleur des numeros de la liste (celle du theme choisi), pas un jaune fixe (Nearyn 13/12).
     -- Trajet choisi (survol, ligne de la liste ou curseur manette) : son numero en surbrillance,
-    -- blanc et un peu plus grand.
+    -- plus clair et un peu plus grand.
     local hot = DWE.flightHot ~= nil and btn.dweSlot == DWE.flightHot
     if b.hot ~= hot then
         b.hot = hot
         local font = b.text:GetFont()
         if font then b.text:SetFont(font, hot and (DWE.FLIGHT_BADGE_HOT or 14) or (DWE.FLIGHT_BADGE_SIZE or 11), "OUTLINE") end
     end
-    local c = hot and { 1, 1, 1 } or DWE.flightKeyColor or { 1, 0.82, 0 }
+    -- (surbrillance : la meme couleur en plus clair, pas du blanc ; Nearyn 13/12)
+    local c = DWE.flightKeyColor or { 1, 0.82, 0 }
+    if hot then
+        local t = DWE.FLIGHT_BADGE_HOT_LIGHTEN or 0.45
+        c = { c[1] + (1 - c[1]) * t, c[2] + (1 - c[2]) * t, c[3] + (1 - c[3]) * t }
+    end
     b.text:SetTextColor(c[1] or 1, c[2] or 0.82, c[3] or 0)
     b:SetFrameLevel((btn:GetFrameLevel() or 1) + 5)
     b.text:SetText(k == 10 and "0" or tostring(k))
