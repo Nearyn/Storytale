@@ -3327,12 +3327,14 @@ function DWE.GamePadOn()
 end
 
 -- Un bouton de la manette appuye, ou un stick pousse franchement ? (sans l'API : oui)
-function DWE.PadReallyTouched()
-    if not (C_GamePad and C_GamePad.GetActiveDeviceID and C_GamePad.GetDeviceMappedState) then return true end
+-- strict : sans manette lisible, reponse "non" (pour la veille de chaque image) au lieu de "oui".
+function DWE.PadReallyTouched(strict)
+    local unknown = not strict
+    if not (C_GamePad and C_GamePad.GetActiveDeviceID and C_GamePad.GetDeviceMappedState) then return unknown end
     local okI, id = pcall(C_GamePad.GetActiveDeviceID)
-    if not okI or not id then return true end
+    if not okI or not id then return unknown end
     local okS, st = pcall(C_GamePad.GetDeviceMappedState, id)
-    if not okS or type(st) ~= "table" then return true end
+    if not okS or type(st) ~= "table" then return unknown end
     for _, b in pairs(st.buttons or {}) do if b == true then return true end end
     for _, a in pairs(st.sticks or {}) do
         if type(a) == "table" and ((tonumber(a.len) or 0) > 0.35 or math.abs(tonumber(a.x) or 0) > 0.35
@@ -3381,7 +3383,16 @@ do
             end
             return
         end
-        if not DWE.padUsed or not GetCursorPosition then lastX = nil return end
+        -- Au clavier / souris : n'importe quel geste a la manette (bouton ou stick pousse) repasse
+        -- en mode manette, meme quand le jeu ne signale rien (Nearyn 13/12).
+        if not DWE.padUsed then
+            lastX = nil
+            if DWE.GamePadOn() and DWE.PadReallyTouched(true) then
+                DWE.PadModeSet(true, true, "manette touchee (bouton ou stick)")
+            end
+            return
+        end
+        if not GetCursorPosition then lastX = nil return end
         local x, y = GetCursorPosition()
         -- Curseur deplace par le jeu, pas par la souris : la navigation manette du jeu le pose sur
         -- une fenetre qui s'ouvre (carte de vol). On l'ignore un instant apres l'ouverture, et tant
@@ -3404,6 +3415,7 @@ do
     pcall(sense.RegisterEvent, sense, "GAME_PAD_ACTIVE_CHANGED")
     pcall(sense.RegisterEvent, sense, "GAME_PAD_DISCONNECTED")
     pcall(sense.RegisterEvent, sense, "GLOBAL_MOUSE_DOWN")
+    pcall(sense.RegisterEvent, sense, "GLOBAL_MOUSE_UP")
     sense:SetScript("OnEvent", function(_, event, active)
         if event == "GAME_PAD_ACTIVE_CHANGED" and active then
             if DWE.PadReallyTouched() then DWE.PadModeSet(true, true, "evenement manette active")

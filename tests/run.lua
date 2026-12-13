@@ -5642,6 +5642,31 @@ do
         local oldOn = DWE.GamePadOn
         DWE.GamePadOn = function() return true end
         check(DWE.PadInUse(), "gamepad active per the game: in use without a recent press")
+        -- Toutes les entrees comptent (13/12) : stick pousse au clavier/souris -> manette, sans
+        -- signal du jeu ; puis un mouvement de souris -> clavier/souris ; sans manette lisible, rien.
+        local watch = sense._scripts and sense._scripts.OnUpdate
+        if watch then
+            local oG, oT = C_GamePad, GetTime
+            local now = 900
+            GetTime = function() return now end
+            local stick = { x = 0, y = 0, len = 0 }
+            C_GamePad = { GetActiveDeviceID = function() return 1 end,
+                GetDeviceMappedState = function() return { buttons = {}, sticks = { stick }, axes = {} } end }
+            DWE.padActive, DWE.padUsed, DWE.padMouseGraceUntil = nil, false, nil
+            watch(sense, 0.02)
+            check(not DWE.padUsed, "pad sense: a pad at rest does not switch to gamepad")
+            stick.x, stick.len = 0.9, 0.9
+            watch(sense, 0.02)
+            check(DWE.padUsed == true, "pad sense: a stick pushed in keyboard / mouse mode switches to gamepad")
+            stick.x, stick.len = 0, 0
+            M.cursor = { 100, 100 }; now = now + 2; watch(sense, 0.02)
+            M.cursor = { 160, 140 }; watch(sense, 0.02)
+            check(DWE.padUsed == false, "pad sense: a mouse move switches back to keyboard / mouse")
+            C_GamePad = { GetActiveDeviceID = function() return nil end, GetDeviceMappedState = function() return nil end }
+            watch(sense, 0.02)
+            check(DWE.padUsed == false, "pad sense: no readable pad, the frame watch never switches to gamepad")
+            C_GamePad, GetTime = oG, oT
+        end
         DWE.GamePadOn = oldOn
         DWE.padActive, DWE.padUsed = nil, false
     end
@@ -6668,30 +6693,52 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         check(refreshed == TaxiFrame, "flight list: the game's pad navigation is told about the list lines")
         SmartNavigation:Hide(); SmartNavigation = nil
     end
-    -- Zoom manette sur OpenMap : L1 + R1 tenus + stick droit = sa molette (13/12)
+    -- Carte d'OpenMap a la manette : L1 + R1 tenus, stick gauche = deplacer la vue, stick droit =
+    -- zoomer autour du centre ; les sticks sont gardes (personnage et camera immobiles) (13/12)
     do
         local view = STBU_OpenMapFlightViewport
-        view:Show()
-        local deltas = {}
+        view:Show(); view:SetSize(800, 500); view:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+        view.GetCenter = function() return 500, 400 end
+        -- deux points de vol : u 0.2 -> x 300, u 0.6 -> x 700 (1000 px par unite) ; v 0.3 -> y 500, v 0.5 -> y 300
+        local function Pin(u, v, x, y)
+            local p = CreateFrame("Button", nil, view); p.node = { u = u, v = v, slot = 9 }; p:Show()
+            p.GetCenter = function() return x, y end
+            return p
+        end
+        Pin(0.2, 0.3, 300, 500); Pin(0.6, 0.5, 700, 300)
+        local cu, cv, pu, pv = DWE.FlightOpenMapFrame(view)
+        check(cu and math.abs(cu - 0.4) < 1e-6 and math.abs(cv - 0.4) < 1e-6 and math.abs(pu - 1000) < 1e-6 and math.abs(pv - 1000) < 1e-6,
+            "flight zoom: view centre and scale read from OpenMap's pins (" .. tostring(cu) .. "," .. tostring(cv) .. ")")
+        local sets, deltas = {}, {}
+        STBU_OpenMapFlightmap = { TaxiMap = { SetViewTarget = function(u, v, z) sets[#sets + 1] = { u, v, z } end } }
         view:SetScript("OnMouseWheel", function(_, d) deltas[#deltas + 1] = d end)
-        local oK, oGP = IsKeyDown, C_GamePad
-        local held, sy = {}, 0
+        local oK, oT = IsKeyDown, GetTime
+        local held, now = {}, 100
         IsKeyDown = function(k) return held[k] == true end
-        C_GamePad = { GetDeviceMappedState = function() return { stickCount = 2, sticks = { { y = 0 }, { y = sy } } } end,
-            StickIndexToConfigName = function(i) return i == 1 and "Camera" or "Movement" end }
-        DWE.FlightPadZoomTick(0.1); sy = 1; DWE.FlightPadZoomTick(0.5)
-        check(#deltas == 0, "flight zoom: the right stick alone does not zoom")
+        GetTime = function() return now end
+        DWE.FlightPadZoomTick(0.1)
+        check(#sets == 0 and #deltas == 0 and not fk:IsGamePadStickEnabled(), "flight zoom: nothing without L1 + R1, sticks left to the game")
         held.PADLSHOULDER, held.PADRSHOULDER = true, true
-        sy = 0; DWE.FlightPadZoomTick(0.05)
-        sy = 1; DWE.FlightPadZoomTick(0.05); DWE.FlightPadZoomTick(0.25)
-        check(#deltas >= 1 and deltas[1] == 1, "flight zoom: L1 + R1 + stick up zooms in OpenMap's map")
-        sy = -1; DWE.FlightPadZoomTick(0.25)
-        check(deltas[#deltas] == -1, "flight zoom: stick down zooms out")
-        local n = #deltas
-        sy = 0; DWE.FlightPadZoomTick(0.5)
-        check(#deltas == n, "flight zoom: stick back to the centre stops the zoom")
-        IsKeyDown, C_GamePad = oK, oGP
+        DWE.FlightPadZoomTick(0.05)
+        check(fk:IsGamePadStickEnabled(), "flight zoom: L1 + R1 held, Storytale keeps both sticks (no walking, no camera)")
+        fk._scripts.OnGamePadStick(fk, "Movement", 1, 0)
+        DWE.FlightPadZoomTick(0.1)
+        local last = sets[#sets]
+        check(last and last[1] > 0.4 and math.abs(last[2] - 0.4) < 1e-6 and last[3] == nil, "flight zoom: left stick right moves the view right")
+        fk._scripts.OnGamePadStick(fk, "Movement", 0, 0)
+        fk._scripts.OnGamePadStick(fk, "Camera", 0, 1)
+        DWE.FlightPadZoomTick(0.25)
+        check(deltas[#deltas] == 1 and sets[#sets][1] == last[1], "flight zoom: right stick up zooms in, around the view's centre")
+        fk._scripts.OnGamePadStick(fk, "Camera", 0, -1)
+        DWE.FlightPadZoomTick(0.25)
+        check(deltas[#deltas] == -1, "flight zoom: right stick down zooms out")
+        held.PADLSHOULDER = nil
+        DWE.FlightPadZoomTick(0.1)
+        check(not fk:IsGamePadStickEnabled(), "flight zoom: L1 + R1 released, the sticks go back to the game")
+        IsKeyDown, GetTime = oK, oT
         view:SetScript("OnMouseWheel", nil)
+        STBU_OpenMapFlightmap = nil
+        for _, c in ipairs({ view:GetChildren() }) do if rawget(c, "node") and c.node.slot == 9 then c:Hide() end end
     end
     -- Manette : chiffres caches des l'ouverture ; un clic ou une touche du clavier les rend
     do
@@ -6730,6 +6777,8 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         end
         -- trajet choisi dans la liste : son numero sur la carte en surbrillance, son icone allumee
         do
+            local oPRT0 = DWE.PadReallyTouched
+            DWE.PadReallyTouched = function() return false end
             DWE.FlightNumbersSet(true)
             local row1 = fl.rows[1]
             local slot = row1.slot
@@ -6747,11 +6796,14 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
             fk._scripts.OnUpdate(fk, 0.01)
             local _, sz2 = tb.dweFlightKey.text:GetFont()
             check(sz2 == 11 and not tb:IsHighlightLocked(), "flight keys: number and icon back to normal once the line is left")
+            DWE.PadReallyTouched = oPRT0
         end
         -- trajet choisi (ligne de la liste survolee) : son numero et son icone en surbrillance
         do
             local row = fl.rows[1]
             local sl = row.slot
+            local oPRT0 = DWE.PadReallyTouched
+            DWE.PadReallyTouched = function() return false end
             DWE.FlightNumbersSet(true)
             row.hover = true
             fk._scripts.OnUpdate(fk, 0.01)
@@ -6764,6 +6816,7 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
             check(bt.dweLit == true, "flight keys: the chosen path's icon lights up too")
             row.hover = nil
             fk._scripts.OnUpdate(fk, 0.01)
+            DWE.PadReallyTouched = oPRT0
             check(DWE.flightHot ~= sl and not bt.dweLit, "flight keys: number and icon back to normal when the path is left")
         end
         fk._scripts.OnEvent(fk, "GLOBAL_MOUSE_DOWN")
@@ -6774,6 +6827,23 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         end
         fk._scripts.OnKeyDown(fk, "LSHIFT")
         check(TaxiButton3.dweFlightKey:IsShown(), "flight keys: a keyboard key brings them back")
+        -- stick pousse -> manette ; vrai mouvement de souris -> clavier / souris (curseur bouge
+        -- juste apres la manette : c'est le jeu, pas la souris)
+        do
+            local oT, oP = GetTime, DWE.PadReallyTouched
+            local now, touched = 500, false
+            GetTime = function() return now end
+            DWE.PadReallyTouched = function() return touched end
+            touched = true; DWE.FlightInputTick()
+            check(not DWE.FlightNumbersShown(), "flight keys: a stick pushed switches to gamepad")
+            touched = false
+            M.cursor = { 10, 10 }; DWE.FlightInputTick()
+            now = now + 0.1; M.cursor = { 200, 200 }; DWE.FlightInputTick()
+            check(not DWE.FlightNumbersShown(), "flight keys: the cursor moved right after the pad (the game's cursor) is not the mouse")
+            now = now + 1; M.cursor = { 400, 380 }; DWE.FlightInputTick()
+            check(DWE.FlightNumbersShown(), "flight keys: a real mouse move switches back to keyboard / mouse")
+            GetTime, DWE.PadReallyTouched = oT, oP
+        end
         DWE.GamePadOn = oG
         fk._scripts.OnEvent(fk, "TAXIMAP_CLOSED"); fk._scripts.OnEvent(fk, "TAXIMAP_OPENED")
         DWE.FlightKeysBadges(); DWE.FlightListRefresh()

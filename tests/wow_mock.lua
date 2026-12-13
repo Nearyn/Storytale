@@ -50,6 +50,8 @@ function Object:SetParent(p)
     if p and p[key] then table.insert(p[key], self) end
 end
 function Object:IsForbidden() return false end
+function Object:EnableGamePadStick(on) self._padStick = on and true or false end
+function Object:IsGamePadStickEnabled() return self._padStick == true end
 function Object:LockHighlight() self._hlLocked = true end
 function Object:UnlockHighlight() self._hlLocked = nil end
 function Object:IsHighlightLocked() return self._hlLocked == true end
