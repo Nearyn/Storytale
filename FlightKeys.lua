@@ -448,7 +448,7 @@ function DWE.FlightListRefresh()
         -- (texte grise : dit que les touches 1-0, ou la manette, prennent un vol ; Nearyn 06/12)
         local Lc = DWE.L or {}
         local hint = Lc.FLIGHT_HINT_KEYS or (rawget(_G, "SEARCH") or "Search")
-        if DWE.PadInUse and DWE.PadInUse() and DWE.PadKeyText and Lc.FLIGHT_HINT_PAD then
+        if DWE.PadInUse and DWE.PadInUse() and DWE.PadKeyText and Lc.FLIGHT_HINT_PAD and not DWE.FlightPadElsewhere() then
             local okU, up = pcall(DWE.PadKeyText, "PADDUP")
             local okD, dn = pcall(DWE.PadKeyText, "PADDDOWN")
             local okA, a = pcall(DWE.PadKeyText, "PAD1")
@@ -552,6 +552,13 @@ function DWE.FlightListRefresh()
     fold:SetPoint("TOPLEFT", list, "TOPLEFT", 8, -7)
     fold:Show()
 end
+-- Une autre carte de vol se pilote deja a la manette (DaylightUI) : la liste lui laisse la croix et
+-- A. Les deux selections bougeaient ensemble sans designer le meme vol, et A partait vers la ligne
+-- de la liste, pas vers le vol choisi sur la carte (LoboOokami, CurseForge, 13/12). Touches 1 a 0 :
+-- inchangees, leurs numeros sont aussi sur la carte.
+function DWE.FlightPadElsewhere()
+    return rawget(_G, "DaylightUI") ~= nil
+end
 -- Manette : croix haut / bas = choisir une ligne (le trajet se dessine), A / Croix = partir.
 function DWE.FlightPadStep(d)
     local n = #slotOf
@@ -590,7 +597,7 @@ if keys.EnableGamePadButton then
     if keys.SetPropagateGamePadInput then pcall(keys.SetPropagateGamePadInput, keys, true) end
     keys:SetScript("OnGamePadButtonDown", function(self, button)
         local mine = false
-        if list:IsShown() then
+        if list:IsShown() and not DWE.FlightPadElsewhere() then
             if button == "PADDUP" then mine = DWE.FlightPadStep(-1)
             elseif button == "PADDDOWN" then mine = DWE.FlightPadStep(1)
             elseif button == "PAD1" then mine = DWE.FlightPadTake() end

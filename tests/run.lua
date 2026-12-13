@@ -6509,6 +6509,19 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
     DWE.FlightPadTake()
     check(took == 5, "flight list: A takes the selected flight")
     took = nil
+    -- Manette avec DaylightUI : sa carte se pilote a la croix et A ; la liste les lui laisse (13/12)
+    if fk._scripts.OnGamePadButtonDown then
+        local press = fk._scripts.OnGamePadButtonDown
+        local function Sel() for k = 1, 3 do if fl.rows[k] and Lit(fl.rows[k]) then return k end end end
+        local before = Sel()
+        DaylightUI = {}
+        press(fk, "PADDDOWN"); press(fk, "PAD1")
+        check(Sel() == before and took == nil, "flight list: with DaylightUI, the cross and A are left to its map")
+        DaylightUI = nil
+        press(fk, "PADDDOWN"); press(fk, "PAD1")
+        check(took ~= nil, "flight list: without DaylightUI, the pad still drives the list")
+        took = nil
+    end
     -- Fleche : la liste se replie et le reste
     DWE_FlightFold._scripts.OnClick(DWE_FlightFold)
     check(DialogueWheelE_FlightFold == true and not fl:IsShown() and DWE_FlightFold:IsShown(), "flight list: the arrow folds the list")
