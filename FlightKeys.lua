@@ -122,8 +122,12 @@ local function Badge(btn, k)
         -- centre, est pose contre l'icone : tous les chiffres a la meme distance (un "1" etroit
         -- centre dans une case paraissait plus loin qu'un "2", 06/12).
         local fs = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        fs:SetJustifyH("RIGHT")
-        fs:SetPoint("BOTTOMRIGHT", btn, "TOPLEFT", DWE.FLIGHT_BADGE_DX or 3, DWE.FLIGHT_BADGE_DY or -3)
+        -- (13/12 : par le centre du chiffre, un peu plus loin du coin de l'icone. Pose par son coin
+        -- bas-droit, un "2" ou un "1" dont le trait touche ce coin paraissait colle a l'icone, un "4"
+        -- plus loin ; le centre met tous les chiffres a la meme distance a l'oeil, et le chiffre
+        -- grossi en surbrillance grandit autour de sa place.)
+        fs:SetJustifyH("CENTER")
+        fs:SetPoint("CENTER", btn, "TOPLEFT", DWE.FLIGHT_BADGE_DX or -1, DWE.FLIGHT_BADGE_DY or 1)
         -- (11 : un peu plus petits, ils couvraient la carte ; Nearyn 13/12)
         local font = fs:GetFont()
         if font then fs:SetFont(font, DWE.FLIGHT_BADGE_SIZE or 11, "OUTLINE") end
@@ -540,7 +544,18 @@ function DWE.FlightListRefresh()
         sb:SetWidth(math.max(SORT_W - 6, (sb.fs:GetStringWidth() or 0) + 2))
     end
     local cName = Hex(pal.normal or { 1, 1, 1 })
-    DWE.flightKeyColor = pal.selected or { 1, 0.82, 0 }
+    -- Numeros de la carte : la couleur des numeros de la liste, eclaircie si elle est sombre (themes
+    -- clairs : Velin dore, Bulle enluminee, Arcane, Sylvestre, Vieux parchemin, Folio... ; foncee,
+    -- elle ne se lisait pas sur la carte, Nearyn 13/12). Changee : les numeros suivent aussitot.
+    local kc = pal.selected or { 1, 0.82, 0 }
+    local lum = 0.299 * (kc[1] or 1) + 0.587 * (kc[2] or 1) + 0.114 * (kc[3] or 1)
+    if lum < 0.55 then
+        local t = DWE.FLIGHT_BADGE_LIGHTEN or 0.6
+        kc = { (kc[1] or 0) + (1 - (kc[1] or 0)) * t, (kc[2] or 0) + (1 - (kc[2] or 0)) * t, (kc[3] or 0) + (1 - (kc[3] or 0)) * t }
+    end
+    local old = DWE.flightKeyColor
+    DWE.flightKeyColor = kc
+    if not (old and old[1] == kc[1] and old[2] == kc[2] and old[3] == kc[3]) then pcall(DWE.FlightKeysBadges) end
     local cKey = Hex(pal.selected or { 1, 0.82, 0 })
     local cDim = Hex(pal.dim or pal.disabled or { 0.63, 0.63, 0.63 })
     local w = 150

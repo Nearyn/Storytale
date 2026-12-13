@@ -6713,6 +6713,21 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
             check(size == 11 and math.abs(r - (c[1] or -1)) < 0.01 and math.abs(g - (c[2] or -1)) < 0.01 and math.abs(b - (c[3] or -1)) < 0.01,
                 "flight keys: map numbers a bit smaller (11) and in the theme's colour")
         end
+        -- theme clair (numeros fonces) : eclaircis sur la carte, et changes aussitot que la liste
+        do
+            local oP = DWE.WheelPalette
+            local oT = DialogueWheelE_Theme
+            DWE.WheelPalette = function() return { selected = { 0.30, 0.15, 0.05 }, normal = { 0.2, 0.1, 0.05 } } end
+            DWE.FlightNumbersSet(true)
+            DWE.FlightListRefresh()
+            local tb3 = TaxiButton3.dweFlightKey and TaxiButton3.dweFlightKey.text
+            local r, g, b = tb3:GetTextColor()
+            local lum = 0.299 * r + 0.587 * g + 0.114 * b
+            local c = DWE.flightKeyColor
+            check(c[1] > 0.5 and math.abs(r - c[1]) < 0.01 and lum > 0.55, "flight keys: dark theme number colour lightened on the map, applied right away (" .. lum .. ")")
+            DWE.WheelPalette = oP
+            DWE.FlightListRefresh()
+        end
         -- trajet choisi dans la liste : son numero sur la carte en surbrillance, son icone allumee
         do
             DWE.FlightNumbersSet(true)
