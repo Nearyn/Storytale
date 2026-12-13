@@ -2980,7 +2980,12 @@ DWE.padCatcher:HookScript("OnHide", function() DWE.PadStickRestore(); if DWE.Pad
 -- tant que sa fenetre (cachee sous la roue) est ouverte. Storytale zoome alors lui-meme, sauf si
 -- le jeu zoome deja (on regarde d'abord si la camera bouge seule).
 local padZoom = {}
-function DWE.PadZoomTick(el)
+-- (catcher : le cadre qui ecoute le stick ; la carte de vol passe le sien : le jeu y bloque aussi
+-- son zoom L1 + R1 + stick droit, meme sans addon. Nearyn 13/12)
+function DWE.PadZoomTick(el, catcher)
+    catcher = catcher or DWE.padCatcher
+    if padZoom.stick and padZoom.catcher ~= catcher then padZoom.stick = nil DWE.PadZoomStick(false, padZoom.catcher) end
+    padZoom.catcher = catcher
     local held = DWE.padHeld or {}
     -- IsKeyDown d'abord : un bouton relache pendant que Storytale n'ecoutait pas restait
     -- "tenu" et le stick droit restait pris (camera bloquee).
@@ -2998,15 +3003,15 @@ function DWE.PadZoomTick(el)
         padZoom.t, padZoom.drive, padZoom.game, padZoom.evY, padZoom.evSeen, padZoom.base = nil, nil, nil, nil, nil, nil
         if padZoom.stick then
             padZoom.stick = nil
-            DWE.PadZoomStick(false)
+            DWE.PadZoomStick(false, catcher)
         end
         return
     end
     -- Stick lu par evenement (l'etat de la manette donnait 0) : pendant L1 + R1, le stick
     -- droit est pris par Storytale pour zoomer.
-    if not padZoom.stick and DWE.padCatcher.EnableGamePadStick and not InCombatLockdown() then
+    if not padZoom.stick and catcher.EnableGamePadStick and not InCombatLockdown() then
         padZoom.stick = true
-        DWE.PadZoomStick(true)
+        DWE.PadZoomStick(true, catcher)
     end
     local okS, st = pcall(gp.GetDeviceMappedState)
     local y = padZoom.evY or 0
@@ -3064,8 +3069,8 @@ local function ZoomStick(_, stick, x, y)
     padZoom.evT = GetTime and GetTime() or 0
     if math.abs(padZoom.evY) > 0.4 then padZoom.evSeen = true end
 end
-function DWE.PadZoomStick(on)
-    local c = DWE.padCatcher
+function DWE.PadZoomStick(on, c)
+    c = c or DWE.padCatcher
     if not c.EnableGamePadStick or InCombatLockdown() then return end
     if not (c.HasScript and c:HasScript("OnGamePadStick")) then return end -- (client sans ce script)
     if on then
@@ -3077,8 +3082,13 @@ function DWE.PadZoomStick(on)
         pcall(c.EnableGamePadStick, c, false)
     end
 end
+-- (cadre qui se cache : son stick lache, et le zoom remis a zero)
+function DWE.PadZoomRelease(catcher)
+    if padZoom.stick and padZoom.catcher == catcher then padZoom.stick = nil DWE.PadZoomStick(false, catcher) end
+    padZoom.t, padZoom.drive, padZoom.game, padZoom.evY, padZoom.evSeen, padZoom.base = nil, nil, nil, nil, nil, nil
+end
 DWE.padCatcher:HookScript("OnHide", function()
-    if padZoom.stick then padZoom.stick = nil DWE.PadZoomStick(false) end
+    if padZoom.stick then padZoom.stick = nil DWE.PadZoomStick(false, padZoom.catcher) end
     padZoom.evY = nil
     if DWE.padHeld then wipe(DWE.padHeld) end
 end)

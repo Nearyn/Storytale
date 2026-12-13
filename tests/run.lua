@@ -6798,6 +6798,26 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         DWE.FlightPadZoomTick(0.05)
         check(M.bindings.PADDLEFT == nil, "flight zoom: then the D-pad goes back to the game")
         Release("PADLSHOULDER")
+        -- Zoom de la camera L1 + R1 + stick droit, carte de vol ouverte (le jeu le bloque) : par
+        -- Storytale, comme en conversation
+        do
+            local oG, oZ, oI, oO = C_GamePad, GetCameraZoom, CameraZoomIn, CameraZoomOut
+            local zin, zout = 0, 0
+            C_GamePad = { GetDeviceMappedState = function() return { sticks = {} } end, StickIndexToConfigName = function() return nil end }
+            GetCameraZoom = function() return 10 end
+            CameraZoomIn = function(d) zin = zin + d end
+            CameraZoomOut = function(d) zout = zout + d end
+            Press("PADLSHOULDER"); Press("PADRSHOULDER")
+            fk._scripts.OnUpdate(fk, 0.02)
+            check(fk:IsGamePadStickEnabled() and fk._scripts.OnGamePadStick, "camera zoom on the flight map: L1 + R1 held, the right stick listened to")
+            fk._scripts.OnGamePadStick(fk, "Camera", 0, 1)
+            for _ = 1, 15 do fk._scripts.OnUpdate(fk, 0.02); fk._scripts.OnGamePadStick(fk, "Camera", 0, 1) end
+            check(zin > 0 and zout == 0, "camera zoom on the flight map: L1 + R1 + right stick up zooms the camera in")
+            Release("PADLSHOULDER"); Release("PADRSHOULDER")
+            fk._scripts.OnUpdate(fk, 0.02)
+            check(not fk:IsGamePadStickEnabled(), "camera zoom on the flight map: L1 + R1 released, the stick goes back to the game")
+            C_GamePad, GetCameraZoom, CameraZoomIn, CameraZoomOut = oG, oZ, oI, oO
+        end
         -- l'aide, manette en main
         DWE.FlightNumbersSet(false)
         DWE.FlightMapHint()

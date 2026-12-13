@@ -1118,6 +1118,9 @@ end
 keys:SetScript("OnUpdate", function(self, el)
     pcall(DWE.FlightInputTick)
     pcall(DWE.FlightPadZoomTick, el)
+    -- Zoom de la camera L1 + R1 + stick droit : le jeu le bloque carte de vol ouverte (meme sans
+    -- addon) ; Storytale le fait, comme en conversation (Nearyn 13/12).
+    if DWE.PadZoomTick then pcall(DWE.PadZoomTick, el, self) end
     -- (surbrillance du numero suivie de pres ; le reste 4 fois par seconde)
     local okH, hot, fromList = pcall(DWE.FlightHotSlot)
     hot = okH and hot or nil
@@ -1164,6 +1167,7 @@ keys:SetScript("OnEvent", function(self, ev)
         zoomPad.press, zoomPad.pan, zoomPad.zoom = nil, nil, nil
         wipe(zoomPad.held)
         pcall(DpadTake, false)
+        if DWE.PadZoomRelease then pcall(DWE.PadZoomRelease, self) end
         if keys.mapHint then keys.mapHint:Hide() end
         for i = 1, 60 do
             local b = rawget(_G, "TaxiButton" .. i)
