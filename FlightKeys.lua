@@ -128,7 +128,7 @@ local function ScanStbu(fr, depth, seen)
         local node = rawget(c, "node")
         if type(node) == "table" and node.slot then
             seen[c] = true
-            Badge(c, node.isTaxiSlot ~= false and keyOf[node.slot] or nil)
+            Badge(c, node.isTaxiSlot ~= false and DWE.FlightNumbersShown() and keyOf[node.slot] or nil)
         end
         ScanStbu(c, depth + 1, seen)
     end
@@ -142,11 +142,17 @@ function DWE.FlightStbuPin(slot)
         if type(node) == "table" and node.slot == slot and pin:IsShown() then return pin end
     end
 end
+-- Manette en main : les chiffres 1 a 0 (raccourcis clavier) sont caches, sur la carte et dans la
+-- liste ; ils reviennent des que la souris ou le clavier reprend la main (Nearyn 13/12).
+function DWE.FlightNumbersShown()
+    return not (DWE.PadInUse and DWE.PadInUse())
+end
 function DWE.FlightKeysBadges()
     local n = (NumTaxiNodes and NumTaxiNodes()) or 0
+    local show = DWE.FlightNumbersShown()
     for i = 1, n do
         local btn = rawget(_G, "TaxiButton" .. i)
-        if btn then Badge(btn, keyOf[i]) end
+        if btn then Badge(btn, show and keyOf[i] or nil) end
     end
     local view = rawget(_G, "STBU_OpenMapFlightViewport")
     if view then
@@ -451,11 +457,9 @@ function DWE.FlightListRefresh()
         if DWE.PadInUse and DWE.PadInUse() and DWE.PadKeyText and Lc.FLIGHT_HINT_PAD then
             local function K(k) local ok, t = pcall(DWE.PadKeyText, k); return ok and t or nil end
             local up, dn, a, b, y = K("PADDUP"), K("PADDDOWN"), K("PAD1"), K("PAD2"), K("PAD4")
-            if not DWE.FlightPadElsewhere() then
-                if up and dn and a then hint = string.format(Lc.FLIGHT_HINT_PAD, up .. dn, a) end
-            elseif DWE.FlightPadFocus() then
-                local l1, r1 = K("PADLSHOULDER"), K("PADRSHOULDER")
-                if l1 and r1 and a and b and Lc.FLIGHT_HINT_FOCUS then hint = string.format(Lc.FLIGHT_HINT_FOCUS, l1 .. r1, a, b) end
+            if DWE.FlightPadFocus() then
+                local l1, r1, x = K("PADLSHOULDER"), K("PADRSHOULDER"), K("PAD3")
+                if l1 and r1 and a and b and x and Lc.FLIGHT_HINT_FOCUS then hint = string.format(Lc.FLIGHT_HINT_FOCUS, l1 .. r1, a, x, b) end
             elseif y and Lc.FLIGHT_HINT_LIST then
                 hint = string.format(Lc.FLIGHT_HINT_LIST, y)
             end
@@ -533,7 +537,8 @@ function DWE.FlightListRefresh()
             local name = e.name and e.name:match("^[^,]+") or "?"
             if DWE.ApplyWheelFont then pcall(DWE.ApplyWheelFont, row.fs, GameFontHighlightSmall, fsize, true) end
             DWE.FlightRowHi(row, row.hover or sel == k)
-            local parts = { string.format("%s%s.|r  %s%s|r", cKey, k == 10 and "0" or tostring(k), cName, name) }
+            local parts = { DWE.FlightNumbersShown() and string.format("%s%s.|r  %s%s|r", cKey, k == 10 and "0" or tostring(k), cName, name)
+                or string.format("%s%s|r", cName, name) }
             if e.yd then
                 -- (temps mesure par OpenMap : sans "~" ; estime : avec)
                 parts[#parts + 1] = cDim .. Dist(e.yd) .. "  " .. (e.measured and "" or "~") .. Time(e.sec or e.yd / DWE.FLIGHT_YD_PER_SEC) .. "|r"
@@ -558,20 +563,9 @@ function DWE.FlightListRefresh()
     fold:SetPoint("TOPLEFT", list, "TOPLEFT", 8, -7)
     fold:Show()
 end
--- Une autre carte de vol se pilote deja a la manette (DaylightUI) : la liste lui laisse la croix et
--- A. Les deux selections bougeaient ensemble sans designer le meme vol, et A partait vers la ligne
--- de la liste, pas vers le vol choisi sur la carte (LoboOokami, CurseForge, 13/12). Touches 1 a 0 :
--- inchangees, leurs numeros sont aussi sur la carte.
-function DWE.FlightPadElsewhere()
-    if rawget(_G, "DaylightUI") == nil then return false end
-    -- (carte d'OpenMap Flightmap affichee : ce n'est pas celle de DaylightUI, la croix reste a la
-    -- liste ; Nearyn 13/12)
-    local view = rawget(_G, "STBU_OpenMapFlightViewport")
-    if view and view.IsVisible and view:IsVisible() then return false end
-    return true
-end
--- Y (comme le marque-page des livres) : entrer dans la liste ou en sortir. Dans la liste, L1 / R1
--- choisissent et A part ; B ou Y rend la main a sa carte (Nearyn 13/12).
+-- Y / Triangle (comme le marque-page des livres) : entrer dans la liste ou en sortir. La carte de vol
+-- se pilote deja a la croix (le jeu, DaylightUI) : deux selections bougeaient ensemble et A partait
+-- vers la ligne de la liste (LoboOokami, CurseForge, 13/12). Dans la liste : L1 / R1, A, X, B.
 local padFocus = false
 function DWE.FlightPadFocus() return padFocus end
 function DWE.FlightPadSetFocus(on)
@@ -631,18 +625,17 @@ if keys.EnableGamePadButton then
     keys:SetScript("OnGamePadButtonDown", function(self, button)
         local mine = false
         if list:IsShown() then
-            local other = DWE.FlightPadElsewhere()
-            if other and button == "PAD4" then
+            -- Triangle / Y bascule entre la carte (le jeu, DaylightUI... la pilotent a la croix) et
+            -- la liste. Dans la liste : L1 / R1 choisissent, A part, X (Carre) change le tri, B
+            -- revient a la carte. La croix reste toujours a la carte (Nearyn 13/12).
+            if button == "PAD4" then
                 DWE.FlightPadSetFocus(not padFocus); mine = true
-            elseif not other or padFocus then
-                -- (avec DaylightUI, sa carte lit la croix quoi qu'on fasse : dans la liste, seuls
-                -- L1 / R1 la parcourent, la croix lui reste ; Nearyn 13/12)
-                local up = (button == "PADLSHOULDER") or (button == "PADDUP" and not other)
-                local down = (button == "PADRSHOULDER") or (button == "PADDDOWN" and not other)
-                if up then mine = DWE.FlightPadStep(-1)
-                elseif down then mine = DWE.FlightPadStep(1)
+            elseif padFocus then
+                if button == "PADLSHOULDER" then mine = DWE.FlightPadStep(-1)
+                elseif button == "PADRSHOULDER" then mine = DWE.FlightPadStep(1)
                 elseif button == "PAD1" then mine = DWE.FlightPadTake()
-                elseif other and button == "PAD2" then DWE.FlightPadSetFocus(false); mine = true end
+                elseif button == "PAD3" then pcall(DWE.FlightSortNext); mine = true
+                elseif button == "PAD2" then DWE.FlightPadSetFocus(false); mine = true end
             end
         end
         if self.SetPropagateGamePadInput and not (InCombatLockdown and InCombatLockdown()) then

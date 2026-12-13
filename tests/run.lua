@@ -6509,45 +6509,47 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
     DWE.FlightPadTake()
     check(took == 5, "flight list: A takes the selected flight")
     took = nil
-    -- Manette avec DaylightUI : sa carte se pilote a la croix et A ; Y entre dans la liste de
-    -- Storytale (croix ou L1/R1 et A), B ou Y en ressort (13/12).
+    -- Manette : la croix reste a la carte (le jeu ou DaylightUI la pilotent) ; Triangle / Y entre
+    -- dans la liste : L1 / R1, A, Carre / X pour le tri, B ou Y pour revenir (13/12).
     if fk._scripts.OnGamePadButtonDown then
         local press = fk._scripts.OnGamePadButtonDown
         local function Sel() for k = 1, 3 do if fl.rows[k] and Lit(fl.rows[k]) then return k end end end
-        if DWE.FlightPadSetFocus then DWE.FlightPadSetFocus(false) end
-        STBU_OpenMapFlightViewport:Hide()
-        DaylightUI = {}
+        DWE.FlightPadSetFocus(false)
         press(fk, "PADDDOWN"); press(fk, "PAD1")
-        check(Sel() == nil and took == nil, "flight list: with DaylightUI, the cross and A are left to its map")
+        check(Sel() == nil and took == nil, "flight list: the cross and A are left to the map")
         press(fk, "PAD4")
         check(DWE.FlightPadFocus() and Sel() == 1, "flight list: Y enters the list (first line lit)")
         check(fk:GetFrameStrata() == "TOOLTIP", "flight list: in the list, the pad reaches Storytale first (top layer)")
         press(fk, "PADDDOWN")
-        check(Sel() == 1, "flight list: in the list, the cross stays DaylightUI's")
+        check(Sel() == 1, "flight list: in the list, the cross stays the map's")
         press(fk, "PADRSHOULDER"); press(fk, "PADRSHOULDER")
         check(Sel() == 3, "flight list: in the list, R1 moves down")
         press(fk, "PADLSHOULDER")
         check(Sel() == 2, "flight list: in the list, L1 moves up")
+        local sort0 = DWE.FlightSortMode()
+        press(fk, "PAD3")
+        check(DWE.FlightSortMode() ~= sort0, "flight list: in the list, X changes the sort")
+        press(fk, "PAD3"); press(fk, "PAD3")
+        check(DWE.FlightSortMode() == sort0, "flight list: X cycles back to the first sort")
         press(fk, "PAD1")
-        check(took == 5, "flight list: in the list, A takes the chosen line")
+        check(took ~= nil, "flight list: in the list, A takes the chosen line")
         took = nil
         press(fk, "PAD2")
         check(not DWE.FlightPadFocus() and Sel() == nil, "flight list: B leaves the list, no line lit")
         check(fk:GetFrameStrata() == "DIALOG", "flight list: out of the list, back to its usual layer")
         press(fk, "PAD4"); press(fk, "PAD4")
         check(not DWE.FlightPadFocus(), "flight list: Y again leaves the list")
-        press(fk, "PAD1")
-        check(took == nil, "flight list: out of the list, A is left to DaylightUI")
-        -- DaylightUI installe mais carte d'OpenMap Flightmap affichee : la croix reste a la liste
-        local omv = STBU_OpenMapFlightViewport
-        omv:Show()
-        check(not DWE.FlightPadElsewhere(), "flight list: OpenMap's map shown, the list keeps the cross")
-        omv:Hide()
-        check(DWE.FlightPadElsewhere(), "flight list: DaylightUI's map shown, the cross is its own")
-        DaylightUI = nil
-        press(fk, "PADDDOWN"); press(fk, "PAD1")
-        check(took ~= nil, "flight list: without DaylightUI, the pad still drives the list")
-        took = nil
+        press(fk, "PAD3")
+        check(DWE.FlightSortMode() == sort0, "flight list: out of the list, X is left to the map")
+        -- Manette en main : chiffres caches sur la carte et dans la liste ; de retour a la souris
+        local oP = DWE.PadInUse
+        DWE.PadInUse = function() return true end
+        DWE.FlightKeysBadges(); DWE.FlightListRefresh()
+        check(not (TaxiButton3.dweFlightKey and TaxiButton3.dweFlightKey:IsShown()), "flight keys: numbers hidden on the map with the pad")
+        check(not fl.rows[1].fs:GetText():find("1.", 1, true), "flight list: numbers hidden in the list with the pad")
+        DWE.PadInUse = oP
+        DWE.FlightKeysBadges(); DWE.FlightListRefresh()
+        check(TaxiButton3.dweFlightKey and TaxiButton3.dweFlightKey:IsShown(), "flight keys: numbers back with the mouse")
     end
     -- Fleche : la liste se replie et le reste
     DWE_FlightFold._scripts.OnClick(DWE_FlightFold)

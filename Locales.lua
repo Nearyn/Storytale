@@ -1110,17 +1110,17 @@ for loc, t in pairs(CINE_CLASSIC) do
 end
 -- Texte grise de la recherche des vols : dit que les touches marchent (Nearyn 06/12).
 local FLIGHT_HINT = {
-    enUS = { "Search · keys 1-0 to fly", "%s choose · %s fly", "Search · %s list", "%s choose · %s fly · %s back" },
-    frFR = { "Rechercher · touches 1-0 pour voler", "%s choisir · %s voler", "Rechercher · %s liste", "%s choisir · %s voler · %s retour" },
-    deDE = { "Suchen · Tasten 1-0 zum Fliegen", "%s wählen · %s fliegen", "Suchen · %s Liste", "%s wählen · %s fliegen · %s zurück" },
-    esES = { "Buscar · teclas 1-0 para volar", "%s elegir · %s volar", "Buscar · %s lista", "%s elegir · %s volar · %s volver" },
-    esMX = { "Buscar · teclas 1-0 para volar", "%s elegir · %s volar", "Buscar · %s lista", "%s elegir · %s volar · %s volver" },
-    itIT = { "Cerca · tasti 1-0 per volare", "%s scegli · %s vola", "Cerca · %s elenco", "%s scegli · %s vola · %s indietro" },
-    ptBR = { "Buscar · teclas 1-0 para voar", "%s escolher · %s voar", "Buscar · %s lista", "%s escolher · %s voar · %s voltar" },
-    ruRU = { "Поиск · клавиши 1-0 для полета", "%s выбор · %s полет", "Поиск · %s список", "%s выбор · %s полет · %s назад" },
-    koKR = { "검색 · 1-0 키로 비행", "%s 선택 · %s 비행", "검색 · %s 목록", "%s 선택 · %s 비행 · %s 뒤로" },
-    zhCN = { "搜索 · 按 1-0 飞行", "%s 选择 · %s 飞行", "搜索 · %s 列表", "%s 选择 · %s 飞行 · %s 返回" },
-    zhTW = { "搜尋 · 按 1-0 飛行", "%s 選擇 · %s 飛行", "搜尋 · %s 列表", "%s 選擇 · %s 飛行 · %s 返回" },
+    enUS = { "Search · keys 1-0 to fly", "%s choose · %s fly", "Search · %s list", "%s choose · %s fly · %s sort · %s back" },
+    frFR = { "Rechercher · touches 1-0 pour voler", "%s choisir · %s voler", "Rechercher · %s liste", "%s choisir · %s voler · %s trier · %s retour" },
+    deDE = { "Suchen · Tasten 1-0 zum Fliegen", "%s wählen · %s fliegen", "Suchen · %s Liste", "%s wählen · %s fliegen · %s sortieren · %s zurück" },
+    esES = { "Buscar · teclas 1-0 para volar", "%s elegir · %s volar", "Buscar · %s lista", "%s elegir · %s volar · %s ordenar · %s volver" },
+    esMX = { "Buscar · teclas 1-0 para volar", "%s elegir · %s volar", "Buscar · %s lista", "%s elegir · %s volar · %s ordenar · %s volver" },
+    itIT = { "Cerca · tasti 1-0 per volare", "%s scegli · %s vola", "Cerca · %s elenco", "%s scegli · %s vola · %s ordina · %s indietro" },
+    ptBR = { "Buscar · teclas 1-0 para voar", "%s escolher · %s voar", "Buscar · %s lista", "%s escolher · %s voar · %s ordenar · %s voltar" },
+    ruRU = { "Поиск · клавиши 1-0 для полета", "%s выбор · %s полет", "Поиск · %s список", "%s выбор · %s полет · %s сортировка · %s назад" },
+    koKR = { "검색 · 1-0 키로 비행", "%s 선택 · %s 비행", "검색 · %s 목록", "%s 선택 · %s 비행 · %s 정렬 · %s 뒤로" },
+    zhCN = { "搜索 · 按 1-0 飞行", "%s 选择 · %s 飞行", "搜索 · %s 列表", "%s 选择 · %s 飞行 · %s 排序 · %s 返回" },
+    zhTW = { "搜尋 · 按 1-0 飛行", "%s 選擇 · %s 飛行", "搜尋 · %s 列表", "%s 選擇 · %s 飛行 · %s 排序 · %s 返回" },
 }
 for loc, t in pairs(FLIGHT_HINT) do
     local dest = (loc == "enUS") and enUS or T[loc]
