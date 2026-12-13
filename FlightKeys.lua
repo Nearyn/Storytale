@@ -94,8 +94,22 @@ local function Entry(slot)
     for _, e in ipairs(all) do if e.slot == slot then return e end end
 end
 
+-- Icone du trajet choisi en surbrillance, comme au survol (Nearyn 13/12) ; on ne rend que ce
+-- qu'on a allume nous-memes.
+local function IconHot(btn)
+    local hot = DWE.flightHot ~= nil and btn.dweSlot == DWE.flightHot
+    if hot and not btn.dweLit and btn.LockHighlight then
+        btn.dweLit = true
+        pcall(btn.LockHighlight, btn)
+    elseif not hot and btn.dweLit then
+        btn.dweLit = nil
+        if btn.UnlockHighlight then pcall(btn.UnlockHighlight, btn) end
+    end
+end
+DWE.FlightIconHot = IconHot
 -- Pastille numerotee posee sur un bouton de destination.
 local function Badge(btn, k)
+    IconHot(btn)
     local b = btn.dweFlightKey
     if not k then
         if b then b:Hide() end
@@ -110,12 +124,23 @@ local function Badge(btn, k)
         local fs = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         fs:SetJustifyH("RIGHT")
         fs:SetPoint("BOTTOMRIGHT", btn, "TOPLEFT", DWE.FLIGHT_BADGE_DX or 3, DWE.FLIGHT_BADGE_DY or -3)
+        -- (11 : un peu plus petits, ils couvraient la carte ; Nearyn 13/12)
         local font = fs:GetFont()
-        if font then fs:SetFont(font, 13, "OUTLINE") end
-        fs:SetTextColor(1, 0.82, 0)
+        if font then fs:SetFont(font, DWE.FLIGHT_BADGE_SIZE or 11, "OUTLINE") end
         b.text = fs
         btn.dweFlightKey = b
     end
+    -- Couleur des numeros de la liste (celle du theme choisi), pas un jaune fixe (Nearyn 13/12).
+    -- Trajet choisi (survol, ligne de la liste ou curseur manette) : son numero en surbrillance,
+    -- blanc et un peu plus grand.
+    local hot = DWE.flightHot ~= nil and btn.dweSlot == DWE.flightHot
+    if b.hot ~= hot then
+        b.hot = hot
+        local font = b.text:GetFont()
+        if font then b.text:SetFont(font, hot and (DWE.FLIGHT_BADGE_HOT or 14) or (DWE.FLIGHT_BADGE_SIZE or 11), "OUTLINE") end
+    end
+    local c = hot and { 1, 1, 1 } or DWE.flightKeyColor or { 1, 0.82, 0 }
+    b.text:SetTextColor(c[1] or 1, c[2] or 0.82, c[3] or 0)
     b:SetFrameLevel((btn:GetFrameLevel() or 1) + 5)
     b.text:SetText(k == 10 and "0" or tostring(k))
     b:Show()
@@ -128,6 +153,7 @@ local function ScanStbu(fr, depth, seen)
         local node = rawget(c, "node")
         if type(node) == "table" and node.slot then
             seen[c] = true
+            c.dweSlot = node.slot
             Badge(c, node.isTaxiSlot ~= false and DWE.FlightNumbersShown() and keyOf[node.slot] or nil)
         end
         ScanStbu(c, depth + 1, seen)
@@ -160,7 +186,15 @@ function DWE.FlightKeysBadges()
     local show = DWE.FlightNumbersShown()
     for i = 1, n do
         local btn = rawget(_G, "TaxiButton" .. i)
-        if btn then Badge(btn, show and keyOf[i] or nil) end
+        if btn then
+            btn.dweSlot = i
+            Badge(btn, show and keyOf[i] or nil)
+            -- Icone du trajet choisi dans la liste en surbrillance, comme a son survol (Nearyn 13/12).
+            -- On ne rend que ce qu'on a allume nous-memes.
+            local on = DWE.flightHot == i and DWE.flightHotFromList
+            if on and not btn.dweLit and btn.LockHighlight then btn:LockHighlight(); btn.dweLit = true
+            elseif not on and btn.dweLit and btn.UnlockHighlight then btn:UnlockHighlight(); btn.dweLit = nil end
+        end
     end
     local view = rawget(_G, "STBU_OpenMapFlightViewport")
     if view then
@@ -480,10 +514,13 @@ function DWE.FlightListRefresh()
             local function K(k) local ok, t = pcall(DWE.PadKeyText, k); return ok and t or nil end
             local up, dn, a, b, y = K("PADDUP"), K("PADDDOWN"), K("PAD1"), K("PAD2"), K("PAD4")
             local x = K("PAD3")
-            if up and dn and a and y and x and Lc.FLIGHT_HINT_FOCUS then
-                hint = string.format(Lc.FLIGHT_HINT_FOCUS, up .. dn, a, x, y)
-            elseif up and dn and a then
-                hint = string.format(Lc.FLIGHT_HINT_PAD, up .. dn, a)
+            if DWE.FlightInList() then
+                if up and dn and a and y and x and Lc.FLIGHT_HINT_FOCUS then
+                    hint = string.format(Lc.FLIGHT_HINT_FOCUS, up .. dn, a, x, y)
+                end
+            elseif y and x and Lc.FLIGHT_HINT_OUT then
+                -- (hors de la liste : seulement ce qui y marche, entrer dans la liste et trier)
+                hint = string.format(Lc.FLIGHT_HINT_OUT, y, x)
             end
         end
         eb.hint:SetText(hint)
@@ -503,6 +540,7 @@ function DWE.FlightListRefresh()
         sb:SetWidth(math.max(SORT_W - 6, (sb.fs:GetStringWidth() or 0) + 2))
     end
     local cName = Hex(pal.normal or { 1, 1, 1 })
+    DWE.flightKeyColor = pal.selected or { 1, 0.82, 0 }
     local cKey = Hex(pal.selected or { 1, 0.82, 0 })
     local cDim = Hex(pal.dim or pal.disabled or { 0.63, 0.63, 0.63 })
     local w = 150
@@ -557,7 +595,7 @@ function DWE.FlightListRefresh()
             local e = Entry(slot) or {}
             local name = e.name and e.name:match("^[^,]+") or "?"
             if DWE.ApplyWheelFont then pcall(DWE.ApplyWheelFont, row.fs, GameFontHighlightSmall, fsize, true) end
-            DWE.FlightRowHi(row, row.hover or sel == k)
+            DWE.FlightRowHi(row, row.hover or sel == k or (DWE.flightHot ~= nil and slot == DWE.flightHot))
             local parts = { DWE.FlightNumbersShown() and string.format("%s%s.|r  %s%s|r", cKey, k == 10 and "0" or tostring(k), cName, name)
                 or string.format("%s%s|r", cName, name) }
             if e.yd then
@@ -768,7 +806,32 @@ if keys.EnableGamePadButton then
         end
     end)
 end
+-- Trajet choisi en ce moment : ligne de la liste survolee (souris ou curseur manette), point de la
+-- carte sous la souris ou sous le curseur manette du jeu.
+function DWE.FlightHotSlot()
+    for _, r in ipairs(list.rows or {}) do
+        if r:IsShown() and r.hover and r.slot then return r.slot, true end
+    end
+    local sn = rawget(_G, "SmartNavigation")
+    if sn and type(sn.GetCurrentButton) == "function" then
+        local okC, cur = pcall(sn.GetCurrentButton, sn)
+        if okC and type(cur) == "table" and cur.dweSlot and cur.IsVisible and cur:IsVisible() then return cur.dweSlot end
+    end
+    for i = 1, ((NumTaxiNodes and NumTaxiNodes()) or 0) do
+        local b = rawget(_G, "TaxiButton" .. i)
+        if b and b:IsVisible() and b.IsMouseOver and b:IsMouseOver() then return i end
+    end
+end
 keys:SetScript("OnUpdate", function(self, el)
+    -- (surbrillance du numero suivie de pres ; le reste 4 fois par seconde)
+    local okH, hot, fromList = pcall(DWE.FlightHotSlot)
+    hot = okH and hot or nil
+    fromList = okH and fromList or nil
+    if hot ~= DWE.flightHot or fromList ~= DWE.flightHotFromList then
+        DWE.flightHot, DWE.flightHotFromList = hot, fromList
+        pcall(DWE.FlightKeysBadges)
+        pcall(DWE.FlightListRefresh)
+    end
     self.t = (self.t or 0) + el
     if self.t < 0.25 then return end
     self.t = 0
@@ -801,6 +864,11 @@ keys:SetScript("OnEvent", function(self, ev)
         self:Show()
     else
         wipe(keyOf); wipe(slotOf); wipe(all)
+        DWE.flightHot, DWE.flightHotFromList = nil, nil
+        for i = 1, 60 do
+            local b = rawget(_G, "TaxiButton" .. i)
+            if b and b.dweLit and b.UnlockHighlight then b:UnlockHighlight(); b.dweLit = nil end
+        end
         if list.search then list.search:ClearFocus() end
         pcall(DWE.FlightKeysBadges)
         list:Hide(); fold:Hide(); tab:Hide()

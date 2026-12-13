@@ -50,6 +50,9 @@ function Object:SetParent(p)
     if p and p[key] then table.insert(p[key], self) end
 end
 function Object:IsForbidden() return false end
+function Object:LockHighlight() self._hlLocked = true end
+function Object:UnlockHighlight() self._hlLocked = nil end
+function Object:IsHighlightLocked() return self._hlLocked == true end
 function Object:SetToplevel(v) self._top = v and true or false end
 function Object:IsToplevel() return self._top == true end
 function Object:IsMovable() return self._movable == true end

@@ -6677,6 +6677,50 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         check(not (TaxiButton3.dweFlightKey and TaxiButton3.dweFlightKey:IsShown()), "flight keys: numbers hidden on the map as soon as it opens on gamepad")
         check(not fl.rows[1].fs:GetText():find("1.", 1, true), "flight list: numbers hidden in the list on gamepad")
         check(not DWE_FlightSearch.hint:GetText():find("1-0", 1, true), "flight list: gamepad help in the header as soon as the map opens (no keyboard help)")
+        local h = DWE_FlightSearch.hint:GetText()
+        check(h:find(DWE.L.FLIGHT_HINT_OUT:match("· %%s (%S+) ·"), 1, true) and not h:find((DWE.L.FLIGHT_HINT_FOCUS:match("^%%s (%S+)")), 1, true),
+            "flight list: out of the list, the header shows only list and sort (no choose / fly): " .. h)
+        local bfs = TaxiButton3.dweFlightKey and TaxiButton3.dweFlightKey.text
+        if bfs then
+            local _, size = bfs:GetFont()
+            local r, g, b = bfs:GetTextColor()
+            local c = DWE.flightKeyColor or {}
+            check(size == 11 and math.abs(r - (c[1] or -1)) < 0.01 and math.abs(g - (c[2] or -1)) < 0.01 and math.abs(b - (c[3] or -1)) < 0.01,
+                "flight keys: map numbers a bit smaller (11) and in the theme's colour")
+        end
+        -- trajet choisi dans la liste : son numero sur la carte en surbrillance, son icone allumee
+        do
+            DWE.FlightNumbersSet(true)
+            local row1 = fl.rows[1]
+            local slot = row1.slot
+            local tb = _G["TaxiButton" .. slot]
+            row1.hover = true
+            fk._scripts.OnUpdate(fk, 0.01)
+            local _, sz = tb.dweFlightKey.text:GetFont()
+            local r, g, b = tb.dweFlightKey.text:GetTextColor()
+            check(sz == 14 and r == 1 and g == 1 and b == 1, "flight keys: the chosen path's number is highlighted on the map")
+            check(tb:IsHighlightLocked(), "flight keys: the chosen path's icon is lit on the map (chosen in the list)")
+            row1.hover = nil
+            fk._scripts.OnUpdate(fk, 0.01)
+            local _, sz2 = tb.dweFlightKey.text:GetFont()
+            check(sz2 == 11 and not tb:IsHighlightLocked(), "flight keys: number and icon back to normal once the line is left")
+        end
+        -- trajet choisi (ligne de la liste survolee) : son numero et son icone en surbrillance
+        do
+            local row = fl.rows[1]
+            local sl = row.slot
+            DWE.FlightNumbersSet(true)
+            row.hover = true
+            fk._scripts.OnUpdate(fk, 0.01)
+            local bt = _G["TaxiButton" .. sl]
+            local _, size = bt.dweFlightKey.text:GetFont()
+            local r, g = bt.dweFlightKey.text:GetTextColor()
+            check(DWE.flightHot == sl and size == 14 and r == 1 and g == 1, "flight keys: the chosen path's number lights up (white, bigger)")
+            check(bt.dweLit == true, "flight keys: the chosen path's icon lights up too")
+            row.hover = nil
+            fk._scripts.OnUpdate(fk, 0.01)
+            check(DWE.flightHot ~= sl and not bt.dweLit, "flight keys: number and icon back to normal when the path is left")
+        end
         fk._scripts.OnEvent(fk, "GLOBAL_MOUSE_DOWN")
         check(TaxiButton3.dweFlightKey and TaxiButton3.dweFlightKey:IsShown(), "flight keys: a mouse click brings the numbers back")
         if fk._scripts.OnGamePadButtonDown then

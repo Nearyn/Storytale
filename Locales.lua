@@ -1122,6 +1122,17 @@ local FLIGHT_HINT = {
     zhCN = { "搜索 · 按 1-0 飞行", "%s 选择 · %s 飞行", "搜索 · %s 列表", "%s 选择 · %s 飞行 · %s 排序 · %s 列表" },
     zhTW = { "搜尋 · 按 1-0 飛行", "%s 選擇 · %s 飛行", "搜尋 · %s 列表", "%s 選擇 · %s 飛行 · %s 排序 · %s 列表" },
 }
+-- Hors de la liste de vols, a la manette : entrer dans la liste, trier (Nearyn 13/12).
+local FLIGHT_HINT_OUT = {
+    enUS = "Search · %s list · %s sort", frFR = "Rechercher · %s liste · %s trier", deDE = "Suchen · %s Liste · %s sortieren",
+    esES = "Buscar · %s lista · %s ordenar", esMX = "Buscar · %s lista · %s ordenar", itIT = "Cerca · %s elenco · %s ordina",
+    ptBR = "Buscar · %s lista · %s ordenar", ruRU = "Поиск · %s список · %s сортировка", koKR = "검색 · %s 목록 · %s 정렬",
+    zhCN = "搜索 · %s 列表 · %s 排序", zhTW = "搜尋 · %s 列表 · %s 排序",
+}
+for loc, t in pairs(FLIGHT_HINT_OUT) do
+    local dest = (loc == "enUS") and enUS or T[loc]
+    if dest then dest.FLIGHT_HINT_OUT = t end
+end
 for loc, t in pairs(FLIGHT_HINT) do
     local dest = (loc == "enUS") and enUS or T[loc]
     if dest then dest.FLIGHT_HINT_KEYS, dest.FLIGHT_HINT_PAD, dest.FLIGHT_HINT_LIST, dest.FLIGHT_HINT_FOCUS = t[1], t[2], t[3], t[4] end
