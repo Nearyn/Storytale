@@ -1009,7 +1009,7 @@ function DWE.FlightPadZoomTick(el)
     if L and R then
         -- (les deux ensemble : pas de zoom, ni au relacher de l'un des deux ; toute la manette
         -- reste a Storytale, la croix ne va pas aux points de vol)
-        zoomPad.press, zoomPad.zoom = nil, nil
+        zoomPad.wasChord = true
         -- (prise seulement croix lachee, et rendue seulement croix lachee : un appui commence chez
         -- la navigation du jeu y finit, sinon elle garde la direction enfoncee et la croix reste
         -- bloquee ; Nearyn 13/12)
@@ -1022,6 +1022,8 @@ function DWE.FlightPadZoomTick(el)
         local dx = (RawDown("PADDRIGHT") and 1 or 0) - (RawDown("PADDLEFT") and 1 or 0)
         local dy = (RawDown("PADDUP") and 1 or 0) - (RawDown("PADDDOWN") and 1 or 0)
         if dx == 0 and dy == 0 then zoomPad.pan = nil return true end
+        -- (carte deplacee : le zoom repartira de la nouvelle vue, et rien ne zoome au relacher)
+        zoomPad.panned, zoomPad.zoom = true, nil
         local p = zoomPad.pan
         if not p then
             local u, v, pu, pv = DWE.FlightOpenMapFrame(view)
@@ -1039,12 +1041,24 @@ function DWE.FlightPadZoomTick(el)
     -- (la croix rendue au jeu seulement une fois relachee : sinon, encore tenue, elle partirait
     -- aussitot dans les points de vol)
     if not (RawDown("PADDUP") or RawDown("PADDDOWN") or RawDown("PADDLEFT") or RawDown("PADDRIGHT")) then DpadTake(false) end
-    local p = zoomPad.press
-    if not p or not PadDown(p.b) then zoomPad.press, zoomPad.zoom = nil, nil return false end
-    -- (un court instant d'abord : l'autre gachette peut suivre, et ce sera L1 + R1)
-    p.t = p.t + el
-    if p.t < 0.12 then return true end
-    -- Zoom continu, autour du centre de la vue : x2 en 0,6 s environ.
+    -- Zoom : la gachette tenue decide, a chaque image (Nearyn 13/12 : alterner vite L1 / R1
+    -- bloquait). L1 et R1 qui se chevauchent un instant en passant de l'une a l'autre ne coupent
+    -- rien ; seul un deplacement de la carte (L1 + R1 + croix) empeche de zoomer au relacher.
+    local dir = (L and not R) and 1 or (R and not L) and -1 or nil
+    if not dir then
+        zoomPad.panned, zoomPad.wasChord, zoomPad.oneT = nil, nil, nil
+        zoomPad.idle = (zoomPad.idle or 0) + el
+        if zoomPad.idle > 0.4 then zoomPad.zoom = nil end
+        return false
+    end
+    if zoomPad.panned then return true end
+    -- (un court instant au tout premier appui : l'autre gachette peut suivre pour L1 + R1 ;
+    -- pas quand on enchaine les zooms)
+    zoomPad.oneT = (zoomPad.oneT or 0) + el
+    if not zoomPad.zoom and not zoomPad.wasChord and zoomPad.oneT < 0.12 then return true end
+    zoomPad.idle = 0
+    -- Zoom continu, autour du centre de la vue : x2 en 0,6 s environ. La cible garde son propre
+    -- zoom d'un appui a l'autre (la vue d'OpenMap glisse vers elle, elle est en retard).
     local zp = zoomPad.zoom
     if not zp then
         local u, v, _, _, z = DWE.FlightOpenMapFrame(view)
@@ -1052,7 +1066,6 @@ function DWE.FlightPadZoomTick(el)
         zp = { u = u, v = v, z = z }
         zoomPad.zoom = zp
     end
-    local dir = p.b == "PADLSHOULDER" and 1 or -1
     zp.z = math.max(0.85, math.min(MaxZoom(om), zp.z * 2 ^ (dir * (DWE.FLIGHT_ZOOM_RATE or 1.6) * el)))
     pcall(tm.SetViewTarget, zp.u, zp.v, zp.z, false)
     return true

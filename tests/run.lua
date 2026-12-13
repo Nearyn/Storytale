@@ -6754,6 +6754,20 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         Press("PADRSHOULDER")
         DWE.FlightPadZoomTick(0.15)
         check(sets[#sets][3] < 2, "flight zoom: R1 zooms out")
+        -- Alterner vite L1 / R1, en se chevauchant un instant : le zoom suit sans blocage ni attente
+        Release("PADRSHOULDER")
+        DWE.FlightPadZoomTick(0.5)
+        Press("PADLSHOULDER"); DWE.FlightPadZoomTick(0.15)
+        local za = sets[#sets][3]
+        Press("PADRSHOULDER"); DWE.FlightPadZoomTick(0.03)       -- chevauchement
+        Release("PADLSHOULDER"); DWE.FlightPadZoomTick(0.05)
+        local zb = sets[#sets][3]
+        check(zb < za, "flight zoom: L1 then R1 quickly (overlapping): zooms out at once, nothing blocked")
+        Press("PADLSHOULDER"); Release("PADRSHOULDER"); DWE.FlightPadZoomTick(0.05)
+        check(sets[#sets][3] > zb, "flight zoom: and back to L1 at once: zooms in again")
+        Release("PADLSHOULDER"); DWE.FlightPadZoomTick(0.02)
+        Press("PADRSHOULDER")
+        DWE.FlightPadZoomTick(0.5)
         -- L1 + R1 : pas de zoom ; la croix deplace la vue, et Storytale garde la croix
         Press("PADLSHOULDER")
         n = #sets
