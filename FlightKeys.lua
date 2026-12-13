@@ -459,7 +459,8 @@ function DWE.FlightListRefresh()
             local up, dn, a, b, y = K("PADDUP"), K("PADDDOWN"), K("PAD1"), K("PAD2"), K("PAD4")
             if DWE.FlightPadFocus() then
                 local l1, r1, x = K("PADLSHOULDER"), K("PADRSHOULDER"), K("PAD3")
-                if l1 and r1 and a and b and x and Lc.FLIGHT_HINT_FOCUS then hint = string.format(Lc.FLIGHT_HINT_FOCUS, l1 .. r1, a, x, b) end
+                local mv = (rawget(_G, "DaylightUI") == nil and up and dn) and (up .. dn) or (l1 and r1 and l1 .. r1)
+                if mv and a and b and x and Lc.FLIGHT_HINT_FOCUS then hint = string.format(Lc.FLIGHT_HINT_FOCUS, mv, a, x, b) end
             elseif y and Lc.FLIGHT_HINT_LIST then
                 hint = string.format(Lc.FLIGHT_HINT_LIST, y)
             end
@@ -577,6 +578,16 @@ function DWE.FlightPadSetFocus(on)
         pcall(fk.SetFrameStrata, fk, padFocus and "TOOLTIP" or "DIALOG")
         if padFocus then pcall(fk.SetFrameLevel, fk, 9000) end
     end
+    -- Navigation manette du jeu : elle pilote la carte de vol a la croix. Dans la liste, on la lui
+    -- retire (la croix sert alors a la liste) ; en sortant, la carte la reprend (Nearyn 13/12).
+    local m = DWE.PadFCM and DWE.PadFCM()
+    if m and not (InCombatLockdown and InCombatLockdown()) then
+        if padFocus then
+            if type(m.SetUIFocusState) == "function" then pcall(m.SetUIFocusState, m, false) end
+        elseif DWE.PadFocusService then
+            pcall(DWE.PadFocusService, 0)
+        end
+    end
     if padFocus and not sel and DWE.FlightPadStep then DWE.FlightPadStep(1) end
     if not padFocus and sel then
         -- (en sortant : plus de ligne allumee ni de trajet dessine par la liste)
@@ -631,8 +642,10 @@ if keys.EnableGamePadButton then
             if button == "PAD4" then
                 DWE.FlightPadSetFocus(not padFocus); mine = true
             elseif padFocus then
-                if button == "PADLSHOULDER" then mine = DWE.FlightPadStep(-1)
-                elseif button == "PADRSHOULDER" then mine = DWE.FlightPadStep(1)
+                -- (la croix aussi, sauf avec DaylightUI : sa carte la lit quoi qu'on fasse)
+                local dpad = rawget(_G, "DaylightUI") == nil
+                if button == "PADLSHOULDER" or (dpad and button == "PADDUP") then mine = DWE.FlightPadStep(-1)
+                elseif button == "PADRSHOULDER" or (dpad and button == "PADDDOWN") then mine = DWE.FlightPadStep(1)
                 elseif button == "PAD1" then mine = DWE.FlightPadTake()
                 elseif button == "PAD3" then pcall(DWE.FlightSortNext); mine = true
                 elseif button == "PAD2" then DWE.FlightPadSetFocus(false); mine = true end
@@ -653,6 +666,8 @@ end)
 keys:SetScript("OnEvent", function(self, ev)
     if padFocus then DWE.FlightPadSetFocus(false) end
     padFocus = false
+    -- (le jeu deplace le curseur sur la carte qui s'ouvre : ce n'est pas la souris)
+    if ev == "TAXIMAP_OPENED" and GetTime then DWE.padMouseGraceUntil = GetTime() + 1.0 end
     if ev == "TAXIMAP_OPENED" and DWE.FlightKeysEnabled() then
         sel = nil
         DWE.flightFilter = ""

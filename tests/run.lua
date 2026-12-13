@@ -6514,14 +6514,23 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
     if fk._scripts.OnGamePadButtonDown then
         local press = fk._scripts.OnGamePadButtonDown
         local function Sel() for k = 1, 3 do if fl.rows[k] and Lit(fl.rows[k]) then return k end end end
+        local oFCM, fcmFocus = DWE.PadFCM, nil
+        DWE.PadFCM = function() return { SetUIFocusState = function(_, on) fcmFocus = on end } end
         DWE.FlightPadSetFocus(false)
         press(fk, "PADDDOWN"); press(fk, "PAD1")
         check(Sel() == nil and took == nil, "flight list: the cross and A are left to the map")
         press(fk, "PAD4")
         check(DWE.FlightPadFocus() and Sel() == 1, "flight list: Y enters the list (first line lit)")
+        check(fcmFocus == false, "flight list: in the list, the game's map navigation is switched off")
         check(fk:GetFrameStrata() == "TOOLTIP", "flight list: in the list, the pad reaches Storytale first (top layer)")
         press(fk, "PADDDOWN")
-        check(Sel() == 1, "flight list: in the list, the cross stays the map's")
+        check(Sel() == 2, "flight list: in the list, the cross moves the list (game's map navigation off)")
+        press(fk, "PADDUP")
+        check(Sel() == 1, "flight list: in the list, cross up moves up")
+        DaylightUI = {}
+        press(fk, "PADDDOWN")
+        check(Sel() == 1, "flight list: with DaylightUI, the cross stays its map's")
+        DaylightUI = nil
         press(fk, "PADRSHOULDER"); press(fk, "PADRSHOULDER")
         check(Sel() == 3, "flight list: in the list, R1 moves down")
         press(fk, "PADLSHOULDER")
@@ -6539,9 +6548,32 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         check(fk:GetFrameStrata() == "DIALOG", "flight list: out of the list, back to its usual layer")
         press(fk, "PAD4"); press(fk, "PAD4")
         check(not DWE.FlightPadFocus(), "flight list: Y again leaves the list")
+        DWE.PadFCM = oFCM
         press(fk, "PAD3")
         check(DWE.FlightSortMode() == sort0, "flight list: out of the list, X is left to the map")
-        -- Manette en main : chiffres caches sur la carte et dans la liste ; de retour a la souris
+        -- Carte ouverte a la manette : le jeu deplace le curseur dessus, ce n'est pas la souris
+    do
+        local sense = rawget(_G, "DWE_PadSense")
+        local watch = sense and sense._scripts and sense._scripts.OnUpdate
+        if watch and DWE.PadModeSet then
+            local oT, oC, oG = DWE.PadReallyTouched, M.cursor, GetTime
+            GetTime = GetTime or function() return 1000 end
+            DWE.PadReallyTouched = function() return false end
+            sense.waiting = nil
+            DWE.PadModeSet(true, true)
+            fk._scripts.OnEvent(fk, "TAXIMAP_OPENED")
+            M.cursor = { 0, 0 }; watch(sense, 0.02)
+            M.cursor = { 300, 200 }; watch(sense, 0.02)
+            check(DWE.padUsed == true, "pad mode: the game moving the cursor onto the flight map is not the mouse")
+            DWE.padMouseGraceUntil = 0
+            M.cursor = { 0, 0 }; watch(sense, 0.02)
+            check(DWE.padUsed == false, "pad mode: a real mouse move later goes back to mouse mode")
+            DWE.PadReallyTouched, M.cursor = oT, oC
+            DWE.PadModeSet(false, false)
+            GetTime = oG
+        end
+    end
+    -- Manette en main : chiffres caches sur la carte et dans la liste ; de retour a la souris
         local oP = DWE.PadInUse
         DWE.PadInUse = function() return true end
         DWE.FlightKeysBadges(); DWE.FlightListRefresh()

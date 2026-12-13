@@ -3383,6 +3383,15 @@ do
         end
         if not DWE.padUsed or not GetCursorPosition then lastX = nil return end
         local x, y = GetCursorPosition()
+        -- Curseur deplace par le jeu, pas par la souris : la navigation manette du jeu le pose sur
+        -- une fenetre qui s'ouvre (carte de vol). On l'ignore un instant apres l'ouverture, et tant
+        -- que le jeu dit piloter le curseur a la manette (Nearyn 13/12 : les numeros de vol
+        -- revenaient a l'ouverture de la carte, manette en main).
+        local okC, padCursor = pcall(rawget(_G, "IsGamePadCursorControlEnabled") or function() return false end)
+        if (okC and padCursor == true) or (GetTime and (DWE.padMouseGraceUntil or 0) > GetTime()) then
+            lastX, lastY = x, y
+            return
+        end
         if lastX and (math.abs(x - lastX) + math.abs(y - lastY)) > 6 and not DWE.PadReallyTouched() then
             lastX = nil
             DWE.PadModeSet(false, false)
