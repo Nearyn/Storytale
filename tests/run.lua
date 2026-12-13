@@ -6798,34 +6798,11 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         DWE.FlightPadZoomTick(0.05)
         check(M.bindings.PADDLEFT == nil, "flight zoom: then the D-pad goes back to the game")
         Release("PADLSHOULDER")
-        -- Zoom de la camera L1 + R1 + stick droit, carte de vol ouverte (le jeu le bloque) : par
-        -- Storytale, comme en conversation (clients qui ont le stick)
-        if fk:HasScript("OnGamePadStick") then
-            local oG, oZ, oI, oO = C_GamePad, GetCameraZoom, CameraZoomIn, CameraZoomOut
-            local zin, zout = 0, 0
-            C_GamePad = { GetDeviceMappedState = function() return { sticks = {} } end, StickIndexToConfigName = function() return nil end }
-            GetCameraZoom = function() return 10 end
-            CameraZoomIn = function(d) zin = zin + d end
-            CameraZoomOut = function(d) zout = zout + d end
-            M.cvars.GamePadCameraYawSpeed, M.cvars.GamePadCameraPitchSpeed = "1.5", "0.75"
-            local oIF, oSF = IsGamePadFreelookEnabled, SetGamePadFreeLook
-            local freeLook = false
-            IsGamePadFreelookEnabled = function() return freeLook end
-            SetGamePadFreeLook = function(v) freeLook = v and true or false end
-            Press("PADLSHOULDER"); Press("PADRSHOULDER")
-            fk._scripts.OnUpdate(fk, 0.02)
-            check(fk:IsGamePadStickEnabled() and fk._scripts.OnGamePadStick, "camera zoom on the flight map: L1 + R1 held, the right stick listened to")
-            fk._scripts.OnGamePadStick(fk, "Camera", 0, 1)
-            for _ = 1, 15 do fk._scripts.OnUpdate(fk, 0.02); fk._scripts.OnGamePadStick(fk, "Camera", 0, 1) end
-            check(zin > 0 and zout == 0, "camera zoom on the flight map: L1 + R1 + right stick up zooms the camera in")
-            check(freeLook == true, "camera zoom on the flight map: free camera while L1 + R1 are held (the game zooms, as in conversations)")
-            Release("PADLSHOULDER"); Release("PADRSHOULDER")
-            fk._scripts.OnUpdate(fk, 0.02)
-            check(not fk:IsGamePadStickEnabled(), "camera zoom on the flight map: L1 + R1 released, the stick goes back to the game")
-            check(freeLook == false and M.cvars.GamePadCameraYawSpeed == "1.5", "camera zoom on the flight map: L1 + R1 released, free camera off again, camera speeds untouched")
-            IsGamePadFreelookEnabled, SetGamePadFreeLook = oIF, oSF
-            C_GamePad, GetCameraZoom, CameraZoomIn, CameraZoomOut = oG, oZ, oI, oO
-        end
+        -- Pas de zoom camera par Storytale sur la carte de vol (il faisait tourner la camera)
+        Press("PADLSHOULDER"); Press("PADRSHOULDER")
+        fk._scripts.OnUpdate(fk, 0.02)
+        check(not fk:IsGamePadStickEnabled(), "flight map: L1 + R1 never take the right stick (no camera zoom imitation)")
+        Release("PADLSHOULDER"); Release("PADRSHOULDER")
         -- l'aide, manette en main
         DWE.FlightNumbersSet(false)
         DWE.FlightMapHint()
