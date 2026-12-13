@@ -6676,6 +6676,7 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         DWE.FlightKeysBadges(); DWE.FlightListRefresh()
         check(not (TaxiButton3.dweFlightKey and TaxiButton3.dweFlightKey:IsShown()), "flight keys: numbers hidden on the map as soon as it opens on gamepad")
         check(not fl.rows[1].fs:GetText():find("1.", 1, true), "flight list: numbers hidden in the list on gamepad")
+        check(not DWE_FlightSearch.hint:GetText():find("1-0", 1, true), "flight list: gamepad help in the header as soon as the map opens (no keyboard help)")
         fk._scripts.OnEvent(fk, "GLOBAL_MOUSE_DOWN")
         check(TaxiButton3.dweFlightKey and TaxiButton3.dweFlightKey:IsShown(), "flight keys: a mouse click brings the numbers back")
         if fk._scripts.OnGamePadButtonDown then

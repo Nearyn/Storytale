@@ -475,7 +475,8 @@ function DWE.FlightListRefresh()
         -- (texte grise : dit que les touches 1-0, ou la manette, prennent un vol ; Nearyn 06/12)
         local Lc = DWE.L or {}
         local hint = Lc.FLIGHT_HINT_KEYS or (rawget(_G, "SEARCH") or "Search")
-        if DWE.PadInUse and DWE.PadInUse() and DWE.PadKeyText and Lc.FLIGHT_HINT_PAD then
+        -- (meme etat que les numeros : manette des l'ouverture, sans attendre un bouton ; Nearyn 13/12)
+        if not DWE.FlightNumbersShown() and DWE.PadKeyText and Lc.FLIGHT_HINT_PAD then
             local function K(k) local ok, t = pcall(DWE.PadKeyText, k); return ok and t or nil end
             local up, dn, a, b, y = K("PADDUP"), K("PADDDOWN"), K("PAD1"), K("PAD2"), K("PAD4")
             local x = K("PAD3")
