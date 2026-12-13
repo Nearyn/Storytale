@@ -6588,6 +6588,20 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
             SmartNavigation, SmartNavigation_MarkFrameIgnored, SmartNavigation_ClearIgnoreStatus = nil, nil, nil
             SMART_NAV_INPUT_DIRECTION, SmartNavigation_AddJumpNavigationOverride = nil, nil
         end
+        -- rafraichissement (4 fois par seconde) : les lignes ne sont jamais decrochees si rien ne
+        -- bouge (sinon le curseur du jeu repartait sur le premier bouton)
+        do
+            local r2 = fl.rows[2]
+            local cleared = 0
+            local oCAP = r2.ClearAllPoints
+            r2.ClearAllPoints = function(self) cleared = cleared + 1; return oCAP(self) end
+            local oL = fl.ClearAllPoints
+            local lc = 0
+            fl.ClearAllPoints = function(self) lc = lc + 1; return oL(self) end
+            for _ = 1, 4 do DWE.FlightListRefresh() end
+            check(cleared == 0 and lc == 0, "flight list: refreshing never unhooks the lines (pad cursor stays put)")
+            r2.ClearAllPoints, fl.ClearAllPoints = nil, nil
+        end
         -- curseur verrouille dans la liste : haut / bas bouclent, gauche / droite bloques
         do
             local over = {}

@@ -427,6 +427,17 @@ function DWE.FlightRowHi(row, on)
     row.selTex:SetColorTexture(c[1] or 1, c[2] or 0.82, c[3] or 0, 0.22)
     row.selTex:SetShown(on and true or false)
 end
+-- Replace un cadre seulement si sa place change : la liste est rafraichie 4 fois par seconde, et un
+-- cadre decroche (ClearAllPoints) n'a plus de place valable jusqu'a l'image suivante. La navigation
+-- manette du jeu renvoyait alors son curseur sur le premier bouton (Nearyn 13/12, video).
+local function Place(f, point, rel, relPoint, x, y)
+    local key = point .. "|" .. tostring(rel) .. "|" .. relPoint .. "|" .. x .. "|" .. y
+    if f.dwePlace == key then return end
+    f.dwePlace = key
+    f:ClearAllPoints()
+    f:SetPoint(point, rel, relPoint, x, y)
+end
+DWE.FlightPlace = Place
 function DWE.FlightListRefresh()
     local anchor = rawget(_G, "TaxiFrame")
     if not (anchor and anchor:IsShown()) or not all[1] or not DWE.FlightKeysEnabled() then
@@ -439,14 +450,13 @@ function DWE.FlightListRefresh()
     fold.icon:SetVertexColor(nc[1] or 1, nc[2] or 1, nc[3] or 1)
     -- (image : fleche vers la droite ; retournee vers la gauche pour replier)
     if folded then fold.icon:SetTexCoord(0, 1, 0, 1) else fold.icon:SetTexCoord(1, 0, 0, 1) end
-    fold:ClearAllPoints()
     if folded then
         -- (liste repliee : la fleche seule contre la carte, sans cadre ; Nearyn 06/12)
         list:Hide()
         tab:Hide()
         if fold:GetParent() ~= anchor then fold:SetParent(anchor) end
         if not fold.exitsSet then fold.exitsSet = DWE.FlightFoldExits() end
-        fold:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 6, -34)
+        Place(fold, "TOPLEFT", anchor, "TOPRIGHT", 6, -34)
         fold:Show()
         return
     end
@@ -541,8 +551,7 @@ function DWE.FlightListRefresh()
                 list.rows[k] = row
             end
             row.slot = slot
-            row:ClearAllPoints()
-            row:SetPoint("TOPLEFT", list, "TOPLEFT", 4, -SEARCH_H - 6 - (k - 1) * ROW_H)
+            Place(row, "TOPLEFT", list, "TOPLEFT", 4, -SEARCH_H - 6 - (k - 1) * ROW_H)
             row:SetHeight(ROW_H)
             local e = Entry(slot) or {}
             local name = e.name and e.name:match("^[^,]+") or "?"
@@ -583,12 +592,11 @@ function DWE.FlightListRefresh()
         if type(mark) == "function" and pcall(mark, list, "StorytaleFlightList") then list.navApart = true end
     end
     list:SetFrameLevel((anchor:GetFrameLevel() or 0) + 20)
-    list:ClearAllPoints()
-    list:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 2, -30)
+    Place(list, "TOPLEFT", anchor, "TOPRIGHT", 2, -30)
     local was = list:IsShown() and list.navRows
     list:Show()
     fold:SetFrameLevel(list:GetFrameLevel() + 10)
-    fold:SetPoint("TOPLEFT", list, "TOPLEFT", 8, -7)
+    Place(fold, "TOPLEFT", list, "TOPLEFT", 8, -7)
     fold:Show()
     if was ~= n then
         list.navRows = n
