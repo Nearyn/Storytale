@@ -5632,6 +5632,24 @@ do
     check(pl == "|cff005238", "bronze keeps its green read mark")
     check(DWE.memorialPetals and (M.addonDir == nil or io.open(M.addonDir .. "/MemorialPetals.png", "rb") ~= nil), "memorial petals ready")
 end
+-- Journal provisoire des sons et des objets (bruit d'arme au hasard, 13/12) : il note, garde
+-- 300 lignes, et /storytale sonlog les montre.
+do
+    DialogueWheelE_SonLog = {}
+    if PlaySound then PlaySound(12345) end
+    DWE.SonLogAdd("ITEM_LOCK_CHANGED 16 nil")
+    local t = DialogueWheelE_SonLog
+    check(#t >= 1 and t[#t]:find("ITEM_LOCK_CHANGED 16", 1, true), "sonlog: notes objects that move")
+    for i = 1, 320 do DWE.SonLogAdd("x" .. i) end
+    check(#DialogueWheelE_SonLog == 300, "sonlog: keeps the last 300 lines")
+    local shown
+    local oldShow = DWE.PadShowText
+    DWE.PadShowText = function(txt) shown = txt end
+    pcall(SlashCmdList.DIALOGUEWHEELE, "sonlog")
+    DWE.PadShowText = oldShow
+    check(shown and shown:find("x320", 1, true), "sonlog: /storytale sonlog shows the last lines")
+    DialogueWheelE_SonLog = nil
+end
 -- Aucun cadre cache n'ecoute la manette (la navigation manette du jeu se bloquait).
 do
     local sense, cat, list = rawget(_G, "DWE_PadSense"), DWE.padCatcher, DWE.padList

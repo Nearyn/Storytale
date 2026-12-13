@@ -12,7 +12,7 @@ do
     local EXTRA = { "BookAutoScroll", "BookHighlight", "BookTurnFX", "BookVoiceTurn", "BookStopOnClose",
         "BookVoiceOff", "RibbonSeen", "GamePad", "PadTipSeen", "PadTips", "DUIPos", "SpokenStyleChosen",
         "SpokenSkin", "SpokenButton", "BookSkin", "PlateSkin", "CustomColors", "CustomPresets", "HideUI", "HideKeep", "NameCVars", "ZoneArt", "ZoneArtPaper", "MinimapHide", "MinimapAngle", "DefaultsV", "SpokenTipSeen", "RoundScale", "RoundPos", "RoundRibbonSeen", "Profiles", "PlateRestore", "BubbleHighlight", "BubbleMode",
-        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound", "PadHints", "PaperOpaque", "PadHintsKeep", "ModelOffset", "ModelWheel", "BubbleProgress", "WheelWait", "ConvCam", "ConvCamSaved", "ConvCamShoulder", "ConvCamHeight", "ConvCamFocus", "ConvCamFov", "ModelHeights", "NPCSeen", "CamOrig", "CamClean", "CamViews", "CamViewActive", "CamMigrated", "LostOff", "InstOff", "CineTextW", "TextWs", "CamOff", "NpcPlaces", "FlightOff", "FlightFold", "LostOffPad", "InstOffPad", "CineDetailsOff", "ConvCamNpcRel", "CamBackLog", "NarratorW", "NarratorPlace", "NarratorAt", "NarratorSpot", "NarratorCW", "NarratorBig", "NarratorRowsS", "NarratorRowsL", "CineClassic", "NarratorMigrated", "SellCoin", "WheelShade", "FlightSort", "HideNames", "ThemePos", "ThemePosV", "WheelH", "BookColours", "LibraryKnown", "LibraryRibbonSeen", "PadLookRestore" }
+        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound", "PadHints", "PaperOpaque", "PadHintsKeep", "ModelOffset", "ModelWheel", "BubbleProgress", "WheelWait", "ConvCam", "ConvCamSaved", "ConvCamShoulder", "ConvCamHeight", "ConvCamFocus", "ConvCamFov", "ModelHeights", "NPCSeen", "CamOrig", "CamClean", "CamViews", "CamViewActive", "CamMigrated", "LostOff", "InstOff", "CineTextW", "TextWs", "CamOff", "NpcPlaces", "FlightOff", "FlightFold", "LostOffPad", "InstOffPad", "CineDetailsOff", "ConvCamNpcRel", "CamBackLog", "NarratorW", "NarratorPlace", "NarratorAt", "NarratorSpot", "NarratorCW", "NarratorBig", "NarratorRowsS", "NarratorRowsL", "CineClassic", "NarratorMigrated", "SellCoin", "WheelShade", "FlightSort", "HideNames", "ThemePos", "ThemePosV", "WheelH", "BookColours", "LibraryKnown", "LibraryRibbonSeen", "PadLookRestore", "SonLog" }
     DWE.EXTRA_VARS = EXTRA
     local me = ...
 
@@ -23,7 +23,7 @@ do
     local NOT_IN_PROFILE = { CustomPresets = true, SpokenStyleChosen = true,
         RibbonSeen = true, PadTipSeen = true, SpokenTipSeen = true, RoundRibbonSeen = true, Profiles = true, PlateRestore = true,
         SpokenHeard = true, ReadBooks = true, Bookmarks = true,
-        MinimapAngle = true, PadOptionsBound = true, PadLookRestore = true } -- (le bouton de la mini-carte reste a sa place, quel que soit le profil)
+        MinimapAngle = true, PadOptionsBound = true, PadLookRestore = true, SonLog = true } -- (le bouton de la mini-carte reste a sa place, quel que soit le profil)
     local function ProfileVars()
         local list, seen = {}, {}
         local function Add(k) if not seen[k] and not NOT_IN_PROFILE[k] then seen[k] = true; list[#list + 1] = k end end
@@ -4181,6 +4181,13 @@ SlashCmdList.DIALOGUEWHEELE = function(msg)
             Out(string.format("cible=%d infobulle(montre=%d cache=%d ligne=%d estompe=%d) raccourcisShare=%d capteur=%d livre=%s",
                 fl.soft, fl.show, fl.hide, fl.mark, fl.fade, fl.bind, fl.cap, tostring(DWE.bookMode)))
         end)
+    elseif msg:match("^%s*sonlog") then
+        if msg:match("sonlog%s+clear") then DialogueWheelE_SonLog = {} Out("sonlog : vide.") return end
+        local t = DialogueWheelE_SonLog or {}
+        local out = {}
+        for i = math.max(1, #t - 60), #t do out[#out + 1] = t[i] end
+        DWE.PadShowText(table.concat(out, "\n"))
+        Out("sonlog : " .. #t .. " lignes en tout, les 60 dernieres dans la fenetre (Ctrl+C).")
     elseif msg:match("^%s*padlog") then
         local out, t0 = {}, GetTime and GetTime() or 0
         for _, e in ipairs(DWE.padLog) do out[#out + 1] = string.format("%.1f ", e.t - t0) .. e.line end
@@ -5157,4 +5164,33 @@ do
         -- (un peu apres l'arrivee : les raccourcis du joueur sont charges)
         if C_Timer and C_Timer.After then C_Timer.After(1, DWE.BindShareToOptions) else DWE.BindShareToOptions() end
     end)
+end
+
+
+-- PROVISOIRE (Nearyn 13/12, a retirer avant publication) : journal des sons et des objets qui
+-- bougent, pour trouver un bruit d'arme posee entendu au hasard. Tourne tout seul, garde les 300
+-- dernieres lignes meme apres un /reload ; /storytale sonlog pour les voir.
+do
+    local function Add(line)
+        local t = DialogueWheelE_SonLog
+        if type(t) ~= "table" then t = {} DialogueWheelE_SonLog = t end
+        t[#t + 1] = (date and date("%d/%m %H:%M:%S") or "") .. " " .. line
+        while #t > 300 do table.remove(t, 1) end
+    end
+    local function Who()
+        local ok, st = pcall(debugstack, 4, 1, 0)
+        st = ok and tostring(st or "") or ""
+        st = st:gsub("\n.*", ""):gsub("Interface/AddOns/", "")
+        return st:sub(1, 110)
+    end
+    if hooksecurefunc then
+        if PlaySound then pcall(hooksecurefunc, "PlaySound", function(snd) Add("SON " .. tostring(snd) .. " " .. Who()) end) end
+        if PlaySoundFile then pcall(hooksecurefunc, "PlaySoundFile", function(snd) Add("FICHIER " .. tostring(snd) .. " " .. Who()) end) end
+    end
+    local f = CreateFrame("Frame")
+    for _, e in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "ITEM_LOCK_CHANGED", "CURSOR_CHANGED", "BAG_UPDATE" }) do
+        pcall(f.RegisterEvent, f, e)
+    end
+    f:SetScript("OnEvent", function(_, e, a, b) Add(e .. " " .. tostring(a) .. " " .. tostring(b)) end)
+    DWE.SonLogAdd = Add
 end
