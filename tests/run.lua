@@ -6552,10 +6552,10 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
             function sn.SetTargetButtonForFrame(self, panel, b) self.panel = panel; self.cur = b end
             fl.navRows = nil; DWE.FlightListRefresh()
             check(ign[fl] == true, "flight list: on the map, the game's cursor can't enter the list")
-            check(ign[DWE_FlightFold] == true, "flight list: the fold arrow is never reached by the game's cursor")
+            check(not ign[DWE_FlightFold], "flight list: on the map, the fold arrow is reachable (part of the map menu)")
             press(fk, "PAD4")
             check(sn.cur == fl.rows[1] and sn.panel == TaxiFrame and not ign[fl], "flight list: Triangle moves the game's cursor into the list")
-            check(ign[DWE_FlightFold] == true, "flight list: in the list too, the fold arrow stays out of reach")
+            check(ign[DWE_FlightFold] == true, "flight list: in the list, the fold arrow is out of reach like the rest of the map")
             check(DWE.FlightInList(), "flight list: in the list after Triangle")
             local other = CreateFrame("Button", nil, TaxiFrame)
             other:Show()
@@ -6563,7 +6563,18 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
             check(ign[other] == true and not ign[fl], "flight list: in the list, the rest of the map is out of the cursor's reach (stick too)")
             press(fk, "PAD4")
             check(sn.cur == TaxiButton2 and ign[fl] == true and not DWE.FlightInList(), "flight list: Triangle again goes back to the map point, list ignored again")
-            check(not ign[other], "flight list: back on the map, the map is reachable again")
+            check(not ign[other] and not ign[DWE_FlightFold], "flight list: back on the map, the map and the fold arrow are reachable again")
+            -- curseur sur la fleche : replier puis deplier ne la rend jamais inaccessible
+            DWE_FlightFold._scripts.OnClick(DWE_FlightFold); DWE.FlightListRefresh()
+            DWE_FlightFold._scripts.OnClick(DWE_FlightFold); fl.navRows = nil; DWE.FlightListRefresh()
+            check(not ign[DWE_FlightFold], "flight list: folding and unfolding never makes the arrow unreachable (cursor stuck)")
+            -- Triangle depuis la fleche (ou sans point de depart) : retour sur un vol de la carte
+            sn.cur = DWE_FlightFold
+            press(fk, "PAD4"); press(fk, "PAD4")
+            check(sn.cur and sn.cur:GetName() and sn.cur:GetName():find("^TaxiButton"), "flight list: Triangle back lands on a map flight, never stuck in the list")
+            sn.cur = nil
+            press(fk, "PAD4"); press(fk, "PAD4")
+            check(sn.cur and sn.cur:GetName() and sn.cur:GetName():find("^TaxiButton"), "flight list: Triangle back works with no starting point")
             fk._scripts.OnEvent(fk, "TAXIMAP_CLOSED"); fk._scripts.OnEvent(fk, "TAXIMAP_OPENED"); DWE.FlightListRefresh()
             check(not DWE.FlightInList() and ign[fl] == true, "flight list: a new map starts on the map, list ignored")
             SmartNavigation, SmartNavigation_MarkFrameIgnored, SmartNavigation_ClearIgnoreStatus = nil, nil, nil

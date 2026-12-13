@@ -445,7 +445,6 @@ function DWE.FlightListRefresh()
         list:Hide()
         tab:Hide()
         if fold:GetParent() ~= anchor then fold:SetParent(anchor) end
-        if not fold.navOff then fold.navOff = DWE.FlightListIgnore(true) end
         fold:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 6, -34)
         fold:Show()
         return
@@ -631,8 +630,9 @@ function DWE.FlightListIgnore(on)
     local mark, clear = rawget(_G, "SmartNavigation_MarkFrameIgnored"), rawget(_G, "SmartNavigation_ClearIgnoreStatus")
     if type(mark) ~= "function" or type(clear) ~= "function" or (InCombatLockdown and InCombatLockdown()) then return false end
     if on then pcall(mark, list) else pcall(clear, list) end
-    -- (la fleche qui replie la liste : jamais a la manette, le curseur s'y coincait ; Nearyn 13/12)
-    pcall(mark, fold)
+    -- (la fleche qui replie la liste fait partie du menu de la carte : jamais marquee ici. Le
+    -- 13/12, la marquer pendant que le curseur etait dessus l'y coincait.)
+    pcall(clear, fold)
     return true
 end
 -- Dans la liste, le reste de la carte est ignore aussi : les verrous de direction ne valent que pour
@@ -645,7 +645,7 @@ function DWE.FlightMapIgnore(on)
     if type(mark) ~= "function" or type(clear) ~= "function" or (InCombatLockdown and InCombatLockdown()) then return false end
     if on and anchor and anchor.GetChildren then
         for _, c in ipairs({ anchor:GetChildren() }) do
-            if c ~= list and c ~= fold and not mapIgnored[c] and rawget(c, "smartNavigationIgnored") ~= true then
+            if c ~= list and not mapIgnored[c] and rawget(c, "smartNavigationIgnored") ~= true then
                 mapIgnored[c] = true
                 pcall(mark, c)
             end
@@ -663,9 +663,17 @@ function DWE.FlightPadJump()
     if inListMode then
         inListMode = false
         DWE.FlightMapIgnore(false)
-        if mapButton and mapButton.IsShown and mapButton:IsShown() then
-            pcall(sn.SetTargetButtonForFrame, sn, anchor, mapButton)
+        -- (point de depart plus valable, ou la fleche : le premier vol de la carte ; sans cible, le
+        -- curseur restait sur la liste devenue inaccessible, Nearyn 13/12)
+        local target = mapButton
+        if not (target and target ~= fold and target.IsShown and target:IsShown()) then
+            target = nil
+            for k = 1, #slotOf do
+                local b = rawget(_G, "TaxiButton" .. slotOf[k])
+                if b and b:IsShown() then target = b break end
+            end
         end
+        if target then pcall(sn.SetTargetButtonForFrame, sn, anchor, target) end
         DWE.FlightListIgnore(true)
         pcall(DWE.FlightListRefresh)
         return true
