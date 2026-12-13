@@ -180,9 +180,20 @@ function UI.Toggle(button)
     elseif (button and button.dweSubtitle) or (not button and type(sub) == "table" and sub.IsVisible and sub:IsVisible()) then
         -- Sous-titres (au milieu de l'ecran) : la liste centree juste dessous.
         UI.list:SetPoint("TOP", button or sub, "BOTTOM", 0, -6)
+    elseif button then
+        UI.list:SetPoint("TOPRIGHT", button, "BOTTOMRIGHT", 8, -6)
     else
-        UI.list:SetPoint("TOPRIGHT", button or UIParent, "BOTTOMRIGHT", 8, -6)
+        -- Sans bouton de Spoken (narrateur Storytale, ou manette : Share + Y) : au-dessus du
+        -- narrateur s'il est la, sinon dans l'ecran. Accrochee au bas de l'ecran, elle s'ouvrait
+        -- en dessous, hors de l'ecran (13/12).
+        local nar = DWE.Narrator and DWE.Narrator.frame
+        if nar and nar.IsVisible and nar:IsVisible() then
+            UI.list:SetPoint("BOTTOM", nar, "TOP", 0, 6)
+        else
+            UI.list:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -40, 260)
+        end
     end
+    UI.list:SetClampedToScreen(true)
     UI.list:Show()
     UI.Refresh()
 end
@@ -495,6 +506,9 @@ local function PlayerAnchor()
         local fr = rawget(_G, n)
         if type(fr) == "table" and fr.IsShown and fr:IsShown() then return fr end
     end
+    -- (narrateur Storytale de Spoken : aucune fenetre de Spoken, c'est la sienne)
+    local nar = DWE.Narrator and DWE.Narrator.frame
+    if nar and nar.IsShown and nar:IsShown() then return nar end
 end
 function UI.UpdateNotice()
     local fo = Focus()

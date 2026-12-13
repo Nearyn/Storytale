@@ -529,6 +529,33 @@ do -- manette : croix, A et B pris seulement si le mode manette est actif
             SlashCmdList.SPOKEN = oldS
         end
         DWE.SpokenPlayerShown = realShown
+        -- File de lecture ouverte sans bouton de Spoken (narrateur Storytale, manette) : visible,
+        -- au-dessus du narrateur ; jamais accrochee sous le bas de l'ecran
+        do
+            local qui = DWE.SpokenQueueUI
+            local nf = DWE.Narrator and DWE.Narrator.frame
+            if qui and qui.Toggle and nf then
+                local keepB = qui.buttons
+                qui.buttons = {}
+                qui.list = qui.list or nil
+                if qui.list and qui.list:IsShown() then qui.list:Hide() end
+                local keepSub = rawget(_G, "SpokenSubtitleFrame"); _G.SpokenSubtitleFrame = nil
+                local wasN = nf:IsShown()
+                nf:Show()
+                qui.Toggle(nil)
+                local p, rel, rp = qui.list:GetPoint(1)
+                check(p == "BOTTOM" and rel == nf and rp == "TOP", "queue list opened without Spoken's button sits above the narrator")
+                qui.list:Hide()
+                nf:Hide()
+                qui.Toggle(nil)
+                p, rel, rp = qui.list:GetPoint(1)
+                check(rel == UIParent and rp == "BOTTOMRIGHT" and p == "BOTTOMRIGHT", "queue list without any player stays on screen")
+                qui.list:Hide()
+                if wasN then nf:Show() end
+                _G.SpokenSubtitleFrame = keepSub
+                qui.buttons = keepB
+            end
+        end
         -- Narrateur Storytale de Spoken (sa fenetre a nous, aucune de Spoken) : Share le pilote aussi
         -- (sans le faux Spoken du banc : son lecteur habille resterait affiche)
         if DWE.Narrator and DWE.Narrator.frame and not withSpoken then
