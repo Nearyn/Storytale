@@ -4183,6 +4183,8 @@ SlashCmdList.DIALOGUEWHEELE = function(msg)
         end)
     elseif msg:match("^%s*sonlog") then
         if msg:match("sonlog%s+clear") then DialogueWheelE_SonLog = {} Out("sonlog : vide.") return end
+        -- (repere : le bruit vient d'avoir lieu, les lignes juste au-dessus sont les bonnes)
+        if DWE.SonLogAdd then DWE.SonLogAdd(">>> BRUIT ENTENDU (sonlog tape ici) <<<") end
         local t = DialogueWheelE_SonLog or {}
         local out = {}
         for i = math.max(1, #t - 60), #t do out[#out + 1] = t[i] end

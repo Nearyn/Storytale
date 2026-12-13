@@ -5647,7 +5647,7 @@ do
     DWE.PadShowText = function(txt) shown = txt end
     pcall(SlashCmdList.DIALOGUEWHEELE, "sonlog")
     DWE.PadShowText = oldShow
-    check(shown and shown:find("x320", 1, true), "sonlog: /storytale sonlog shows the last lines")
+    check(shown and shown:find("x320", 1, true) and shown:find("BRUIT ENTENDU", 1, true), "sonlog: /storytale sonlog shows the last lines, with a mark of the moment it was typed")
     DialogueWheelE_SonLog = nil
 end
 -- Aucun cadre cache n'ecoute la manette (la navigation manette du jeu se bloquait).
