@@ -1071,6 +1071,35 @@ function DWE.FlightPadZoomTick(el)
     pcall(tm.SetViewTarget, T.u, T.v, T.z, false)
     return true
 end
+-- Trajet choisi hors de la vue d'OpenMap (dans la liste) : la vue glisse jusqu'a lui, au meme
+-- zoom (Nearyn 13/12). Rien ne bouge s'il est deja a l'ecran.
+function DWE.FlightRevealSlot(slot)
+    local view, tm = OpenMapView()
+    if not (view and slot) then return false end
+    local node
+    local function Walk(f, depth)
+        if node or not f or depth > 6 or not f.GetChildren then return end
+        for _, c in ipairs({ f:GetChildren() }) do
+            local nd = rawget(c, "node")
+            if type(nd) == "table" and nd.slot == slot and nd.u and nd.v then node = nd return end
+            Walk(c, depth + 1)
+        end
+    end
+    Walk(view, 1)
+    if not node then return false end
+    local u, v, pu, pv, z = DWE.FlightOpenMapFrame(view)
+    if not u then return false end
+    local vw, vh = view:GetSize()
+    local vk = view.GetEffectiveScale and view:GetEffectiveScale() or 1
+    if not (vw and vh) then return false end
+    local margin = 40
+    local dx, dy = (node.u - u) * pu, (node.v - v) * pv
+    if math.abs(dx) <= vw * vk / 2 - margin and math.abs(dy) <= vh * vk / 2 - margin then return false end
+    pcall(tm.SetViewTarget, node.u, node.v, nil, false)
+    -- (la cible du zoom / deplacement a la manette repart de la nouvelle vue)
+    zoomPad.target = (z and z > 0) and { u = node.u, v = node.v, z = z, ku = pu / z, kv = pv / z } or nil
+    return true
+end
 -- Aide sur la carte d'OpenMap, manette en main : comment zoomer et la deplacer.
 function DWE.FlightMapHint()
     local view = OpenMapView()
@@ -1139,6 +1168,7 @@ keys:SetScript("OnUpdate", function(self, el)
     hot = okH and hot or nil
     fromList = okH and fromList or nil
     if hot ~= DWE.flightHot or fromList ~= DWE.flightHotFromList then
+        if hot and fromList and hot ~= DWE.flightHot then pcall(DWE.FlightRevealSlot, hot) end
         DWE.flightHot, DWE.flightHotFromList = hot, fromList
         pcall(DWE.FlightKeysBadges)
         pcall(DWE.FlightListRefresh)

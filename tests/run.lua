@@ -6828,6 +6828,19 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         fk._scripts.OnUpdate(fk, 0.02)
         check(not fk:IsGamePadStickEnabled(), "flight map: L1 + R1 never take the right stick (no camera zoom imitation)")
         Release("PADLSHOULDER"); Release("PADRSHOULDER")
+        -- trajet choisi dans la liste, hors de la vue : la vue glisse jusqu'a lui (meme zoom) ;
+        -- deja a l'ecran : rien ne bouge
+        do
+            local far = CreateFrame("Button", nil, view); far.node = { u = 0.95, v = 0.4, slot = 7 }; far:Hide()
+            local near = CreateFrame("Button", nil, view); near.node = { u = 0.45, v = 0.42, slot = 8 }; near:Hide()
+            n = #sets
+            DWE.FlightRevealSlot(8)
+            check(#sets == n, "flight map: a chosen path already on screen: the view does not move")
+            DWE.FlightRevealSlot(7)
+            check(#sets == n + 1 and sets[#sets][1] == 0.95 and sets[#sets][2] == 0.4 and sets[#sets][3] == nil,
+                "flight map: a chosen path off screen: the view glides to it, same zoom")
+            far.node, near.node = nil, nil
+        end
         -- l'aide, manette en main
         DWE.FlightNumbersSet(false)
         DWE.FlightMapHint()
