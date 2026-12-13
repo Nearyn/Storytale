@@ -822,7 +822,42 @@ function DWE.FlightHotSlot()
         if b and b:IsVisible() and b.IsMouseOver and b:IsMouseOver() then return i end
     end
 end
+-- Zoom a la manette sur la carte d'OpenMap Flightmap, comme en conversation : L1 + R1 tenus et le
+-- stick droit (haut = plus pres). On fait tourner sa molette : il zoome au curseur, que la
+-- navigation manette du jeu pose sur le point de vol choisi (Nearyn 13/12).
+local zoomPad = {}
+function DWE.FlightPadZoomTick(el)
+    local view = rawget(_G, "STBU_OpenMapFlightViewport")
+    local wheel = view and view.IsVisible and view:IsVisible() and view:GetScript("OnMouseWheel")
+    local function Down(k) local ok, d = pcall(IsKeyDown, k) return ok and d == true end
+    local gp = rawget(_G, "C_GamePad")
+    if not (wheel and Down("PADLSHOULDER") and Down("PADRSHOULDER") and gp and gp.GetDeviceMappedState) then
+        zoomPad.base, zoomPad.t = nil, nil
+        return false
+    end
+    local okS, st = pcall(gp.GetDeviceMappedState)
+    local y, found = 0, false
+    if okS and type(st) == "table" and st.sticks then
+        for i = 1, (st.stickCount or #st.sticks) do
+            local okN, name = pcall(gp.StickIndexToConfigName, i - 1)
+            if okN and name == "Camera" and st.sticks[i] then y, found = st.sticks[i].y or 0, true end
+        end
+    end
+    if not found then return false end
+    -- (mesure depuis le debut de l'appui : une vieille valeur du stick ne zoome pas toute seule)
+    if zoomPad.base == nil then zoomPad.base = y end
+    y = y - zoomPad.base
+    if math.abs(y) < 0.4 then zoomPad.t = nil return true end
+    zoomPad.t = (zoomPad.t or 0.2) + el
+    -- (un cran de molette toutes les 0,2 s stick a fond, plus lentement a mi-course)
+    local every = 0.2 / math.min(1, math.abs(y))
+    if zoomPad.t < every then return true end
+    zoomPad.t = 0
+    pcall(wheel, view, y > 0 and 1 or -1)
+    return true
+end
 keys:SetScript("OnUpdate", function(self, el)
+    pcall(DWE.FlightPadZoomTick, el)
     -- (surbrillance du numero suivie de pres ; le reste 4 fois par seconde)
     local okH, hot, fromList = pcall(DWE.FlightHotSlot)
     hot = okH and hot or nil

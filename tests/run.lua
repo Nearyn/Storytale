@@ -6668,6 +6668,31 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         check(refreshed == TaxiFrame, "flight list: the game's pad navigation is told about the list lines")
         SmartNavigation:Hide(); SmartNavigation = nil
     end
+    -- Zoom manette sur OpenMap : L1 + R1 tenus + stick droit = sa molette (13/12)
+    do
+        local view = STBU_OpenMapFlightViewport
+        view:Show()
+        local deltas = {}
+        view:SetScript("OnMouseWheel", function(_, d) deltas[#deltas + 1] = d end)
+        local oK, oGP = IsKeyDown, C_GamePad
+        local held, sy = {}, 0
+        IsKeyDown = function(k) return held[k] == true end
+        C_GamePad = { GetDeviceMappedState = function() return { stickCount = 2, sticks = { { y = 0 }, { y = sy } } } end,
+            StickIndexToConfigName = function(i) return i == 1 and "Camera" or "Movement" end }
+        DWE.FlightPadZoomTick(0.1); sy = 1; DWE.FlightPadZoomTick(0.5)
+        check(#deltas == 0, "flight zoom: the right stick alone does not zoom")
+        held.PADLSHOULDER, held.PADRSHOULDER = true, true
+        sy = 0; DWE.FlightPadZoomTick(0.05)
+        sy = 1; DWE.FlightPadZoomTick(0.05); DWE.FlightPadZoomTick(0.25)
+        check(#deltas >= 1 and deltas[1] == 1, "flight zoom: L1 + R1 + stick up zooms in OpenMap's map")
+        sy = -1; DWE.FlightPadZoomTick(0.25)
+        check(deltas[#deltas] == -1, "flight zoom: stick down zooms out")
+        local n = #deltas
+        sy = 0; DWE.FlightPadZoomTick(0.5)
+        check(#deltas == n, "flight zoom: stick back to the centre stops the zoom")
+        IsKeyDown, C_GamePad = oK, oGP
+        view:SetScript("OnMouseWheel", nil)
+    end
     -- Manette : chiffres caches des l'ouverture ; un clic ou une touche du clavier les rend
     do
         local oG = DWE.GamePadOn
