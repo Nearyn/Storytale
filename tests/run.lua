@@ -6693,7 +6693,7 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         check(refreshed == TaxiFrame, "flight list: the game's pad navigation is told about the list lines")
         SmartNavigation:Hide(); SmartNavigation = nil
     end
-    -- Carte d'OpenMap a la manette : L1 + R1 tenus, stick gauche = deplacer la vue, stick droit =
+    -- Carte d'OpenMap a la manette : L1 zoome, R1 dezoome, L1 + R1 + croix = deplacer la vue
     -- zoomer autour du centre ; les sticks sont gardes (personnage et camera immobiles) (13/12)
     do
         local view = STBU_OpenMapFlightViewport
@@ -6716,25 +6716,44 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         local held, now = {}, 100
         IsKeyDown = function(k) return held[k] == true end
         GetTime = function() return now end
-        DWE.FlightPadZoomTick(0.1)
-        check(#sets == 0 and #deltas == 0 and not fk:IsGamePadStickEnabled(), "flight zoom: nothing without L1 + R1, sticks left to the game")
-        held.PADLSHOULDER, held.PADRSHOULDER = true, true
+        local function Press(b) held[b] = true; fk._scripts.OnGamePadButtonDown(fk, b) end
+        -- L1 seul : zoome (apres un court instant), et continue tenu ; Storytale garde le bouton
+        Press("PADLSHOULDER")
+        check(not fk:GetPropagateGamePadInput(), "flight zoom: L1 kept by Storytale on OpenMap's map")
         DWE.FlightPadZoomTick(0.05)
-        check(fk:IsGamePadStickEnabled() and not fk:GetPropagateGamePadInput(), "flight zoom: L1 + R1 held, Storytale keeps both sticks (no walking, no camera)")
-        fk._scripts.OnGamePadStick(fk, "Movement", 1, 0)
+        check(#deltas == 0, "flight zoom: not at once (R1 may follow for L1 + R1)")
         DWE.FlightPadZoomTick(0.1)
-        local last = sets[#sets]
-        check(last and last[1] > 0.4 and math.abs(last[2] - 0.4) < 1e-6 and last[3] == nil, "flight zoom: left stick right moves the view right")
-        fk._scripts.OnGamePadStick(fk, "Movement", 0, 0)
-        fk._scripts.OnGamePadStick(fk, "Camera", 0, 1)
-        DWE.FlightPadZoomTick(0.25)
-        check(deltas[#deltas] == 1 and sets[#sets][1] == last[1], "flight zoom: right stick up zooms in, around the view's centre")
-        fk._scripts.OnGamePadStick(fk, "Camera", 0, -1)
-        DWE.FlightPadZoomTick(0.25)
-        check(deltas[#deltas] == -1, "flight zoom: right stick down zooms out")
+        check(deltas[1] == 1 and sets[#sets] and math.abs(sets[#sets][1] - 0.4) < 1e-6 and sets[#sets][3] == nil,
+            "flight zoom: L1 zooms in, around the view's centre")
+        DWE.FlightPadZoomTick(0.3)
+        check(#deltas == 2 and deltas[2] == 1, "flight zoom: L1 held keeps zooming")
         held.PADLSHOULDER = nil
+        DWE.FlightPadZoomTick(0.3)
+        check(#deltas == 2, "flight zoom: L1 released, zoom stops")
+        Press("PADRSHOULDER")
+        DWE.FlightPadZoomTick(0.15)
+        check(deltas[3] == -1, "flight zoom: R1 zooms out")
+        -- L1 + R1 : pas de zoom ; la croix deplace la vue, et Storytale garde la croix
+        Press("PADLSHOULDER")
+        local n = #deltas
+        DWE.FlightPadZoomTick(0.3)
+        check(#deltas == n, "flight zoom: L1 + R1 together never zoom")
+        local ns = #sets
+        Press("PADDRIGHT")
+        check(not fk:GetPropagateGamePadInput(), "flight zoom: the D-pad kept by Storytale while L1 + R1 are held")
         DWE.FlightPadZoomTick(0.1)
-        check(not fk:IsGamePadStickEnabled() and fk:GetPropagateGamePadInput(), "flight zoom: L1 + R1 released, the sticks go back to the game")
+        check(#sets == ns + 1 and sets[#sets][1] > 0.4 and math.abs(sets[#sets][2] - 0.4) < 1e-6, "flight zoom: L1 + R1 + right moves the view right")
+        held.PADDRIGHT = nil; held.PADDUP = true
+        DWE.FlightPadZoomTick(0.1)
+        check(sets[#sets][2] < 0.4, "flight zoom: L1 + R1 + up moves the view up")
+        held.PADDUP = nil; held.PADRSHOULDER = nil
+        DWE.FlightPadZoomTick(0.5)
+        check(#deltas == n, "flight zoom: releasing one of L1 + R1 does not zoom")
+        held.PADLSHOULDER = nil
+        -- sans L1 + R1, la croix reste a la navigation du jeu
+        Press("PADDDOWN")
+        check(fk:GetPropagateGamePadInput(), "flight zoom: the D-pad alone goes to the game's navigation")
+        held.PADDDOWN = nil
         IsKeyDown, GetTime = oK, oT
         view:SetScript("OnMouseWheel", nil)
         STBU_OpenMapFlightmap = nil
