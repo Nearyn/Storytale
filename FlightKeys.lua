@@ -264,6 +264,7 @@ function DWE.FlightFontSize()
 end
 -- Active par defaut ; case dans les options (Commandes) pour tout couper.
 function DWE.FlightKeysEnabled() return DialogueWheelE_FlightOff ~= true end
+local inListMode = false -- (Triangle : curseur du jeu dans la liste, voir DWE.FlightPadJump)
 local list = CreateFrame("Frame", "DWE_FlightList", UIParent)
 list:Hide()
 list:SetClampedToScreen(true)
@@ -573,6 +574,13 @@ function DWE.FlightListRefresh()
         list:SetParent(anchor)
         fold:SetParent(anchor)
     end
+    -- Liste mise a part pour la navigation du jeu (sous-section) : le curseur de la carte ne peut
+    -- pas y entrer a la croix ; seul Triangle l'y fait entrer et sortir (Nearyn 13/12 : deux menus
+    -- separes, rien d'autre).
+    if not list.navApart and not (InCombatLockdown and InCombatLockdown()) then
+        local mark = rawget(_G, "SmartNavigation_MarkFrameSubSection")
+        if type(mark) == "function" and pcall(mark, list, "StorytaleFlightList") then list.navApart = true end
+    end
     list:SetFrameLevel((anchor:GetFrameLevel() or 0) + 20)
     list:ClearAllPoints()
     list:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 2, -30)
@@ -584,6 +592,7 @@ function DWE.FlightListRefresh()
     if was ~= n then
         list.navRows = n
         pcall(DWE.FlightLockRows, n)
+        DWE.FlightListIgnore(not inListMode)
         local sn = rawget(_G, "SmartNavigation")
         if sn and type(sn.RefreshButtonGroups) == "function" and sn.IsVisible and sn:IsVisible() then
             pcall(sn.RefreshButtonGroups, sn, anchor)
@@ -611,26 +620,39 @@ function DWE.FlightLockRows(n)
     end
     return true
 end
--- Triangle / Y : le curseur manette du jeu saute de la carte a la premiere ligne de la liste, et de
--- la liste au point de la carte d'ou il venait (Nearyn 13/12). Par SetTargetButtonForFrame, que le
--- jeu prevoit pour les addons (sa navigation n'est ni mise en pause ni re-selectionnee).
+-- Deux menus separes (Nearyn 13/12) : sur la carte, la navigation manette du jeu ignore la liste
+-- (le curseur ne peut pas y entrer) ; Triangle / Y passe dans la liste, seule accessible, curseur
+-- verrouille dedans ; Triangle / Y de nouveau revient au point de la carte d'ou il venait. Par les
+-- marques que le jeu prevoit pour les addons (sans danger hors combat, d'apres lui).
 local mapButton
+function DWE.FlightInList() return inListMode end
+function DWE.FlightListIgnore(on)
+    local mark, clear = rawget(_G, "SmartNavigation_MarkFrameIgnored"), rawget(_G, "SmartNavigation_ClearIgnoreStatus")
+    if type(mark) ~= "function" or type(clear) ~= "function" or (InCombatLockdown and InCombatLockdown()) then return false end
+    if on then pcall(mark, list); pcall(mark, fold) else pcall(clear, list); pcall(clear, fold) end
+    return true
+end
 function DWE.FlightPadJump()
     local sn, anchor = rawget(_G, "SmartNavigation"), rawget(_G, "TaxiFrame")
     if not (sn and anchor and type(sn.SetTargetButtonForFrame) == "function") then return false end
-    local okC, cur = pcall(sn.GetCurrentButton, sn)
-    cur = okC and cur or nil
-    local inList = false
-    for _, r in ipairs(list.rows or {}) do if r == cur then inList = true end end
-    local target
-    if inList then
-        target = mapButton
-    else
-        mapButton = cur
-        target = list.rows and list.rows[1]
+    if InCombatLockdown and InCombatLockdown() then return false end
+    if inListMode then
+        inListMode = false
+        if mapButton and mapButton.IsShown and mapButton:IsShown() then
+            pcall(sn.SetTargetButtonForFrame, sn, anchor, mapButton)
+        end
+        DWE.FlightListIgnore(true)
+        pcall(DWE.FlightListRefresh)
+        return true
     end
-    if not (target and target.IsShown and target:IsShown()) then return false end
-    pcall(sn.SetTargetButtonForFrame, sn, anchor, target)
+    local row = list.rows and list.rows[1]
+    if not (row and row:IsShown()) then return false end
+    local okC, cur = pcall(sn.GetCurrentButton, sn)
+    mapButton = okC and cur or nil
+    inListMode = true
+    DWE.FlightListIgnore(false)
+    pcall(sn.SetTargetButtonForFrame, sn, anchor, row)
+    pcall(DWE.FlightListRefresh)
     return true
 end
 -- Manette : croix haut / bas = choisir une ligne (le trajet se dessine), A / Croix = partir.
@@ -695,6 +717,7 @@ keys:SetScript("OnEvent", function(self, ev)
         return
     end
     list.navRows = nil
+    inListMode = false
     -- (le jeu deplace le curseur sur la carte qui s'ouvre : ce n'est pas la souris)
     if ev == "TAXIMAP_OPENED" and GetTime then DWE.padMouseGraceUntil = GetTime() + 1.0 end
     if ev == "TAXIMAP_OPENED" then

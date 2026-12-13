@@ -6539,18 +6539,27 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         for _, b in ipairs({ "PADDDOWN", "PADDUP", "PADLSHOULDER", "PAD2" }) do press(fk, b) end
         press(fk, "PAD1")
         check(Sel() == sel0 and took == nil, "flight list: cross, A, B, L1 are left to the game")
-        -- Triangle : le curseur du jeu saute de la carte a la liste, puis revient au point de depart
+        -- Deux menus separes : sur la carte la liste est ignoree par le curseur du jeu ; Triangle
+        -- y entre (liste seule accessible), Triangle de nouveau revient au point de la carte
         do
+            local ign = {}
+            SmartNavigation_MarkFrameIgnored = function(f) ign[f] = true end
+            SmartNavigation_ClearIgnoreStatus = function(f) ign[f] = nil end
             local sn = CreateFrame("Frame", "SmartNavigation", UIParent)
             SmartNavigation = sn
             sn.cur = TaxiButton2
             function sn.GetCurrentButton(self) return self.cur end
             function sn.SetTargetButtonForFrame(self, panel, b) self.panel = panel; self.cur = b end
+            fl.navRows = nil; DWE.FlightListRefresh()
+            check(ign[fl] == true, "flight list: on the map, the game's cursor can't enter the list")
             press(fk, "PAD4")
-            check(sn.cur == fl.rows[1] and sn.panel == TaxiFrame, "flight list: Triangle jumps the game's cursor to the list")
+            check(sn.cur == fl.rows[1] and sn.panel == TaxiFrame and not ign[fl], "flight list: Triangle moves the game's cursor into the list")
+            check(DWE.FlightInList(), "flight list: in the list after Triangle")
             press(fk, "PAD4")
-            check(sn.cur == TaxiButton2, "flight list: Triangle again jumps back to the map point it came from")
-            SmartNavigation = nil
+            check(sn.cur == TaxiButton2 and ign[fl] == true and not DWE.FlightInList(), "flight list: Triangle again goes back to the map point, list ignored again")
+            fk._scripts.OnEvent(fk, "TAXIMAP_CLOSED"); fk._scripts.OnEvent(fk, "TAXIMAP_OPENED"); DWE.FlightListRefresh()
+            check(not DWE.FlightInList() and ign[fl] == true, "flight list: a new map starts on the map, list ignored")
+            SmartNavigation, SmartNavigation_MarkFrameIgnored, SmartNavigation_ClearIgnoreStatus = nil, nil, nil
         end
         -- curseur verrouille dans la liste : haut / bas bouclent, gauche / droite bloques
         do
@@ -6572,6 +6581,15 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         press(fk, "PAD3"); press(fk, "PAD3")
         check(DWE.FlightSortMode() == sort0, "flight list: X cycles back to the first sort")
         DWE.PadFCM = oFCM
+        -- liste mise a part : le curseur de la carte n'y entre pas a la croix
+        do
+            local marked
+            SmartNavigation_MarkFrameSubSection = function(f, key) marked = { f, key } end
+            fl.navApart = nil
+            DWE.FlightListRefresh()
+            check(marked and marked[1] == fl, "flight list: set apart from the map for the game's cursor (Triangle only)")
+            SmartNavigation_MarkFrameSubSection = nil
+        end
         -- la navigation du jeu recalcule ses boutons quand la liste change
         local refreshed
         SmartNavigation = CreateFrame("Frame", "SmartNavigation", UIParent)
