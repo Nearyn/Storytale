@@ -6514,14 +6514,28 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
     if fk._scripts.OnGamePadButtonDown then
         local press = fk._scripts.OnGamePadButtonDown
         local function Sel() for k = 1, 3 do if fl.rows[k] and Lit(fl.rows[k]) then return k end end end
+        local nav = { isUIFocused = true, calls = 0 }
+        function nav.SetUIFocusState(self, on) self.isUIFocused = on; self.calls = self.calls + 1 end
+        function nav.FocusFrame() nav.refocused = true end
+        function nav.FrameShown() nav.refocused = true end
+        local oFCM = DWE.PadFCM
+        DWE.PadFCM = function() return nav end
         DWE.FlightPadSetFocus(false)
         press(fk, "PADDDOWN"); press(fk, "PAD1")
         check(Sel() == nil and took == nil, "flight list: the cross and A are left to the map")
+        check(nav.isUIFocused == true and nav.calls == 0, "flight list: out of the list, the game's map navigation is untouched")
         press(fk, "PAD4")
         check(DWE.FlightPadFocus() and Sel() == 1, "flight list: Y enters the list (first line lit)")
+        check(nav.isUIFocused == false, "flight list: in the list, the game's map navigation is paused")
         check(fk:GetFrameStrata() == "TOOLTIP", "flight list: in the list, the pad reaches Storytale first (top layer)")
         press(fk, "PADDDOWN")
-        check(Sel() == 1, "flight list: in the list, the cross stays the map's")
+        check(Sel() == 2, "flight list: in the list, the cross moves the list")
+        press(fk, "PADDUP")
+        check(Sel() == 1, "flight list: in the list, cross up moves up")
+        DaylightUI = {}
+        press(fk, "PADDDOWN")
+        check(Sel() == 1, "flight list: with DaylightUI, the cross stays its map's")
+        DaylightUI = nil
         press(fk, "PADRSHOULDER"); press(fk, "PADRSHOULDER")
         check(Sel() == 3, "flight list: in the list, R1 moves down")
         press(fk, "PADLSHOULDER")
@@ -6536,9 +6550,18 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         took = nil
         press(fk, "PAD2")
         check(not DWE.FlightPadFocus() and Sel() == nil, "flight list: B leaves the list, no line lit")
+        check(nav.isUIFocused == true and not nav.refocused, "flight list: leaving gives the map navigation back as it was, nothing re-selected")
         check(fk:GetFrameStrata() == "DIALOG", "flight list: out of the list, back to its usual layer")
         press(fk, "PAD4"); press(fk, "PAD4")
         check(not DWE.FlightPadFocus(), "flight list: Y again leaves the list")
+        -- carte fermee pendant qu'on est dans la liste : la navigation n'est pas rendue (le jeu la libere)
+        press(fk, "PAD4")
+        TaxiFrame:Hide()
+        fk._scripts.OnEvent(fk, "TAXIMAP_CLOSED")
+        check(nav.isUIFocused == false and not DWE.FlightPadFocus(), "flight list: map closed from the list, the game's navigation is not turned back on")
+        TaxiFrame:Show(); fk._scripts.OnEvent(fk, "TAXIMAP_OPENED"); DWE.FlightListRefresh()
+        nav.isUIFocused = true
+        DWE.PadFCM = oFCM
         press(fk, "PAD3")
         check(DWE.FlightSortMode() == sort0, "flight list: out of the list, X is left to the map")
         -- Carte ouverte a la manette : le jeu deplace le curseur dessus, ce n'est pas la souris

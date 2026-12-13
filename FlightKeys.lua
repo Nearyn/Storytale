@@ -467,7 +467,7 @@ function DWE.FlightListRefresh()
             local up, dn, a, b, y = K("PADDUP"), K("PADDDOWN"), K("PAD1"), K("PAD2"), K("PAD4")
             if DWE.FlightPadFocus() then
                 local l1, r1, x = K("PADLSHOULDER"), K("PADRSHOULDER"), K("PAD3")
-                local mv = l1 and r1 and (l1 .. r1)
+                local mv = (rawget(_G, "DaylightUI") == nil and up and dn) and (up .. dn) or (l1 and r1 and l1 .. r1)
                 if mv and a and b and x and Lc.FLIGHT_HINT_FOCUS then hint = string.format(Lc.FLIGHT_HINT_FOCUS, mv, a, x, b) end
             elseif y and Lc.FLIGHT_HINT_LIST then
                 hint = string.format(Lc.FLIGHT_HINT_LIST, y)
@@ -576,6 +576,7 @@ end
 -- se pilote deja a la croix (le jeu, DaylightUI) : deux selections bougeaient ensemble et A partait
 -- vers la ligne de la liste (LoboOokami, CurseForge, 13/12). Dans la liste : L1 / R1, A, X, B.
 local padFocus = false
+local mapClosing = false
 function DWE.FlightPadFocus() return padFocus end
 function DWE.FlightPadSetFocus(on)
     padFocus = on and true or false
@@ -585,6 +586,21 @@ function DWE.FlightPadSetFocus(on)
     if fk and not (InCombatLockdown and InCombatLockdown()) then
         pcall(fk.SetFrameStrata, fk, padFocus and "TOOLTIP" or "DIALOG")
         if padFocus then pcall(fk.SetFrameLevel, fk, 9000) end
+    end
+    -- Navigation manette du jeu (elle pilote la carte a la croix) : en pause dans la liste, puis
+    -- rendue telle qu'elle etait en sortant (seulement si la carte est encore ouverte), sans rien
+    -- re-selectionner : le 13/12, re-selectionner la carte bloquait la manette apres coup.
+    local m = DWE.PadFCM and DWE.PadFCM()
+    if m and type(m.SetUIFocusState) == "function" and not (InCombatLockdown and InCombatLockdown()) then
+        if padFocus then
+            local okF, foc = pcall(rawget, m, "isUIFocused")
+            DWE.flightNavPaused = (okF and foc == true) and true or nil
+            if DWE.flightNavPaused then pcall(m.SetUIFocusState, m, false) end
+        elseif DWE.flightNavPaused then
+            DWE.flightNavPaused = nil
+            local tf = rawget(_G, "TaxiFrame")
+            if not mapClosing and tf and tf:IsVisible() then pcall(m.SetUIFocusState, m, true) end
+        end
     end
     if padFocus and not sel and DWE.FlightPadStep then DWE.FlightPadStep(1) end
     if not padFocus and sel then
@@ -642,10 +658,11 @@ if keys.EnableGamePadButton then
             if button == "PAD4" then
                 DWE.FlightPadSetFocus(not padFocus); mine = true
             elseif padFocus then
-                -- (L1 / R1 seulement : la croix pilote toujours la carte, celle du jeu comme celle de
-                -- DaylightUI ; on ne touche pas a la navigation manette du jeu)
-                if button == "PADLSHOULDER" then mine = DWE.FlightPadStep(-1)
-                elseif button == "PADRSHOULDER" then mine = DWE.FlightPadStep(1)
+                -- (la croix aussi, la carte du jeu etant en pause ; sauf avec DaylightUI, dont la
+                -- carte lit la croix quoi qu'on fasse : L1 / R1 seulement)
+                local dpad = rawget(_G, "DaylightUI") == nil
+                if button == "PADLSHOULDER" or (dpad and button == "PADDUP") then mine = DWE.FlightPadStep(-1)
+                elseif button == "PADRSHOULDER" or (dpad and button == "PADDDOWN") then mine = DWE.FlightPadStep(1)
                 elseif button == "PAD1" then mine = DWE.FlightPadTake()
                 elseif button == "PAD3" then pcall(DWE.FlightSortNext); mine = true
                 elseif button == "PAD2" then DWE.FlightPadSetFocus(false); mine = true end
@@ -668,7 +685,9 @@ keys:SetScript("OnEvent", function(self, ev)
         if self:IsShown() then DWE.FlightNumbersSet(true) end
         return
     end
-    if padFocus then DWE.FlightPadSetFocus(false) end
+    -- (carte qui se ferme : on sort de la liste sans rendre la navigation, le jeu la libere)
+    if padFocus then mapClosing = ev ~= "TAXIMAP_OPENED"; DWE.FlightPadSetFocus(false); mapClosing = false end
+    DWE.flightNavPaused = nil
     padFocus = false
     -- (le jeu deplace le curseur sur la carte qui s'ouvre : ce n'est pas la souris)
     if ev == "TAXIMAP_OPENED" and GetTime then DWE.padMouseGraceUntil = GetTime() + 1.0 end
