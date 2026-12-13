@@ -144,8 +144,16 @@ function DWE.FlightStbuPin(slot)
 end
 -- Manette en main : les chiffres 1 a 0 (raccourcis clavier) sont caches, sur la carte et dans la
 -- liste ; ils reviennent des que la souris ou le clavier reprend la main (Nearyn 13/12).
-function DWE.FlightNumbersShown()
-    return not (DWE.PadInUse and DWE.PadInUse())
+-- (etat propre a la carte : decide a l'ouverture, puis seulement par une vraie entree ; le jeu
+-- deplace le curseur a l'ouverture, ce n'est pas la souris. Nearyn 13/12)
+local numbersShown = true
+function DWE.FlightNumbersShown() return numbersShown end
+function DWE.FlightNumbersSet(on)
+    on = on and true or false
+    if on == numbersShown then return end
+    numbersShown = on
+    pcall(DWE.FlightKeysBadges)
+    pcall(DWE.FlightListRefresh)
 end
 function DWE.FlightKeysBadges()
     local n = (NumTaxiNodes and NumTaxiNodes()) or 0
@@ -459,7 +467,7 @@ function DWE.FlightListRefresh()
             local up, dn, a, b, y = K("PADDUP"), K("PADDDOWN"), K("PAD1"), K("PAD2"), K("PAD4")
             if DWE.FlightPadFocus() then
                 local l1, r1, x = K("PADLSHOULDER"), K("PADRSHOULDER"), K("PAD3")
-                local mv = (rawget(_G, "DaylightUI") == nil and up and dn) and (up .. dn) or (l1 and r1 and l1 .. r1)
+                local mv = l1 and r1 and (l1 .. r1)
                 if mv and a and b and x and Lc.FLIGHT_HINT_FOCUS then hint = string.format(Lc.FLIGHT_HINT_FOCUS, mv, a, x, b) end
             elseif y and Lc.FLIGHT_HINT_LIST then
                 hint = string.format(Lc.FLIGHT_HINT_LIST, y)
@@ -613,6 +621,7 @@ if keys.SetPropagateKeyboardInput then pcall(keys.SetPropagateKeyboardInput, key
 local DIGIT = { ["1"] = 1, ["2"] = 2, ["3"] = 3, ["4"] = 4, ["5"] = 5, ["6"] = 6, ["7"] = 7, ["8"] = 8, ["9"] = 9, ["0"] = 10,
     NUMPAD1 = 1, NUMPAD2 = 2, NUMPAD3 = 3, NUMPAD4 = 4, NUMPAD5 = 5, NUMPAD6 = 6, NUMPAD7 = 7, NUMPAD8 = 8, NUMPAD9 = 9, NUMPAD0 = 10 }
 keys:SetScript("OnKeyDown", function(self, key)
+    if type(key) == "string" and not key:find("^PAD") then DWE.FlightNumbersSet(true) end
     local k = DIGIT[key]
     local mods = (IsShiftKeyDown and IsShiftKeyDown()) or (IsControlKeyDown and IsControlKeyDown()) or (IsAltKeyDown and IsAltKeyDown())
     local slot = k and not mods and slotOf[k]
@@ -625,6 +634,7 @@ if keys.EnableGamePadButton then
     if keys.SetPropagateGamePadInput then pcall(keys.SetPropagateGamePadInput, keys, true) end
     keys:SetScript("OnGamePadButtonDown", function(self, button)
         local mine = false
+        DWE.FlightNumbersSet(false)
         if list:IsShown() then
             -- Triangle / Y bascule entre la carte (le jeu, DaylightUI... la pilotent a la croix) et
             -- la liste. Dans la liste : L1 / R1 choisissent, A part, X (Carre) change le tri, B
@@ -632,10 +642,10 @@ if keys.EnableGamePadButton then
             if button == "PAD4" then
                 DWE.FlightPadSetFocus(not padFocus); mine = true
             elseif padFocus then
-                -- (la croix aussi, sauf avec DaylightUI : sa carte la lit quoi qu'on fasse)
-                local dpad = rawget(_G, "DaylightUI") == nil
-                if button == "PADLSHOULDER" or (dpad and button == "PADDUP") then mine = DWE.FlightPadStep(-1)
-                elseif button == "PADRSHOULDER" or (dpad and button == "PADDDOWN") then mine = DWE.FlightPadStep(1)
+                -- (L1 / R1 seulement : la croix pilote toujours la carte, celle du jeu comme celle de
+                -- DaylightUI ; on ne touche pas a la navigation manette du jeu)
+                if button == "PADLSHOULDER" then mine = DWE.FlightPadStep(-1)
+                elseif button == "PADRSHOULDER" then mine = DWE.FlightPadStep(1)
                 elseif button == "PAD1" then mine = DWE.FlightPadTake()
                 elseif button == "PAD3" then pcall(DWE.FlightSortNext); mine = true
                 elseif button == "PAD2" then DWE.FlightPadSetFocus(false); mine = true end
@@ -654,10 +664,19 @@ keys:SetScript("OnUpdate", function(self, el)
     pcall(DWE.FlightListRefresh)
 end)
 keys:SetScript("OnEvent", function(self, ev)
+    if ev == "GLOBAL_MOUSE_DOWN" then
+        if self:IsShown() then DWE.FlightNumbersSet(true) end
+        return
+    end
     if padFocus then DWE.FlightPadSetFocus(false) end
     padFocus = false
     -- (le jeu deplace le curseur sur la carte qui s'ouvre : ce n'est pas la souris)
     if ev == "TAXIMAP_OPENED" and GetTime then DWE.padMouseGraceUntil = GetTime() + 1.0 end
+    if ev == "TAXIMAP_OPENED" then
+        -- (manette branchee et mode manette : numeros caches d'office, la souris ou le clavier les
+        -- rend ; sinon montres)
+        numbersShown = not (DWE.GamePadOn and DWE.GamePadOn())
+    end
     if ev == "TAXIMAP_OPENED" and DWE.FlightKeysEnabled() then
         sel = nil
         DWE.flightFilter = ""
@@ -678,3 +697,4 @@ keys:SetScript("OnEvent", function(self, ev)
 end)
 pcall(keys.RegisterEvent, keys, "TAXIMAP_OPENED")
 pcall(keys.RegisterEvent, keys, "TAXIMAP_CLOSED")
+pcall(keys.RegisterEvent, keys, "GLOBAL_MOUSE_DOWN")

@@ -6521,13 +6521,7 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         check(DWE.FlightPadFocus() and Sel() == 1, "flight list: Y enters the list (first line lit)")
         check(fk:GetFrameStrata() == "TOOLTIP", "flight list: in the list, the pad reaches Storytale first (top layer)")
         press(fk, "PADDDOWN")
-        check(Sel() == 2, "flight list: in the list, the cross moves the list")
-        press(fk, "PADDUP")
-        check(Sel() == 1, "flight list: in the list, cross up moves up")
-        DaylightUI = {}
-        press(fk, "PADDDOWN")
-        check(Sel() == 1, "flight list: with DaylightUI, the cross stays its map's")
-        DaylightUI = nil
+        check(Sel() == 1, "flight list: in the list, the cross stays the map's")
         press(fk, "PADRSHOULDER"); press(fk, "PADRSHOULDER")
         check(Sel() == 3, "flight list: in the list, R1 moves down")
         press(fk, "PADLSHOULDER")
@@ -6569,15 +6563,27 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
             GetTime = oG
         end
     end
-    -- Manette en main : chiffres caches sur la carte et dans la liste ; de retour a la souris
-        local oP = DWE.PadInUse
-        DWE.PadInUse = function() return true end
+    -- Manette : chiffres caches des l'ouverture ; un clic ou une touche du clavier les rend
+    do
+        local oG = DWE.GamePadOn
+        DWE.GamePadOn = function() return true end
+        fk._scripts.OnEvent(fk, "TAXIMAP_CLOSED"); fk._scripts.OnEvent(fk, "TAXIMAP_OPENED")
         DWE.FlightKeysBadges(); DWE.FlightListRefresh()
-        check(not (TaxiButton3.dweFlightKey and TaxiButton3.dweFlightKey:IsShown()), "flight keys: numbers hidden on the map with the pad")
-        check(not fl.rows[1].fs:GetText():find("1.", 1, true), "flight list: numbers hidden in the list with the pad")
-        DWE.PadInUse = oP
+        check(not (TaxiButton3.dweFlightKey and TaxiButton3.dweFlightKey:IsShown()), "flight keys: numbers hidden on the map as soon as it opens on gamepad")
+        check(not fl.rows[1].fs:GetText():find("1.", 1, true), "flight list: numbers hidden in the list on gamepad")
+        fk._scripts.OnEvent(fk, "GLOBAL_MOUSE_DOWN")
+        check(TaxiButton3.dweFlightKey and TaxiButton3.dweFlightKey:IsShown(), "flight keys: a mouse click brings the numbers back")
+        if fk._scripts.OnGamePadButtonDown then
+            fk._scripts.OnGamePadButtonDown(fk, "PADLSHOULDER")
+            check(not TaxiButton3.dweFlightKey:IsShown(), "flight keys: a pad button hides them again")
+        end
+        fk._scripts.OnKeyDown(fk, "LSHIFT")
+        check(TaxiButton3.dweFlightKey:IsShown(), "flight keys: a keyboard key brings them back")
+        DWE.GamePadOn = oG
+        fk._scripts.OnEvent(fk, "TAXIMAP_CLOSED"); fk._scripts.OnEvent(fk, "TAXIMAP_OPENED")
         DWE.FlightKeysBadges(); DWE.FlightListRefresh()
-        check(TaxiButton3.dweFlightKey and TaxiButton3.dweFlightKey:IsShown(), "flight keys: numbers back with the mouse")
+        check(TaxiButton3.dweFlightKey and TaxiButton3.dweFlightKey:IsShown(), "flight keys: numbers shown at opening without gamepad")
+    end
     end
     -- Fleche : la liste se replie et le reste
     DWE_FlightFold._scripts.OnClick(DWE_FlightFold)
