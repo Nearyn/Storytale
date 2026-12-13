@@ -1070,6 +1070,13 @@ function DWE.FlightFreeLook(on)
         zoomPad.freeLook = true
         zoomPad.freeLookWas = ok and was == true
         if not zoomPad.freeLookWas then pcall(setOn, true) end
+        if DWE.FLog then
+            local okA, now = pcall(isOn)
+            local m = DWE.PadFCM and DWE.PadFCM()
+            local okF, foc = pcall(function() return m and m.isUIFocused end)
+            if sec and sec(foc) then foc = "secret" end
+            DWE.FLog(("carte de vol L1+R1 : camera libre avant=%s apres=%s, interface prise=%s"):format(tostring(was), tostring(okA and now), tostring(okF and foc)))
+        end
     else
         zoomPad.freeLook = nil
         if not zoomPad.freeLookWas then pcall(setOn, false) end
