@@ -939,9 +939,36 @@ function DWE.FlightOpenMapButton(button, down)
     end
     return false
 end
+-- Croix prise a la navigation manette du jeu pendant L1 + R1 : elle passe par des raccourcis
+-- prioritaires (comme la roue en conversation) ; un cadre ne la recoit pas avant elle (video de
+-- Nearyn 13/12 : la croix choisissait les points de vol au lieu de deplacer la carte).
+local padNop
+local function DpadTake(on)
+    on = on and true or false
+    if (zoomPad.dpad or false) == on or (InCombatLockdown and InCombatLockdown()) then return end
+    if not (SetOverrideBindingClick and ClearOverrideBindings) then return end
+    if on then
+        if not padNop then
+            padNop = CreateFrame("Button", "DWE_FlightPadNop", UIParent)
+            padNop:SetScript("OnClick", function() end)
+        end
+        for _, k in ipairs({ "PADDUP", "PADDDOWN", "PADDLEFT", "PADDRIGHT" }) do
+            pcall(SetOverrideBindingClick, keys, true, k, "DWE_FlightPadNop")
+        end
+    else
+        pcall(ClearOverrideBindings, keys)
+    end
+    zoomPad.dpad = on
+end
+DWE.FlightDpadTake = DpadTake
 function DWE.FlightPadZoomTick(el)
     local view, tm, om = OpenMapView()
-    if not view then zoomPad.press, zoomPad.pan, zoomPad.zoom = nil, nil, nil wipe(zoomPad.held) return false end
+    if not view then
+        zoomPad.press, zoomPad.pan, zoomPad.zoom = nil, nil, nil
+        wipe(zoomPad.held)
+        DpadTake(false)
+        return false
+    end
     -- (relache pendant que Storytale n'ecoutait pas : IsKeyDown fait foi)
     for k in pairs(zoomPad.held) do
         local ok, d = pcall(IsKeyDown, k)
@@ -952,6 +979,7 @@ function DWE.FlightPadZoomTick(el)
         -- (les deux ensemble : pas de zoom, ni au relacher de l'un des deux ; toute la manette
         -- reste a Storytale, la croix ne va pas aux points de vol)
         zoomPad.press, zoomPad.zoom = nil, nil
+        DpadTake(true)
         if keys.SetPropagateGamePadInput and not (InCombatLockdown and InCombatLockdown()) then
             pcall(keys.SetPropagateGamePadInput, keys, false)
         end
@@ -972,6 +1000,9 @@ function DWE.FlightPadZoomTick(el)
         return true
     end
     zoomPad.pan = nil
+    -- (la croix rendue au jeu seulement une fois relachee : sinon, encore tenue, elle partirait
+    -- aussitot dans les points de vol)
+    if not (PadDown("PADDUP") or PadDown("PADDDOWN") or PadDown("PADDLEFT") or PadDown("PADDRIGHT")) then DpadTake(false) end
     local p = zoomPad.press
     if not p or not PadDown(p.b) then zoomPad.press, zoomPad.zoom = nil, nil return false end
     -- (un court instant d'abord : l'autre gachette peut suivre, et ce sera L1 + R1)
@@ -1096,6 +1127,7 @@ keys:SetScript("OnEvent", function(self, ev)
         DWE.flightHot, DWE.flightHotFromList = nil, nil
         zoomPad.press, zoomPad.pan, zoomPad.zoom = nil, nil, nil
         wipe(zoomPad.held)
+        pcall(DpadTake, false)
         if keys.mapHint then keys.mapHint:Hide() end
         for i = 1, 60 do
             local b = rawget(_G, "TaxiButton" .. i)

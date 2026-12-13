@@ -6745,6 +6745,8 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         DWE.FlightPadZoomTick(0.3)
         check(#sets == n, "flight zoom: L1 + R1 together never zoom")
         check(not fk:GetPropagateGamePadInput(), "flight zoom: L1 + R1 held, the whole pad stays with Storytale")
+        check(M.bindings.PADDUP == "DWE_FlightPadNop" and M.bindOwner.PADDLEFT == fk,
+            "flight zoom: L1 + R1 held, the D-pad taken from the game's navigation by priority bindings")
         Press("PADDRIGHT")
         check(not fk:GetPropagateGamePadInput(), "flight zoom: the D-pad kept by Storytale while L1 + R1 are held")
         DWE.FlightPadZoomTick(0.1)
@@ -6758,6 +6760,8 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         DWE.FlightPadZoomTick(0.1)
         check(sets[#sets][2] < 0.4, "flight zoom: L1 + R1 + up moves the view up")
         Release("PADDUP"); Release("PADRSHOULDER")
+        DWE.FlightPadZoomTick(0.02)
+        check(M.bindings.PADDUP == nil, "flight zoom: L1 + R1 released, the D-pad goes back to the game")
         n = #sets
         DWE.FlightPadZoomTick(0.5)
         check(#sets == n, "flight zoom: releasing one of L1 + R1 does not zoom")
