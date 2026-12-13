@@ -3364,7 +3364,7 @@ do
         if sense.SetPropagateKeyboardInput then pcall(sense.SetPropagateKeyboardInput, sense, true) end
         sense:SetScript("OnKeyDown", function(_, key)
             local pad = type(key) == "string" and key:find("^PAD") ~= nil
-            DWE.PadModeSet(pad, pad)
+            DWE.PadModeSet(pad, pad, "touche " .. tostring(key))
         end)
     end
     -- Le jeu dit la manette "active" des qu'un stick bouge un peu (derive, manette posee) : on
@@ -3377,7 +3377,7 @@ do
         if sense.waiting then
             if DWE.PadReallyTouched() then
                 sense.waiting = nil
-                DWE.PadModeSet(true, true)
+                DWE.PadModeSet(true, true, "manette touchee (attente)")
             end
             return
         end
@@ -3393,8 +3393,9 @@ do
             return
         end
         if lastX and (math.abs(x - lastX) + math.abs(y - lastY)) > 6 and not DWE.PadReallyTouched() then
+            local moved = math.floor(math.abs(x - lastX) + math.abs(y - lastY))
             lastX = nil
-            DWE.PadModeSet(false, false)
+            DWE.PadModeSet(false, false, "curseur deplace (" .. moved .. " px)")
             return
         end
         lastX, lastY = x, y
@@ -3405,19 +3406,24 @@ do
     pcall(sense.RegisterEvent, sense, "GLOBAL_MOUSE_DOWN")
     sense:SetScript("OnEvent", function(_, event, active)
         if event == "GAME_PAD_ACTIVE_CHANGED" and active then
-            if DWE.PadReallyTouched() then DWE.PadModeSet(true, true)
+            if DWE.PadReallyTouched() then DWE.PadModeSet(true, true, "evenement manette active")
             else sense.waiting = true end
             return
         end
         -- le jeu repasse au clavier/souris, un clic, ou la manette debranchee
         sense.waiting = nil
-        DWE.PadModeSet(false, false)
+        DWE.PadModeSet(false, false, "evenement " .. tostring(event) .. " " .. tostring(active))
     end)
 end
 -- Passage manette <-> clavier/souris : la roue est redessinee tout de suite (numeros 1. 2. 3.),
 -- sans attendre le prochain choix (06/12).
-function DWE.PadModeSet(used, active)
+function DWE.PadModeSet(used, active, why)
     local was = DWE.PadInUse()
+    -- (journal : chaque bascule manette <-> clavier / souris et sa cause, /storytale padlog)
+    if DWE.padLog and (DWE.padUsed and true or false) ~= (used and true or false) then
+        DWE.padLog[#DWE.padLog + 1] = { t = GetTime and GetTime() or 0, line = "mode " .. (used and "manette" or "clavier/souris") .. " : " .. tostring(why or "?") }
+        if #DWE.padLog > 300 then table.remove(DWE.padLog, 1) end
+    end
     DWE.padUsed = used and true or false
     DWE.padActive = active and true or nil
     if used then DWE.padUsedAt = GetTime and GetTime() or 0 end
