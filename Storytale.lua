@@ -3327,6 +3327,11 @@ function DWE.GamePadOn()
 end
 
 -- Un bouton de la manette appuye, ou un stick pousse franchement ? (sans l'API : oui)
+-- Directions de stick envoyees comme des touches (PADLSTICKUP, PADRSTICKLEFT...) : un stick qui
+-- derive un peu au repos en envoie sans qu'on touche la manette.
+function DWE.PadStickKey(key)
+    return type(key) == "string" and key:find("^PAD[LR]STICK[UDLR]") ~= nil
+end
 -- strict : sans manette lisible, reponse "non" (pour la veille de chaque image) au lieu de "oui".
 function DWE.PadReallyTouched(strict)
     local unknown = not strict
@@ -3365,6 +3370,9 @@ do
         sense:EnableKeyboard(true)
         if sense.SetPropagateKeyboardInput then pcall(sense.SetPropagateKeyboardInput, sense, true) end
         sense:SetScript("OnKeyDown", function(_, key)
+            -- (un stick qui derive au repos envoie des "touches" de direction : pas un geste ; les
+            -- sticks sont lus a part, avec un vrai seuil. Nearyn 13/12)
+            if DWE.PadStickKey(key) then return end
             local pad = type(key) == "string" and key:find("^PAD") ~= nil
             DWE.PadModeSet(pad, pad, "touche " .. tostring(key))
         end)

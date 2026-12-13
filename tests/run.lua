@@ -6842,6 +6842,14 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
             check(not DWE.FlightNumbersShown(), "flight keys: the cursor moved right after the pad (the game's cursor) is not the mouse")
             now = now + 1; M.cursor = { 400, 380 }; DWE.FlightInputTick()
             check(DWE.FlightNumbersShown(), "flight keys: a real mouse move switches back to keyboard / mouse")
+            fk._scripts.OnGamePadButtonDown(fk, "PADRSTICKLEFT")
+            check(DWE.FlightNumbersShown(), "flight keys: a drifting stick's direction 'key' is not a pad press")
+            sense0 = rawget(_G, "DWE_PadSense")
+            if sense0 and sense0._scripts.OnKeyDown then
+                DWE.padUsed = false
+                sense0._scripts.OnKeyDown(sense0, "PADLSTICKUP")
+                check(DWE.padUsed == false, "pad sense: a drifting stick's direction 'key' does not switch to gamepad")
+            end
             GetTime, DWE.PadReallyTouched = oT, oP
         end
         DWE.GamePadOn = oG

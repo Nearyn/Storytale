@@ -183,10 +183,14 @@ end
 -- deplace le curseur a l'ouverture, ce n'est pas la souris. Nearyn 13/12)
 local numbersShown = true
 function DWE.FlightNumbersShown() return numbersShown end
-function DWE.FlightNumbersSet(on)
+function DWE.FlightNumbersSet(on, why)
     on = on and true or false
     if on == numbersShown then return end
     numbersShown = on
+    if DWE.padLog then
+        DWE.padLog[#DWE.padLog + 1] = { t = GetTime and GetTime() or 0, line = "carte de vol : " .. (on and "clavier/souris" or "manette") .. " (" .. tostring(why or "?") .. ")" }
+        if #DWE.padLog > 300 then table.remove(DWE.padLog, 1) end
+    end
     pcall(DWE.FlightKeysBadges)
     pcall(DWE.FlightListRefresh)
 end
@@ -803,7 +807,7 @@ if keys.SetPropagateKeyboardInput then pcall(keys.SetPropagateKeyboardInput, key
 local DIGIT = { ["1"] = 1, ["2"] = 2, ["3"] = 3, ["4"] = 4, ["5"] = 5, ["6"] = 6, ["7"] = 7, ["8"] = 8, ["9"] = 9, ["0"] = 10,
     NUMPAD1 = 1, NUMPAD2 = 2, NUMPAD3 = 3, NUMPAD4 = 4, NUMPAD5 = 5, NUMPAD6 = 6, NUMPAD7 = 7, NUMPAD8 = 8, NUMPAD9 = 9, NUMPAD0 = 10 }
 keys:SetScript("OnKeyDown", function(self, key)
-    if type(key) == "string" and not key:find("^PAD") then DWE.FlightNumbersSet(true) end
+    if type(key) == "string" and not key:find("^PAD") then DWE.FlightNumbersSet(true, "touche " .. key) end
     local k = DIGIT[key]
     local mods = (IsShiftKeyDown and IsShiftKeyDown()) or (IsControlKeyDown and IsControlKeyDown()) or (IsAltKeyDown and IsAltKeyDown())
     local slot = k and not mods and slotOf[k]
@@ -816,8 +820,10 @@ if keys.EnableGamePadButton then
     if keys.SetPropagateGamePadInput then pcall(keys.SetPropagateGamePadInput, keys, true) end
     keys:SetScript("OnGamePadButtonDown", function(self, button)
         local mine = false
-        DWE.FlightPadPressed()
-        DWE.FlightNumbersSet(false)
+        if not (DWE.PadStickKey and DWE.PadStickKey(button)) then
+            DWE.FlightPadPressed()
+            DWE.FlightNumbersSet(false, "bouton " .. tostring(button))
+        end
         -- (croix, A, B : a la navigation du jeu, qui parcourt carte et liste ; X / Carre : le tri ;
         -- Y / Triangle : son curseur saute de la carte a la liste et retour)
         if list:IsShown() and button == "PAD3" then pcall(DWE.FlightSortNext); mine = true end
@@ -956,13 +962,13 @@ function DWE.FlightInputTick()
     local okT, touched = pcall(DWE.PadReallyTouched or function() return false end, true)
     if okT and touched then
         lastPadAt = now
-        DWE.FlightNumbersSet(false)
+        DWE.FlightNumbersSet(false, "manette touchee")
     end
     if not GetCursorPosition then return end
     local x, y = GetCursorPosition()
     if curX and (math.abs(x - curX) + math.abs(y - curY)) > 8 and now - lastPadAt > 0.6
         and not ((DWE.padMouseGraceUntil or 0) > now) then
-        DWE.FlightNumbersSet(true)
+        DWE.FlightNumbersSet(true, "souris deplacee")
     end
     curX, curY = x, y
 end
@@ -987,7 +993,7 @@ keys:SetScript("OnUpdate", function(self, el)
 end)
 keys:SetScript("OnEvent", function(self, ev)
     if ev == "GLOBAL_MOUSE_DOWN" then
-        if self:IsShown() then DWE.FlightNumbersSet(true) end
+        if self:IsShown() then DWE.FlightNumbersSet(true, "clic") end
         return
     end
     list.navRows = nil
