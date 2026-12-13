@@ -1057,6 +1057,25 @@ function DWE.FlightPadZoomTick(el)
     pcall(tm.SetViewTarget, zp.u, zp.v, zp.z, false)
     return true
 end
+-- Camera libre le temps de L1 + R1 (puis rendue comme elle etait).
+function DWE.FlightFreeLook(on)
+    on = on and true or false
+    if (zoomPad.freeLook or false) == on then return end
+    local isOn, setOn = rawget(_G, "IsGamePadFreelookEnabled"), rawget(_G, "SetGamePadFreeLook")
+    if not (isOn and setOn) then return end
+    if on then
+        local ok, was = pcall(isOn)
+        local sec = rawget(_G, "issecretvalue")
+        if ok and sec and sec(was) then return end
+        zoomPad.freeLook = true
+        zoomPad.freeLookWas = ok and was == true
+        if not zoomPad.freeLookWas then pcall(setOn, true) end
+    else
+        zoomPad.freeLook = nil
+        if not zoomPad.freeLookWas then pcall(setOn, false) end
+        zoomPad.freeLookWas = nil
+    end
+end
 -- Aide sur la carte d'OpenMap, manette en main : comment zoomer et la deplacer.
 function DWE.FlightMapHint()
     local view = OpenMapView()
@@ -1119,7 +1138,10 @@ keys:SetScript("OnUpdate", function(self, el)
     pcall(DWE.FlightInputTick)
     pcall(DWE.FlightPadZoomTick, el)
     -- Zoom de la camera L1 + R1 + stick droit : le jeu le bloque carte de vol ouverte (meme sans
-    -- addon) ; Storytale le fait, comme en conversation (Nearyn 13/12).
+    -- addon), parce que sa fenetre a la manette. En conversation il marche parce que Storytale y
+    -- met la camera libre : le jeu zoome alors lui-meme, sans tourner la camera. Ici pareil, le
+    -- temps de L1 + R1 (Nearyn 13/12). Repli : le zoom de Storytale, si le jeu ne zoome pas.
+    pcall(DWE.FlightFreeLook, PadDown("PADLSHOULDER") and PadDown("PADRSHOULDER"))
     if DWE.PadZoomTick then pcall(DWE.PadZoomTick, el, self) end
     -- (surbrillance du numero suivie de pres ; le reste 4 fois par seconde)
     local okH, hot, fromList = pcall(DWE.FlightHotSlot)
@@ -1168,6 +1190,7 @@ keys:SetScript("OnEvent", function(self, ev)
         wipe(zoomPad.held)
         pcall(DpadTake, false)
         if DWE.PadZoomRelease then pcall(DWE.PadZoomRelease, self) end
+        pcall(DWE.FlightFreeLook, false)
         if keys.mapHint then keys.mapHint:Hide() end
         for i = 1, 60 do
             local b = rawget(_G, "TaxiButton" .. i)

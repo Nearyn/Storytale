@@ -3103,7 +3103,9 @@ function DWE.PadLookFreeze(on)
     end
 end
 function DWE.PadZoomStick(on, c)
-    pcall(DWE.PadLookFreeze, on and true or false)
+    -- (vitesse de rotation a 0 : ne suffisait pas, Nearyn 13/12 ; plus posee, seulement rendue
+    -- si une ancienne version l'avait laissee)
+    if not on and DialogueWheelE_PadLookRestore then pcall(DWE.PadLookFreeze, false) end
     c = c or DWE.padCatcher
     if not c.EnableGamePadStick or InCombatLockdown() then return end
     if not (c.HasScript and c:HasScript("OnGamePadStick")) then return end -- (client sans ce script)
