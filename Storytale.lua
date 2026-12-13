@@ -3053,7 +3053,16 @@ function DWE.PadZoomTick(el, catcher)
         padZoom.drive = true
     end
     local step = math.abs(y) * el * 15
-    if y > 0 then pcall(CameraZoomIn, step) else pcall(CameraZoomOut, step) end
+    local okC, err
+    if y > 0 then okC, err = pcall(CameraZoomIn, step) else okC, err = pcall(CameraZoomOut, step) end
+    -- (journal : l'appel a-t-il marche, et la camera a-t-elle bouge ; Nearyn 13/12, carte de vol)
+    padZoom.logZ = (padZoom.logZ or 0) + el
+    if DWE.FLog and padZoom.logZ > 0.5 then
+        padZoom.logZ = 0
+        local okZ2, z2 = pcall(GetCameraZoom)
+        DWE.FLog(("zoom camera : appel %s%s, zoom avant=%.2f apres=%s"):format(okC and "ok" or "ERREUR ", okC and "" or tostring(err),
+            z, tostring(okZ2 and z2)))
+    end
 end
 
 -- Le stick n'est ecoute (script pose) que pendant L1 + R1 : un script de stick pose en
