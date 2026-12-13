@@ -6799,8 +6799,8 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         check(M.bindings.PADDLEFT == nil, "flight zoom: then the D-pad goes back to the game")
         Release("PADLSHOULDER")
         -- Zoom de la camera L1 + R1 + stick droit, carte de vol ouverte (le jeu le bloque) : par
-        -- Storytale, comme en conversation
-        do
+        -- Storytale, comme en conversation (clients qui ont le stick)
+        if fk:HasScript("OnGamePadStick") then
             local oG, oZ, oI, oO = C_GamePad, GetCameraZoom, CameraZoomIn, CameraZoomOut
             local zin, zout = 0, 0
             C_GamePad = { GetDeviceMappedState = function() return { sticks = {} } end, StickIndexToConfigName = function() return nil end }
