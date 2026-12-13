@@ -1048,6 +1048,16 @@ local FLIGHT_KEYS = {
     zhCN = "飞行管理员：编号、列表和搜索",
     zhTW = "飛行管理員：編號、列表和搜尋",
 }
+local FLIGHT_TIME_SHOW = {
+    enUS = "Show flight times", frFR = "Afficher la durée des vols", deDE = "Flugdauer anzeigen",
+    esES = "Mostrar la duración de los vuelos", esMX = "Mostrar la duración de los vuelos",
+    itIT = "Mostra la durata dei voli", ptBR = "Mostrar a duração dos voos", ruRU = "Показывать время полета",
+    koKR = "비행 시간 표시", zhCN = "显示飞行时间", zhTW = "顯示飛行時間",
+}
+for loc, txt in pairs(FLIGHT_TIME_SHOW) do
+    local dest = (loc == "enUS") and enUS or T[loc]
+    if dest then dest.FLIGHT_TIME_SHOW = txt end
+end
 local CINE_QUEST_INFO = {
     enUS = "Objectives and rewards", frFR = "Objectifs et récompenses", deDE = "Ziele und Belohnungen",
     esES = "Objetivos y recompensas", esMX = "Objetivos y recompensas", itIT = "Obiettivi e ricompense",

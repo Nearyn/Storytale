@@ -12969,6 +12969,11 @@ function DWE.InitOptionsPanel()
     AddCheck(L.FLIGHT_KEYS or "Flight master: numbers, list and search", 16, keysY - 70, function() return DialogueWheelE_FlightOff ~= true end, function(self)
         DialogueWheelE_FlightOff = (not self:GetChecked()) and true or nil
     end)
+    -- (duree du vol dans la liste : masquable, plus immersif sans ; 14/12)
+    AddCheck(L.FLIGHT_TIME_SHOW or "Show flight times", 36, keysY - 98, function() return DialogueWheelE_FlightTimeHidden ~= true end, function(self)
+        DialogueWheelE_FlightTimeHidden = (not self:GetChecked()) and true or nil
+        if DWE.FlightListRefresh then pcall(DWE.FlightListRefresh) end
+    end)
     -- Touches 1 a 9 : choisir directement un choix de la roue (comme DialogueUI).
     local numVisCheck
     AddCheck(L.NUMBER_KEYS or "Keys 1-9 pick a choice", 300, keysY - 56, function() return DialogueWheelE_NumberKeys ~= false end, function(self)

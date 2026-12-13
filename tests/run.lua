@@ -6552,6 +6552,13 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         check(DWE.FlightSortMode() == "name" and First():find("Far", 1, true), "flight sort: by name after two clicks")
         DWE_FlightSort._scripts.OnClick(DWE_FlightSort)
         check(DWE.FlightSortMode() == "dist" and DialogueWheelE_FlightSort == nil, "flight sort: back to distance after three clicks")
+        -- Duree du vol masquable (option, demande d'un joueur 14/12) : la distance reste
+        check(First():find("[~ ]%d+:%d%d") ~= nil, "flight list: flight time shown by default")
+        DialogueWheelE_FlightTimeHidden = true
+        DWE.FlightListRefresh()
+        check(First():find("%d+:%d%d") == nil and First():find("yd", 1, true) or First():find(" m", 1, true), "flight list: flight time hidden by the option, distance kept")
+        DialogueWheelE_FlightTimeHidden = nil
+        DWE.FlightListRefresh()
         DWE.FlightRouteYd = oR
         DWE.FlightKeysBuild(); DWE.FlightListRefresh()
     end

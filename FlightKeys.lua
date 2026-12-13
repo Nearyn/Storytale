@@ -626,7 +626,10 @@ function DWE.FlightListRefresh()
                 or string.format("%s%s|r", cName, name) }
             if e.yd then
                 -- (temps mesure par OpenMap : sans "~" ; estime : avec)
-                parts[#parts + 1] = cDim .. Dist(e.yd) .. "  " .. (e.measured and "" or "~") .. Time(e.sec or e.yd / DWE.FLIGHT_YD_PER_SEC) .. "|r"
+                -- (duree masquable : option « Afficher la duree du vol », demande d'un joueur 14/12)
+                local tm = DialogueWheelE_FlightTimeHidden ~= true
+                    and ("  " .. (e.measured and "" or "~") .. Time(e.sec or e.yd / DWE.FLIGHT_YD_PER_SEC)) or ""
+                parts[#parts + 1] = cDim .. Dist(e.yd) .. tm .. "|r"
             end
             if (e.cost or 0) > 0 then parts[#parts + 1] = DWE.FlightMoney(e.cost) end
             row.fs:SetText(table.concat(parts, "   "))
