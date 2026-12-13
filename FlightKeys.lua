@@ -454,7 +454,8 @@ function DWE.FlightListRefresh()
             if not DWE.FlightPadElsewhere() then
                 if up and dn and a then hint = string.format(Lc.FLIGHT_HINT_PAD, up .. dn, a) end
             elseif DWE.FlightPadFocus() then
-                if up and dn and a and b and Lc.FLIGHT_HINT_FOCUS then hint = string.format(Lc.FLIGHT_HINT_FOCUS, up .. dn, a, b) end
+                local l1, r1 = K("PADLSHOULDER"), K("PADRSHOULDER")
+                if l1 and r1 and a and b and Lc.FLIGHT_HINT_FOCUS then hint = string.format(Lc.FLIGHT_HINT_FOCUS, l1 .. r1, a, b) end
             elseif y and Lc.FLIGHT_HINT_LIST then
                 hint = string.format(Lc.FLIGHT_HINT_LIST, y)
             end
@@ -564,8 +565,8 @@ end
 function DWE.FlightPadElsewhere()
     return rawget(_G, "DaylightUI") ~= nil
 end
--- Y (comme le marque-page des livres) : entrer dans la liste ou en sortir. Dans la liste, la croix
--- (ou L1 / R1) choisit et A part, meme avec DaylightUI ; B ou Y rend la main a sa carte (Nearyn 13/12).
+-- Y (comme le marque-page des livres) : entrer dans la liste ou en sortir. Dans la liste, L1 / R1
+-- choisissent et A part ; B ou Y rend la main a sa carte (Nearyn 13/12).
 local padFocus = false
 function DWE.FlightPadFocus() return padFocus end
 function DWE.FlightPadSetFocus(on)
@@ -629,8 +630,12 @@ if keys.EnableGamePadButton then
             if other and button == "PAD4" then
                 DWE.FlightPadSetFocus(not padFocus); mine = true
             elseif not other or padFocus then
-                if button == "PADDUP" or button == "PADLSHOULDER" then mine = DWE.FlightPadStep(-1)
-                elseif button == "PADDDOWN" or button == "PADRSHOULDER" then mine = DWE.FlightPadStep(1)
+                -- (avec DaylightUI, sa carte lit la croix quoi qu'on fasse : dans la liste, seuls
+                -- L1 / R1 la parcourent, la croix lui reste ; Nearyn 13/12)
+                local up = (button == "PADLSHOULDER") or (button == "PADDUP" and not other)
+                local down = (button == "PADRSHOULDER") or (button == "PADDDOWN" and not other)
+                if up then mine = DWE.FlightPadStep(-1)
+                elseif down then mine = DWE.FlightPadStep(1)
                 elseif button == "PAD1" then mine = DWE.FlightPadTake()
                 elseif other and button == "PAD2" then DWE.FlightPadSetFocus(false); mine = true end
             end
