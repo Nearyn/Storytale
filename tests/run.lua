@@ -6715,6 +6715,21 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
             MapEngine = { Size = function() return 1000, 1000 end }, Config = { Get = function() return 48 end } }
         local _, _, _, _, z0 = DWE.FlightOpenMapFrame(view)
         check(z0 and math.abs(z0 - 2) < 1e-6, "flight zoom: OpenMap's zoom read from its pins (" .. tostring(z0) .. ")")
+        -- trop zoome, plus aucun point de vol a l'ecran : par le fond de carte (1000 x 1000, a
+        -- l'echelle 4 = zoom 8, coin haut gauche a l'ecran pour u = v = 0.45 au centre)
+        do
+            local canvas = CreateFrame("Frame", nil, view); canvas:SetSize(1000, 1000); canvas:Show()
+            canvas.GetEffectiveScale = function() return 4 end
+            canvas.GetLeft = function() return (500 - 0.45 * 4000) / 4 end
+            canvas.GetTop = function() return (400 + 0.45 * 4000) / 4 end
+            local hidden = {}
+            for _, c in ipairs({ view:GetChildren() }) do if rawget(c, "node") and c:IsShown() then c:Hide(); hidden[#hidden + 1] = c end end
+            local cu2, cv2, pu2, _, z8 = DWE.FlightOpenMapFrame(view)
+            check(cu2 and math.abs(cu2 - 0.45) < 1e-6 and math.abs(cv2 - 0.45) < 1e-6 and math.abs(pu2 - 4000) < 1e-6 and math.abs(z8 - 8) < 1e-6,
+                "flight zoom: very zoomed in, no pin on screen: the view still read from the map itself")
+            for _, c in ipairs(hidden) do c:Show() end
+            canvas:SetSize(10, 10); canvas:Hide()
+        end
         local oK, oT = IsKeyDown, GetTime
         local held, now = {}, 100
         IsKeyDown = function(k) return held[k] == true end

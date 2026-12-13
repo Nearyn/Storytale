@@ -868,6 +868,35 @@ DWE.FlightOpenMapView = OpenMapView
 -- Ou en est la vue : centre (u, v), pixels d'ecran par unite (pu, pv) et zoom, d'apres les points
 -- de vol affiches (positions ramenees a l'ecran : la carte d'OpenMap est a l'echelle du zoom).
 function DWE.FlightOpenMapFrame(view)
+    -- D'abord par le fond de carte lui-meme (cadre de la taille de la carte, a l'echelle du zoom) :
+    -- marche a tous les zooms, meme sans point de vol a l'ecran (Nearyn 13/12 : trop zoome, plus
+    -- rien ne marchait).
+    local om = rawget(_G, "STBU_OpenMapFlightmap")
+    local eng = type(om) == "table" and om.MapEngine
+    local vk = view.GetEffectiveScale and view:GetEffectiveScale() or 1
+    local W, H
+    if type(eng) == "table" and type(eng.Size) == "function" then
+        local okS, w, h = pcall(eng.Size)
+        if okS and tonumber(w) and tonumber(h) and w > 0 and h > 0 then W, H = w, h end
+    end
+    local vw, vh = view:GetSize()
+    local vcx, vcy = view:GetCenter()
+    if W and vw and vh and vw > 0 and vh > 0 and vcx and vcy and view.GetChildren then
+        for _, c in ipairs({ view:GetChildren() }) do
+            local cw, ch = c:GetSize()
+            if cw and ch and math.abs(cw - W) < 0.5 and math.abs(ch - H) < 0.5 then
+                local l, t = c:GetLeft(), c:GetTop()
+                local ce = c.GetEffectiveScale and c:GetEffectiveScale() or 1
+                if l and t and ce > 0 then
+                    local pu, pv = W * ce, H * ce
+                    local u = (vcx * vk - l * ce) / pu
+                    local v = (t * ce - vcy * vk) / pv
+                    local z = (ce / vk) / math.min(vw / W, vh / H)
+                    return u, v, pu, pv, z
+                end
+            end
+        end
+    end
     local pins = {}
     local function Walk(f, depth)
         if not f or depth > 6 or not f.GetChildren then return end
