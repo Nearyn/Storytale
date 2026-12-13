@@ -597,13 +597,14 @@ function DWE.FlightListRefresh()
                     DWE.FlightRowHi(self, true)
                     local pin = self.slot and DWE.FlightStbuPin(self.slot)
                     local h = pin and pin:GetScript("OnEnter")
+                    self.pinEntered = h and true or nil
                     if h then pcall(h, pin) return end
                     local b = self.slot and rawget(_G, "TaxiButton" .. self.slot)
                     local fn = rawget(_G, "TaxiNodeOnButtonEnter")
                     if b and fn then pcall(fn, b) end
                 end)
                 row:SetScript("OnLeave", function(self)
-                    self.hover = nil
+                    self.hover, self.pinEntered = nil, nil
                     DWE.FlightRowHi(self, sel ~= nil and list.rows[sel] == self)
                     local pin = self.slot and DWE.FlightStbuPin(self.slot)
                     local h = pin and pin:GetScript("OnLeave")
@@ -1071,6 +1072,22 @@ function DWE.FlightPadZoomTick(el)
     pcall(tm.SetViewTarget, T.u, T.v, T.z, false)
     return true
 end
+-- Ligne choisie dont le point d'OpenMap n'etait pas a l'ecran (cache hors de la vue) : son trajet
+-- ne se dessinait pas. Des que la vue l'a rejoint et que le point est affiche, on le survole
+-- comme a l'ordinaire : trajet et bulle d'aide d'OpenMap (Nearyn 13/12).
+function DWE.FlightRowPinRetry()
+    for _, r in ipairs(list.rows or {}) do
+        if r:IsShown() and r.hover and r.slot and not r.pinEntered then
+            local pin = DWE.FlightStbuPin(r.slot)
+            local h = pin and pin:GetScript("OnEnter")
+            if h then
+                r.pinEntered = true
+                pcall(h, pin)
+            end
+            return
+        end
+    end
+end
 -- Trajet choisi hors de la vue d'OpenMap (dans la liste) : la vue glisse jusqu'a lui, au meme
 -- zoom (Nearyn 13/12). Rien ne bouge s'il est deja a l'ecran.
 function DWE.FlightRevealSlot(slot)
@@ -1169,10 +1186,12 @@ keys:SetScript("OnUpdate", function(self, el)
     fromList = okH and fromList or nil
     if hot ~= DWE.flightHot or fromList ~= DWE.flightHotFromList then
         if hot and fromList and hot ~= DWE.flightHot then pcall(DWE.FlightRevealSlot, hot) end
+        -- (voir plus bas : trajet dessine quand le point arrive a l'ecran)
         DWE.flightHot, DWE.flightHotFromList = hot, fromList
         pcall(DWE.FlightKeysBadges)
         pcall(DWE.FlightListRefresh)
     end
+    pcall(DWE.FlightRowPinRetry)
     self.t = (self.t or 0) + el
     if self.t < 0.25 then return end
     self.t = 0

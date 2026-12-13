@@ -6839,6 +6839,25 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
             DWE.FlightRevealSlot(7)
             check(#sets == n + 1 and sets[#sets][1] == 0.95 and sets[#sets][2] == 0.4 and sets[#sets][3] == nil,
                 "flight map: a chosen path off screen: the view glides to it, same zoom")
+            -- ligne survolee alors que son point est cache hors de la vue : son trajet d'OpenMap
+            -- se dessine des que le point arrive a l'ecran
+            local row = fl.rows and fl.rows[1]
+            if row and row.slot then
+                local entered = 0
+                far.node.slot = row.slot
+                far:SetScript("OnEnter", function() entered = entered + 1 end)
+                far:SetScript("OnLeave", function() end)
+                DWE.FlightKeysBadges()
+                row._scripts.OnEnter(row)
+                check(entered == 0, "flight map: the hovered row's pin is off screen (hidden): not hovered yet")
+                far:Show()
+                DWE.FlightKeysBadges()
+                DWE.FlightRowPinRetry()
+                DWE.FlightRowPinRetry()
+                check(entered == 1, "flight map: once the pin is on screen, it is hovered once: OpenMap draws the route")
+                row._scripts.OnLeave(row)
+                far:Hide()
+            end
             far.node, near.node = nil, nil
         end
         -- l'aide, manette en main
