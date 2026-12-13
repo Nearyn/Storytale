@@ -529,6 +529,22 @@ do -- manette : croix, A et B pris seulement si le mode manette est actif
             SlashCmdList.SPOKEN = oldS
         end
         DWE.SpokenPlayerShown = realShown
+        -- Narrateur Storytale de Spoken (sa fenetre a nous, aucune de Spoken) : Share le pilote aussi
+        -- (sans le faux Spoken du banc : son lecteur habille resterait affiche)
+        if DWE.Narrator and DWE.Narrator.frame and not withSpoken then
+            local nf = DWE.Narrator.frame
+            local keep = {}
+            for _, n in ipairs({ "Spoken", "SpokenMinimalPlayerFrame", "SpokenDialogueUIPlayerFrame", "SpokenSubtitleFrame" }) do
+                keep[n] = rawget(_G, n); _G[n] = nil
+            end
+            local wasShown = nf:IsShown()
+            nf:Hide()
+            check(not DWE.SpokenPlayerShown(), "no Spoken window, no narrator: no player for Share")
+            nf:Show(); nf:SetAlpha(1)
+            check(DWE.SpokenPlayerShown(), "the Storytale narrator on screen counts as Spoken's player (Share works)")
+            if not wasShown then nf:Hide() end
+            for n, v in pairs(keep) do _G[n] = v end
+        end
     end
     M.cvars.GamePadEnable = nil
     _G.GetBindingKey = oldKey

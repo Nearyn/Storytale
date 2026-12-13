@@ -2440,6 +2440,11 @@ function DWE.SpokenCaptionStyle(style)
     return false
 end
 function DWE.SpokenPlayerShown()
+    -- Narrateur "Storytale" de Spoken (RegisterNarrator) : Spoken n'affiche aucune de ses fenetres,
+    -- c'est la notre qui montre la ligne. Les raccourcis manette du lecteur (Share) la suivent aussi
+    -- (Nearyn 13/12 : ils ne marchaient plus depuis le passage a ce narrateur).
+    local nar = DWE.Narrator and DWE.Narrator.frame
+    if nar and DWE.PlayerFrameShown(nar) then return true end
     -- Spoken avec GetPlayerFrames (#1427) : ses fenetres a l'ecran, sans lire ses noms internes.
     local sp = rawget(_G, "Spoken")
     if type(sp) == "table" and type(sp.GetPlayerFrames) == "function" then
