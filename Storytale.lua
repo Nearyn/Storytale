@@ -12,7 +12,7 @@ do
     local EXTRA = { "BookAutoScroll", "BookHighlight", "BookTurnFX", "BookVoiceTurn", "BookStopOnClose",
         "BookVoiceOff", "RibbonSeen", "GamePad", "PadTipSeen", "PadTips", "DUIPos", "SpokenStyleChosen",
         "SpokenSkin", "SpokenButton", "BookSkin", "PlateSkin", "CustomColors", "CustomPresets", "HideUI", "HideKeep", "NameCVars", "ZoneArt", "ZoneArtPaper", "MinimapHide", "MinimapAngle", "DefaultsV", "SpokenTipSeen", "RoundScale", "RoundPos", "RoundRibbonSeen", "Profiles", "PlateRestore", "BubbleHighlight", "BubbleMode",
-        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound", "PadHints", "PaperOpaque", "PadHintsKeep", "ModelOffset", "ModelWheel", "BubbleProgress", "WheelWait", "ConvCam", "ConvCamSaved", "ConvCamShoulder", "ConvCamHeight", "ConvCamFocus", "ConvCamFov", "ModelHeights", "NPCSeen", "CamOrig", "CamClean", "CamViews", "CamViewActive", "CamMigrated", "LostOff", "InstOff", "CineTextW", "TextWs", "CamOff", "NpcPlaces", "FlightOff", "FlightFold", "LostOffPad", "InstOffPad", "CineDetailsOff", "ConvCamNpcRel", "CamBackLog", "NarratorW", "NarratorPlace", "NarratorAt", "NarratorSpot", "NarratorCW", "NarratorBig", "NarratorRowsS", "NarratorRowsL", "CineClassic", "NarratorMigrated", "SellCoin", "WheelShade", "FlightSort", "HideNames", "ThemePos", "ThemePosV", "WheelH", "BookColours", "LibraryKnown", "LibraryRibbonSeen" }
+        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound", "PadHints", "PaperOpaque", "PadHintsKeep", "ModelOffset", "ModelWheel", "BubbleProgress", "WheelWait", "ConvCam", "ConvCamSaved", "ConvCamShoulder", "ConvCamHeight", "ConvCamFocus", "ConvCamFov", "ModelHeights", "NPCSeen", "CamOrig", "CamClean", "CamViews", "CamViewActive", "CamMigrated", "LostOff", "InstOff", "CineTextW", "TextWs", "CamOff", "NpcPlaces", "FlightOff", "FlightFold", "LostOffPad", "InstOffPad", "CineDetailsOff", "ConvCamNpcRel", "CamBackLog", "NarratorW", "NarratorPlace", "NarratorAt", "NarratorSpot", "NarratorCW", "NarratorBig", "NarratorRowsS", "NarratorRowsL", "CineClassic", "NarratorMigrated", "SellCoin", "WheelShade", "FlightSort", "HideNames", "ThemePos", "ThemePosV", "WheelH", "BookColours", "LibraryKnown", "LibraryRibbonSeen", "PadLookRestore" }
     DWE.EXTRA_VARS = EXTRA
     local me = ...
 
@@ -23,7 +23,7 @@ do
     local NOT_IN_PROFILE = { CustomPresets = true, SpokenStyleChosen = true,
         RibbonSeen = true, PadTipSeen = true, SpokenTipSeen = true, RoundRibbonSeen = true, Profiles = true, PlateRestore = true,
         SpokenHeard = true, ReadBooks = true, Bookmarks = true,
-        MinimapAngle = true, PadOptionsBound = true } -- (le bouton de la mini-carte reste a sa place, quel que soit le profil)
+        MinimapAngle = true, PadOptionsBound = true, PadLookRestore = true } -- (le bouton de la mini-carte reste a sa place, quel que soit le profil)
     local function ProfileVars()
         local list, seen = {}, {}
         local function Add(k) if not seen[k] and not NOT_IN_PROFILE[k] then seen[k] = true; list[#list + 1] = k end end
@@ -3078,7 +3078,32 @@ local function ZoomStick(_, stick, x, y)
     padZoom.evT = GetTime and GetTime() or 0
     if math.abs(padZoom.evY) > 0.4 then padZoom.evSeen = true end
 end
+-- Pendant L1 + R1 + stick droit (zoom), la camera ne tourne pas : le stick va aussi au jeu (un
+-- addon ne peut pas l'en empecher), donc sa vitesse de rotation au stick passe a 0 le temps de
+-- l'appui, puis revient. Valeurs d'origine gardees en sauvegarde : rendues a la connexion si le
+-- jeu s'est ferme pendant l'appui (Nearyn 13/12).
+local LOOK_CVARS = { "GamePadCameraYawSpeed", "GamePadCameraPitchSpeed" }
+function DWE.PadLookFreeze(on)
+    if not (GetCVar and SetCVar) or (InCombatLockdown and InCombatLockdown()) then return end
+    if on then
+        if DialogueWheelE_PadLookRestore then return end
+        local saved = {}
+        for _, k in ipairs(LOOK_CVARS) do
+            local ok, v = pcall(GetCVar, k)
+            if ok and v ~= nil then saved[k] = v end
+        end
+        if not next(saved) then return end
+        DialogueWheelE_PadLookRestore = saved
+        for k in pairs(saved) do pcall(SetCVar, k, "0") end
+    else
+        local saved = DialogueWheelE_PadLookRestore
+        if type(saved) ~= "table" then DialogueWheelE_PadLookRestore = nil return end
+        for k, v in pairs(saved) do pcall(SetCVar, k, v) end
+        DialogueWheelE_PadLookRestore = nil
+    end
+end
 function DWE.PadZoomStick(on, c)
+    pcall(DWE.PadLookFreeze, on and true or false)
     c = c or DWE.padCatcher
     if not c.EnableGamePadStick or InCombatLockdown() then return end
     if not (c.HasScript and c:HasScript("OnGamePadStick")) then return end -- (client sans ce script)
@@ -4394,6 +4419,7 @@ f:SetScript("OnEvent", function(_, event, arg1)
     end
     if event == "PLAYER_LOGIN" then
         if DWE.RestoreLeftoverPlates then pcall(DWE.RestoreLeftoverPlates) end
+        if DialogueWheelE_PadLookRestore and DWE.PadLookFreeze then pcall(DWE.PadLookFreeze, false) end
         -- L'ancien dossier DialogueWheelE (avant le nom Storytale) ne doit plus etre installe.
         local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
         if loaded and loaded("DialogueWheelE") then
