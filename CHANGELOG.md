@@ -1,5 +1,45 @@
 # Changelog / Journal des versions
 
+## 1.20.1
+
+**English**
+
+### Added
+- Flight map on gamepad: the Storytale flight list is part of the flight map, driven by the game's own gamepad cursor. Triangle jumps between the map and the list (and back to where you were), up/down go through the list, Cross flies, Square sorts.
+- Flight map on gamepad: the header only shows the buttons you can use where you are.
+- Flight map: the map numbers are smaller and in your theme's colour, and the chosen path's number and icon light up, from the list as from the map.
+- OpenMap Flightmap on gamepad: L1 zooms in and R1 zooms out, smoothly; hold L1 + R1 and use the D-pad to move the map. A help line on the map shows how.
+- OpenMap Flightmap: a path chosen in the list that is off screen brings the map to it, with its route drawn.
+
+### Changed
+- Gamepad / keyboard and mouse: every input counts when switching (any key, click or real mouse move; any button or pushed stick). A slightly drifting stick no longer counts as using the gamepad.
+- Flight map on gamepad: the 1-0 key numbers are hidden from the moment the map opens, and come back as soon as you use the mouse or keyboard.
+
+### Fixed
+- With DaylightUI's flight map, the gamepad no longer picks a wrong destination.
+- Gamepad: Share controls the Storytale narrator of Spoken again.
+- The reading queue opened with the gamepad sits on screen, above the Storytale narrator.
+- Gamepad: the wheel's zoom lift stops under the bubble, with no overlap or shaking when the camera moves.
+
+**Français**
+
+### Ajouts
+- Carte des vols à la manette : la liste des vols de Storytale fait partie de la carte, parcourue par le curseur manette du jeu. Triangle passe de la carte à la liste (et revient là où vous étiez), haut/bas parcourent la liste, Croix prend le vol, Carré trie.
+- Carte des vols à la manette : l'en-tête n'affiche que les boutons utilisables là où vous êtes.
+- Carte des vols : les numéros de la carte sont plus petits et dans la couleur de votre thème, et le numéro et l'icône du trajet choisi s'allument, depuis la liste comme depuis la carte.
+- OpenMap Flightmap à la manette : L1 zoome et R1 dézoome, en douceur ; L1 + R1 tenus avec la croix déplacent la carte. Une ligne d'aide sur la carte l'indique.
+- OpenMap Flightmap : un trajet choisi dans la liste hors de la vue y amène la carte, avec son trajet dessiné.
+
+### Changements
+- Manette / clavier et souris : toutes les entrées comptent pour basculer (toute touche, clic ou vrai mouvement de souris ; tout bouton ou stick poussé). Un stick qui dérive un peu ne compte plus comme la manette.
+- Carte des vols à la manette : les numéros des touches 1-0 sont cachés dès l'ouverture de la carte, et reviennent dès que vous utilisez la souris ou le clavier.
+
+### Corrections
+- Avec la carte des vols de DaylightUI, la manette ne choisit plus une mauvaise destination.
+- Manette : le bouton Partager pilote de nouveau le narrateur Storytale de Spoken.
+- La file de lecture ouverte à la manette s'affiche à l'écran, au-dessus du narrateur Storytale.
+- Manette : la roue qui monte avec le zoom s'arrête sous la bulle, sans chevauchement ni tremblement quand la caméra bouge.
+
 ## 1.20.0
 
 **English**
