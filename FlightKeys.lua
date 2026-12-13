@@ -467,8 +467,8 @@ function DWE.FlightListRefresh()
             local function K(k) local ok, t = pcall(DWE.PadKeyText, k); return ok and t or nil end
             local up, dn, a, b, y = K("PADDUP"), K("PADDDOWN"), K("PAD1"), K("PAD2"), K("PAD4")
             local x = K("PAD3")
-            if up and dn and a and b and x and Lc.FLIGHT_HINT_FOCUS then
-                hint = string.format(Lc.FLIGHT_HINT_FOCUS, up .. dn, a, x, b)
+            if up and dn and a and y and x and Lc.FLIGHT_HINT_FOCUS then
+                hint = string.format(Lc.FLIGHT_HINT_FOCUS, up .. dn, a, x, y)
             elseif up and dn and a then
                 hint = string.format(Lc.FLIGHT_HINT_PAD, up .. dn, a)
             end
@@ -589,8 +589,29 @@ function DWE.FlightListRefresh()
         end
     end
 end
--- (ancien mode "liste" a Triangle retire le 13/12 : la liste fait maintenant partie de la carte)
 function DWE.FlightPadFocus() return false end
+-- Triangle / Y : le curseur manette du jeu saute de la carte a la premiere ligne de la liste, et de
+-- la liste au point de la carte d'ou il venait (Nearyn 13/12). Par SetTargetButtonForFrame, que le
+-- jeu prevoit pour les addons (sa navigation n'est ni mise en pause ni re-selectionnee).
+local mapButton
+function DWE.FlightPadJump()
+    local sn, anchor = rawget(_G, "SmartNavigation"), rawget(_G, "TaxiFrame")
+    if not (sn and anchor and type(sn.SetTargetButtonForFrame) == "function") then return false end
+    local okC, cur = pcall(sn.GetCurrentButton, sn)
+    cur = okC and cur or nil
+    local inList = false
+    for _, r in ipairs(list.rows or {}) do if r == cur then inList = true end end
+    local target
+    if inList then
+        target = mapButton
+    else
+        mapButton = cur
+        target = list.rows and list.rows[1]
+    end
+    if not (target and target.IsShown and target:IsShown()) then return false end
+    pcall(sn.SetTargetButtonForFrame, sn, anchor, target)
+    return true
+end
 -- Manette : croix haut / bas = choisir une ligne (le trajet se dessine), A / Croix = partir.
 function DWE.FlightPadStep(d)
     local n = #slotOf
@@ -631,8 +652,10 @@ if keys.EnableGamePadButton then
     keys:SetScript("OnGamePadButtonDown", function(self, button)
         local mine = false
         DWE.FlightNumbersSet(false)
-        -- (croix, A, B : a la navigation du jeu, qui parcourt carte et liste ; X / Carre : le tri)
+        -- (croix, A, B : a la navigation du jeu, qui parcourt carte et liste ; X / Carre : le tri ;
+        -- Y / Triangle : son curseur saute de la carte a la liste et retour)
         if list:IsShown() and button == "PAD3" then pcall(DWE.FlightSortNext); mine = true end
+        if list:IsShown() and button == "PAD4" then mine = DWE.FlightPadJump() end
         if self.SetPropagateGamePadInput and not (InCombatLockdown and InCombatLockdown()) then
             pcall(self.SetPropagateGamePadInput, self, not mine)
         end

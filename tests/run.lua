@@ -6520,9 +6520,22 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         DWE.PadFCM = function() return nav end
         local function Sel() for k = 1, 3 do if fl.rows[k] and Lit(fl.rows[k]) then return k end end end
         local sel0 = Sel()
-        for _, b in ipairs({ "PADDDOWN", "PADDUP", "PAD4", "PADLSHOULDER", "PAD2" }) do press(fk, b) end
+        for _, b in ipairs({ "PADDDOWN", "PADDUP", "PADLSHOULDER", "PAD2" }) do press(fk, b) end
         press(fk, "PAD1")
-        check(Sel() == sel0 and took == nil, "flight list: cross, A, B, Y, L1 are left to the game")
+        check(Sel() == sel0 and took == nil, "flight list: cross, A, B, L1 are left to the game")
+        -- Triangle : le curseur du jeu saute de la carte a la liste, puis revient au point de depart
+        do
+            local sn = CreateFrame("Frame", "SmartNavigation", UIParent)
+            SmartNavigation = sn
+            sn.cur = TaxiButton2
+            function sn.GetCurrentButton(self) return self.cur end
+            function sn.SetTargetButtonForFrame(self, panel, b) self.panel = panel; self.cur = b end
+            press(fk, "PAD4")
+            check(sn.cur == fl.rows[1] and sn.panel == TaxiFrame, "flight list: Triangle jumps the game's cursor to the list")
+            press(fk, "PAD4")
+            check(sn.cur == TaxiButton2, "flight list: Triangle again jumps back to the map point it came from")
+            SmartNavigation = nil
+        end
         check(nav.calls == 0 and nav.isUIFocused == true, "flight list: the game's pad navigation is never touched")
         local sort0 = DWE.FlightSortMode()
         press(fk, "PAD3")
