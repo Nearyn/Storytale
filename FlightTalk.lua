@@ -27,6 +27,14 @@ local function Pick(t, seed)
     return t[(seed % #t) + 1]
 end
 
+-- Capitales : leur propre carte dans le jeu, mais elles font partie de leur zone (Hurlevent dans
+-- la foret d'Elwynn, Forgefer dans Dun Morogh ; Nearyn 14/12). Carte de la ville -> carte de la zone.
+local CITY_ZONE = {
+    [1453] = 1429, [1455] = 1426, [1457] = 1438, -- Hurlevent, Forgefer, Darnassus
+    [1454] = 1411, [1456] = 1412, [1458] = 1420, -- Orgrimmar, Les Pitons-du-Tonnerre, Fossoyeuse
+    [1954] = 1941, [1947] = 1943, [1955] = 1952, -- Lune-d'argent, L'Exodar, Shattrath
+}
+DWE.FLIGHT_CITY_ZONE = CITY_ZONE
 -- Region d'une destination : la zone de la carte du jeu sous son point, sinon la fin de son nom
 -- (« Refuge Pointe, Arathi »), sinon « Ailleurs ».
 local function RegionOf(slot, name)
@@ -38,6 +46,11 @@ local function RegionOf(slot, name)
             local okI, info = pcall(cm.GetMapInfoAtPosition, cont, x, y)
             if okI and type(info) == "table" and type(info.name) == "string" and info.name ~= ""
                 and info.mapID ~= cont then
+                local zone = CITY_ZONE[info.mapID]
+                if zone and cm.GetMapInfo then
+                    local okZ, zi = pcall(cm.GetMapInfo, zone)
+                    if okZ and type(zi) == "table" and type(zi.name) == "string" and zi.name ~= "" then return zi.name end
+                end
                 return info.name
             end
         end

@@ -7099,6 +7099,23 @@ do -- Maitre de vol en conversation (mode par defaut, 14/12) : regions, destinat
     DWE.currentOptions[#DWE.currentOptions].action()
     check(closed == true, "flight talk: Goodbye closes the hidden flight map too")
     M.FireEvent("TAXIMAP_CLOSED")
+    -- Capitales rangees dans leur zone (Hurlevent -> Elwynn), par la carte du jeu
+    do
+        local oCM, oCont = C_Map, DWE.FlightContinentMap
+        local oPos = TaxiNodePosition
+        C_Map = { GetMapInfoAtPosition = function(_, x) if x == 1 then return { mapID = 1453, name = "Stormwind City" } end
+                return { mapID = 1436, name = "Westfall" } end,
+            GetMapInfo = function(id) return ({ [1429] = { name = "Elwynn Forest" } })[id] end }
+        DWE.FlightContinentMap = function() return 1415 end
+        TaxiNodePosition = function(i) return (i == 6) and 1 or 2, 0.5 end
+        M.FireEvent("TAXIMAP_OPENED")
+        local _, sw = Find(function(o) return o.flightSlot == 6 end)
+        local _, wf = Find(function(o) return o.flightRegion == "Westfall" end)
+        check(sw and sw.rawLabel:find("Elwynn Forest", 1, true) and not sw.rawLabel:find("Stormwind City", 1, true) and wf,
+            "flight talk: a capital is in its zone (Stormwind in Elwynn Forest) (" .. Labels() .. ")")
+        M.FireEvent("TAXIMAP_CLOSED")
+        C_Map, DWE.FlightContinentMap, TaxiNodePosition = oCM, oCont, oPos
+    end
     -- Peu de destinations : directement, sans regions ; option coupee : la carte du jeu
     nodes = { { "Here", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 45 }, { "Thelsamar, Loch Modan", "REACHABLE", 144 } }
     M.FireEvent("TAXIMAP_OPENED")
