@@ -1949,7 +1949,8 @@ end
 
 -- Surveille une fenetre : si son addon remet son alpha au-dessus de 0 alors qu'elle doit
 -- etre cachee, on la recache aussitot.
-local BLIZZ_FRAMES = { "GossipFrame", "QuestFrame", "ItemTextFrame", "GuildRegistrarFrame" }
+-- (TaxiFrame : maitre de vol en conversation, la carte reste ouverte sous la roue)
+local BLIZZ_FRAMES = { "GossipFrame", "QuestFrame", "ItemTextFrame", "GuildRegistrarFrame", "TaxiFrame" }
 local addonFrames = {}
 local scanned = {}
 
@@ -10192,6 +10193,8 @@ function DWE.CloseAllDialogue()
     if CloseQuest then CloseQuest() end
     if CloseItemText then CloseItemText() end
     DWE.CloseRegistrar()
+    -- (maitre de vol en conversation : « Au revoir » ferme aussi la carte de vol, cachee)
+    if DWE.FlightTalkOn and DWE.FlightTalkOn() and CloseTaxiMap then pcall(CloseTaxiMap) end
 end
 
 -- La fenetre d'achat de la charte part avec le maitre de guilde (on s'eloigne, Au revoir).
@@ -12965,12 +12968,16 @@ function DWE.InitOptionsPanel()
         DialogueWheelE_WheelScroll = self:GetChecked() and true or false
         DWE.RefreshBindings()
     end)
+    -- Maitre de vol en conversation (par defaut) : bulle + roue des regions et destinations.
+    AddCheck(L.FLIGHT_TALK_OPT or "Flight master in conversation", 16, keysY - 70, function() return DialogueWheelE_FlightTalkOff ~= true end, function(self)
+        DialogueWheelE_FlightTalkOff = (not self:GetChecked()) and true or nil
+    end)
     -- Maitre de vol : numeros sur la carte, liste a cote et recherche (active par defaut).
-    AddCheck(L.FLIGHT_KEYS or "Flight master: numbers, list and search", 16, keysY - 70, function() return DialogueWheelE_FlightOff ~= true end, function(self)
+    AddCheck(L.FLIGHT_KEYS or "Flight master: numbers, list and search", 16, keysY - 98, function() return DialogueWheelE_FlightOff ~= true end, function(self)
         DialogueWheelE_FlightOff = (not self:GetChecked()) and true or nil
     end)
     -- (duree du vol dans la liste : masquable, plus immersif sans ; 14/12)
-    AddCheck(L.FLIGHT_TIME_SHOW or "Show flight times", 36, keysY - 98, function() return DialogueWheelE_FlightTimeHidden ~= true end, function(self)
+    AddCheck(L.FLIGHT_TIME_SHOW or "Show flight times", 36, keysY - 126, function() return DialogueWheelE_FlightTimeHidden ~= true end, function(self)
         DialogueWheelE_FlightTimeHidden = (not self:GetChecked()) and true or nil
         if DWE.FlightListRefresh then pcall(DWE.FlightListRefresh) end
     end)

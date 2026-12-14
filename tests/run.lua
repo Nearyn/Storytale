@@ -109,7 +109,7 @@ SlashCmdList = {}
 local chat = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) table.insert(chat, m) end }
 -- Load the addon ------------------------------------------------------------
-for _, file in ipairs({ "Locales.lua", "Storytale_Core.lua", "GeneratedTimings.lua", "Bubble.lua", "Camera.lua", "HeightCam.lua", "FlightKeys.lua", "SpokenFocus.lua", "SpokenQueueUI.lua", "Storytale.lua", "SpokenNarrator.lua", "Library.lua", "Options_Native.lua", "MinimapButton.lua" }) do
+for _, file in ipairs({ "Locales.lua", "Storytale_Core.lua", "GeneratedTimings.lua", "Bubble.lua", "Camera.lua", "HeightCam.lua", "FlightKeys.lua", "FlightTalk.lua", "SpokenFocus.lua", "SpokenQueueUI.lua", "Storytale.lua", "SpokenNarrator.lua", "Library.lua", "Options_Native.lua", "MinimapButton.lua" }) do
     local chunk, err = loadfile(dir .. "/" .. file)
     check(chunk ~= nil, "compile " .. file .. ": " .. tostring(err))
     local ok, rerr = pcall(chunk, "Storytale", {})
@@ -6504,6 +6504,8 @@ do -- Fenetre qui ne prend pas la souris elle-meme (fiche du personnage) : vue q
     cf:Hide()
 end
 do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles sur la carte
+    -- (carte du jeu avec la liste : maitre de vol en conversation coupe ici, teste plus bas)
+    DialogueWheelE_FlightTalkOff = true
     local nodes = { { "Here", "CURRENT", 0 }, { "Far", "REACHABLE", 500 }, { "Near", "REACHABLE", 50 },
         { "Dark", "DISTANT", 10 }, { "Mid", "REACHABLE", 120 } }
     local oN, oT, oC, oNm, oTake = NumTaxiNodes, TaxiNodeGetType, TaxiNodeCost, TaxiNodeName, TakeTaxiNode
@@ -7020,6 +7022,96 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
     TaxiFrame:Hide(); TaxiFrame = nil
     NumTaxiNodes, TaxiNodeGetType, TaxiNodeCost, TaxiNodeName, TakeTaxiNode = oN, oT, oC, oNm, oTake
     STBU_OpenMapFlightViewport = nil
+    DialogueWheelE_FlightTalkOff = nil
+end
+do -- Maitre de vol en conversation (mode par defaut, 14/12) : regions, destinations, carte, depart
+    local nodes = { { "Here", "CURRENT", 0 }, { "Refuge Pointe, Arathi", "REACHABLE", 819 }, { "Southshore, Hillsbrad", "REACHABLE", 639 },
+        { "Tarren Mill, Hillsbrad", "REACHABLE", 700 }, { "Menethil Harbor, Wetlands", "REACHABLE", 342 },
+        { "Ironforge", "REACHABLE", 45 }, { "Thelsamar, Loch Modan", "REACHABLE", 144 }, { "Lakeshire, Redridge", "REACHABLE", 189 },
+        { "Darkshire, Duskwood", "REACHABLE", 297 }, { "Hidden, Nowhere", "DISTANT", 10 } }
+    local oN, oT, oC, oNm, oTake, oMoney, oRY = NumTaxiNodes, TaxiNodeGetType, TaxiNodeCost, TaxiNodeName, TakeTaxiNode, GetMoney, DWE.FlightRouteYd
+    NumTaxiNodes = function() return #nodes end
+    TaxiNodeGetType = function(i) return nodes[i][2] end
+    TaxiNodeCost = function(i) return nodes[i][3] end
+    TaxiNodeName = function(i) return nodes[i][1] end
+    DWE.FlightRouteYd = function(i) return i * 100, 1, i * 10, false end
+    GetMoney = function() return 700 end
+    local took, closed
+    TakeTaxiNode = function(i) took = i end
+    local oClose = CloseTaxiMap
+    CloseTaxiMap = function() closed = true end
+    if not rawget(_G, "TaxiFrame") then TaxiFrame = CreateFrame("Frame", "TaxiFrame", UIParent) end
+    TaxiFrame:Show(); TaxiFrame:SetAlpha(1)
+    local function Labels()
+        local t = {}
+        for _, o in ipairs(DWE.currentOptions) do t[#t + 1] = o.rawLabel end
+        return table.concat(t, " | ")
+    end
+    local function Find(pred) for i, o in ipairs(DWE.currentOptions) do if pred(o) then return i, o end end end
+    M.FireEvent("TAXIMAP_OPENED")
+    check(DWE.FlightTalkOn() and DWE.choiceBox:IsShown(), "flight talk: the flight master answers in the wheel, not the map")
+    local greet = DWE.bookRawBody
+    local isGreet = false
+    for _, g in ipairs(DWE.L.FT_GREET) do if g == greet then isGreet = true end end
+    check(isGreet, "flight talk: the bubble greets with one of his lines (" .. tostring(greet) .. ")")
+    check(not DWE_FlightKeys:IsShown(), "flight talk: no Storytale list beside an invisible map")
+    check(TaxiFrame:GetAlpha() == 0, "flight talk: the game's flight map stays open but hidden under the wheel")
+    -- 8 destinations (plus de 6) : par regions, la plus proche d'abord ; une region d'une seule
+    -- destination la propose directement
+    local _, hb = Find(function(o) return o.flightRegion == "Hillsbrad" end)
+    check(hb and hb.rawLabel:find("(2)", 1, true), "flight talk: regions with their number of destinations (" .. Labels() .. ")")
+    local _, arathi = Find(function(o) return o.flightSlot == 2 end)
+    check(arathi and arathi.rawLabel:find("Refuge Pointe (Arathi)", 1, true), "flight talk: a region with one destination offers it directly")
+    check(arathi and arathi.disabled == true, "flight talk: a flight you cannot afford is greyed")
+    local iMap = Find(function(o) return o.flightMap end)
+    check(iMap and DWE.currentOptions[#DWE.currentOptions].isGoodbye, "flight talk: 'Show me the map' and Goodbye at the end")
+    -- region choisie : ses destinations + Retour, et la bulle repond
+    hb.action()
+    check(DWE.bookRawBody == string.format(DWE.L.FT_REGION, "Hillsbrad"), "flight talk: he answers about the region")
+    local _, sshore = Find(function(o) return o.flightSlot == 3 end)
+    local _, back = Find(function(o) return o.flightBack end)
+    check(sshore and back and not Find(function(o) return o.flightSlot == 6 end), "flight talk: the region's destinations and Back")
+    back.action()
+    check(Find(function(o) return o.flightRegion == "Hillsbrad" end) and DWE.bookRawBody == greet, "flight talk: Back returns to the regions and his greeting")
+    -- depart : il le dit, puis on s'envole
+    local _, hb2 = Find(function(o) return o.flightRegion == "Hillsbrad" end)
+    hb2.action()
+    local _, ss2 = Find(function(o) return o.flightSlot == 3 end)
+    ss2.action()
+    check(DWE.bookRawBody:find("Southshore", 1, true) and took == nil, "flight talk: he names the destination and the price before we fly (" .. DWE.bookRawBody .. ")")
+    check(not Find(function(o) return o.flightSlot end), "flight talk: no more choices while leaving")
+    M.RunTimers()
+    check(took == 3, "flight talk: then we fly to it")
+    M.FireEvent("TAXIMAP_CLOSED")
+    check(not DWE.flightTalk and not DWE.choiceBox:IsShown(), "flight talk: the map closed (flying), the wheel goes away")
+    -- « Montrez-moi la carte » : la roue s'en va, la carte et la liste reviennent
+    TaxiFrame:Show()
+    M.FireEvent("TAXIMAP_OPENED")
+    local _, mapOpt = Find(function(o) return o.flightMap end)
+    mapOpt.action()
+    M.RunTimers()
+    check(not DWE.choiceBox:IsShown() and TaxiFrame:GetAlpha() == 1, "flight talk: Show me the map gives the map back")
+    check(DWE_FlightKeys:IsShown(), "flight talk: with the Storytale list when it is on")
+    M.FireEvent("TAXIMAP_CLOSED")
+    -- Au revoir : ferme aussi la carte cachee
+    M.FireEvent("TAXIMAP_OPENED")
+    closed = nil
+    DWE.currentOptions[#DWE.currentOptions].action()
+    check(closed == true, "flight talk: Goodbye closes the hidden flight map too")
+    M.FireEvent("TAXIMAP_CLOSED")
+    -- Peu de destinations : directement, sans regions ; option coupee : la carte du jeu
+    nodes = { { "Here", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 45 }, { "Thelsamar, Loch Modan", "REACHABLE", 144 } }
+    M.FireEvent("TAXIMAP_OPENED")
+    check(Find(function(o) return o.flightSlot == 2 end) and not Find(function(o) return o.flightRegion end), "flight talk: few destinations, offered directly")
+    M.FireEvent("TAXIMAP_CLOSED")
+    DialogueWheelE_FlightTalkOff = true
+    M.FireEvent("TAXIMAP_OPENED")
+    check(not DWE.flightTalk and not DWE.choiceBox:IsShown() and DWE_FlightKeys:IsShown(), "flight talk: option off, the game's map (with the list)")
+    M.FireEvent("TAXIMAP_CLOSED")
+    DialogueWheelE_FlightTalkOff = nil
+    NumTaxiNodes, TaxiNodeGetType, TaxiNodeCost, TaxiNodeName, TakeTaxiNode, GetMoney, DWE.FlightRouteYd = oN, oT, oC, oNm, oTake, oMoney, oRY
+    CloseTaxiMap = oClose
+    TaxiFrame:Hide()
 end
 do -- Spoken avec GetPlayerOptions / SetPlayerDefaultPlace (#1543) : lus et donnes par l'API
     local oldSp, oldDui = rawget(_G, "Spoken"), rawget(_G, "SpokenDialogueUIPlayerFrame")

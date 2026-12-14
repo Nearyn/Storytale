@@ -12,7 +12,7 @@ do
     local EXTRA = { "BookAutoScroll", "BookHighlight", "BookTurnFX", "BookVoiceTurn", "BookStopOnClose",
         "BookVoiceOff", "RibbonSeen", "GamePad", "PadTipSeen", "PadTips", "DUIPos", "SpokenStyleChosen",
         "SpokenSkin", "SpokenButton", "BookSkin", "PlateSkin", "CustomColors", "CustomPresets", "HideUI", "HideKeep", "NameCVars", "ZoneArt", "ZoneArtPaper", "MinimapHide", "MinimapAngle", "DefaultsV", "SpokenTipSeen", "RoundScale", "RoundPos", "RoundRibbonSeen", "Profiles", "PlateRestore", "BubbleHighlight", "BubbleMode",
-        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound", "PadHints", "PaperOpaque", "PadHintsKeep", "ModelOffset", "ModelWheel", "BubbleProgress", "WheelWait", "ConvCam", "ConvCamSaved", "ConvCamShoulder", "ConvCamHeight", "ConvCamFocus", "ConvCamFov", "ModelHeights", "NPCSeen", "CamOrig", "CamClean", "CamViews", "CamViewActive", "CamMigrated", "LostOff", "InstOff", "CineTextW", "TextWs", "CamOff", "NpcPlaces", "FlightOff", "FlightFold", "LostOffPad", "InstOffPad", "CineDetailsOff", "ConvCamNpcRel", "CamBackLog", "NarratorW", "NarratorPlace", "NarratorAt", "NarratorSpot", "NarratorCW", "NarratorBig", "NarratorRowsS", "NarratorRowsL", "CineClassic", "NarratorMigrated", "SellCoin", "WheelShade", "FlightSort", "HideNames", "ThemePos", "ThemePosV", "WheelH", "BookColours", "LibraryKnown", "LibraryRibbonSeen", "PadLookRestore", "FlightTimeHidden" }
+        "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "NarratorPos", "LibraryShared", "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryLayout", "LibraryOff", "LibraryScroll", "LibraryLectern", "RubbingsPos", "RubbingsScale", "RubbingMark", "ExhibitPick", "PadNext", "PadPrev", "PadOptionsBound", "PadHints", "PaperOpaque", "PadHintsKeep", "ModelOffset", "ModelWheel", "BubbleProgress", "WheelWait", "ConvCam", "ConvCamSaved", "ConvCamShoulder", "ConvCamHeight", "ConvCamFocus", "ConvCamFov", "ModelHeights", "NPCSeen", "CamOrig", "CamClean", "CamViews", "CamViewActive", "CamMigrated", "LostOff", "InstOff", "CineTextW", "TextWs", "CamOff", "NpcPlaces", "FlightOff", "FlightFold", "LostOffPad", "InstOffPad", "CineDetailsOff", "ConvCamNpcRel", "CamBackLog", "NarratorW", "NarratorPlace", "NarratorAt", "NarratorSpot", "NarratorCW", "NarratorBig", "NarratorRowsS", "NarratorRowsL", "CineClassic", "NarratorMigrated", "SellCoin", "WheelShade", "FlightSort", "HideNames", "ThemePos", "ThemePosV", "WheelH", "BookColours", "LibraryKnown", "LibraryRibbonSeen", "PadLookRestore", "FlightTimeHidden", "FlightTalkOff" }
     DWE.EXTRA_VARS = EXTRA
     local me = ...
 
@@ -221,6 +221,9 @@ end
 pcall(f.RegisterEvent, f, "QUEST_DATA_LOAD_RESULT") -- recompenses d'une quete chargees
 pcall(f.RegisterEvent, f, "PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
 pcall(f.RegisterEvent, f, "PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
+-- Maitre de vol en conversation (FlightTalk.lua) : la carte de vol devient TAXI_SHOW / _CLOSED.
+pcall(f.RegisterEvent, f, "TAXIMAP_OPENED")
+pcall(f.RegisterEvent, f, "TAXIMAP_CLOSED")
 
 local function NotSecret(v)
     if issecretvalue and issecretvalue(v) then return nil end
@@ -272,7 +275,7 @@ function DWE.ApplyDUIConv()
 end
 -- Theme DialogueUI : le parchemin de DialogueUI garde le texte du PNJ, les objectifs et les
 -- recompenses ; les choix (sujets, quetes, accepter, terminer...) passent dans la roue.
-DWE.DUI_WHEEL_EVENTS = { GOSSIP_SHOW = true, QUEST_GREETING = true, GUILD_REGISTRAR_SHOW = true,
+DWE.DUI_WHEEL_EVENTS = { GOSSIP_SHOW = true, QUEST_GREETING = true, GUILD_REGISTRAR_SHOW = true, TAXI_SHOW = true,
     QUEST_DETAIL = true, QUEST_PROGRESS = true, QUEST_COMPLETE = true }
 local DUI_WHEEL_TYPES = { gossip = true, availableQuest = true, activeQuest = true,
     accept = true, decline = true, continue = true, complete = true, cancel = true }
@@ -1212,6 +1215,8 @@ local function UpdateDialogueText(event)
         local last = DWE.lastGossip
         if (body == nil or body == "") and last and last.npc == DWE.NpcGUID() then body = last.body end
         body = body or ""
+    elseif event == "TAXI_SHOW" then
+        body = DWE.FlightTalkLine and DWE.FlightTalkLine() or ""
     elseif event == "QUEST_GREETING" then
         body = GetGreetingText and GetGreetingText()
     elseif event == "QUEST_DETAIL" then
@@ -1643,6 +1648,8 @@ function BuildOptions(event, keepSelection)
         BuildGossipOptions()
     elseif event == "GUILD_REGISTRAR_SHOW" then
         DWE.BuildRegistrarOptions(AddOption)
+    elseif event == "TAXI_SHOW" then
+        if DWE.BuildFlightOptions then DWE.BuildFlightOptions(AddOption) end
     elseif event == "QUEST_GREETING" then
         BuildGreetingOptions()
     elseif event == "QUEST_DETAIL" then
@@ -3718,6 +3725,12 @@ function DisableKeys()
     ClearOverrideBindings(f)
 end
 DWE.DisableKeys = DisableKeys
+-- Maitre de vol en conversation : une etape de plus (region choisie, retour, depart).
+function DWE.FlightTalkRebuild()
+    if not (DWE.flightTalk and DWE.choiceBox:IsShown()) then return end
+    BuildOptions("TAXI_SHOW")
+    if #DWE.currentOptions > 0 then EnableKeys() end
+end
 
 --------------------------------------------------------------------------------
 -- Commande /dwe npc : diagnostic du suivi du PNJ (a taper pendant une conversation)
@@ -4345,7 +4358,8 @@ end
 -- Evenements
 --------------------------------------------------------------------------------
 
-local CLOSE_EVENTS = { GOSSIP_CLOSED = true, QUEST_FINISHED = true, ITEM_TEXT_CLOSED = true, GUILD_REGISTRAR_CLOSED = true }
+local CLOSE_EVENTS = { GOSSIP_CLOSED = true, QUEST_FINISHED = true, ITEM_TEXT_CLOSED = true, GUILD_REGISTRAR_CLOSED = true,
+    TAXI_CLOSED = true }
 
 local function OnBookReady()
     local p = StoreCurrentBookPage()
@@ -4418,6 +4432,14 @@ f:SetScript("OnEvent", function(_, event, arg1)
         local reg = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.Registrar
         if reg == nil or arg1 ~= reg then return end
         event = event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" and "GUILD_REGISTRAR_SHOW" or "GUILD_REGISTRAR_CLOSED"
+    end
+    -- Carte de vol : en conversation si l'option le veut (sinon la carte du jeu, rien a faire).
+    if event == "TAXIMAP_OPENED" then
+        if not (DWE.FlightTalkStart and DWE.FlightTalkStart()) then return end
+        event = "TAXI_SHOW"
+    elseif event == "TAXIMAP_CLOSED" then
+        if not (DWE.FlightTalkEnd and DWE.FlightTalkEnd()) then return end
+        event = "TAXI_CLOSED"
     end
     if event == "PLAYER_LOGIN" then
         if DWE.RestoreLeftoverPlates then pcall(DWE.RestoreLeftoverPlates) end

@@ -224,7 +224,8 @@ end
 -- distance du trajet, le temps de vol estime et le prix. Distance et temps : d'apres les etapes du
 -- trajet sur la carte du continent, si le jeu donne de quoi les convertir en metres ; sinon rien.
 DWE.FLIGHT_YD_PER_SEC = 24 -- (vitesse moyenne estimee, trajet en ligne droite ; 06/12 : 30 donnait des vols trop courts)
-local function ContinentMap()
+local ContinentMap
+function ContinentMap()
     local cm = rawget(_G, "C_Map")
     if not (cm and cm.GetBestMapForUnit and cm.GetMapInfo) then return nil end
     local okB, id = pcall(cm.GetBestMapForUnit, "player")
@@ -311,7 +312,11 @@ function DWE.FlightFontSize()
     return math.max(11, math.min(16, (tonumber(cs) or 15) - 2))
 end
 -- Active par defaut ; case dans les options (Commandes) pour tout couper.
-function DWE.FlightKeysEnabled() return DialogueWheelE_FlightOff ~= true end
+-- (pas pendant le maitre de vol en conversation : la roue a la main ; la liste revient avec
+-- « Montrez-moi la carte »)
+function DWE.FlightKeysEnabled()
+    return DialogueWheelE_FlightOff ~= true and not (DWE.FlightTalkWanted and DWE.FlightTalkWanted())
+end
 local inListMode = false -- (Triangle : curseur du jeu dans la liste, voir DWE.FlightPadJump)
 local list = CreateFrame("Frame", "DWE_FlightList", UIParent)
 list:Hide()
@@ -1244,6 +1249,13 @@ keys:SetScript("OnEvent", function(self, ev)
         self:Hide()
     end
 end)
+DWE.FlightContinentMap = ContinentMap
+-- La carte demandee pendant le maitre de vol en conversation : la liste s'ouvre comme a
+-- l'ouverture de la carte.
+function DWE.FlightKeysOpen()
+    local h = keys:GetScript("OnEvent")
+    if h then h(keys, "TAXIMAP_OPENED") end
+end
 pcall(keys.RegisterEvent, keys, "TAXIMAP_OPENED")
 pcall(keys.RegisterEvent, keys, "TAXIMAP_CLOSED")
 pcall(keys.RegisterEvent, keys, "GLOBAL_MOUSE_DOWN")

@@ -1048,6 +1048,49 @@ local FLIGHT_KEYS = {
     zhCN = "飞行管理员：编号、列表和搜索",
     zhTW = "飛行管理員：編號、列表和搜尋",
 }
+-- Maitre de vol en conversation (FlightTalk.lua, 14/12)
+local FLIGHT_TALK = {
+    enUS = { greet = { "Where are you headed, friend?", "Need a ride? Where to?", "The skies are clear. Where shall we fly?" },
+        region = "%s, then. Where exactly?", go = "To %s it is. That'll be %s. Hold on tight!", gofree = "To %s it is. Hold on tight!",
+        map = "Show me the map", elsewhere = "Elsewhere", opt = "Flight master in conversation" },
+    frFR = { greet = { "Où allez-vous, l'ami ?", "Besoin d'un vol ? Pour où ?", "Le ciel est dégagé. Où voulez-vous aller ?" },
+        region = "%s, alors. Où exactement ?", go = "Direction %s. Ça fera %s. Accrochez-vous !", gofree = "Direction %s. Accrochez-vous !",
+        map = "Montrez-moi la carte", elsewhere = "Ailleurs", opt = "Maître de vol en conversation" },
+    deDE = { greet = { "Wohin soll es gehen, Freund?", "Braucht Ihr einen Flug? Wohin?", "Der Himmel ist klar. Wohin wollen wir fliegen?" },
+        region = "%s also. Wohin genau?", go = "Nach %s also. Das macht %s. Haltet Euch gut fest!", gofree = "Nach %s also. Haltet Euch gut fest!",
+        map = "Zeigt mir die Karte", elsewhere = "Anderswo", opt = "Flugmeister im Gespräch" },
+    esES = { greet = { "¿Adónde os dirigís, amigo?", "¿Necesitáis volar? ¿Adónde?", "El cielo está despejado. ¿Adónde volamos?" },
+        region = "%s, entonces. ¿Adónde exactamente?", go = "Rumbo a %s. Serán %s. ¡Agarraos bien!", gofree = "Rumbo a %s. ¡Agarraos bien!",
+        map = "Muéstrame el mapa", elsewhere = "Otros lugares", opt = "Maestro de vuelo en conversación" },
+    esMX = { greet = { "¿Adónde te diriges, amigo?", "¿Necesitas volar? ¿Adónde?", "El cielo está despejado. ¿Adónde volamos?" },
+        region = "%s, entonces. ¿Adónde exactamente?", go = "Rumbo a %s. Serán %s. ¡Agárrate bien!", gofree = "Rumbo a %s. ¡Agárrate bien!",
+        map = "Muéstrame el mapa", elsewhere = "Otros lugares", opt = "Maestro de vuelo en conversación" },
+    itIT = { greet = { "Dove sei diretto, amico?", "Ti serve un passaggio? Per dove?", "Il cielo è sereno. Dove voliamo?" },
+        region = "%s, allora. Dove esattamente?", go = "Si va a %s. Fanno %s. Tieniti forte!", gofree = "Si va a %s. Tieniti forte!",
+        map = "Mostrami la mappa", elsewhere = "Altrove", opt = "Maestro di volo in conversazione" },
+    ptBR = { greet = { "Para onde vai, amigo?", "Precisa de um voo? Para onde?", "O céu está limpo. Para onde vamos voar?" },
+        region = "%s, então. Para onde exatamente?", go = "Rumo a %s. Vai custar %s. Segure firme!", gofree = "Rumo a %s. Segure firme!",
+        map = "Mostre-me o mapa", elsewhere = "Outros lugares", opt = "Mestre de voo em conversa" },
+    ruRU = { greet = { "Куда направляетесь, друг?", "Нужен полет? Куда?", "Небо ясное. Куда летим?" },
+        region = "Значит, %s. Куда именно?", go = "Летим: %s. С вас %s. Держитесь крепче!", gofree = "Летим: %s. Держитесь крепче!",
+        map = "Покажите карту", elsewhere = "Другие места", opt = "Распорядитель полетов в диалоге" },
+    koKR = { greet = { "어디로 가시겠습니까, 친구?", "비행이 필요하신가요? 어디로요?", "하늘이 맑군요. 어디로 날아갈까요?" },
+        region = "%s 말이군요. 정확히 어디로요?", go = "%s(으)로 가는군요. %s입니다. 꽉 잡으세요!", gofree = "%s(으)로 가는군요. 꽉 잡으세요!",
+        map = "지도를 보여 주세요", elsewhere = "기타 지역", opt = "대화형 비행 조련사" },
+    zhCN = { greet = { "朋友，你要去哪儿？", "需要飞行吗？去哪儿？", "天空晴朗。我们飞去哪儿？" },
+        region = "%s啊。具体去哪儿？", go = "去%s。需要%s。抓紧了！", gofree = "去%s。抓紧了！",
+        map = "给我看看地图", elsewhere = "其他地方", opt = "飞行管理员对话模式" },
+    zhTW = { greet = { "朋友，你要去哪裡？", "需要飛行嗎？去哪裡？", "天空晴朗。我們飛去哪裡？" },
+        region = "%s啊。具體去哪裡？", go = "去%s。需要%s。抓緊了！", gofree = "去%s。抓緊了！",
+        map = "給我看看地圖", elsewhere = "其他地方", opt = "飛行管理員對話模式" },
+}
+for loc, t in pairs(FLIGHT_TALK) do
+    local dest = (loc == "enUS") and enUS or T[loc]
+    if dest then
+        dest.FT_GREET, dest.FT_REGION, dest.FT_GO, dest.FT_GO_FREE = t.greet, t.region, t.go, t.gofree
+        dest.FT_MAP, dest.FT_ELSEWHERE, dest.FLIGHT_TALK_OPT = t.map, t.elsewhere, t.opt
+    end
+end
 local FLIGHT_TIME_SHOW = {
     enUS = "Show flight times", frFR = "Afficher la durée des vols", deDE = "Flugdauer anzeigen",
     esES = "Mostrar la duración de los vuelos", esMX = "Mostrar la duración de los vuelos",

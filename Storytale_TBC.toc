@@ -16,6 +16,7 @@ Bubble.lua
 Camera.lua
 HeightCam.lua
 FlightKeys.lua
+FlightTalk.lua
 SpokenFocus.lua
 SpokenQueueUI.lua
 Storytale.lua
