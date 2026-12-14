@@ -4194,6 +4194,14 @@ SlashCmdList.DIALOGUEWHEELE = function(msg)
             Out(string.format("cible=%d infobulle(montre=%d cache=%d ligne=%d estompe=%d) raccourcisShare=%d capteur=%d livre=%s",
                 fl.soft, fl.show, fl.hide, fl.mark, fl.fade, fl.bind, fl.cap, tostring(DWE.bookMode)))
         end)
+    elseif msg:match("^%s*vols") then
+        -- Maitre de vol ouvert : chaque destination et la region que Storytale lui donne.
+        if not (DWE.FlightTalkData and NumTaxiNodes and NumTaxiNodes() > 0) then Out("vols : parle d'abord a un maitre de vol.") return end
+        local dests = DWE.FlightTalkData()
+        local out = {}
+        for _, d in ipairs(dests) do out[#out + 1] = d.name .. "  ->  " .. d.region end
+        DWE.PadShowText(table.concat(out, "\n"))
+        Out("vols : " .. #dests .. " destinations dans la fenetre (Ctrl+C).")
     elseif msg:match("^%s*padlog") then
         local out, t0 = {}, GetTime and GetTime() or 0
         for _, e in ipairs(DWE.padLog) do out[#out + 1] = string.format("%.1f ", e.t - t0) .. e.line end

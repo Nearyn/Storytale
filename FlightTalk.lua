@@ -35,35 +35,66 @@ local CITY_ZONE = {
     [1954] = 1941, [1947] = 1943, [1955] = 1952, -- Lune-d'argent, L'Exodar, Shattrath
 }
 DWE.FLIGHT_CITY_ZONE = CITY_ZONE
--- Region d'une destination : la zone de la carte du jeu sous son point, sinon la fin de son nom
--- (« Refuge Pointe, Arathi »), sinon « Ailleurs ».
-local function RegionOf(slot, name)
-    local cm = rawget(_G, "C_Map")
-    local cont = DWE.FlightContinentMap and DWE.FlightContinentMap()
-    if cont and cm and cm.GetMapInfoAtPosition and TaxiNodePosition then
-        local okP, x, y = pcall(TaxiNodePosition, slot)
-        if okP and x and y then
-            local okI, info = pcall(cm.GetMapInfoAtPosition, cont, x, y)
-            if okI and type(info) == "table" and type(info.name) == "string" and info.name ~= ""
-                and info.mapID ~= cont then
-                local zone = CITY_ZONE[info.mapID]
-                if zone and cm.GetMapInfo then
-                    local okZ, zi = pcall(cm.GetMapInfo, zone)
-                    if okZ and type(zi) == "table" and type(zi.name) == "string" and zi.name ~= "" then return zi.name end
-                end
-                return info.name
-            end
+-- Positions des destinations sur la carte du continent (celles de TaxiNodePosition sont celles
+-- du dessin de la carte de vol, decalees : Lakeshire tombait dans une autre zone, 14/12).
+local function ContinentSpots(cont)
+    local spots = {}
+    local tm = rawget(_G, "C_TaxiMap")
+    if not (cont and tm and tm.GetAllTaxiNodes) then return spots end
+    local ok, nodes = pcall(tm.GetAllTaxiNodes, cont)
+    if not (ok and type(nodes) == "table") then return spots end
+    for _, n in ipairs(nodes) do
+        local pos = n.position
+        local x, y
+        if type(pos) == "table" then
+            if pos.GetXY then x, y = pos:GetXY() else x, y = pos.x, pos.y end
         end
+        if n.slotIndex and x and y then spots[n.slotIndex] = { x = x, y = y } end
     end
+    return spots
+end
+-- La zone (pas une sous-zone, pas une ville a part) de la carte `id`.
+local ZONE = 3 -- (Enum.UIMapType.Zone)
+local function ZoneOf(cm, id)
+    for _ = 1, 6 do
+        local okI, info = pcall(cm.GetMapInfo, id)
+        if not (okI and type(info) == "table") then return nil end
+        local city = CITY_ZONE[info.mapID or id]
+        if city then
+            local okZ, zi = pcall(cm.GetMapInfo, city)
+            return okZ and type(zi) == "table" and zi.name or nil
+        end
+        if info.mapType == ZONE then return info.name end
+        if (info.mapType or 0) < ZONE then return nil end -- (continent, monde : trop haut)
+        id = info.parentMapID
+        if not id then return nil end
+    end
+end
+-- Region d'une destination : sa zone sur la carte du continent ; la fin de son nom (« Lakeshire,
+-- Redridge ») fait foi si elle ne colle pas avec la zone trouvee ; sinon « Ailleurs ».
+local function RegionOf(slot, name, spots, cont)
     local tail = type(name) == "string" and name:match(",%s*(.-)%s*$")
-    if tail and tail ~= "" then return tail end
-    return L().FT_ELSEWHERE or "Elsewhere"
+    if tail == "" then tail = nil end
+    local zone
+    local cm = rawget(_G, "C_Map")
+    local sp = spots and spots[slot]
+    if sp and cont and cm and cm.GetMapInfoAtPosition and cm.GetMapInfo then
+        local okI, info = pcall(cm.GetMapInfoAtPosition, cont, sp.x, sp.y)
+        if okI and type(info) == "table" and info.mapID and info.mapID ~= cont then zone = ZoneOf(cm, info.mapID) end
+    end
+    if zone and tail and not zone:lower():find(tail:lower(), 1, true) then
+        if DWE.FLog then DWE.FLog("vol : zone " .. zone .. " ne colle pas avec " .. tostring(name) .. ", gardee : " .. tail) end
+        zone = nil
+    end
+    return zone or tail or (L().FT_ELSEWHERE or "Elsewhere")
 end
 
 -- Destinations atteignables, avec region, distance et prix ; regions triees par la destination la
 -- plus proche, destinations par distance.
 function DWE.FlightTalkData()
     local dests, byRegion, regions = {}, {}, {}
+    local cont = DWE.FlightContinentMap and DWE.FlightContinentMap()
+    local spots = ContinentSpots(cont)
     local n = (NumTaxiNodes and NumTaxiNodes()) or 0
     for i = 1, n do
         local okT, t = pcall(TaxiNodeGetType, i)
@@ -73,7 +104,7 @@ function DWE.FlightTalkData()
             local okC, cost = pcall(TaxiNodeCost, i)
             local yd = DWE.FlightRouteYd and select(1, DWE.FlightRouteYd(i)) or nil
             local d = { slot = i, name = name, short = name:match("^[^,]+") or name, cost = okC and tonumber(cost) or 0,
-                yd = yd, region = RegionOf(i, name) }
+                yd = yd, region = RegionOf(i, name, spots, cont) }
             dests[#dests + 1] = d
         end
     end
@@ -231,8 +262,8 @@ end
 --------------------------------------------------------------------------------
 local ADDON = "Interface\\AddOns\\Storytale\\"
 local INK = { 0.24, 0.14, 0.07 }
-local CW, CH = 360, 330         -- carnet
-local MW, MH = 320, 220         -- carte dessinee
+local CW, CH = 320, 395         -- carnet
+local MW, MH = 280, 280         -- carte dessinee (carree, comme celle de la carte de vol)
 local carnet = CreateFrame("Frame", "DWE_FlightCarnet", UIParent)
 carnet:Hide()
 carnet:SetSize(CW, CH)
@@ -261,36 +292,24 @@ Font(carnet.info, 12)
 carnet.info:SetPoint("TOP", carnet.sub, "BOTTOM", 0, -6)
 DWE.flightCarnet = carnet
 
--- La carte du continent, en tuiles (celles de la carte du monde du jeu), teinte vieille carte.
-local mapDrawn
-local function DrawMap(cont)
-    if mapDrawn == cont then return true end
-    for _, t in ipairs(carnet.tiles) do t:Hide() end
-    local cm = rawget(_G, "C_Map")
-    if not (cont and cm and cm.GetMapArtLayers and cm.GetMapArtLayerTextures) then return false end
-    local okL, layers = pcall(cm.GetMapArtLayers, cont)
-    local layer = okL and type(layers) == "table" and layers[1]
-    local okT, files = pcall(cm.GetMapArtLayerTextures, cont, 1)
-    if not (layer and okT and type(files) == "table" and #files > 0) then return false end
-    local lw, lh = layer.layerWidth, layer.layerHeight
-    local tw, th = layer.tileWidth, layer.tileHeight
-    if not (lw and lh and tw and th and lw > 0 and lh > 0) then return false end
-    local cols = math.ceil(lw / tw)
-    local sx, sy = MW / lw, MH / lh
-    for i, file in ipairs(files) do
-        local t = carnet.tiles[i] or carnet.map:CreateTexture(nil, "ARTWORK")
-        carnet.tiles[i] = t
-        local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
-        t:ClearAllPoints()
-        t:SetPoint("TOPLEFT", carnet.map, "TOPLEFT", col * tw * sx, -row * th * sy)
-        t:SetSize(tw * sx, th * sy)
-        t:SetTexture(file)
-        if t.SetDesaturated then t:SetDesaturated(true) end
-        t:SetVertexColor(1.0, 0.86, 0.62)
-        t:SetAlpha(0.55)
-        t:Show()
+-- Le dessin de la carte de vol du jeu (SetTaxiMap : le meme que sa fenetre, donc les points et
+-- les trajets tombent juste), teinte vieille carte.
+local function DrawMap()
+    local t = carnet.art
+    if not t then
+        t = carnet.map:CreateTexture(nil, "ARTWORK")
+        t:SetAllPoints(carnet.map)
+        carnet.art = t
     end
-    mapDrawn = cont
+    local set = rawget(_G, "SetTaxiMap")
+    if not set then t:Hide() return false end
+    t:SetTexCoord(0, 1, 0, 1)
+    local ok = pcall(set, t)
+    if not ok then t:Hide() return false end
+    if t.SetDesaturated then t:SetDesaturated(true) end
+    t:SetVertexColor(1.0, 0.86, 0.62)
+    t:SetAlpha(0.6)
+    t:Show()
     return true
 end
 
@@ -367,8 +386,7 @@ function DWE.FlightCarnetUpdate()
     carnet:ClearAllPoints()
     carnet:SetPoint("RIGHT", box, "LEFT", -24, 0)
     carnet:Show()
-    local cont = DWE.FlightContinentMap and DWE.FlightContinentMap()
-    DrawMap(cont)
+    DrawMap()
     local dests, regions = DWE.FlightTalkData()
     local opt = DWE.currentOptions and DWE.currentOptions[DWE.selectedIndex]
     local slot = opt and (opt.flightSlot or (st.leaving and st.leaving))

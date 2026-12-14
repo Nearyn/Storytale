@@ -7109,22 +7109,39 @@ do -- Maitre de vol en conversation (mode par defaut, 14/12) : regions, destinat
     DWE.currentOptions[#DWE.currentOptions].action()
     check(closed == true, "flight talk: Goodbye closes the hidden flight map too")
     M.FireEvent("TAXIMAP_CLOSED")
-    -- Capitales rangees dans leur zone (Hurlevent -> Elwynn), par la carte du jeu
+    -- Regions par la carte du continent (positions de C_TaxiMap, pas celles du dessin de la carte
+    -- de vol) : capitale dans sa zone, sous-zone remontee a sa zone, nom « X, Zone » qui fait foi
     do
-        local oCM, oCont = C_Map, DWE.FlightContinentMap
-        local oPos = TaxiNodePosition
-        C_Map = { GetMapInfoAtPosition = function(_, x) if x == 1 then return { mapID = 1453, name = "Stormwind City" } end
-                return { mapID = 1436, name = "Westfall" } end,
-            GetMapInfo = function(id) return ({ [1429] = { name = "Elwynn Forest" } })[id] end }
+        local oCM, oCont, oTM = C_Map, DWE.FlightContinentMap, C_TaxiMap
+        local maps = {
+            [1453] = { mapID = 1453, name = "Stormwind City", mapType = 3, parentMapID = 1415 },
+            [1429] = { mapID = 1429, name = "Elwynn Forest", mapType = 3, parentMapID = 1415 },
+            [1436] = { mapID = 1436, name = "Westfall", mapType = 3, parentMapID = 1415 },
+            [9001] = { mapID = 9001, name = "Riverglades", mapType = 5, parentMapID = 1433 },
+            [1433] = { mapID = 1433, name = "Redridge Mountains", mapType = 3, parentMapID = 1415 },
+            [9002] = { mapID = 9002, name = "The Hinterlands", mapType = 3, parentMapID = 1415 },
+            [1415] = { mapID = 1415, name = "Eastern Kingdoms", mapType = 2 },
+        }
+        local at = { [6] = 1453, [7] = 9001, [8] = 9001, [2] = 9002 }
+        C_TaxiMap = { GetAllTaxiNodes = function()
+            local t = {}
+            for i = 1, #nodes do t[#t + 1] = { slotIndex = i, position = { x = i / 20, y = 0.5 } } end
+            return t
+        end }
+        C_Map = { GetMapInfoAtPosition = function(_, x) local i = math.floor(x * 20 + 0.5); return maps[at[i] or 1436] end,
+            GetMapInfo = function(id) return maps[id] end }
         DWE.FlightContinentMap = function() return 1415 end
-        TaxiNodePosition = function(i) return (i == 6) and 1 or 2, 0.5 end
-        M.FireEvent("TAXIMAP_OPENED")
-        local _, sw = Find(function(o) return o.flightSlot == 6 end)
-        local _, wf = Find(function(o) return o.flightRegion == "Westfall" end)
-        check(sw and sw.rawLabel:find("Elwynn Forest", 1, true) and not sw.rawLabel:find("Stormwind City", 1, true) and wf,
-            "flight talk: a capital is in its zone (Stormwind in Elwynn Forest) (" .. Labels() .. ")")
-        M.FireEvent("TAXIMAP_CLOSED")
-        C_Map, DWE.FlightContinentMap, TaxiNodePosition = oCM, oCont, oPos
+        local saved8 = nodes[8][1]
+        nodes[8][1] = "Lakeshire, Redridge"
+        local data = DWE.FlightTalkData()
+        local reg = {}
+        for _, d in ipairs(data) do reg[d.slot] = d.region end
+        check(reg[6] == "Elwynn Forest", "flight talk: a capital is in its zone (Stormwind in Elwynn Forest) (" .. tostring(reg[6]) .. ")")
+        check(reg[8] == "Redridge Mountains", "flight talk: a subzone goes up to its zone (Lakeshire in Redridge Mountains, not Riverglades) (" .. tostring(reg[8]) .. ")")
+        check(reg[2] == "Arathi", "flight talk: the name's own zone wins when the map disagrees (Refuge Pointe, Arathi) (" .. tostring(reg[2]) .. ")")
+        check(reg[5] == "Wetlands" , "flight talk: names agreeing with the map keep the map's zone name (" .. tostring(reg[5]) .. ")")
+        nodes[8][1] = saved8
+        C_Map, DWE.FlightContinentMap, C_TaxiMap = oCM, oCont, oTM
     end
     -- Peu de destinations : directement, sans regions ; option coupee : la carte du jeu
     nodes = { { "Here", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 45 }, { "Thelsamar, Loch Modan", "REACHABLE", 144 } }
