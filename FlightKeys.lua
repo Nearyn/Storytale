@@ -288,6 +288,7 @@ local function Dist(yd)
     end
     return string.format("%d yd", math.floor(yd + 0.5))
 end
+DWE.FlightDistText = Dist
 local function Time(sec)
     sec = math.floor(sec + 0.5)
     return sec >= 60 and string.format("%d:%02d", math.floor(sec / 60), sec % 60) or string.format("0:%02d", sec)

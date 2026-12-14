@@ -223,3 +223,210 @@ function DWE.FlightTalkEnd()
     DWE.flightTalk = nil
     return st ~= nil and not st.map
 end
+
+--------------------------------------------------------------------------------
+-- Le carnet de route (essai 1, 14/12) : une page de parchemin a cote de la roue, le continent
+-- dessine comme une vieille carte (la carte du jeu, en sepia), les destinations a l'encre, le
+-- trajet du choix en cours trace a la plume, et sous la carte : nom, region, distance, prix.
+--------------------------------------------------------------------------------
+local ADDON = "Interface\\AddOns\\Storytale\\"
+local INK = { 0.24, 0.14, 0.07 }
+local CW, CH = 360, 330         -- carnet
+local MW, MH = 320, 220         -- carte dessinee
+local carnet = CreateFrame("Frame", "DWE_FlightCarnet", UIParent)
+carnet:Hide()
+carnet:SetSize(CW, CH)
+carnet:SetFrameStrata("MEDIUM")
+carnet.bg = carnet:CreateTexture(nil, "BACKGROUND")
+carnet.bg:SetAllPoints()
+carnet.bg:SetTexture(ADDON .. "Parchment.png")
+carnet.map = CreateFrame("Frame", nil, carnet)
+carnet.map:SetSize(MW, MH)
+carnet.map:SetPoint("TOP", carnet, "TOP", 0, -20)
+if carnet.map.SetClipsChildren then carnet.map:SetClipsChildren(true) end
+carnet.tiles, carnet.dots, carnet.lines = {}, {}, {}
+local function Font(fs, size, file)
+    fs:SetFont(file or "Fonts\\FRIZQT__.TTF", size, "")
+    fs:SetTextColor(INK[1], INK[2], INK[3])
+    fs:SetShadowOffset(0, 0)
+end
+carnet.title = carnet:CreateFontString(nil, "OVERLAY")
+Font(carnet.title, 20, "Fonts\\MORPHEUS.TTF")
+carnet.title:SetPoint("TOP", carnet.map, "BOTTOM", 0, -10)
+carnet.sub = carnet:CreateFontString(nil, "OVERLAY")
+Font(carnet.sub, 12)
+carnet.sub:SetPoint("TOP", carnet.title, "BOTTOM", 0, -4)
+carnet.info = carnet:CreateFontString(nil, "OVERLAY")
+Font(carnet.info, 12)
+carnet.info:SetPoint("TOP", carnet.sub, "BOTTOM", 0, -6)
+DWE.flightCarnet = carnet
+
+-- La carte du continent, en tuiles (celles de la carte du monde du jeu), teinte vieille carte.
+local mapDrawn
+local function DrawMap(cont)
+    if mapDrawn == cont then return true end
+    for _, t in ipairs(carnet.tiles) do t:Hide() end
+    local cm = rawget(_G, "C_Map")
+    if not (cont and cm and cm.GetMapArtLayers and cm.GetMapArtLayerTextures) then return false end
+    local okL, layers = pcall(cm.GetMapArtLayers, cont)
+    local layer = okL and type(layers) == "table" and layers[1]
+    local okT, files = pcall(cm.GetMapArtLayerTextures, cont, 1)
+    if not (layer and okT and type(files) == "table" and #files > 0) then return false end
+    local lw, lh = layer.layerWidth, layer.layerHeight
+    local tw, th = layer.tileWidth, layer.tileHeight
+    if not (lw and lh and tw and th and lw > 0 and lh > 0) then return false end
+    local cols = math.ceil(lw / tw)
+    local sx, sy = MW / lw, MH / lh
+    for i, file in ipairs(files) do
+        local t = carnet.tiles[i] or carnet.map:CreateTexture(nil, "ARTWORK")
+        carnet.tiles[i] = t
+        local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", carnet.map, "TOPLEFT", col * tw * sx, -row * th * sy)
+        t:SetSize(tw * sx, th * sy)
+        t:SetTexture(file)
+        if t.SetDesaturated then t:SetDesaturated(true) end
+        t:SetVertexColor(1.0, 0.86, 0.62)
+        t:SetAlpha(0.55)
+        t:Show()
+    end
+    mapDrawn = cont
+    return true
+end
+
+local function MapXY(x, y) return x * MW, -y * MH end
+local function Dot(i, x, y, size, r, g, b, a)
+    local d = carnet.dots[i] or carnet.map:CreateTexture(nil, "OVERLAY")
+    carnet.dots[i] = d
+    d:SetTexture("Interface\\COMMON\\Indicator-Gray")
+    d:SetSize(size, size)
+    d:SetVertexColor(r, g, b, a or 1)
+    local px, py = MapXY(x, y)
+    d:ClearAllPoints()
+    d:SetPoint("CENTER", carnet.map, "TOPLEFT", px, py)
+    d:Show()
+    return d
+end
+local function Line(i)
+    if not carnet.map.CreateLine then return nil end
+    local l = carnet.lines[i] or carnet.map:CreateLine(nil, "OVERLAY")
+    carnet.lines[i] = l
+    l:SetColorTexture(INK[1], INK[2], INK[3], 0.9)
+    l:SetThickness(2.5)
+    return l
+end
+
+-- Le trajet de `slot` (etapes) en coordonnees de la carte ; nil si inconnu.
+local function Legs(slot)
+    if not (slot and GetNumRoutes and TaxiGetSrcX) then return nil end
+    local okR, n = pcall(GetNumRoutes, slot)
+    if not (okR and type(n) == "number" and n > 0 and n < 50) then return nil end
+    local legs = {}
+    for j = 1, n do
+        local ax, ay, bx, by = TaxiGetSrcX(slot, j), TaxiGetSrcY(slot, j), TaxiGetDestX(slot, j), TaxiGetDestY(slot, j)
+        if not (ax and ay and bx and by) then return nil end
+        legs[#legs + 1] = { ax, ay, bx, by }
+    end
+    return legs
+end
+
+-- Trace la plume : chaque etape a son tour, en DWE.FLIGHT_INK_TIME secondes en tout.
+DWE.FLIGHT_INK_TIME = 0.7
+local ink = { legs = nil, t = 0 }
+local function InkStep(el)
+    local legs = ink.legs
+    if not legs then return end
+    ink.t = ink.t + (el or 0)
+    local per = DWE.FLIGHT_INK_TIME / #legs
+    for j, lg in ipairs(legs) do
+        local l = Line(j)
+        if l then
+            local f = math.max(0, math.min(1, (ink.t - (j - 1) * per) / per))
+            if f <= 0 then
+                l:Hide()
+            else
+                local ax, ay = MapXY(lg[1], lg[2])
+                local bx, by = MapXY(lg[3], lg[4])
+                l:SetStartPoint("TOPLEFT", carnet.map, ax, ay)
+                l:SetEndPoint("TOPLEFT", carnet.map, ax + (bx - ax) * f, ay + (by - ay) * f)
+                l:Show()
+            end
+        end
+    end
+    for j = #legs + 1, #carnet.lines do carnet.lines[j]:Hide() end
+    if ink.t >= DWE.FLIGHT_INK_TIME then ink.done = true end
+end
+carnet:SetScript("OnUpdate", function(_, el) if ink.legs and not ink.done then InkStep(el) end end)
+
+-- Le carnet pour le choix en cours de la roue : une destination (son trajet), une region (ses
+-- destinations), sinon toutes les destinations.
+function DWE.FlightCarnetUpdate()
+    local st = DWE.flightTalk
+    local box = DWE.choiceBox
+    if not (st and not st.map and box and box:IsShown()) then carnet:Hide() return end
+    carnet:ClearAllPoints()
+    carnet:SetPoint("RIGHT", box, "LEFT", -24, 0)
+    carnet:Show()
+    local cont = DWE.FlightContinentMap and DWE.FlightContinentMap()
+    DrawMap(cont)
+    local dests, regions = DWE.FlightTalkData()
+    local opt = DWE.currentOptions and DWE.currentOptions[DWE.selectedIndex]
+    local slot = opt and (opt.flightSlot or (st.leaving and st.leaving))
+    local region = opt and opt.flightRegion or st.region
+    -- points : les destinations (celles de la region en avant), ici, et la destination choisie
+    for _, d in ipairs(carnet.dots) do d:Hide() end
+    local n = 0
+    for _, d in ipairs(dests) do
+        local okP, x, y = pcall(TaxiNodePosition, d.slot)
+        if okP and x and y then
+            n = n + 1
+            local hot = d.slot == slot
+            local inRegion = region and d.region == region
+            Dot(n, x, y, hot and 14 or (inRegion and 10 or 7), INK[1], INK[2], INK[3], (hot or inRegion) and 1 or 0.55)
+        end
+    end
+    local here
+    for i = 1, ((NumTaxiNodes and NumTaxiNodes()) or 0) do
+        local okT, t = pcall(TaxiNodeGetType, i)
+        if okT and t == "CURRENT" then here = i end
+    end
+    if here then
+        local okP, x, y = pcall(TaxiNodePosition, here)
+        if okP and x and y then n = n + 1; Dot(n, x, y, 14, 0.55, 0.08, 0.05, 1) end
+    end
+    -- trajet a la plume (redessine seulement si la destination change)
+    if slot ~= ink.slot then
+        ink.slot = slot
+        ink.legs = slot and Legs(slot) or nil
+        ink.t, ink.done = 0, false
+        for _, l in ipairs(carnet.lines) do l:Hide() end
+        if ink.legs then InkStep(0) end
+    end
+    -- texte
+    local d
+    for _, x in ipairs(dests) do if x.slot == slot then d = x end end
+    if d then
+        carnet.title:SetText(d.short)
+        carnet.sub:SetText(d.region)
+        local parts = {}
+        if d.yd and DWE.FlightDistText then parts[#parts + 1] = DWE.FlightDistText(d.yd) end
+        local legs = ink.legs and #ink.legs or 0
+        if legs > 1 then parts[#parts + 1] = string.format(L().FT_STOPS or "%d stops", legs - 1) end
+        if (d.cost or 0) > 0 then parts[#parts + 1] = Money(d.cost) end
+        carnet.info:SetText(table.concat(parts, "   ·   "))
+    elseif region then
+        local count = 0
+        for _, r in ipairs(regions) do if r.name == region then count = #r.dests end end
+        carnet.title:SetText(region)
+        carnet.sub:SetText(string.format(L().FT_DESTS or "%d destinations", count))
+        carnet.info:SetText("")
+    else
+        carnet.title:SetText(L().FT_CARNET or "Flight routes")
+        carnet.sub:SetText(string.format(L().FT_DESTS or "%d destinations", #dests))
+        carnet.info:SetText("")
+    end
+end
+if hooksecurefunc then
+    hooksecurefunc(DWE, "UpdateVisuals", function() pcall(DWE.FlightCarnetUpdate) end)
+end
+if DWE.choiceBox then DWE.choiceBox:HookScript("OnHide", function() carnet:Hide() end) end

@@ -7065,6 +7065,15 @@ do -- Maitre de vol en conversation (mode par defaut, 14/12) : regions, destinat
     check(arathi and arathi.disabled == true, "flight talk: a flight you cannot afford is greyed")
     local iMap = Find(function(o) return o.flightMap end)
     check(iMap and DWE.currentOptions[#DWE.currentOptions].isGoodbye, "flight talk: 'Show me the map' and Goodbye at the end")
+    -- carnet de route (essai) : a cote de la roue, suit le choix en cours
+    check(DWE_FlightCarnet:IsShown(), "flight carnet: shown beside the wheel")
+    for i, o in ipairs(DWE.currentOptions) do if o.flightRegion == "Hillsbrad" then DWE.selectedIndex = i end end
+    DWE.UpdateVisuals()
+    check(DWE.flightCarnet.title:GetText() == "Hillsbrad", "flight carnet: a region chosen in the wheel, its name in the carnet")
+    for i, o in ipairs(DWE.currentOptions) do if o.flightSlot == 5 then DWE.selectedIndex = i end end
+    DWE.UpdateVisuals()
+    check(DWE.flightCarnet.title:GetText() == "Menethil Harbor" and DWE.flightCarnet.sub:GetText() == "Wetlands",
+        "flight carnet: a destination chosen, its name and region")
     -- region choisie : ses destinations + Retour, et la bulle repond
     hb.action()
     check(DWE.bookRawBody == string.format(DWE.L.FT_REGION, "Hillsbrad"), "flight talk: he answers about the region")
@@ -7084,6 +7093,7 @@ do -- Maitre de vol en conversation (mode par defaut, 14/12) : regions, destinat
     check(took == 3, "flight talk: then we fly to it")
     M.FireEvent("TAXIMAP_CLOSED")
     check(not DWE.flightTalk and not DWE.choiceBox:IsShown(), "flight talk: the map closed (flying), the wheel goes away")
+    check(not DWE_FlightCarnet:IsShown(), "flight carnet: gone with the wheel")
     -- « Montrez-moi la carte » : la roue s'en va, la carte et la liste reviennent
     TaxiFrame:Show()
     M.FireEvent("TAXIMAP_OPENED")

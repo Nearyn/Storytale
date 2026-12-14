@@ -1084,6 +1084,17 @@ local FLIGHT_TALK = {
         region = "%s啊。具體去哪裡？", go = "去%s。需要%s。抓緊了！", gofree = "去%s。抓緊了！",
         map = "給我看看地圖", elsewhere = "其他地方", opt = "飛行管理員對話模式" },
 }
+local FLIGHT_CARNET = {
+    enUS = { "Flight routes", "%d destinations", "%d stops" }, frFR = { "Routes aériennes", "%d destinations", "%d escales" },
+    deDE = { "Flugrouten", "%d Ziele", "%d Zwischenstopps" }, esES = { "Rutas de vuelo", "%d destinos", "%d escalas" },
+    esMX = { "Rutas de vuelo", "%d destinos", "%d escalas" }, itIT = { "Rotte di volo", "%d destinazioni", "%d scali" },
+    ptBR = { "Rotas de voo", "%d destinos", "%d escalas" }, ruRU = { "Маршруты полетов", "Пунктов назначения: %d", "Пересадок: %d" },
+    koKR = { "비행 경로", "목적지 %d곳", "경유 %d회" }, zhCN = { "飞行路线", "%d个目的地", "%d次中转" }, zhTW = { "飛行路線", "%d個目的地", "%d次中轉" },
+}
+for loc, t in pairs(FLIGHT_CARNET) do
+    local dest = (loc == "enUS") and enUS or T[loc]
+    if dest then dest.FT_CARNET, dest.FT_DESTS, dest.FT_STOPS = t[1], t[2], t[3] end
+end
 for loc, t in pairs(FLIGHT_TALK) do
     local dest = (loc == "enUS") and enUS or T[loc]
     if dest then
