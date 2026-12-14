@@ -294,6 +294,11 @@ DWE.flightCarnet = carnet
 
 -- Le dessin de la carte de vol du jeu (SetTaxiMap : le meme que sa fenetre, donc les points et
 -- les trajets tombent juste), teinte vieille carte.
+-- Cartes dessinees de Storytale, a la place du dessin du jeu (meme cadrage que la carte de vol,
+-- donc meme repere pour les points) : identifiant du fichier de la carte du jeu -> image.
+DWE.FLIGHT_ART = {
+    [8033753] = "FlightMapEK.png", -- Royaumes de l'Est (Forever)
+}
 local function DrawMap()
     local t = carnet.art
     if not t then
@@ -306,9 +311,19 @@ local function DrawMap()
     t:SetTexCoord(0, 1, 0, 1)
     local ok = pcall(set, t)
     if not ok then t:Hide() return false end
-    if t.SetDesaturated then t:SetDesaturated(true) end
-    t:SetVertexColor(1.0, 0.86, 0.62)
-    t:SetAlpha(0.6)
+    local okF, fid = pcall(function() return t.GetTextureFileID and t:GetTextureFileID() or t:GetTexture() end)
+    local art = okF and DWE.FLIGHT_ART[tonumber(fid) or -1]
+    if art then
+        t:SetTexture(ADDON .. art)
+        t:SetTexCoord(0, 1, 0, 1)
+        if t.SetDesaturated then t:SetDesaturated(false) end
+        t:SetVertexColor(1, 1, 1)
+        t:SetAlpha(1)
+    else
+        if t.SetDesaturated then t:SetDesaturated(true) end
+        t:SetVertexColor(1.0, 0.86, 0.62)
+        t:SetAlpha(0.6)
+    end
     t:Show()
     return true
 end
