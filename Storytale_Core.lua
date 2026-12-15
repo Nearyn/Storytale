@@ -7755,13 +7755,26 @@ end
 -- Place du texte quand seule la roue suit le PNJ (option) : une seule place pour tous les themes
 -- en cadre, a part des autres (elles ne bougent pas). Retenue en part de l'ecran (centre du
 -- cadre en largeur, bas du cadre en hauteur) : la meme place dans toutes les resolutions.
--- DialogueWheelE_FollowTextPos = { fx = ..., fy = ... }
+-- Deux places (Nearyn 15/12) : roue sur le PNJ, et roue decrochee (PNJ hors de l'ecran) ; la
+-- seconde, tant qu'elle n'a pas ete deplacee, est la place du theme (texte et roue).
+-- DialogueWheelE_FollowTextPos = { fx, fy, lost = { fx, fy }, lostWheel = { fx, fy } }
 DWE.FOLLOW_TEXT_DEFAULT = { fx = 0.5, fy = 0.14 }
+local function Laid() return DWE.FramedLaid and DWE.FramedLaid() end
+local function FollowSaved(key)
+    local p = DialogueWheelE_FollowTextPos
+    if type(p) ~= "table" then return nil end
+    if key then p = p[key] end
+    if type(p) ~= "table" or not tonumber(p.fx) or not tonumber(p.fy) then return nil end
+    return p
+end
 local function FollowTextPlace()
     local w, h = Screen()
     local tw = Size(textBox)
-    local p = DialogueWheelE_FollowTextPos
-    if type(p) ~= "table" or not tonumber(p.fx) or not tonumber(p.fy) then p = DWE.FOLLOW_TEXT_DEFAULT end
+    local p = FollowSaved(Laid() and "lost" or nil)
+    if not p then
+        if Laid() then return nil end -- (place du theme)
+        p = DWE.FOLLOW_TEXT_DEFAULT
+    end
     local x = p.fx * w - tw / 2
     local y = p.fy * h
     -- (toujours dans l'ecran, dessin du theme compris)
@@ -7775,12 +7788,31 @@ function DWE.FollowTextSave()
     if not x then return end
     local w, h = Screen()
     local tw = Size(textBox)
-    DialogueWheelE_FollowTextPos = { fx = (x + tw / 2) / w, fy = y / h }
+    local p = type(DialogueWheelE_FollowTextPos) == "table" and DialogueWheelE_FollowTextPos or {}
+    DialogueWheelE_FollowTextPos = p
+    if Laid() then
+        p.lost = { fx = (x + tw / 2) / w, fy = y / h }
+    else
+        p.fx, p.fy = (x + tw / 2) / w, y / h
+    end
     Put(textBox, "BOTTOMLEFT", x, y)
+end
+-- Roue decrochee deplacee (option) : retenue a part, coin haut gauche en part de l'ecran.
+function DWE.FollowWheelSave()
+    local x, y = DWE.FramedCorner(choiceBox, true)
+    if not x then return end
+    local w, h = Screen()
+    local p = type(DialogueWheelE_FollowTextPos) == "table" and DialogueWheelE_FollowTextPos or {}
+    DialogueWheelE_FollowTextPos = p
+    p.lostWheel = { fx = x / w, fy = y / h }
+    Put(choiceBox, "TOPLEFT", x, y)
 end
 -- Coin bas gauche du texte.
 local function TextPlace()
-    if DWE.FramedWheelFollows and DWE.FramedWheelFollows() then return FollowTextPlace() end
+    if DWE.FramedWheelFollows and DWE.FramedWheelFollows() then
+        local x, y = FollowTextPlace()
+        if x then return x, y end
+    end
     local slot = DWE.ThemePosSlotGet(false)
     local t = slot and slot.text
     if t and t.ui and t.x then return t.x, t.y end
@@ -7797,6 +7829,13 @@ local function TextPlace()
 end
 -- Coin haut gauche de la roue (par defaut : sous le texte, bords alignes).
 local function WheelPlace(tx, ty)
+    if DWE.FramedWheelFollows and DWE.FramedWheelFollows() and Laid() then
+        local q = FollowSaved("lostWheel")
+        if q then
+            local w, h = Screen()
+            return q.fx * w, q.fy * h
+        end
+    end
     local slot = DWE.ThemePosSlotGet(false)
     local p = slot and slot.wheel
     if p and p.ui and p.x then return p.x, p.y end
@@ -7878,7 +7917,8 @@ end
 function DWE.FramedSave(which)
     -- (seule la roue suit le PNJ : le texte a sa propre place, les places des themes ne changent pas)
     if DWE.FramedWheelFollows and DWE.FramedWheelFollows() then
-        if which ~= "wheel" then DWE.FollowTextSave() end
+        if which ~= "wheel" then DWE.FollowTextSave() elseif Laid() then DWE.FollowWheelSave() end
+        DWE.FramedFit()
         return
     end
     local f = which == "wheel" and choiceBox or textBox
@@ -9323,6 +9363,8 @@ local function AnchorTo(plate)
     if follow.framedLaid then
         follow.framedLaid = nil
         DWE.SetWheelNoTail(false)
+        -- (le texte revient a sa place "roue sur le PNJ")
+        if DWE.FramedRestoreText and not textBox.dweMoving then pcall(DWE.FramedRestoreText) end
     end
     if follow.instLaid then
         follow.instLaid, follow.lostLaid = nil, nil
@@ -9497,6 +9539,7 @@ end
 -- Theme en cadre dont la roue suit le PNJ : sans plaque, roue et texte a leur place de theme en
 -- cadre (pas la disposition sans PNJ des bulles), une seule fois ; la roue repart sur le PNJ des
 -- que sa plaque revient.
+function DWE.FramedLaid() return follow.framedLaid == true end
 function DWE.FramedNoPlate()
     if follow.plate then
         follow.plate = nil

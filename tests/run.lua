@@ -1392,6 +1392,21 @@ do
             for k in pairs(snap) do if before[k] == nil then same = false end end
         end
         check(same, "framed theme + option: the themes' places are not touched")
+        -- PNJ hors de l'ecran : l'autre place du texte, retenue a part
+        local afx, afy = fp.fx, fp.fy
+        M.plates = {}
+        Tick()
+        check(DWE.FramedLaid(), "framed theme + option: wheel laid when the plate is lost")
+        tb.GetLeft = function() return 300 end
+        tb.GetBottom = function() return 100 end
+        DWE.FramedMoveText(10, 10)
+        tb.GetLeft, tb.GetBottom = oL, oB
+        fp = DialogueWheelE_FollowTextPos
+        check(type(fp.lost) == "table" and type(fp.lost.fx) == "number" and fp.fx == afx and fp.fy == afy,
+            "framed theme + option: detached text place kept apart from the attached one")
+        M.plates = { plate }
+        Tick()
+        check(DWE.IsFollowingNPC() and not DWE.FramedLaid(), "framed theme + option: back on the NPC after the detached place")
         DialogueWheelE_FollowTextPos = nil
         DialogueWheelE_FramedFollow = nil; DWE.SyncAttach()
         check(not DWE.IsFollowingNPC(), "option off: fixed place again")
