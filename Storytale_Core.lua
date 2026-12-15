@@ -7785,6 +7785,7 @@ end
 -- Roue a sa place, puis ecartee du texte s'ils se touchent (dessin du theme compris).
 function DWE.FramedFit()
     if not DWE.FramedFixed() or choiceBox.dweMoving or textBox.dweMoving then return end
+    if DWE.IsFollowingNPC and DWE.IsFollowingNPC() then return end -- (roue accrochee au PNJ)
     local tx, ty = DWE.FramedCorner(textBox, false)
     if not tx then return end
     local wx, wy = WheelPlace(tx, ty)
@@ -7806,6 +7807,11 @@ function DWE.FramedMoveText(dx, dy)
     if not x then return end
     Put(textBox, "BOTTOMLEFT", x + dx, y + dy)
     DWE.FramedSave("text")
+end
+function DWE.FramedRestoreText()
+    local x, y = TextPlace()
+    Put(textBox, "BOTTOMLEFT", x, y)
+    DWE.SetGripCorner(textBox, "BOTTOMRIGHT")
 end
 function DWE.FramedRestore()
     local x, y = TextPlace()
@@ -7862,7 +7868,7 @@ function DWE.FramedSave(which)
 end
 end
 function DWE.SavePosition()
-    if DWE.FramedFixed() then DWE.FramedSave("wheel") return end
+    if DWE.FramedFixed() and not (DWE.IsFollowingNPC and DWE.IsFollowingNPC()) then DWE.FramedSave("wheel") return end
     local ok, point, rel, relPoint, x, y = pcall(choiceBox.GetPoint, choiceBox)
     -- (seulement une place par rapport a l'ecran : accrochee au PNJ, ce n'est pas une place fixe)
     if ok and point and (rel == nil or rel == UIParent) then
@@ -7999,9 +8005,16 @@ function DWE.FramedTheme()
     local th = DWE.ThemeId and DWE.ThemeId()
     return th ~= nil and th ~= "transparent" and th ~= "cinema"
 end
+-- Option (joueur CurseForge, 15/12) : en theme en cadre, les choix (et les recompenses dessous)
+-- peuvent suivre le PNJ comme avant la 1.19.7 ; le cadre du texte garde sa place fixe.
+function DWE.FramedWheelFollows()
+    return DialogueWheelE_FramedFollow == true and DialogueWheelE_AttachNPC ~= false
+        and DWE.FramedTheme() and not DWE.CineBand()
+end
 local function AttachEnabled()
     -- (theme Cinematique : les choix sont dans le bandeau, pas pres du PNJ)
-    return DialogueWheelE_AttachNPC ~= false and not DWE.CineBand() and not DWE.FramedTheme()
+    return DialogueWheelE_AttachNPC ~= false and not DWE.CineBand()
+        and (not DWE.FramedTheme() or DialogueWheelE_FramedFollow == true)
 end
 DWE.AttachEnabled = AttachEnabled
 
@@ -9268,6 +9281,10 @@ function DWE.PadLiftCap(lift, wyc, o, k, kx, wheelX, closeDrop, ws, bs, co)
     return math.max(0, math.min(lift, room))
 end
 local function AnchorTo(plate)
+    if follow.framedLaid then
+        follow.framedLaid = nil
+        DWE.SetWheelNoTail(false)
+    end
     if follow.instLaid then
         follow.instLaid, follow.lostLaid = nil, nil
         if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(false) end
@@ -9376,7 +9393,9 @@ local function AnchorTo(plate)
     end
     if detach then
         follow.gpsDetached = true
-        if not follow.instLaid then pcall(DWE.LostLayout) end
+        if DWE.FramedWheelFollows() then
+            if DWE.FramedNoPlate then DWE.FramedNoPlate() end
+        elseif not follow.instLaid then pcall(DWE.LostLayout) end
         return
     end
     follow.gpsDetached = nil
@@ -9403,7 +9422,10 @@ local function AnchorTo(plate)
     if padLift > 0 then padLift = DWE.PadLiftCap(padLift, wy + cwy, o, k, kx, wheelX, closeDrop, ws, bs, co) end
     choiceBox:SetPoint(m == 1 and "LEFT" or "RIGHT", plate, "CENTER", m * (wheelX * kx + cwx) / ws, (wy + cwy + padLift) / ws)
     DWE.SnapToPixels(choiceBox)
-    if not DWE.IsCinema() then
+    if DWE.FramedWheelFollows() then
+        -- (theme en cadre : seule la roue suit le PNJ, le texte reste a sa place)
+        if DWE.FramedRestoreText then pcall(DWE.FramedRestoreText) end
+    elseif not DWE.IsCinema() then
         local tp = m == 1 and "BOTTOMRIGHT" or "BOTTOMLEFT"
         textBox:ClearAllPoints()
         textBox:SetPoint(tp, plate, "CENTER", m * (o.textX * k + (co and co.tx or 0)) / ts,
@@ -9430,6 +9452,23 @@ local function AnchorTo(plate)
         DWE.bubbleGpsShift = shift
         DWE.Bubble.Pin(plate, ((m * o.bubbleX + mx) * k + (co and co.bx or 0) + shift) / bs,
             ((o.bubbleY + my) * k - closeDrop + (co and co.by or 0)) / bs)
+    end
+end
+
+-- Theme en cadre dont la roue suit le PNJ : sans plaque, roue et texte a leur place de theme en
+-- cadre (pas la disposition sans PNJ des bulles), une seule fois ; la roue repart sur le PNJ des
+-- que sa plaque revient.
+function DWE.FramedNoPlate()
+    if follow.plate then
+        follow.plate = nil
+        SetFrameScales(1)
+        if DWE.FLog then DWE.FLog("decroche (theme en cadre : place fixe)") end
+    end
+    if not follow.framedLaid then
+        follow.framedLaid = true
+        DWE.SetWheelNoTail(true)
+        choiceBox:ClearAllPoints()
+        pcall(DWE.FramedRestore)
     end
 end
 
@@ -9978,10 +10017,11 @@ follower:SetScript("OnUpdate", DWE.Prof("suivi du PNJ", function(_, elapsed)
         end
         Reveal()
     else
-        Unpin() -- plaque perdue (PNJ hors champ...) : retour a la place fixe
+        local framedF = DWE.FramedWheelFollows()
+        if framedF then DWE.FramedNoPlate() else Unpin() end -- plaque perdue (PNJ hors champ...) : retour a la place fixe
         -- Disposition sans PNJ deja posee : remesuree souvent (recompenses qui s'ajoutent, nouvelle
         -- page) ; la liste grandit vers le haut, jamais sur les barres d'action (01/12).
-        if follow.lostLaid and not DWE.dragActive then
+        if follow.lostLaid and not DWE.dragActive and not framedF then
             local now = GetTime and GetTime() or 0
             if now - (follow.lostT or 0) > 0.25 then
                 follow.lostT = now
@@ -9990,7 +10030,7 @@ follower:SetScript("OnUpdate", DWE.Prof("suivi du PNJ", function(_, elapsed)
         end
         if DWE.InInstanceLayout() then
             -- (pas d'attente : dans un donjon la plaque ne viendra pas)
-            if not follow.instLaid then pcall(DWE.InstanceLayout) end
+            if not follow.instLaid and not framedF then pcall(DWE.InstanceLayout) end
             Reveal()
         elseif not follow.nearAsked and follow.wait > 0.12 and not Check(UnitIsUnit, "target", "npc") then
             -- (seulement sans cible : au clic droit la plaque arrive d'elle-meme, et afficher les
@@ -10004,7 +10044,7 @@ follower:SetScript("OnUpdate", DWE.Prof("suivi du PNJ", function(_, elapsed)
             -- Hors donjon, mais le jeu n'a pas donne de plaque pour ce PNJ (garde de Fossoyeuse,
             -- 01/12) : pas de pointe vers le vide (elle montrait le joueur), la mise en page sans
             -- pointe ; si la plaque arrive ensuite, la bulle s'y accroche.
-            if not follow.instLaid then
+            if not follow.instLaid and not framedF then
                 if DWE.FLog then DWE.FLog("pas de plaque pour ce PNJ : bulle sans pointe") end
                 pcall(DWE.LostLayout)
             end
@@ -11746,7 +11786,7 @@ DWE.THEME_LIST = THEME_LIST
 -- deja entendus avec Spoken (ce n'est pas un reglage).
 -- (Liste en une chaine : un gros tableau ecrit d'un coup depasse la pile du chunk en Lua 5.1.)
 DWE.OPTION_VARS = {}
-for k in ("Pos TextPos Theme Font FontSize Opacity ShowText UseBlizzKey InteractKey ToggleKey WheelScroll SpokenTheme AttachNPC NPCOffset WheelWidth TextW TextH BubbleWidth Locked WheelTheme EscClose BookStyle ThemeFrames BookLook BookPos BookScale NoteScale QuestWidth QuestAuto PlaceSkin SpokenButton SpokenSkin SpokenStyleChosen BookSkin PlateSkin ChoiceSize WheelSide PlateStyle PlateLook ReadMarks BookTipCursor BookAutoScroll BookHighlight BookTurnFX BookVoiceTurn BookStopOnClose BookVoiceOff SpokenSmart BubbleHighlight BubbleMode CustomColors HideUI HideKeep LibraryAll LibraryUnlock LibraryStyle LibraryBg LibraryOff ZoneArt ZoneArtPaper MinimapHide DefaultsV RoundScale RoundPos NumberKeys NumberVisible NumberBright NumberIntensity BubbleProgress WheelWait ConvCam FlightOff SellCoin WheelShade HideNames ThemePos WheelH BookColours LibraryKnown LibraryRibbonSeen"):gmatch("%S+") do DWE.OPTION_VARS[#DWE.OPTION_VARS + 1] = k end
+for k in ("Pos TextPos Theme Font FontSize Opacity ShowText UseBlizzKey InteractKey ToggleKey WheelScroll SpokenTheme AttachNPC NPCOffset WheelWidth TextW TextH BubbleWidth Locked WheelTheme EscClose BookStyle ThemeFrames BookLook BookPos BookScale NoteScale QuestWidth QuestAuto PlaceSkin SpokenButton SpokenSkin SpokenStyleChosen BookSkin PlateSkin ChoiceSize WheelSide PlateStyle PlateLook ReadMarks BookTipCursor BookAutoScroll BookHighlight BookTurnFX BookVoiceTurn BookStopOnClose BookVoiceOff SpokenSmart BubbleHighlight BubbleMode CustomColors HideUI HideKeep LibraryAll LibraryUnlock LibraryStyle LibraryBg LibraryOff ZoneArt ZoneArtPaper MinimapHide DefaultsV RoundScale RoundPos NumberKeys NumberVisible NumberBright NumberIntensity BubbleProgress WheelWait ConvCam FlightOff SellCoin FramedFollow WheelShade HideNames ThemePos WheelH BookColours LibraryKnown LibraryRibbonSeen"):gmatch("%S+") do DWE.OPTION_VARS[#DWE.OPTION_VARS + 1] = k end
 function DWE.ResetAllOptions()
     for _, k in ipairs(DWE.OPTION_VARS) do _G["DialogueWheelE_" .. k] = nil end
     -- Voix des livres coupee : le reglage est remis, et aussi son etat en cours (sinon le livre
@@ -12938,6 +12978,10 @@ function DWE.InitOptionsPanel()
         if choiceBox:IsShown() then DWE.UpdateVisuals() end
         DWE.Repin()
     end, 1, 120)
+    AddCheck(L.FRAMED_FOLLOW or "Choices follow the NPC (framed themes)", 300, y - 116, function() return DialogueWheelE_FramedFollow == true end, function(self)
+        DialogueWheelE_FramedFollow = self:GetChecked() and true or nil
+        if DWE.SyncAttach then pcall(DWE.SyncAttach) end
+    end)
     AddCheck(L.QUEST_AUTO_W, 16, y - 104, function() return DialogueWheelE_QuestAuto ~= false end, function(self)
         -- ("(not x) and false or nil" donnait toujours nil : la case ne se decochait jamais.)
         if self:GetChecked() then DialogueWheelE_QuestAuto = nil else DialogueWheelE_QuestAuto = false end
@@ -13510,7 +13554,7 @@ function DWE.InitOptionsPanel()
         { "BookStyle", "BookLook", "PlateStyle", "PlateLook", "ReadMarks", "BookTipCursor", "BookAutoScroll", "BookTurnFX",
             "BookVoiceTurn", "BookStopOnClose", "BookColours", "BookPos", "BookScale", "NoteScale", "RoundScale", "RoundPos",
             "LibraryAll", "LibraryUnlock", "LibraryStyle", "LibraryBg", "LibraryOff" },
-        { "AttachNPC", "Locked", "WheelSide", "QuestAuto", "QuestWidth", "SellCoin", "NPCOffset", "Pos", "TextPos", "WheelWidth", "TextW", "TextH", "BubbleWidth" },
+        { "AttachNPC", "Locked", "WheelSide", "FramedFollow", "QuestAuto", "QuestWidth", "SellCoin", "NPCOffset", "Pos", "TextPos", "WheelWidth", "TextW", "TextH", "BubbleWidth" },
         { "UseBlizzKey", "InteractKey", "ToggleKey", "EscClose", "WheelScroll", "NumberKeys", "NumberVisible", "NumberBright", "NumberIntensity", "GamePad", "PadTips", "PadFreeLook", "FlightOff", "FlightSort" },
         { "SpokenTheme", "SpokenSkin", "BookSkin", "PlateSkin", "PlaceSkin", "SpokenButton", "ShowText", "SpokenSmart", "BubbleHighlight",
             "ZoneArt", "ZoneArtPaper" },

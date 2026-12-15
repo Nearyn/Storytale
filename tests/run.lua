@@ -1308,6 +1308,37 @@ check(not DWE.IsFollowingNPC() and DWE.choiceBox._points[1] and DWE.choiceBox._p
 M.plates = { plate }
 follower._scripts.OnUpdate(follower, 0.2)
 check(DWE.IsFollowingNPC(), "re-pinned when plate back")
+-- Theme en cadre : place fixe par defaut ; option "les choix suivent le PNJ" : la roue (et les
+-- recompenses dessous) suit le PNJ, le texte garde sa place ; sans plaque, la place du cadre.
+do
+    -- (le jeu ne fait tourner le suivi que s'il est affiche)
+    local function Tick() if follower:IsShown() then follower._scripts.OnUpdate(follower, 0.2) end end
+    local oT, oF = DialogueWheelE_Theme, DialogueWheelE_ThemeFrames
+    DialogueWheelE_Theme, DialogueWheelE_ThemeFrames = "parchment", true; DWE.OnThemeChanged()
+    if DWE.FramedTheme() then
+        Tick()
+        check(not DWE.AttachEnabled() and not DWE.IsFollowingNPC(), "framed theme: wheel at its fixed place by default")
+        DialogueWheelE_FramedFollow = true; DWE.SyncAttach()
+        for _ = 1, 4 do Tick() end
+        check(DWE.AttachEnabled() and DWE.IsFollowingNPC(), "framed theme + option: the wheel follows the NPC")
+        local tp = DWE.textBox._points[#DWE.textBox._points]
+        check(tp and tp[2] ~= plate, "framed theme + option: the text keeps its fixed place")
+        M.plates = {}
+        Tick()
+        local cp = DWE.choiceBox._points[#DWE.choiceBox._points]
+        check(not DWE.IsFollowingNPC() and cp and cp[2] ~= plate, "framed theme + option: plate lost, framed fixed place")
+        M.plates = { plate }
+        Tick()
+        check(DWE.IsFollowingNPC(), "framed theme + option: back on the NPC")
+        DialogueWheelE_FramedFollow = nil; DWE.SyncAttach()
+        check(not DWE.IsFollowingNPC(), "option off: fixed place again")
+    else
+        check(false, "parchment is a framed theme here")
+    end
+    DialogueWheelE_Theme, DialogueWheelE_ThemeFrames = oT, oF; DWE.OnThemeChanged()
+    for _ = 1, 4 do Tick() end
+    check(DWE.IsFollowingNPC(), "back to the previous theme: following again")
+end
 -- Manette : l'unite "npc" disparait a l'ouverture de la quete ; on retrouve la plaque par GUID.
 do
     local oE, oG = UnitExists, UnitGUID
