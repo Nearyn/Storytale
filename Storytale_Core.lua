@@ -1184,6 +1184,7 @@ end
 -- Theme "bloc" dessine derriere la roue (nil = aucun : option decochee, Transparent ou bulle).
 function DWE.WheelThemeId()
     if DialogueWheelE_WheelTheme ~= true then return nil end
+    if DWE.FramedWheelFollows and DWE.FramedWheelFollows() then return nil end -- (roue qui suit le PNJ)
     if DWE.BubbleSkin() then return nil end
     local t = CurrentTheme()
     return THEME_STYLES[t] and t or nil
@@ -7854,7 +7855,10 @@ function DWE.FramedSave(which)
     if not slot then return end
     -- (l'autre cadre garde sa place telle qu'on la voit : retenue aussi, dans le nouveau rangement)
     local o = which == "wheel" and textBox or choiceBox
-    local ox, oy = DWE.FramedCorner(o, which ~= "wheel")
+    -- (roue accrochee au PNJ : ni mesurable, ni a retenir comme place fixe)
+    local pinned = which ~= "wheel" and DWE.IsFollowingNPC and DWE.IsFollowingNPC()
+    local ox, oy
+    if not pinned then ox, oy = DWE.FramedCorner(o, which ~= "wheel") end
     if which == "wheel" then
         slot.wheel = { point = "TOPLEFT", relPoint = "BOTTOMLEFT", x = x, y = y, ui = true }
         if ox and not (slot.text and slot.text.ui) then slot.text = { point = "BOTTOMLEFT", relPoint = "BOTTOMLEFT", x = ox, y = oy, ui = true } end
@@ -8006,7 +8010,10 @@ function DWE.FramedTheme()
     return th ~= nil and th ~= "transparent" and th ~= "cinema"
 end
 -- Option (joueur CurseForge, 15/12) : en theme en cadre, les choix (et les recompenses dessous)
--- peuvent suivre le PNJ comme avant la 1.19.7 ; le cadre du texte garde sa place fixe.
+-- peuvent suivre le PNJ comme avant la 1.19.7 ; le cadre du texte garde sa place fixe, que le
+-- joueur met hors de portee de la roue (tout faire suivre : le grand cadre partait hors de l'ecran,
+-- video de Nearyn 15/12). La roue est alors sans habillage : une roue accrochee ne peut pas etre
+-- mesuree, rien ne l'ecarte du texte ; transparente, elle gene beaucoup moins si elle le croise.
 function DWE.FramedWheelFollows()
     return DialogueWheelE_FramedFollow == true and DialogueWheelE_AttachNPC ~= false
         and DWE.FramedTheme() and not DWE.CineBand()
@@ -9424,7 +9431,7 @@ local function AnchorTo(plate)
     DWE.SnapToPixels(choiceBox)
     if DWE.FramedWheelFollows() then
         -- (theme en cadre : seule la roue suit le PNJ, le texte reste a sa place)
-        if DWE.FramedRestoreText then pcall(DWE.FramedRestoreText) end
+        if DWE.FramedRestoreText and not textBox.dweMoving then pcall(DWE.FramedRestoreText) end
     elseif not DWE.IsCinema() then
         local tp = m == 1 and "BOTTOMRIGHT" or "BOTTOMLEFT"
         textBox:ClearAllPoints()
@@ -9552,6 +9559,9 @@ function DWE.DragStart(which)
     -- (suivi arrete, place fixe : un reste de la conversation precedente ne doit pas envoyer le
     -- deplacement vers le suivi, qui ne tourne plus ; la roue restait coincee, Nearyn 07/12)
     local live = follower:IsShown()
+    -- Theme en cadre dont seule la roue suit le PNJ : le texte a sa place fixe, deplacee comme
+    -- telle (il ne bougeait pas : le deplacement reglait l'ecart au PNJ d'une bulle, Nearyn 15/12).
+    if which == "text" and DWE.FramedWheelFollows and DWE.FramedWheelFollows() then live = false end
     -- Disposition sans PNJ a l'ecran : on deplace la roue ou la bulle de cette disposition.
     if live and not follow.plate and follow.lostLaid and not DWE.bookMode then
         local off = DWE.LostOffTable(follow.layInst, true)
@@ -12315,12 +12325,24 @@ function DWE.InitOptionsPanel()
         DialogueWheelE_ThemeFrames = not self:GetChecked()
         RefreshTiles()
         DWE.OnThemeChanged()
+        if DWE.wheelThemeCheckGrey then pcall(DWE.wheelThemeCheckGrey) end
     end)
     y = y - 30
-    AddCheck(L.WHEEL_THEME, 16, y, function() return DialogueWheelE_WheelTheme == true end, function(self)
+    local wheelThemeCheck = AddCheck(L.WHEEL_THEME, 16, y, function() return DialogueWheelE_WheelTheme == true end, function(self)
         DialogueWheelE_WheelTheme = self:GetChecked() and true or false
         DWE.OnThemeChanged()
     end)
+    -- (grisee quand la roue suit le PNJ en theme en cadre : elle n'est alors pas habillee)
+    DWE.wheelThemeCheckGrey = function()
+        local off = DialogueWheelE_FramedFollow == true and DialogueWheelE_ThemeFrames == true
+        if not wheelThemeCheck then return end
+        if off then wheelThemeCheck:Disable() else wheelThemeCheck:Enable() end
+        if wheelThemeCheck.Text then
+            if off then wheelThemeCheck.Text:SetTextColor(0.5, 0.5, 0.5) else wheelThemeCheck.Text:SetTextColor(1, 1, 1) end
+        end
+    end
+    DWE.wheelThemeCheckGrey()
+    refreshers[#refreshers + 1] = DWE.wheelThemeCheckGrey
     AddCheck(L.CINE_CLASSIC or "Cinematic: wheel next to the NPC (old style)", 290, y, function() return DialogueWheelE_CineClassic == true end, function(self)
         DialogueWheelE_CineClassic = self:GetChecked() and true or false
         DWE.cineAuto = nil
@@ -12981,7 +13003,13 @@ function DWE.InitOptionsPanel()
     AddCheck(L.FRAMED_FOLLOW or "Choices follow the NPC (framed themes)", 300, y - 116, function() return DialogueWheelE_FramedFollow == true end, function(self)
         DialogueWheelE_FramedFollow = self:GetChecked() and true or nil
         if DWE.SyncAttach then pcall(DWE.SyncAttach) end
+        if DWE.OnThemeChanged then pcall(DWE.OnThemeChanged) end
+        if DWE.wheelThemeCheckGrey then pcall(DWE.wheelThemeCheckGrey) end
     end)
+    do
+        local tip = AddText(L.FRAMED_FOLLOW_TIP or "Place the text out of the wheel's way. No theme on the wheel.", 326, y - 142, "GameFontDisableSmall")
+        if tip and tip.SetWidth then tip:SetWidth(250); tip:SetJustifyH("LEFT") end
+    end
     AddCheck(L.QUEST_AUTO_W, 16, y - 104, function() return DialogueWheelE_QuestAuto ~= false end, function(self)
         -- ("(not x) and false or nil" donnait toujours nil : la case ne se decochait jamais.)
         if self:GetChecked() then DialogueWheelE_QuestAuto = nil else DialogueWheelE_QuestAuto = false end
