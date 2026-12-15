@@ -1350,8 +1350,8 @@ check(not DWE.IsFollowingNPC() and DWE.choiceBox._points[1] and DWE.choiceBox._p
 M.plates = { plate }
 follower._scripts.OnUpdate(follower, 0.2)
 check(DWE.IsFollowingNPC(), "re-pinned when plate back")
--- Theme en cadre : place fixe par defaut ; option "les cadres suivent le PNJ" : texte et roue (et
--- les recompenses dessous) suivent le PNJ ensemble ; sans plaque, la place du cadre.
+-- Theme en cadre : place fixe par defaut ; option "les choix suivent le PNJ" : la roue (et les
+-- recompenses dessous) suit le PNJ, le texte garde sa place ; sans plaque, la place du cadre.
 do
     -- (le jeu ne fait tourner le suivi que s'il est affiche)
     local function Tick() if follower:IsShown() then follower._scripts.OnUpdate(follower, 0.2) end end
@@ -1364,7 +1364,7 @@ do
         for _ = 1, 4 do Tick() end
         check(DWE.AttachEnabled() and DWE.IsFollowingNPC(), "framed theme + option: the wheel follows the NPC")
         local tp = DWE.textBox._points[#DWE.textBox._points]
-        check(tp and tp[2] == plate, "framed theme + option: the text follows the NPC with the wheel")
+        check(tp and tp[2] ~= plate, "framed theme + option: the text keeps its fixed place")
         M.plates = {}
         Tick()
         local cp = DWE.choiceBox._points[#DWE.choiceBox._points]

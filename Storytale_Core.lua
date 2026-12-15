@@ -7808,6 +7808,11 @@ function DWE.FramedMoveText(dx, dy)
     Put(textBox, "BOTTOMLEFT", x + dx, y + dy)
     DWE.FramedSave("text")
 end
+function DWE.FramedRestoreText()
+    local x, y = TextPlace()
+    Put(textBox, "BOTTOMLEFT", x, y)
+    DWE.SetGripCorner(textBox, "BOTTOMRIGHT")
+end
 function DWE.FramedRestore()
     local x, y = TextPlace()
     Put(textBox, "BOTTOMLEFT", x, y)
@@ -8000,9 +8005,8 @@ function DWE.FramedTheme()
     local th = DWE.ThemeId and DWE.ThemeId()
     return th ~= nil and th ~= "transparent" and th ~= "cinema"
 end
--- Option (joueur CurseForge, 15/12) : en theme en cadre, le texte et les choix (et les recompenses
--- dessous) peuvent suivre le PNJ ensemble, comme avant la 1.19.7. (Seule la roue suivait d'abord :
--- elle passait sur le cadre du texte, et une roue accrochee ne peut pas etre mesuree pour l'ecarter.)
+-- Option (joueur CurseForge, 15/12) : en theme en cadre, les choix (et les recompenses dessous)
+-- peuvent suivre le PNJ comme avant la 1.19.7 ; le cadre du texte garde sa place fixe.
 function DWE.FramedWheelFollows()
     return DialogueWheelE_FramedFollow == true and DialogueWheelE_AttachNPC ~= false
         and DWE.FramedTheme() and not DWE.CineBand()
@@ -9418,7 +9422,10 @@ local function AnchorTo(plate)
     if padLift > 0 then padLift = DWE.PadLiftCap(padLift, wy + cwy, o, k, kx, wheelX, closeDrop, ws, bs, co) end
     choiceBox:SetPoint(m == 1 and "LEFT" or "RIGHT", plate, "CENTER", m * (wheelX * kx + cwx) / ws, (wy + cwy + padLift) / ws)
     DWE.SnapToPixels(choiceBox)
-    if not DWE.IsCinema() then
+    if DWE.FramedWheelFollows() then
+        -- (theme en cadre : seule la roue suit le PNJ, le texte reste a sa place)
+        if DWE.FramedRestoreText then pcall(DWE.FramedRestoreText) end
+    elseif not DWE.IsCinema() then
         local tp = m == 1 and "BOTTOMRIGHT" or "BOTTOMLEFT"
         textBox:ClearAllPoints()
         textBox:SetPoint(tp, plate, "CENTER", m * (o.textX * k + (co and co.tx or 0)) / ts,
@@ -9448,9 +9455,9 @@ local function AnchorTo(plate)
     end
 end
 
--- Theme en cadre qui suit le PNJ : sans plaque, roue et texte a leur place de theme en cadre (pas
--- la disposition sans PNJ des bulles), une seule fois ; ils repartent sur le PNJ des que sa plaque
--- revient.
+-- Theme en cadre dont la roue suit le PNJ : sans plaque, roue et texte a leur place de theme en
+-- cadre (pas la disposition sans PNJ des bulles), une seule fois ; la roue repart sur le PNJ des
+-- que sa plaque revient.
 function DWE.FramedNoPlate()
     if follow.plate then
         follow.plate = nil
@@ -12971,7 +12978,7 @@ function DWE.InitOptionsPanel()
         if choiceBox:IsShown() then DWE.UpdateVisuals() end
         DWE.Repin()
     end, 1, 120)
-    AddCheck(L.FRAMED_FOLLOW or "Frames follow the NPC (framed themes)", 300, y - 116, function() return DialogueWheelE_FramedFollow == true end, function(self)
+    AddCheck(L.FRAMED_FOLLOW or "Choices follow the NPC (framed themes)", 300, y - 116, function() return DialogueWheelE_FramedFollow == true end, function(self)
         DialogueWheelE_FramedFollow = self:GetChecked() and true or nil
         if DWE.SyncAttach then pcall(DWE.SyncAttach) end
     end)
