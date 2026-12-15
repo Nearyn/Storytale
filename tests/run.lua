@@ -1365,6 +1365,16 @@ do
         check(DWE.AttachEnabled() and DWE.IsFollowingNPC(), "framed theme + option: the wheel follows the NPC")
         local tp = DWE.textBox._points[#DWE.textBox._points]
         check(tp and tp[2] == plate and (tp[1] == "TOPRIGHT" or tp[1] == "TOPLEFT"), "framed theme + option: the text follows on the other side of the NPC")
+        -- deplacer le texte accroche regle son propre ecart, pas celui de la roue
+        do
+            local o = DialogueWheelE_NPCOffset
+            local w0 = type(o) == "table" and o.wheelX
+            DWE.DragStart("text"); Tick(); DWE.DragStop("text")
+            o = DialogueWheelE_NPCOffset
+            check(type(o) ~= "table" or o.wheelX == w0 or w0 == false, "framed theme + option: dragging the text leaves the wheel offset")
+            local tp2 = DWE.textBox._points[#DWE.textBox._points]
+            check(tp2 and tp2[2] == plate, "framed theme + option: text still on the NPC after a drag")
+        end
         local cpa = DWE.choiceBox._points[#DWE.choiceBox._points]
         check(cpa and tp and ((cpa[1] == "LEFT" and tp[1] == "TOPRIGHT") or (cpa[1] == "RIGHT" and tp[1] == "TOPLEFT")), "framed theme + option: text and wheel on opposite sides")
         M.plates = {}

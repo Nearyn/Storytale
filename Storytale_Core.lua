@@ -7892,6 +7892,8 @@ end
 -- a regle la sienne ou si le texte n'est pas affiche.
 function DWE.FramedSameWidth()
     if tonumber(DialogueWheelE_WheelWidth) or not (DWE.FramedFixed and DWE.FramedFixed()) then return nil end
+    -- (la roue suit le PNJ, le texte est ailleurs : la largeur du texte ne change plus la roue)
+    if DWE.FramedWheelFollows and DWE.FramedWheelFollows() then return nil end
     if (DWE.WheelPillStyle and DWE.WheelPillStyle()) or not textBox:IsShown() then return nil end
     local okT, tw = pcall(textBox.GetWidth, textBox)
     if not (okT and type(tw) == "number" and tw > 100) then return nil end
@@ -8059,7 +8061,10 @@ function DWE.WheelMirrorNow()
     if DWE.wheelSideShown ~= nil then return DWE.wheelSideShown == -1 end
     return DWE.WheelLeft()
 end
-local NPC_OFFSET_DEFAULT = { wheelX = 130, wheelY = -150, textX = -45, textY = -70, bubbleX = 0, bubbleY = -5, v = 4 }
+local NPC_OFFSET_DEFAULT = { wheelX = 130, wheelY = -150, textX = -45, textY = -70, bubbleX = 0, bubbleY = -5, v = 4,
+    -- (theme en cadre qui suit le PNJ : texte de l'autre cote ; ftX = ecart au PNJ de son bord
+    -- proche, ftY = hauteur de son haut par rapport a la plaque ; regles en le deplacant)
+    ftX = 230, ftY = 20 }
 local function NPCOffset()
     local o = DialogueWheelE_NPCOffset
     if type(o) ~= "table" then return NPC_OFFSET_DEFAULT end
@@ -9462,7 +9467,7 @@ local function AnchorTo(plate)
                 if DWE.FramedWheelFollows() then
                     local okT, tw = pcall(textBox.GetWidth, textBox)
                     tw = (okT and type(tw) == "number") and tw or 450
-                    back = wheelX * kx0 + tw * (textBox:GetScale() or 1)
+                    back = (o.ftX or 230) * kx0 + tw * (textBox:GetScale() or 1)
                 end
                 local function Fits(side)
                     local lo, hi = npc - side * back, npc + side * reach
@@ -9516,7 +9521,7 @@ local function AnchorTo(plate)
         -- s'ils ne tiennent pas dans la largeur de l'ecran.
         local tp = m == 1 and "TOPRIGHT" or "TOPLEFT"
         textBox:ClearAllPoints()
-        textBox:SetPoint(tp, plate, "CENTER", -m * (wheelX * kx + cwx) / ts, (-closeDrop + cwy) / ts)
+        textBox:SetPoint(tp, plate, "CENTER", -m * ((o.ftX or 230) * kx + cwx) / ts, ((o.ftY or 20) * k - closeDrop + cwy) / ts)
         DWE.SnapToPixels(textBox)
         DWE.SetGripCorner(textBox, tp)
     elseif not DWE.IsCinema() then
@@ -9650,7 +9655,13 @@ function DWE.DragStart(which)
     -- Theme en cadre dont seule la roue suit le PNJ : le texte a sa place fixe, deplacee comme
     -- telle (il ne bougeait pas : le deplacement reglait l'ecart au PNJ d'une bulle, Nearyn 15/12).
     if which == "text" and DWE.FramedWheelFollows and DWE.FramedWheelFollows() then
-        if follow.plate then DWE.dragActive = nil return end -- (accroche au PNJ : il le suit)
+        if follow.plate then
+            -- (accroche : on regle son ecart au PNJ, a lui seul ; la roue ne bouge pas)
+            local o = NPCOffset()
+            local cx, cy = CursorUI()
+            dragging = { which = which, ft = true, cx = cx, cy = cy, ox = o.ftX, oy = o.ftY }
+            return
+        end
         live = false
     end
     -- Disposition sans PNJ a l'ecran : on deplace la roue ou la bulle de cette disposition.
@@ -9794,6 +9805,14 @@ local function UpdateDrag()
     local m = (DWE.WheelLeft() and -1 or 1) * (follow.flipped and -1 or 1)
     -- La roue garde un ecart lateral plafonne (voir AnchorTo) : meme facteur ici.
     local kx = dragging.which == "wheel" and (follow.zoomF or 1) * math.min(0.7, follow.sizeF or 1) or k
+    if dragging.ft then
+        -- (texte de l'autre cote du PNJ : vers le PNJ = ecart plus petit)
+        local kf = (follow.zoomF or 1) * math.min(0.7, follow.sizeF or 1)
+        o.ftX = math.max(0, dragging.ox - m * (cx - dragging.cx) / kf)
+        o.ftY = dragging.oy + (cy - dragging.cy) / k
+        pcall(AnchorTo, follow.plate)
+        return
+    end
     if dragging.model and dragging.which == "bubble" then
         DWE.SetModelBubbleOffset(dragging.model, dragging.z,
             dragging.ox + (cx - dragging.cx) / k, dragging.oy + (cy - dragging.cy) / k)
