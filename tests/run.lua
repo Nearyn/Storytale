@@ -1364,7 +1364,9 @@ do
         for _ = 1, 4 do Tick() end
         check(DWE.AttachEnabled() and DWE.IsFollowingNPC(), "framed theme + option: the wheel follows the NPC")
         local tp = DWE.textBox._points[#DWE.textBox._points]
-        check(tp and tp[2] ~= plate, "framed theme + option: the text keeps its fixed place")
+        check(tp and tp[2] == plate and (tp[1] == "TOPRIGHT" or tp[1] == "TOPLEFT"), "framed theme + option: the text follows on the other side of the NPC")
+        local cpa = DWE.choiceBox._points[#DWE.choiceBox._points]
+        check(cpa and tp and ((cpa[1] == "LEFT" and tp[1] == "TOPRIGHT") or (cpa[1] == "RIGHT" and tp[1] == "TOPLEFT")), "framed theme + option: text and wheel on opposite sides")
         M.plates = {}
         Tick()
         local cp = DWE.choiceBox._points[#DWE.choiceBox._points]

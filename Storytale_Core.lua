@@ -8084,7 +8084,8 @@ end
 -- Option (joueur CurseForge, 15/12) : en theme en cadre, les choix (et les recompenses dessous)
 -- peuvent suivre le PNJ comme avant la 1.19.7 ; le cadre du texte garde sa place fixe, que le
 -- joueur met hors de portee de la roue (tout faire suivre : le grand cadre partait hors de l'ecran,
--- video de Nearyn 15/12). La roue est alors sans habillage : une roue accrochee ne peut pas etre
+-- video de Nearyn 15/12). 16/12 : le texte suit aussi, de l'autre cote du PNJ, et le GPS compte
+-- sa largeur pour decrocher les deux a temps. La roue est alors sans habillage : une roue accrochee ne peut pas etre
 -- mesuree, rien ne l'ecarte du texte ; transparente, elle gene beaucoup moins si elle le croise.
 function DWE.FramedWheelFollows()
     return DialogueWheelE_FramedFollow == true and DialogueWheelE_AttachNPC ~= false
@@ -9363,8 +9364,6 @@ local function AnchorTo(plate)
     if follow.framedLaid then
         follow.framedLaid = nil
         DWE.SetWheelNoTail(false)
-        -- (le texte revient a sa place "roue sur le PNJ")
-        if DWE.FramedRestoreText and not textBox.dweMoving then pcall(DWE.FramedRestoreText) end
     end
     if follow.instLaid then
         follow.instLaid, follow.lostLaid = nil, nil
@@ -9458,8 +9457,15 @@ local function AnchorTo(plate)
                     if okW and type(bw) == "number" then hb = bw * bs / 2 end
                 end
                 -- La bulle se decale vers l'interieur (plus bas) : il lui faut seulement tenir en largeur.
+                -- (theme en cadre qui suit le PNJ : le texte, de l'autre cote, doit tenir aussi)
+                local back = 0
+                if DWE.FramedWheelFollows() then
+                    local okT, tw = pcall(textBox.GetWidth, textBox)
+                    tw = (okT and type(tw) == "number") and tw or 450
+                    back = wheelX * kx0 + tw * (textBox:GetScale() or 1)
+                end
                 local function Fits(side)
-                    local lo, hi = npc, npc + side * reach
+                    local lo, hi = npc - side * back, npc + side * reach
                     if lo > hi then lo, hi = hi, lo end
                     return lo >= -half + 8 + err and hi <= half - 8 - err
                 end
@@ -9504,8 +9510,15 @@ local function AnchorTo(plate)
     choiceBox:SetPoint(m == 1 and "LEFT" or "RIGHT", plate, "CENTER", m * (wheelX * kx + cwx) / ws, (wy + cwy + padLift) / ws)
     DWE.SnapToPixels(choiceBox)
     if DWE.FramedWheelFollows() then
-        -- (theme en cadre : seule la roue suit le PNJ, le texte reste a sa place)
-        if DWE.FramedRestoreText and not textBox.dweMoving then pcall(DWE.FramedRestoreText) end
+        -- Theme en cadre qui suit le PNJ (Nearyn 16/12) : le texte de l'autre cote du PNJ, a la
+        -- meme distance que la roue, son haut au niveau de la plaque. Accroches au meme point,
+        -- de part et d'autre, ils ne se croisent jamais ; le GPS ci-dessus decroche les deux
+        -- s'ils ne tiennent pas dans la largeur de l'ecran.
+        local tp = m == 1 and "TOPRIGHT" or "TOPLEFT"
+        textBox:ClearAllPoints()
+        textBox:SetPoint(tp, plate, "CENTER", -m * (wheelX * kx + cwx) / ts, (-closeDrop + cwy) / ts)
+        DWE.SnapToPixels(textBox)
+        DWE.SetGripCorner(textBox, tp)
     elseif not DWE.IsCinema() then
         local tp = m == 1 and "BOTTOMRIGHT" or "BOTTOMLEFT"
         textBox:ClearAllPoints()
@@ -9636,7 +9649,10 @@ function DWE.DragStart(which)
     local live = follower:IsShown()
     -- Theme en cadre dont seule la roue suit le PNJ : le texte a sa place fixe, deplacee comme
     -- telle (il ne bougeait pas : le deplacement reglait l'ecart au PNJ d'une bulle, Nearyn 15/12).
-    if which == "text" and DWE.FramedWheelFollows and DWE.FramedWheelFollows() then live = false end
+    if which == "text" and DWE.FramedWheelFollows and DWE.FramedWheelFollows() then
+        if follow.plate then DWE.dragActive = nil return end -- (accroche au PNJ : il le suit)
+        live = false
+    end
     -- Disposition sans PNJ a l'ecran : on deplace la roue ou la bulle de cette disposition.
     if live and not follow.plate and follow.lostLaid and not DWE.bookMode then
         local off = DWE.LostOffTable(follow.layInst, true)
