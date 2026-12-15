@@ -185,6 +185,48 @@ do -- recherche dans les options
     local n = DWE.OptionsSearch(DWE.L.SEC_PAD)
     local _, second = DWE.OptionsSearch(DWE.L.SEC_PAD, true)
     check(n == 1 and second == 1 or second == 2, "options search: Enter goes to the next match")
+    -- On ecrit dans la barre d'une page, le resultat est sur une autre page : la barre de cette
+    -- page-la reprend la saisie (sinon les touches suivantes allaient au jeu, Nearyn 15/12).
+    local pgs = DWE.optionPages or {}
+    local first = pgs[1] and pgs[1].search
+    if first then
+        local focused
+        for _, pg in ipairs(pgs) do
+            local sb = pg.search
+            if sb then
+                sb.HasFocus = function(self) return focused == self end
+                sb.SetFocus = function(self) focused = self end
+                sb.SetCursorPosition = function() end
+            end
+        end
+        -- Seule la page 1 est affichee ; ouvrir une categorie affiche sa page et cache la 1.
+        local was = {}
+        for k, pg in ipairs(pgs) do was[k] = pg.panel:IsShown() end
+        for k, pg in ipairs(pgs) do if k > 1 then pg.panel:Hide() end end
+        pgs[1].panel:Show()
+        local oS = rawget(_G, "Settings")
+        Settings = Settings or {}
+        local oO = Settings.OpenToCategory
+        Settings.OpenToCategory = function(id)
+            for _, pg in ipairs(pgs) do
+                local cid = pg.cat and (pg.cat.GetID and pg.cat:GetID() or pg.cat.ID)
+                if cid == id then pgs[1].panel:Hide(); pg.panel:Show() end
+            end
+        end
+        focused = first
+        DWE.OptionsSearch("")
+        DWE.OptionsSearch(DWE.L.LOCK) -- (page Placement)
+        if M.RunTimers then M.RunTimers() end
+        local shown
+        for _, pg in ipairs(pgs) do if pg.search == focused then shown = pg end end
+        check(focused ~= first and shown and shown.panel:IsShown(), "options search: the box of the new page takes the typing")
+        Settings.OpenToCategory = oO
+        if not oS then Settings = nil end
+        for k, pg in ipairs(pgs) do if was[k] then pg.panel:Show() else pg.panel:Hide() end end
+        for _, pg in ipairs(pgs) do if pg.search then pg.search.HasFocus, pg.search.SetFocus, pg.search.SetCursorPosition = nil, nil, nil end end
+        if pgs[1].panel.Show then pgs[1].panel:Show() end
+        DWE.OptionsSearch("")
+    end
 end
 
 if withDUI then

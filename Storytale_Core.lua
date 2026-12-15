@@ -13642,19 +13642,33 @@ function DWE.InitOptionsPanel()
         count:SetText(i .. " / " .. #found)
         -- Option d'une autre categorie : on ouvre sa page, puis on y va (une fois affichee).
         local pg = e.page or pages[1]
+        -- On ecrivait dans la barre de recherche : en changeant de page, elle se cachait avec sa
+        -- page et perdait la saisie ; les touches suivantes allaient au jeu (fenetres ouvertes...).
+        -- La barre de la nouvelle page (meme texte) reprend la saisie, curseur a la fin (Nearyn 15/12).
+        local typing = false
+        for _, b in ipairs(boxes) do if b.HasFocus and b:HasFocus() then typing = true end end
+        local function Refocus()
+            local sb = pg.search
+            if not (typing and sb and sb.SetFocus and sb:IsVisible()) then return end
+            if sb.HasFocus and sb:HasFocus() then return end
+            pcall(sb.SetFocus, sb)
+            if sb.SetCursorPosition then pcall(sb.SetCursorPosition, sb, #(sb:GetText() or "")) end
+        end
         -- Fenetre d'options de Storytale : on passe a l'onglet de la page.
         local win = DWE.Native and DWE.Native.window
         if not pg.panel:IsVisible() and win and win:IsShown() and win.ShowPage then
             for k, page in ipairs(pages) do if page == pg then win.ShowPage(k) end end
+            Refocus()
             if C_Timer and C_Timer.After then
-                C_Timer.After(0.05, function() Place(e) end)
+                C_Timer.After(0.05, function() Refocus(); Place(e) end)
                 return
             end
         elseif not pg.panel:IsVisible() and pg.cat and Settings and Settings.OpenToCategory then
             local id = pg.cat.GetID and pg.cat:GetID() or pg.cat.ID
             pcall(Settings.OpenToCategory, id)
+            Refocus()
             if C_Timer and C_Timer.After then
-                C_Timer.After(0.05, function() Place(e) end)
+                C_Timer.After(0.05, function() Refocus(); Place(e) end)
                 return
             end
         end
