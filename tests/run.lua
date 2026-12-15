@@ -1372,6 +1372,27 @@ do
         M.plates = { plate }
         Tick()
         check(DWE.IsFollowingNPC(), "framed theme + option: back on the NPC")
+        -- le texte deplace : retenu a part (part de l'ecran), les places des themes ne bougent pas
+        local before = DialogueWheelE_ThemePos
+        local snap = {}
+        if type(before) == "table" then for k, v in pairs(before) do snap[k] = v end end
+        -- (le faux jeu ne mesure pas les cadres : un coin donne pour l'essai)
+        local tb = DWE.textBox
+        local oL, oB = tb.GetLeft, tb.GetBottom
+        tb.GetLeft = function() return 600 end
+        tb.GetBottom = function() return 150 end
+        DWE.FramedMoveText(30, 20)
+        tb.GetLeft, tb.GetBottom = oL, oB
+        local fp = DialogueWheelE_FollowTextPos
+        check(type(fp) == "table" and type(fp.fx) == "number" and type(fp.fy) == "number" and fp.fx > 0 and fp.fy > 0,
+            "framed theme + option: text place kept apart, as a part of the screen")
+        local same = (before == DialogueWheelE_ThemePos)
+        if same and type(before) == "table" then
+            for k, v in pairs(before) do if snap[k] ~= v then same = false end end
+            for k in pairs(snap) do if before[k] == nil then same = false end end
+        end
+        check(same, "framed theme + option: the themes' places are not touched")
+        DialogueWheelE_FollowTextPos = nil
         DialogueWheelE_FramedFollow = nil; DWE.SyncAttach()
         check(not DWE.IsFollowingNPC(), "option off: fixed place again")
     else

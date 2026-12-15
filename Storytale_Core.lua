@@ -7752,8 +7752,35 @@ local function Convert(f, p, top)
     f:SetPoint(p.point, UIParent, p.relPoint, p.x, p.y)
     return DWE.FramedCorner(f, top)
 end
+-- Place du texte quand seule la roue suit le PNJ (option) : une seule place pour tous les themes
+-- en cadre, a part des autres (elles ne bougent pas). Retenue en part de l'ecran (centre du
+-- cadre en largeur, bas du cadre en hauteur) : la meme place dans toutes les resolutions.
+-- DialogueWheelE_FollowTextPos = { fx = ..., fy = ... }
+DWE.FOLLOW_TEXT_DEFAULT = { fx = 0.5, fy = 0.14 }
+local function FollowTextPlace()
+    local w, h = Screen()
+    local tw = Size(textBox)
+    local p = DialogueWheelE_FollowTextPos
+    if type(p) ~= "table" or not tonumber(p.fx) or not tonumber(p.fy) then p = DWE.FOLLOW_TEXT_DEFAULT end
+    local x = p.fx * w - tw / 2
+    local y = p.fy * h
+    -- (toujours dans l'ecran, dessin du theme compris)
+    local m = DWE.FRAMED_ART
+    x = math.max(m, math.min(x, w - tw - m))
+    y = math.max(m, math.min(y, h - 60))
+    return x, y
+end
+function DWE.FollowTextSave()
+    local x, y = DWE.FramedCorner(textBox, false)
+    if not x then return end
+    local w, h = Screen()
+    local tw = Size(textBox)
+    DialogueWheelE_FollowTextPos = { fx = (x + tw / 2) / w, fy = y / h }
+    Put(textBox, "BOTTOMLEFT", x, y)
+end
 -- Coin bas gauche du texte.
 local function TextPlace()
+    if DWE.FramedWheelFollows and DWE.FramedWheelFollows() then return FollowTextPlace() end
     local slot = DWE.ThemePosSlotGet(false)
     local t = slot and slot.text
     if t and t.ui and t.x then return t.x, t.y end
@@ -7849,6 +7876,11 @@ function DWE.FramedFixed()
 end
 -- Place retenue pour ce theme (texte : coin bas gauche ; roue : coin haut gauche).
 function DWE.FramedSave(which)
+    -- (seule la roue suit le PNJ : le texte a sa propre place, les places des themes ne changent pas)
+    if DWE.FramedWheelFollows and DWE.FramedWheelFollows() then
+        if which ~= "wheel" then DWE.FollowTextSave() end
+        return
+    end
     local f = which == "wheel" and choiceBox or textBox
     local x, y = DWE.FramedCorner(f, which == "wheel")
     local slot = x and DWE.ThemePosSlotGet(true)
@@ -9733,6 +9765,7 @@ function DWE.ResetNPCOffset()
     DialogueWheelE_BookPos = nil
     DialogueWheelE_DUIPos = nil
     DialogueWheelE_ThemePos = nil
+    DialogueWheelE_FollowTextPos = nil
     if DWE.DUIToLeft then DWE.DUIToLeft() end
     DialogueWheelE_BookScale, DialogueWheelE_NoteScale = nil, nil
     DialogueWheelE_RoundScale, DialogueWheelE_RoundPos = nil, nil
