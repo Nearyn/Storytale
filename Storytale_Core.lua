@@ -1596,6 +1596,8 @@ function DWE.ThemeGripPad(cfg)
 end
 function DWE.ApplyTextTheme()
     local cfg = PaintThemeParts(textParts, textBox, textHeader, CurrentTheme())
+    -- (debord du dessin sous le texte : ecart texte-roue quand la roue suit le PNJ)
+    textBox.dweArtB = select(4, DWE.ThemeArtPad(cfg))
     DWE.titleRuleOn = textParts.ruleOn and true or nil
     if not textBox.dweBook then
         textBody:ClearAllPoints()
@@ -8063,7 +8065,7 @@ end
 local NPC_OFFSET_DEFAULT = { wheelX = 130, wheelY = -150, textX = -45, textY = -70, bubbleX = 0, bubbleY = -5, v = 4,
     -- (theme en cadre qui suit le PNJ : texte accroche au-dessus de la roue, du meme cote ;
     -- fwX, fwY = son decalage par rapport a la roue, regle en le deplacant ; Nearyn 16/12)
-    fwX = 0, fwY = 8 }
+    fwX = 0, fwY = 0 }
 local function NPCOffset()
     local o = DialogueWheelE_NPCOffset
     if type(o) ~= "table" then return NPC_OFFSET_DEFAULT end
@@ -8876,6 +8878,8 @@ function DWE.LostLayout(inst)
     end
     bx = cx0
     local y = base + wh + 16 - h / 2 + wy + by
+    -- (theme en cadre : le dessin deborde sous le texte, d'une valeur propre au theme)
+    if DWE.FramedWheelFollows() then y = y + (tonumber(textBox.dweArtB) or 0) end
     textBox:ClearAllPoints()
     textBox:SetPoint("BOTTOM", UIParent, "CENTER", bx, y)
     DWE.SetGripCorner(textBox, "BOTTOM")
@@ -9522,8 +9526,11 @@ local function AnchorTo(plate)
         local tp = m == 1 and "BOTTOMLEFT" or "BOTTOMRIGHT"
         local rp = m == 1 and "TOPLEFT" or "TOPRIGHT"
         textBox:ClearAllPoints()
-        -- (le dessin du theme deborde du cadre du texte : compte dans l'ecart, il chevauchait la roue)
-        textBox:SetPoint(tp, choiceBox, rp, m * (o.fwX or 0) / ts, ((o.fwY or 8) + 2 * DWE.FRAMED_ART) / ts)
+        -- (le dessin de chaque theme deborde de son cadre, d'une valeur propre au theme : sous le
+        -- texte et au-dessus de la roue, comptes dans l'ecart ; ils se chevauchaient, Nearyn 16/12)
+        local artB = (tonumber(textBox.dweArtB) or DWE.FRAMED_ART) * ts
+        local artT = (tonumber(choiceBox.dweArtT) or DWE.FRAMED_ART) * ws
+        textBox:SetPoint(tp, choiceBox, rp, m * (o.fwX or 0) / ts, (artB + artT + DWE.FRAMED_GAP + (o.fwY or 0)) / ts)
         DWE.SnapToPixels(textBox)
         DWE.SetGripCorner(textBox, tp)
     elseif not DWE.IsCinema() then
@@ -9809,7 +9816,7 @@ local function UpdateDrag()
     if dragging.ft then
         -- (texte au-dessus de la roue : son decalage par rapport a elle)
         o.fwX = (tonumber(dragging.ox) or 0) + m * (cx - dragging.cx)
-        o.fwY = (tonumber(dragging.oy) or 8) + (cy - dragging.cy)
+        o.fwY = (tonumber(dragging.oy) or 0) + (cy - dragging.cy)
         pcall(AnchorTo, follow.plate)
         return
     end
@@ -11600,6 +11607,8 @@ function DWE.PaintWheelTheme()
     else
         ClearThemeParts(wheelParts)
     end
+    -- (debord du dessin au-dessus de la roue : ecart texte-roue quand la roue suit le PNJ)
+    choiceBox.dweArtT = select(2, DWE.ThemeArtPad(wcfg))
     -- Poignee de taille : au coin du cadre dessine (choix et apercu compris), pas au coin de la
     -- zone des choix, qui tombait au milieu du bord droit (01/12).
     choiceBox.dweGripAnchor = wheelArea
