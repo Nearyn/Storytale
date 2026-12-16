@@ -9165,6 +9165,18 @@ function DWE.ModelKeyFor(store, shipped)
     if nk and type(shipped) == "table" and type(shipped[nk]) == "table" then return nk end
     return sizer.model or nk
 end
+-- Oublie les reglages a la main du PNJ en cours (son modele et lui seul) : bulle et roue.
+function DWE.ResetCurrentNPCCalibration()
+    local keys = {}
+    if sizer.model then keys[#keys + 1] = sizer.model end
+    local nk = DWE.NpcKey()
+    if nk then keys[#keys + 1] = nk end
+    for _, store in ipairs({ "DialogueWheelE_ModelOffset", "DialogueWheelE_ModelWheel" }) do
+        local t = rawget(_G, store)
+        if type(t) == "table" then for _, k in ipairs(keys) do t[k] = nil end end
+    end
+    if DWE.Repin then pcall(DWE.Repin) end
+end
 function DWE.FollowZoom() return follow.zoomF end
 function DWE.FollowPlate() return follow.plate end
 function DWE.ModelBubblePoints(model)
@@ -9863,6 +9875,9 @@ function DWE.ResetNPCOffset()
     DialogueWheelE_NPCOffset = nil
     -- (les calibrations des modeles et des PNJ restent : elles demandent des heures de reglage,
     -- et ce bouton les effacait toutes, perdues le 01/12)
+    -- Sauf celles du PNJ a qui l'on parle : une bulle ou une roue deplacee par megarde sur lui
+    -- revient a la valeur fournie avec l'addon (Nearyn 16/12 : le bouton ne la remettait pas).
+    DWE.ResetCurrentNPCCalibration()
     DialogueWheelE_BookPos = nil
     DialogueWheelE_DUIPos = nil
     DialogueWheelE_ThemePos = nil
@@ -11940,6 +11955,8 @@ function DWE.ResetAllOptions()
         if DWE.bookMode and sf.SetBookMuted then pcall(sf.SetBookMuted, false) else sf.bookMuted = nil end
     end
     if DWE.ResetSpokenPlace then pcall(DWE.ResetSpokenPlace) end
+    -- (tout par defaut : les places et tailles aussi, comme "Reinitialiser position et taille")
+    if DWE.ResetNPCOffset then pcall(DWE.ResetNPCOffset) end
     DWE.SettingsChanged()
 end
 -- Fenetre de confirmation de Storytale (a la place de StaticPopup) : une StaticPopup ouverte par
