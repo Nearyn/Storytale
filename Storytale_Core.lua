@@ -1184,7 +1184,6 @@ end
 -- Theme "bloc" dessine derriere la roue (nil = aucun : option decochee, Transparent ou bulle).
 function DWE.WheelThemeId()
     if DialogueWheelE_WheelTheme ~= true then return nil end
-    if DWE.FramedWheelFollows and DWE.FramedWheelFollows() then return nil end -- (roue qui suit le PNJ)
     if DWE.BubbleSkin() then return nil end
     local t = CurrentTheme()
     return THEME_STYLES[t] and t or nil
@@ -12437,24 +12436,12 @@ function DWE.InitOptionsPanel()
         DialogueWheelE_ThemeFrames = not self:GetChecked()
         RefreshTiles()
         DWE.OnThemeChanged()
-        if DWE.wheelThemeCheckGrey then pcall(DWE.wheelThemeCheckGrey) end
     end)
     y = y - 30
-    local wheelThemeCheck = AddCheck(L.WHEEL_THEME, 16, y, function() return DialogueWheelE_WheelTheme == true end, function(self)
+    AddCheck(L.WHEEL_THEME, 16, y, function() return DialogueWheelE_WheelTheme == true end, function(self)
         DialogueWheelE_WheelTheme = self:GetChecked() and true or false
         DWE.OnThemeChanged()
     end)
-    -- (grisee quand la roue suit le PNJ en theme en cadre : elle n'est alors pas habillee)
-    DWE.wheelThemeCheckGrey = function()
-        local off = DialogueWheelE_FramedFollow == true and DialogueWheelE_ThemeFrames == true
-        if not wheelThemeCheck then return end
-        if off then wheelThemeCheck:Disable() else wheelThemeCheck:Enable() end
-        if wheelThemeCheck.Text then
-            if off then wheelThemeCheck.Text:SetTextColor(0.5, 0.5, 0.5) else wheelThemeCheck.Text:SetTextColor(1, 1, 1) end
-        end
-    end
-    DWE.wheelThemeCheckGrey()
-    refreshers[#refreshers + 1] = DWE.wheelThemeCheckGrey
     AddCheck(L.CINE_CLASSIC or "Cinematic: wheel next to the NPC (old style)", 290, y, function() return DialogueWheelE_CineClassic == true end, function(self)
         DialogueWheelE_CineClassic = self:GetChecked() and true or false
         DWE.cineAuto = nil
@@ -13112,16 +13099,11 @@ function DWE.InitOptionsPanel()
         if choiceBox:IsShown() then DWE.UpdateVisuals() end
         DWE.Repin()
     end, 1, 120)
-    AddCheck(L.FRAMED_FOLLOW or "Choices follow the NPC (framed themes)", 300, y - 116, function() return DialogueWheelE_FramedFollow == true end, function(self)
+    AddCheck(L.FRAMED_FOLLOW or "Frames follow the NPC", 300, y - 116, function() return DialogueWheelE_FramedFollow == true end, function(self)
         DialogueWheelE_FramedFollow = self:GetChecked() and true or nil
         if DWE.SyncAttach then pcall(DWE.SyncAttach) end
         if DWE.OnThemeChanged then pcall(DWE.OnThemeChanged) end
-        if DWE.wheelThemeCheckGrey then pcall(DWE.wheelThemeCheckGrey) end
     end)
-    do
-        local tip = AddText(L.FRAMED_FOLLOW_TIP or "Place the text out of the wheel's way. No theme on the wheel.", 326, y - 142, "GameFontDisableSmall")
-        if tip and tip.SetWidth then tip:SetWidth(250); tip:SetJustifyH("LEFT") end
-    end
     AddCheck(L.QUEST_AUTO_W, 16, y - 104, function() return DialogueWheelE_QuestAuto ~= false end, function(self)
         -- ("(not x) and false or nil" donnait toujours nil : la case ne se decochait jamais.)
         if self:GetChecked() then DialogueWheelE_QuestAuto = nil else DialogueWheelE_QuestAuto = false end
