@@ -9523,7 +9523,8 @@ local function AnchorTo(plate)
         local tp = m == 1 and "BOTTOMLEFT" or "BOTTOMRIGHT"
         local rp = m == 1 and "TOPLEFT" or "TOPRIGHT"
         textBox:ClearAllPoints()
-        textBox:SetPoint(tp, choiceBox, rp, m * (o.fwX or 0) / ts, (o.fwY or 8) / ts)
+        -- (le dessin du theme deborde du cadre du texte : compte dans l'ecart, il chevauchait la roue)
+        textBox:SetPoint(tp, choiceBox, rp, m * (o.fwX or 0) / ts, ((o.fwY or 8) + 2 * DWE.FRAMED_ART) / ts)
         DWE.SnapToPixels(textBox)
         DWE.SetGripCorner(textBox, tp)
     elseif not DWE.IsCinema() then
@@ -9561,16 +9562,16 @@ end
 -- que sa plaque revient.
 function DWE.FramedLaid() return follow.framedLaid == true end
 function DWE.FramedNoPlate()
+    -- PNJ hors de l'ecran : la disposition de tous les themes (roue centree au-dessus des barres,
+    -- texte dessus), fixe jusqu'au retour du PNJ (Nearyn 16/12).
+    follow.framedLaid = true
     if follow.plate then
         follow.plate = nil
         SetFrameScales(1)
-        if DWE.FLog then DWE.FLog("decroche (theme en cadre : place fixe)") end
+        if DWE.FLog then DWE.FLog("decroche (theme en cadre)") end
     end
-    if not follow.framedLaid then
-        follow.framedLaid = true
-        DWE.SetWheelNoTail(true)
-        choiceBox:ClearAllPoints()
-        pcall(DWE.FramedRestore)
+    if not follow.lostLaid then
+        if DWE.InInstanceLayout() then pcall(DWE.InstanceLayout) else pcall(DWE.LostLayout) end
     end
 end
 
@@ -9664,7 +9665,6 @@ function DWE.DragStart(which)
             dragging = { which = which, ft = true, cx = cx, cy = cy, ox = o.fwX, oy = o.fwY }
             return
         end
-        live = false
     end
     -- Disposition sans PNJ a l'ecran : on deplace la roue ou la bulle de cette disposition.
     if live and not follow.plate and follow.lostLaid and not DWE.bookMode then
@@ -10143,7 +10143,7 @@ follower:SetScript("OnUpdate", DWE.Prof("suivi du PNJ", function(_, elapsed)
         if framedF then DWE.FramedNoPlate() else Unpin() end -- plaque perdue (PNJ hors champ...) : retour a la place fixe
         -- Disposition sans PNJ deja posee : remesuree souvent (recompenses qui s'ajoutent, nouvelle
         -- page) ; la liste grandit vers le haut, jamais sur les barres d'action (01/12).
-        if follow.lostLaid and not DWE.dragActive and not framedF then
+        if follow.lostLaid and not DWE.dragActive then
             local now = GetTime and GetTime() or 0
             if now - (follow.lostT or 0) > 0.25 then
                 follow.lostT = now
@@ -10152,7 +10152,7 @@ follower:SetScript("OnUpdate", DWE.Prof("suivi du PNJ", function(_, elapsed)
         end
         if DWE.InInstanceLayout() then
             -- (pas d'attente : dans un donjon la plaque ne viendra pas)
-            if not follow.instLaid and not framedF then pcall(DWE.InstanceLayout) end
+            if not follow.instLaid then pcall(DWE.InstanceLayout) end
             Reveal()
         elseif not follow.nearAsked and follow.wait > 0.12 and not Check(UnitIsUnit, "target", "npc") then
             -- (seulement sans cible : au clic droit la plaque arrive d'elle-meme, et afficher les
@@ -10166,7 +10166,7 @@ follower:SetScript("OnUpdate", DWE.Prof("suivi du PNJ", function(_, elapsed)
             -- Hors donjon, mais le jeu n'a pas donne de plaque pour ce PNJ (garde de Fossoyeuse,
             -- 01/12) : pas de pointe vers le vide (elle montrait le joueur), la mise en page sans
             -- pointe ; si la plaque arrive ensuite, la bulle s'y accroche.
-            if not follow.instLaid and not framedF then
+            if not follow.instLaid then
                 if DWE.FLog then DWE.FLog("pas de plaque pour ce PNJ : bulle sans pointe") end
                 pcall(DWE.LostLayout)
             end
