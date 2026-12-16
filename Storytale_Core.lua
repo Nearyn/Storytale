@@ -8063,8 +8063,10 @@ function DWE.WheelMirrorNow()
 end
 local NPC_OFFSET_DEFAULT = { wheelX = 130, wheelY = -150, textX = -45, textY = -70, bubbleX = 0, bubbleY = -5, v = 4,
     -- (theme en cadre qui suit le PNJ : texte de l'autre cote ; ftX = ecart au PNJ de son bord
-    -- proche, ftY = hauteur de son haut par rapport a la plaque ; regles en le deplacant)
-    ftX = 230, ftY = 20 }
+    -- proche ; ftT = son haut, en part de la hauteur de l'ecran depuis le haut : sa hauteur ne
+    -- suit pas le PNJ, il sortait par le haut camera proche, video de Nearyn 16/12 ; regles en le
+    -- deplacant)
+    ftX = 230, ftT = 0.12 }
 local function NPCOffset()
     local o = DialogueWheelE_NPCOffset
     if type(o) ~= "table" then return NPC_OFFSET_DEFAULT end
@@ -9519,9 +9521,22 @@ local function AnchorTo(plate)
         -- meme distance que la roue, son haut au niveau de la plaque. Accroches au meme point,
         -- de part et d'autre, ils ne se croisent jamais ; le GPS ci-dessus decroche les deux
         -- s'ils ne tiennent pas dans la largeur de l'ecran.
+        -- (colonne : son bord droit sur le PNJ, son haut en haut de l'ecran ; le texte s'y accroche,
+        -- il suit le PNJ de cote mais garde sa hauteur a l'ecran)
+        local col = DWE.ftCol
+        if not col then col = CreateFrame("Frame", nil, UIParent); col:SetSize(1, 1); DWE.ftCol = col end
+        col:ClearAllPoints()
+        col:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
+        col:SetPoint("BOTTOMRIGHT", plate, "CENTER", 0, 0)
         local tp = m == 1 and "TOPRIGHT" or "TOPLEFT"
+        local okU, uh = pcall(UIParent.GetHeight, UIParent)
+        uh = (okU and type(uh) == "number" and uh > 0) and uh or 768
+        local okH, th = pcall(textBox.GetHeight, textBox)
+        th = (okH and type(th) == "number") and th * ts or 0
+        -- (le bas du texte reste dans l'ecran)
+        local top = math.max(0, math.min((tonumber(o.ftT) or 0.12) * uh, uh - th - 8))
         textBox:ClearAllPoints()
-        textBox:SetPoint(tp, plate, "CENTER", -m * ((o.ftX or 230) * kx + cwx) / ts, ((o.ftY or 20) * k - closeDrop + cwy) / ts)
+        textBox:SetPoint(tp, col, "TOPRIGHT", -m * ((o.ftX or 230) * kx + cwx) / ts, -top / ts)
         DWE.SnapToPixels(textBox)
         DWE.SetGripCorner(textBox, tp)
     elseif not DWE.IsCinema() then
@@ -9659,7 +9674,7 @@ function DWE.DragStart(which)
             -- (accroche : on regle son ecart au PNJ, a lui seul ; la roue ne bouge pas)
             local o = NPCOffset()
             local cx, cy = CursorUI()
-            dragging = { which = which, ft = true, cx = cx, cy = cy, ox = o.ftX, oy = o.ftY }
+            dragging = { which = which, ft = true, cx = cx, cy = cy, ox = o.ftX, oy = o.ftT }
             return
         end
         live = false
@@ -9809,7 +9824,9 @@ local function UpdateDrag()
         -- (texte de l'autre cote du PNJ : vers le PNJ = ecart plus petit)
         local kf = (follow.zoomF or 1) * math.min(0.7, follow.sizeF or 1)
         o.ftX = math.max(0, dragging.ox - m * (cx - dragging.cx) / kf)
-        o.ftY = dragging.oy + (cy - dragging.cy) / k
+        local okU, uh = pcall(UIParent.GetHeight, UIParent)
+        uh = (okU and type(uh) == "number" and uh > 0) and uh or 768
+        o.ftT = math.max(0, math.min(0.95, (tonumber(dragging.oy) or 0.12) - (cy - dragging.cy) / uh))
         pcall(AnchorTo, follow.plate)
         return
     end
