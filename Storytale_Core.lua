@@ -9177,7 +9177,8 @@ end
 -- fois au clic droit, vaut pour tous les PNJ de ce modele. En unites d'ecran (avant zoom et
 -- taille), jamais en miroir : c'est un ecart du modele, pas un choix de cote.
 -- DWE.MODEL_BUBBLE : valeurs fournies avec l'addon (fichier du modele -> { x, y }).
--- Reglages fournis avec l'addon : modeles de l'Alliance regles par Nearyn a plusieurs zooms (01/12).
+-- POSITIONS PAR DEFAUT de Nearyn, chaque race et sexe (Alliance et Horde), a plusieurs zooms, mises
+-- a jour plusieurs fois (fusion : tools/merge_calibrations.lua). "Reinitialiser" y revient.
 DWE.MODEL_BUBBLE = DWE.MODEL_BUBBLE or {
     npc246152 = { pts = { { z = 0.45, x = -2.0, y = -24.8 }, { z = 1.06, x = 2.6, y = -70.9 }, { z = 2.40, x = -4.3, y = -66.5 } } },
     npc5725 = { pts = { { z = 0.45, x = -1.8, y = -14.7 }, { z = 1.31, x = 1.1, y = -56.9 }, { z = 2.40, x = 0.1, y = -46.0 } } },
