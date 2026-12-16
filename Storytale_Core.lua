@@ -1596,8 +1596,6 @@ function DWE.ThemeGripPad(cfg)
 end
 function DWE.ApplyTextTheme()
     local cfg = PaintThemeParts(textParts, textBox, textHeader, CurrentTheme())
-    -- (debord du dessin sous le texte : ecart texte-roue quand la roue suit le PNJ)
-    textBox.dweArtB = select(4, DWE.ThemeArtPad(cfg))
     DWE.titleRuleOn = textParts.ruleOn and true or nil
     if not textBox.dweBook then
         textBody:ClearAllPoints()
@@ -7889,12 +7887,32 @@ function DWE.FramedRestore()
     Put(choiceBox, "TOPLEFT", wx, wy)
     DWE.FramedFit()
 end
+-- Texte pose sur la roue exactement comme dans la disposition fixe du theme (ecarts de Nearyn,
+-- THEME_POS_DEFAULT) : bords alignes, meme ecart vertical. m = -1 : roue a gauche du PNJ, les
+-- bords droits alignes (Nearyn 16/12 : "prends exemple sur les cadres normaux").
+function DWE.FramedStackText(m, sc)
+    sc = sc or 1
+    local o = (DWE.NPCOffsetGet and DWE.NPCOffsetGet()) or {}
+    local th = DWE.ThemeId and DWE.ThemeId()
+    local td = th and DWE.THEME_POS_DEFAULT[th]
+    local gapY = td and (td.ty - td.wy) or (2 * DWE.FRAMED_ART + DWE.FRAMED_GAP)
+    local ix = td and (td.tx - td.wx) or DWE.FramedIconX()
+    local dx
+    if m == -1 then
+        -- (largeur de la roue = texte + FRAMED_DETAILS_X : bord droit du texte en retrait d'autant)
+        dx = -(DWE.FRAMED_DETAILS_X - ix) - (tonumber(o.fwX) or 0)
+    else
+        dx = ix + (tonumber(o.fwX) or 0)
+    end
+    textBox:ClearAllPoints()
+    textBox:SetPoint(m == -1 and "BOTTOMRIGHT" or "BOTTOMLEFT", choiceBox, m == -1 and "TOPRIGHT" or "TOPLEFT",
+        dx / sc, (gapY + (tonumber(o.fwY) or 0)) / sc)
+    DWE.SetGripCorner(textBox, "BOTTOMRIGHT")
+end
 -- Largeur par defaut de la roue en theme en cadre (celle du cadre du texte), ou nil si le joueur
 -- a regle la sienne ou si le texte n'est pas affiche.
 function DWE.FramedSameWidth()
     if tonumber(DialogueWheelE_WheelWidth) or not (DWE.FramedFixed and DWE.FramedFixed()) then return nil end
-    -- (la roue suit le PNJ, le texte est ailleurs : la largeur du texte ne change plus la roue)
-    if DWE.FramedWheelFollows and DWE.FramedWheelFollows() then return nil end
     if (DWE.WheelPillStyle and DWE.WheelPillStyle()) or not textBox:IsShown() then return nil end
     local okT, tw = pcall(textBox.GetWidth, textBox)
     if not (okT and type(tw) == "number" and tw > 100) then return nil end
@@ -8075,6 +8093,7 @@ local function NPCOffset()
     end
     return o
 end
+DWE.NPCOffsetGet = function() return NPCOffset() end
 local dragging -- deplacement en cours pendant le suivi : { which, cx, cy, ox, oy }
 local followBroken = false -- le jeu a refuse l'accrochage : plus d'essai cette session
 local APPEAR_DELAY = 0.3 -- attente max de la plaque avant d'afficher la roue a sa place fixe
@@ -8878,8 +8897,12 @@ function DWE.LostLayout(inst)
     end
     bx = cx0
     local y = base + wh + 16 - h / 2 + wy + by
-    -- (theme en cadre : le dessin deborde sous le texte, d'une valeur propre au theme)
-    if DWE.FramedWheelFollows() then y = y + (tonumber(textBox.dweArtB) or 0) end
+    if DWE.FramedWheelFollows() then
+        -- (theme en cadre : texte pose sur la roue comme dans sa disposition fixe)
+        DWE.FramedStackText(1, 1)
+        DWE.UpdateTextPanelVisuals()
+        return
+    end
     textBox:ClearAllPoints()
     textBox:SetPoint("BOTTOM", UIParent, "CENTER", bx, y)
     DWE.SetGripCorner(textBox, "BOTTOM")
@@ -9523,16 +9546,9 @@ local function AnchorTo(plate)
         -- du meme cote du PNJ. Un seul bloc : il ne passe jamais sur la roue, et le GPS ci-dessus
         -- decroche le tout s'il ne tient pas dans la largeur de l'ecran. (Texte de l'autre cote,
         -- ou a hauteur fixe : il ecrasait le personnage ou sortait de l'ecran, abandonne.)
-        local tp = m == 1 and "BOTTOMLEFT" or "BOTTOMRIGHT"
-        local rp = m == 1 and "TOPLEFT" or "TOPRIGHT"
-        textBox:ClearAllPoints()
-        -- (le dessin de chaque theme deborde de son cadre, d'une valeur propre au theme : sous le
-        -- texte et au-dessus de la roue, comptes dans l'ecart ; ils se chevauchaient, Nearyn 16/12)
-        local artB = (tonumber(textBox.dweArtB) or DWE.FRAMED_ART) * ts
-        local artT = (tonumber(choiceBox.dweArtT) or DWE.FRAMED_ART) * ws
-        textBox:SetPoint(tp, choiceBox, rp, m * (o.fwX or 0) / ts, (artB + artT + DWE.FRAMED_GAP + (o.fwY or 0)) / ts)
+        -- (meme largeur, memes ecarts que la disposition fixe du theme)
+        DWE.FramedStackText(m == -1 and -1 or 1, 1)
         DWE.SnapToPixels(textBox)
-        DWE.SetGripCorner(textBox, tp)
     elseif not DWE.IsCinema() then
         local tp = m == 1 and "BOTTOMRIGHT" or "BOTTOMLEFT"
         textBox:ClearAllPoints()
@@ -9664,7 +9680,7 @@ function DWE.DragStart(which)
     -- Theme en cadre dont seule la roue suit le PNJ : le texte a sa place fixe, deplacee comme
     -- telle (il ne bougeait pas : le deplacement reglait l'ecart au PNJ d'une bulle, Nearyn 15/12).
     if which == "text" and DWE.FramedWheelFollows and DWE.FramedWheelFollows() then
-        if follow.plate then
+        if follow.plate or follow.lostLaid then
             -- (accroche : on regle son ecart au PNJ, a lui seul ; la roue ne bouge pas)
             local o = NPCOffset()
             local cx, cy = CursorUI()
@@ -9817,7 +9833,7 @@ local function UpdateDrag()
         -- (texte au-dessus de la roue : son decalage par rapport a elle)
         o.fwX = (tonumber(dragging.ox) or 0) + m * (cx - dragging.cx)
         o.fwY = (tonumber(dragging.oy) or 0) + (cy - dragging.cy)
-        pcall(AnchorTo, follow.plate)
+        if follow.plate then pcall(AnchorTo, follow.plate) else pcall(DWE.FramedStackText, 1, 1) end
         return
     end
     if dragging.model and dragging.which == "bubble" then
@@ -11607,8 +11623,6 @@ function DWE.PaintWheelTheme()
     else
         ClearThemeParts(wheelParts)
     end
-    -- (debord du dessin au-dessus de la roue : ecart texte-roue quand la roue suit le PNJ)
-    choiceBox.dweArtT = select(2, DWE.ThemeArtPad(wcfg))
     -- Poignee de taille : au coin du cadre dessine (choix et apercu compris), pas au coin de la
     -- zone des choix, qui tombait au milieu du bord droit (01/12).
     choiceBox.dweGripAnchor = wheelArea
