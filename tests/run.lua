@@ -1316,7 +1316,13 @@ do
     DWE.SetModelBubbleOffset(9990001, 1.65, -10, -2)
     check(#DialogueWheelE_ModelOffset[9990001].pts == 2 and DWE.ModelBubbleOffset(9990001, 1.65) == -10, "model offset per zoom: set again at about the same zoom, replaced")
     DWE.ResetNPCOffset()
-    check(DialogueWheelE_ModelOffset and DialogueWheelE_ModelOffset[9990001], "reset positions keeps the model calibrations")
+    -- (Nearyn 16/12 : la remise a zero revient aux places fournies avec l'addon ; celles reglees
+    -- a la main sont mises de cote, /storytale restorepos les remet)
+    check(DialogueWheelE_ModelOffset == nil and type(DialogueWheelE_CalibBackup) == "table"
+        and DialogueWheelE_CalibBackup.ModelOffset[9990001], "reset positions: back to the shipped places, own ones backed up")
+    DWE.RestoreCalibrations()
+    check(DialogueWheelE_ModelOffset and DialogueWheelE_ModelOffset[9990001], "restorepos brings the own places back")
+    DialogueWheelE_CalibBackup = nil
     DialogueWheelE_ModelOffset = nil
     talk(nil)
     check(math.abs(bubbleX() - base) < 0.5, "unknown model: no offset")

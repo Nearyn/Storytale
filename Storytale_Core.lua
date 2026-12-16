@@ -9859,10 +9859,33 @@ function DWE.Repin()
 end
 
 -- Bouton des options : remet les ecarts et les tailles par defaut.
+-- Places reglees a la main qui ont une valeur fournie avec l'addon (bulle et roue de chaque
+-- modele de PNJ, dispositions sans PNJ) : "Reinitialiser" revient a ces valeurs (Nearyn 16/12).
+-- Elles sont d'abord mises de cote (le 01/12 ce bouton avait efface des heures de calibrage) :
+-- /storytale restorepos les remet.
+DWE.RESET_KEEP = { "ModelOffset", "ModelWheel", "LostOff", "InstOff", "LostOffPad", "InstOffPad", "CamOff" }
+function DWE.ResetCalibrations()
+    local saved, any = { t = time and time() or 0 }, false
+    for _, k in ipairs(DWE.RESET_KEEP) do
+        local v = _G["DialogueWheelE_" .. k]
+        if type(v) == "table" and next(v) ~= nil then saved[k] = v; any = true end
+        _G["DialogueWheelE_" .. k] = nil
+    end
+    -- (une remise a zero sur rien ne remplace pas la sauvegarde precedente)
+    if any then DialogueWheelE_CalibBackup = saved end
+end
+function DWE.RestoreCalibrations()
+    local b = DialogueWheelE_CalibBackup
+    if type(b) ~= "table" then return false end
+    for _, k in ipairs(DWE.RESET_KEEP) do
+        if type(b[k]) == "table" then _G["DialogueWheelE_" .. k] = b[k] end
+    end
+    if DWE.Repin then pcall(DWE.Repin) end
+    return true
+end
 function DWE.ResetNPCOffset()
     DialogueWheelE_NPCOffset = nil
-    -- (les calibrations des modeles et des PNJ restent : elles demandent des heures de reglage,
-    -- et ce bouton les effacait toutes, perdues le 01/12)
+    DWE.ResetCalibrations()
     DialogueWheelE_BookPos = nil
     DialogueWheelE_DUIPos = nil
     DialogueWheelE_ThemePos = nil
@@ -11940,6 +11963,8 @@ function DWE.ResetAllOptions()
         if DWE.bookMode and sf.SetBookMuted then pcall(sf.SetBookMuted, false) else sf.bookMuted = nil end
     end
     if DWE.ResetSpokenPlace then pcall(DWE.ResetSpokenPlace) end
+    -- (tout par defaut : les places et tailles aussi, comme "Reinitialiser position et taille")
+    if DWE.ResetNPCOffset then pcall(DWE.ResetNPCOffset) end
     DWE.SettingsChanged()
 end
 -- Fenetre de confirmation de Storytale (a la place de StaticPopup) : une StaticPopup ouverte par
