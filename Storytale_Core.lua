@@ -8062,11 +8062,9 @@ function DWE.WheelMirrorNow()
     return DWE.WheelLeft()
 end
 local NPC_OFFSET_DEFAULT = { wheelX = 130, wheelY = -150, textX = -45, textY = -70, bubbleX = 0, bubbleY = -5, v = 4,
-    -- (theme en cadre qui suit le PNJ : texte de l'autre cote ; ftX = ecart au PNJ de son bord
-    -- proche ; ftT = son haut, en part de la hauteur de l'ecran depuis le haut : sa hauteur ne
-    -- suit pas le PNJ, il sortait par le haut camera proche, video de Nearyn 16/12 ; regles en le
-    -- deplacant)
-    ftX = 230, ftT = 0.12 }
+    -- (theme en cadre qui suit le PNJ : texte accroche au-dessus de la roue, du meme cote ;
+    -- fwX, fwY = son decalage par rapport a la roue, regle en le deplacant ; Nearyn 16/12)
+    fwX = 0, fwY = 8 }
 local function NPCOffset()
     local o = DialogueWheelE_NPCOffset
     if type(o) ~= "table" then return NPC_OFFSET_DEFAULT end
@@ -9465,14 +9463,15 @@ local function AnchorTo(plate)
                 end
                 -- La bulle se decale vers l'interieur (plus bas) : il lui faut seulement tenir en largeur.
                 -- (theme en cadre qui suit le PNJ : le texte, de l'autre cote, doit tenir aussi)
-                local back = 0
+                -- (theme en cadre qui suit le PNJ : le texte, au-dessus de la roue, doit tenir aussi)
+                local far = reach
                 if DWE.FramedWheelFollows() then
                     local okT, tw = pcall(textBox.GetWidth, textBox)
                     tw = (okT and type(tw) == "number") and tw or 450
-                    back = (o.ftX or 230) * kx0 + tw * (textBox:GetScale() or 1)
+                    far = math.max(reach, wheelX * kx0 + (o.fwX or 0) + tw * (textBox:GetScale() or 1))
                 end
                 local function Fits(side)
-                    local lo, hi = npc - side * back, npc + side * reach
+                    local lo, hi = npc, npc + side * far
                     if lo > hi then lo, hi = hi, lo end
                     return lo >= -half + 8 + err and hi <= half - 8 - err
                 end
@@ -9517,39 +9516,14 @@ local function AnchorTo(plate)
     choiceBox:SetPoint(m == 1 and "LEFT" or "RIGHT", plate, "CENTER", m * (wheelX * kx + cwx) / ws, (wy + cwy + padLift) / ws)
     DWE.SnapToPixels(choiceBox)
     if DWE.FramedWheelFollows() then
-        -- Theme en cadre qui suit le PNJ (Nearyn 16/12) : le texte de l'autre cote du PNJ, a la
-        -- meme distance que la roue, son haut au niveau de la plaque. Accroches au meme point,
-        -- de part et d'autre, ils ne se croisent jamais ; le GPS ci-dessus decroche les deux
-        -- s'ils ne tiennent pas dans la largeur de l'ecran.
-        -- (colonne : son bord droit sur le PNJ, son haut en haut de l'ecran ; le texte s'y accroche,
-        -- il suit le PNJ de cote mais garde sa hauteur a l'ecran)
-        local col = DWE.ftCol
-        if not col then col = CreateFrame("Frame", nil, UIParent); col:SetSize(1, 1); DWE.ftCol = col end
-        local tp = m == 1 and "TOPRIGHT" or "TOPLEFT"
-        local okU, uh = pcall(UIParent.GetHeight, UIParent)
-        uh = (okU and type(uh) == "number" and uh > 0) and uh or 768
-        local okH, th = pcall(textBox.GetHeight, textBox)
-        th = (okH and type(th) == "number") and th * ts or 0
-        -- (le bas du texte reste dans l'ecran)
-        local top = math.max(0, math.min((tonumber(o.ftT) or 0.12) * uh, uh - th - 8))
-        local fx = -m * ((o.ftX or 230) * kx + cwx) / ts
+        -- Theme en cadre qui suit le PNJ (Nearyn 16/12) : le texte accroche au-dessus de la roue,
+        -- du meme cote du PNJ. Un seul bloc : il ne passe jamais sur la roue, et le GPS ci-dessus
+        -- decroche le tout s'il ne tient pas dans la largeur de l'ecran. (Texte de l'autre cote,
+        -- ou a hauteur fixe : il ecrasait le personnage ou sortait de l'ecran, abandonne.)
+        local tp = m == 1 and "BOTTOMLEFT" or "BOTTOMRIGHT"
+        local rp = m == 1 and "TOPLEFT" or "TOPRIGHT"
         textBox:ClearAllPoints()
-        local okC, errC = true, nil
-        if not DWE.ftColRefused then
-            okC, errC = pcall(function()
-                col:ClearAllPoints()
-                col:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
-                col:SetPoint("BOTTOMRIGHT", plate, "CENTER", 0, 0)
-                textBox:SetPoint(tp, col, "TOPRIGHT", fx, -top / ts)
-            end)
-            if not okC then DWE.ftColRefused = tostring(errC); DWE.FLog("colonne refusee : " .. tostring(errC)) end
-        end
-        if DWE.ftColRefused then
-            -- (le jeu refuse la colonne : texte accroche a la plaque, son haut a son niveau)
-            pcall(col.ClearAllPoints, col)
-            textBox:ClearAllPoints()
-            textBox:SetPoint(tp, plate, "CENTER", fx, (20 * k - closeDrop + cwy) / ts)
-        end
+        textBox:SetPoint(tp, choiceBox, rp, m * (o.fwX or 0) / ts, (o.fwY or 8) / ts)
         DWE.SnapToPixels(textBox)
         DWE.SetGripCorner(textBox, tp)
     elseif not DWE.IsCinema() then
@@ -9687,7 +9661,7 @@ function DWE.DragStart(which)
             -- (accroche : on regle son ecart au PNJ, a lui seul ; la roue ne bouge pas)
             local o = NPCOffset()
             local cx, cy = CursorUI()
-            dragging = { which = which, ft = true, cx = cx, cy = cy, ox = o.ftX, oy = o.ftT }
+            dragging = { which = which, ft = true, cx = cx, cy = cy, ox = o.fwX, oy = o.fwY }
             return
         end
         live = false
@@ -9834,12 +9808,9 @@ local function UpdateDrag()
     -- La roue garde un ecart lateral plafonne (voir AnchorTo) : meme facteur ici.
     local kx = dragging.which == "wheel" and (follow.zoomF or 1) * math.min(0.7, follow.sizeF or 1) or k
     if dragging.ft then
-        -- (texte de l'autre cote du PNJ : vers le PNJ = ecart plus petit)
-        local kf = (follow.zoomF or 1) * math.min(0.7, follow.sizeF or 1)
-        o.ftX = math.max(0, dragging.ox - m * (cx - dragging.cx) / kf)
-        local okU, uh = pcall(UIParent.GetHeight, UIParent)
-        uh = (okU and type(uh) == "number" and uh > 0) and uh or 768
-        o.ftT = math.max(0, math.min(0.95, (tonumber(dragging.oy) or 0.12) - (cy - dragging.cy) / uh))
+        -- (texte au-dessus de la roue : son decalage par rapport a elle)
+        o.fwX = (tonumber(dragging.ox) or 0) + m * (cx - dragging.cx)
+        o.fwY = (tonumber(dragging.oy) or 8) + (cy - dragging.cy)
         pcall(AnchorTo, follow.plate)
         return
     end

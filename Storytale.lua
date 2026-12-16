@@ -3786,7 +3786,6 @@ local function DiagnoseNPC()
         .. " PNJ retenu=" .. tostring(DWE.LastNPCGUID and DWE.LastNPCGUID() ~= nil))
     Out("suivi actif=" .. tostring(DWE.IsFollowingNPC()) .. " option=" .. tostring(DialogueWheelE_AttachNPC ~= false)
         .. (DWE.followError and (" | dernier refus : " .. DWE.followError) or ""))
-    if DWE.ftColRefused then Out("colonne du texte refusee : " .. DWE.ftColRefused) end
 end
 
 SLASH_DIALOGUEWHEELE1 = "/storytale"
