@@ -9525,9 +9525,6 @@ local function AnchorTo(plate)
         -- il suit le PNJ de cote mais garde sa hauteur a l'ecran)
         local col = DWE.ftCol
         if not col then col = CreateFrame("Frame", nil, UIParent); col:SetSize(1, 1); DWE.ftCol = col end
-        col:ClearAllPoints()
-        col:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
-        col:SetPoint("BOTTOMRIGHT", plate, "CENTER", 0, 0)
         local tp = m == 1 and "TOPRIGHT" or "TOPLEFT"
         local okU, uh = pcall(UIParent.GetHeight, UIParent)
         uh = (okU and type(uh) == "number" and uh > 0) and uh or 768
@@ -9535,8 +9532,24 @@ local function AnchorTo(plate)
         th = (okH and type(th) == "number") and th * ts or 0
         -- (le bas du texte reste dans l'ecran)
         local top = math.max(0, math.min((tonumber(o.ftT) or 0.12) * uh, uh - th - 8))
+        local fx = -m * ((o.ftX or 230) * kx + cwx) / ts
         textBox:ClearAllPoints()
-        textBox:SetPoint(tp, col, "TOPRIGHT", -m * ((o.ftX or 230) * kx + cwx) / ts, -top / ts)
+        local okC, errC = true, nil
+        if not DWE.ftColRefused then
+            okC, errC = pcall(function()
+                col:ClearAllPoints()
+                col:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
+                col:SetPoint("BOTTOMRIGHT", plate, "CENTER", 0, 0)
+                textBox:SetPoint(tp, col, "TOPRIGHT", fx, -top / ts)
+            end)
+            if not okC then DWE.ftColRefused = tostring(errC); DWE.FLog("colonne refusee : " .. tostring(errC)) end
+        end
+        if DWE.ftColRefused then
+            -- (le jeu refuse la colonne : texte accroche a la plaque, son haut a son niveau)
+            pcall(col.ClearAllPoints, col)
+            textBox:ClearAllPoints()
+            textBox:SetPoint(tp, plate, "CENTER", fx, (20 * k - closeDrop + cwy) / ts)
+        end
         DWE.SnapToPixels(textBox)
         DWE.SetGripCorner(textBox, tp)
     elseif not DWE.IsCinema() then
