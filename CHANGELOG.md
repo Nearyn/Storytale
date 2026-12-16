@@ -1,5 +1,31 @@
 # Changelog / Journal des versions
 
+## 1.20.2
+
+**English**
+
+### Added
+- Framed themes: new option "Frames stick to the NPC" (Placement, under "Wheel and bubble stick to the NPC"). The wheel, its rewards and the text follow the NPC again, the text sitting on the wheel like in the theme's usual layout; drag the text to move it. When the NPC leaves the screen, they go to the centre like every theme.
+
+### Changed
+- Options: shorter, clearer labels in every language.
+- "Reset position and size" and "Default all" bring the bubble and the wheel back to Storytale's default places for every race. Your own places are kept aside: /storytale restorepos puts them back.
+
+### Fixed
+- Options: the search bar keeps the focus while you type, even when it opens the page of a result.
+
+**Français**
+
+### Ajouts
+- Thèmes en cadre : nouvelle option « Les cadres restent collés au PNJ » (Placement, sous « La roue et la bulle restent collées au PNJ »). La roue, ses récompenses et le texte suivent à nouveau le PNJ, le texte posé sur la roue comme dans la disposition habituelle du thème ; glissez le texte pour le déplacer. Quand le PNJ sort de l'écran, ils se placent au centre comme pour tous les thèmes.
+
+### Changements
+- Options : intitulés plus courts et plus clairs dans toutes les langues.
+- « Réinitialiser position et taille » et « Tout par défaut » ramènent la bulle et la roue aux places par défaut de Storytale pour chaque race. Vos places sont mises de côté : /storytale restorepos les remet.
+
+### Corrections
+- Options : la barre de recherche garde le curseur pendant la saisie, même quand elle ouvre la page d'un résultat.
+
 ## 1.20.1
 
 **English**

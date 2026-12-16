@@ -185,6 +185,48 @@ do -- recherche dans les options
     local n = DWE.OptionsSearch(DWE.L.SEC_PAD)
     local _, second = DWE.OptionsSearch(DWE.L.SEC_PAD, true)
     check(n == 1 and second == 1 or second == 2, "options search: Enter goes to the next match")
+    -- On ecrit dans la barre d'une page, le resultat est sur une autre page : la barre de cette
+    -- page-la reprend la saisie (sinon les touches suivantes allaient au jeu, Nearyn 15/12).
+    local pgs = DWE.optionPages or {}
+    local first = pgs[1] and pgs[1].search
+    if first then
+        local focused
+        for _, pg in ipairs(pgs) do
+            local sb = pg.search
+            if sb then
+                sb.HasFocus = function(self) return focused == self end
+                sb.SetFocus = function(self) focused = self end
+                sb.SetCursorPosition = function() end
+            end
+        end
+        -- Seule la page 1 est affichee ; ouvrir une categorie affiche sa page et cache la 1.
+        local was = {}
+        for k, pg in ipairs(pgs) do was[k] = pg.panel:IsShown() end
+        for k, pg in ipairs(pgs) do if k > 1 then pg.panel:Hide() end end
+        pgs[1].panel:Show()
+        local oS = rawget(_G, "Settings")
+        Settings = Settings or {}
+        local oO = Settings.OpenToCategory
+        Settings.OpenToCategory = function(id)
+            for _, pg in ipairs(pgs) do
+                local cid = pg.cat and (pg.cat.GetID and pg.cat:GetID() or pg.cat.ID)
+                if cid == id then pgs[1].panel:Hide(); pg.panel:Show() end
+            end
+        end
+        focused = first
+        DWE.OptionsSearch("")
+        DWE.OptionsSearch(DWE.L.LOCK) -- (page Placement)
+        if M.RunTimers then M.RunTimers() end
+        local shown
+        for _, pg in ipairs(pgs) do if pg.search == focused then shown = pg end end
+        check(focused ~= first and shown and shown.panel:IsShown(), "options search: the box of the new page takes the typing")
+        Settings.OpenToCategory = oO
+        if not oS then Settings = nil end
+        for k, pg in ipairs(pgs) do if was[k] then pg.panel:Show() else pg.panel:Hide() end end
+        for _, pg in ipairs(pgs) do if pg.search then pg.search.HasFocus, pg.search.SetFocus, pg.search.SetCursorPosition = nil, nil, nil end end
+        if pgs[1].panel.Show then pgs[1].panel:Show() end
+        DWE.OptionsSearch("")
+    end
 end
 
 if withDUI then
@@ -1274,7 +1316,13 @@ do
     DWE.SetModelBubbleOffset(9990001, 1.65, -10, -2)
     check(#DialogueWheelE_ModelOffset[9990001].pts == 2 and DWE.ModelBubbleOffset(9990001, 1.65) == -10, "model offset per zoom: set again at about the same zoom, replaced")
     DWE.ResetNPCOffset()
-    check(DialogueWheelE_ModelOffset and DialogueWheelE_ModelOffset[9990001], "reset positions keeps the model calibrations")
+    -- (Nearyn 16/12 : la remise a zero revient aux places fournies avec l'addon ; celles reglees
+    -- a la main sont mises de cote, /storytale restorepos les remet)
+    check(DialogueWheelE_ModelOffset == nil and type(DialogueWheelE_CalibBackup) == "table"
+        and DialogueWheelE_CalibBackup.ModelOffset[9990001], "reset positions: back to the shipped places, own ones backed up")
+    DWE.RestoreCalibrations()
+    check(DialogueWheelE_ModelOffset and DialogueWheelE_ModelOffset[9990001], "restorepos brings the own places back")
+    DialogueWheelE_CalibBackup = nil
     DialogueWheelE_ModelOffset = nil
     talk(nil)
     check(math.abs(bubbleX() - base) < 0.5, "unknown model: no offset")
@@ -1308,6 +1356,86 @@ check(not DWE.IsFollowingNPC() and DWE.choiceBox._points[1] and DWE.choiceBox._p
 M.plates = { plate }
 follower._scripts.OnUpdate(follower, 0.2)
 check(DWE.IsFollowingNPC(), "re-pinned when plate back")
+-- Theme en cadre : place fixe par defaut ; option "les choix suivent le PNJ" : la roue (et les
+-- recompenses dessous) suit le PNJ, le texte garde sa place ; sans plaque, la place du cadre.
+do
+    -- (le jeu ne fait tourner le suivi que s'il est affiche)
+    local function Tick() if follower:IsShown() then follower._scripts.OnUpdate(follower, 0.2) end end
+    local oT, oF = DialogueWheelE_Theme, DialogueWheelE_ThemeFrames
+    DialogueWheelE_Theme, DialogueWheelE_ThemeFrames = "parchment", true; DWE.OnThemeChanged()
+    if DWE.FramedTheme() then
+        Tick()
+        check(not DWE.AttachEnabled() and not DWE.IsFollowingNPC(), "framed theme: wheel at its fixed place by default")
+        DialogueWheelE_FramedFollow = true; DWE.SyncAttach()
+        for _ = 1, 4 do Tick() end
+        check(DWE.AttachEnabled() and DWE.IsFollowingNPC(), "framed theme + option: the wheel follows the NPC")
+        local tp = DWE.textBox._points[#DWE.textBox._points]
+        local function OnNpc(p) return p and p[2] == DWE.choiceBox end
+        check(OnNpc(tp) and (tp[1] == "BOTTOMLEFT" or tp[1] == "BOTTOMRIGHT"), "framed theme + option: the text sits on the wheel")
+        -- deplacer le texte accroche regle son propre ecart, pas celui de la roue
+        do
+            local o = DialogueWheelE_NPCOffset
+            local w0 = type(o) == "table" and o.wheelX
+            DWE.DragStart("text"); Tick(); DWE.DragStop("text")
+            o = DialogueWheelE_NPCOffset
+            check(type(o) ~= "table" or o.wheelX == w0 or w0 == false, "framed theme + option: dragging the text leaves the wheel offset")
+            local tp2 = DWE.textBox._points[#DWE.textBox._points]
+            check(OnNpc(tp2), "framed theme + option: text still on the NPC after a drag")
+        end
+        local cpa = DWE.choiceBox._points[#DWE.choiceBox._points]
+        check(cpa and cpa[2] == plate, "framed theme + option: the wheel is on the NPC")
+        M.plates = {}
+        Tick()
+        local cp = DWE.choiceBox._points[#DWE.choiceBox._points]
+        check(not DWE.IsFollowingNPC() and cp and cp[2] ~= plate, "framed theme + option: plate lost, framed fixed place")
+        M.plates = { plate }
+        Tick()
+        check(DWE.IsFollowingNPC(), "framed theme + option: back on the NPC")
+        -- le texte deplace : retenu a part (part de l'ecran), les places des themes ne bougent pas
+        local before = DialogueWheelE_ThemePos
+        local snap = {}
+        if type(before) == "table" then for k, v in pairs(before) do snap[k] = v end end
+        -- (le faux jeu ne mesure pas les cadres : un coin donne pour l'essai)
+        local tb = DWE.textBox
+        local oL, oB = tb.GetLeft, tb.GetBottom
+        tb.GetLeft = function() return 600 end
+        tb.GetBottom = function() return 150 end
+        DWE.FramedMoveText(30, 20)
+        tb.GetLeft, tb.GetBottom = oL, oB
+        local fp = DialogueWheelE_FollowTextPos
+        check(type(fp) == "table" and type(fp.fx) == "number" and type(fp.fy) == "number" and fp.fx > 0 and fp.fy > 0,
+            "framed theme + option: text place kept apart, as a part of the screen")
+        local same = (before == DialogueWheelE_ThemePos)
+        if same and type(before) == "table" then
+            for k, v in pairs(before) do if snap[k] ~= v then same = false end end
+            for k in pairs(snap) do if before[k] == nil then same = false end end
+        end
+        check(same, "framed theme + option: the themes' places are not touched")
+        -- PNJ hors de l'ecran : l'autre place du texte, retenue a part
+        local afx, afy = fp.fx, fp.fy
+        M.plates = {}
+        Tick()
+        check(DWE.FramedLaid(), "framed theme + option: wheel laid when the plate is lost")
+        tb.GetLeft = function() return 300 end
+        tb.GetBottom = function() return 100 end
+        DWE.FramedMoveText(10, 10)
+        tb.GetLeft, tb.GetBottom = oL, oB
+        fp = DialogueWheelE_FollowTextPos
+        check(type(fp.lost) == "table" and type(fp.lost.fx) == "number" and fp.fx == afx and fp.fy == afy,
+            "framed theme + option: detached text place kept apart from the attached one")
+        M.plates = { plate }
+        Tick()
+        check(DWE.IsFollowingNPC() and not DWE.FramedLaid(), "framed theme + option: back on the NPC after the detached place")
+        DialogueWheelE_FollowTextPos = nil
+        DialogueWheelE_FramedFollow = nil; DWE.SyncAttach()
+        check(not DWE.IsFollowingNPC(), "option off: fixed place again")
+    else
+        check(false, "parchment is a framed theme here")
+    end
+    DialogueWheelE_Theme, DialogueWheelE_ThemeFrames = oT, oF; DWE.OnThemeChanged()
+    for _ = 1, 4 do Tick() end
+    check(DWE.IsFollowingNPC(), "back to the previous theme: following again")
+end
 -- Manette : l'unite "npc" disparait a l'ouverture de la quete ; on retrouve la plaque par GUID.
 do
     local oE, oG = UnitExists, UnitGUID
