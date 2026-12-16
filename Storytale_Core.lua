@@ -13076,6 +13076,7 @@ function DWE.InitOptionsPanel()
     y = y - 606
     NewPage(L.SEC_PLACE, y)
     AddSection(L.SEC_PLACE, y)
+    local framedCb
     AddCheck(L.ATTACH_NPC, 16, y - 32, function() return DialogueWheelE_AttachNPC ~= false end, function(self)
         DialogueWheelE_AttachNPC = self:GetChecked() and true or false
         if not DialogueWheelE_AttachNPC then DWE.StopFollow() end
@@ -13084,9 +13085,25 @@ function DWE.InitOptionsPanel()
         DWE.SetWheelNoTail(not DialogueWheelE_AttachNPC)
         -- Recochee pendant une conversation : la roue s'accroche tout de suite, sans /reload.
         if DialogueWheelE_AttachNPC and DWE.EnsureFollow then pcall(DWE.EnsureFollow) end
+        if DWE.framedCbState then DWE.framedCbState() end
     end)
-    AddText(L.ATTACH_TIP, 42, y - 58, "GameFontDisableSmall")
-    AddCheck(L.LOCK, 16, y - 76, function() return DWE.IsLocked() end, function(self)
+    -- (sous-option : les themes en cadre aussi ; grisee quand rien ne suit le PNJ)
+    framedCb = AddCheck(L.FRAMED_FOLLOW or "Frames stick to the NPC", 40, y - 56, function() return DialogueWheelE_FramedFollow == true end, function(self)
+        DialogueWheelE_FramedFollow = self:GetChecked() and true or nil
+        if DWE.SyncAttach then pcall(DWE.SyncAttach) end
+        if DWE.OnThemeChanged then pcall(DWE.OnThemeChanged) end
+    end)
+    DWE.framedCbState = function()
+        if not framedCb then return end
+        local on = DialogueWheelE_AttachNPC ~= false
+        if on then framedCb:Enable() else framedCb:Disable() end
+        local txt = framedCb.Text or framedCb.text
+        if txt and txt.SetTextColor then if on then txt:SetTextColor(1, 0.82, 0) else txt:SetTextColor(0.5, 0.5, 0.5) end end
+    end
+    DWE.framedCbState()
+    refreshers[#refreshers + 1] = DWE.framedCbState
+    AddText(L.ATTACH_TIP, 42, y - 82, "GameFontDisableSmall")
+    AddCheck(L.LOCK, 16, y - 100, function() return DWE.IsLocked() end, function(self)
         DialogueWheelE_Locked = self:GetChecked() and true or false
         DWE.ApplyLock()
     end)
@@ -13108,12 +13125,7 @@ function DWE.InitOptionsPanel()
         if choiceBox:IsShown() then DWE.UpdateVisuals() end
         DWE.Repin()
     end, 1, 120)
-    AddCheck(L.FRAMED_FOLLOW or "Frames follow the NPC", 300, y - 116, function() return DialogueWheelE_FramedFollow == true end, function(self)
-        DialogueWheelE_FramedFollow = self:GetChecked() and true or nil
-        if DWE.SyncAttach then pcall(DWE.SyncAttach) end
-        if DWE.OnThemeChanged then pcall(DWE.OnThemeChanged) end
-    end)
-    AddCheck(L.QUEST_AUTO_W, 16, y - 104, function() return DialogueWheelE_QuestAuto ~= false end, function(self)
+    AddCheck(L.QUEST_AUTO_W, 16, y - 128, function() return DialogueWheelE_QuestAuto ~= false end, function(self)
         -- ("(not x) and false or nil" donnait toujours nil : la case ne se decochait jamais.)
         if self:GetChecked() then DialogueWheelE_QuestAuto = nil else DialogueWheelE_QuestAuto = false end
         -- Decochee : on part de la largeur automatique actuelle.
@@ -13122,13 +13134,13 @@ function DWE.InitOptionsPanel()
         end
         if choiceBox:IsShown() then DWE.UpdateVisuals() end
     end)
-    AddCheck(L.SELL_COIN or "Coin on the reward worth the most at a vendor", 16, y - 132, function() return DialogueWheelE_SellCoin ~= false end, function(self)
+    AddCheck(L.SELL_COIN or "Coin on the reward worth the most at a vendor", 16, y - 156, function() return DialogueWheelE_SellCoin ~= false end, function(self)
         DialogueWheelE_SellCoin = (not self:GetChecked()) and false or nil
         if choiceBox:IsShown() then DWE.UpdateVisuals() end
     end)
 
     ---------------------------------------------------------------- Commandes
-    y = y - 178
+    y = y - 202
     local keysPage = NewPage(L.CAT_KEYS, y)
     AddSection(L.SEC_KEYS, y)
     local keysY = y - 32
