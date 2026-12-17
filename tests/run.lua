@@ -1080,6 +1080,26 @@ do
         follower._scripts.OnUpdate(follower, 0.2)
         local pr = DWE.choiceBox._points[#DWE.choiceBox._points]
         check(pr and pr[1] == "LEFT" and pr[2] ~= UIParent, "side right: the wheel stays on the NPC's right, even near the edge")
+        -- (17/12, Nearyn roue a droite : PNJ derriere la camera -> centre, sans bulle flottante)
+        local oT, t = GetTime, 200
+        GetTime = function() return t end
+        DWE.NPCScreenX = function() return nil, "PNJ derriere la camera" end
+        follower._scripts.OnUpdate(follower, 0.2)
+        local pb = DWE.choiceBox._points[#DWE.choiceBox._points]
+        check(pb and pb[2] ~= plate and pb[2] ~= DWE.npcSpot, "side right: NPC behind the camera -> centered")
+        DWE.NPCScreenX = function() return 1.4 end
+        t = t + 1
+        follower._scripts.OnUpdate(follower, 0.2)
+        local po = DWE.choiceBox._points[#DWE.choiceBox._points]
+        check(po and po[2] ~= plate, "side right: NPC off the screen side -> centered")
+        DWE.NPCScreenX = function() return 0.2 end
+        t = t + 1
+        follower._scripts.OnUpdate(follower, 0.2)
+        t = t + 0.5
+        follower._scripts.OnUpdate(follower, 0.2)
+        local pa = DWE.choiceBox._points[#DWE.choiceBox._points]
+        check(pa and pa[2] == plate and pa[1] == "LEFT", "side right: NPC back on screen -> attached again, on its right")
+        GetTime = oT
     end
     DialogueWheelE_WheelSide = "auto"
     DWE.gpsSpotOn = true
