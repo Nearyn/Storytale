@@ -9458,9 +9458,9 @@ local function AnchorTo(plate)
     do
         -- (camera de conversation : elle cadre elle-meme le PNJ, au centre)
         local okX, nx, psrc, perr = false, nil, nil, nil
+        local why
         if DWE.GpsActive() and not follow.camOn then
-            local _
-            okX, nx, _, psrc, perr = pcall(DWE.NPCScreenX or function() return nil end)
+            okX, nx, why, psrc, perr = pcall(DWE.NPCScreenX or function() return nil end)
         end
         DWE.gpsX = okX and nx or nil
         if DWE.GpsActive() and not follow.camOn and UIParent then
@@ -9470,6 +9470,11 @@ local function AnchorTo(plate)
                 -- d'un PNJ connu, stick, deplacement) ; choix de Nearyn le 05/12 : ne pas decrocher
                 -- un PNJ bien visible.
                 if follow.flipped then m = -m end
+            elseif not DWE.gpsX and okX and why == "PNJ derriere la camera" then
+                -- PNJ derriere la camera : le jeu donne quand meme sa plaque, a une place fausse
+                -- (en haut, sur un bord) ; la bulle et la roue y sautaient, puis au centre quand
+                -- elle disparaissait, plusieurs fois par seconde (video de Nearyn 17/12). Decroche.
+                detach = true
             elseif not DWE.gpsX then
                 -- Place du PNJ inconnue (PNJ propre a Forever, absent des donnees et pas encore
                 -- releve) : la roue reste accrochee, comme pour la camera incertaine. Elle se
@@ -9506,6 +9511,15 @@ local function AnchorTo(plate)
                 elseif Fits(-m) then m = -m; follow.flipped = true
                 else detach = true end
                 if hb * 2 > 2 * half - 16 then detach = true end
+                -- Retour a l'ecran : on raccroche seulement si le PNJ y reste un instant (sinon,
+                -- au bord, la bulle sautait entre le PNJ et la place sans PNJ).
+                if follow.gpsDetached and not detach then
+                    local now = GetTime and GetTime() or 0
+                    follow.backSince = follow.backSince or now
+                    if now - follow.backSince < (DWE.GPS_BACK_DELAY or 0.4) then detach = true end
+                else
+                    follow.backSince = nil
+                end
             end
         else
             follow.flipped = nil
@@ -10146,7 +10160,9 @@ follower:SetScript("OnUpdate", DWE.Prof("suivi du PNJ", function(_, elapsed)
                 local okX, nx = pcall(DWE.NPCScreenX)
                 nx = okX and nx or nil
                 local was = DWE.gpsX
-                if (nx == nil) ~= (was == nil) or (nx and was and math.abs(nx - was) > 0.03) then
+                -- (decroche en attendant que le PNJ reste a l'ecran : on revoit chaque fois)
+                if (nx == nil) ~= (was == nil) or (nx and was and math.abs(nx - was) > 0.03)
+                    or (follow.gpsDetached and follow.backSince) then
                     pcall(AnchorTo, follow.plate)
                 end
             end
