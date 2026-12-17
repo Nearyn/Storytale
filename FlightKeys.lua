@@ -450,7 +450,11 @@ do
     end
     eb:HookScript("OnTextChanged", function(self)
         Hint(self)
-        DWE.flightFilter = self:GetText() or ""
+        -- (le jeu appelle aussi ceci sans que le texte change, ex. police remise 4 fois par
+        -- seconde : la liste remontait aussitot en haut, Nearyn 17/12)
+        local txt = self:GetText() or ""
+        if txt == DWE.flightFilter then return end
+        DWE.flightFilter = txt
         sel = nil
         DWE.flightOffset = 0
         DWE.FlightKeysApplyFilter()

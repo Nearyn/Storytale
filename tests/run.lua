@@ -6739,6 +6739,9 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         fl._scripts.OnMouseWheel(fl, -1); fl._scripts.OnMouseWheel(fl, -1)
         local fkf = DWE_FlightKeys
         for _ = 1, 20 do fkf._scripts.OnUpdate(fkf, 0.1) end
+        -- (la recherche "change" sans changer de texte, ex. police remise : rien ne bouge)
+        local sbx = DWE_FlightSearch
+        if sbx._scripts.OnTextChanged then sbx._scripts.OnTextChanged(sbx) end
         check(DWE.flightOffset == 3 and fl.range:GetText() == "4-13 / 15", "flight list: scroll position kept while the map refreshes")
         DWE.FlightListScroll(50)
         check(fl.rows[10].fs:GetText():find("Dest15", 1, true), "flight list: last destination reachable")
