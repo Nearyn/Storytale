@@ -6744,6 +6744,11 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
         fl._scripts.OnMouseWheel(fl, -1)
         check(fl.rows[1].fs:GetText():find("Dest02", 1, true) and fl.range:GetText() == "2-11 / 15", "flight list: mouse wheel scrolls")
         check(TaxiButton3.dweFlightKey and TaxiButton3.dweFlightKey.text:GetText() == "1", "flight list: key 1 follows the scrolled list")
+        -- (la liste reste ou on l'a mise : la carte qui se rafraichit ne la remonte pas)
+        fl._scripts.OnMouseWheel(fl, -1); fl._scripts.OnMouseWheel(fl, -1)
+        local fkf = DWE_FlightKeys
+        for _ = 1, 20 do fkf._scripts.OnUpdate(fkf, 0.1) end
+        check(DWE.flightOffset == 3 and fl.range:GetText() == "4-13 / 15", "flight list: scroll position kept while the map refreshes")
         DWE.FlightListScroll(50)
         check(fl.rows[10].fs:GetText():find("Dest15", 1, true), "flight list: last destination reachable")
         fl.rows[10]._scripts.OnClick(fl.rows[10])
