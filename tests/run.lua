@@ -6698,6 +6698,30 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
     fl.rows[1]._scripts.OnClick(fl.rows[1])
     check(took == 3, "flight list: clicking a line takes that flight")
     took = nil
+    -- Plus de 10 destinations (Horde, Kalimdor) : toutes accessibles, la liste defile et les
+    -- touches 1 a 0 suivent ce qui est affiche (Nearyn 17/12)
+    do
+        local saved = nodes
+        nodes = { { "Here", "CURRENT", 0 } }
+        for i = 1, 15 do nodes[#nodes + 1] = { string.format("Dest%02d", i), "REACHABLE", i * 10 } end
+        for i = 1, #nodes do if not _G["TaxiButton" .. i] then _G["TaxiButton" .. i] = CreateFrame("Button", "TaxiButton" .. i, UIParent) end end
+        DialogueWheelE_FlightSort = "cost"
+        DWE.FlightKeysBuild(); DWE.FlightListRefresh()
+        check(DWE.flightTotal == 15 and fl.rows[10] and fl.rows[10]:IsShown() and fl.range:IsShown()
+            and fl.range:GetText() == "1-10 / 15", "flight list: 15 destinations, 10 shown, range says so")
+        fl._scripts.OnMouseWheel(fl, -1)
+        check(fl.rows[1].fs:GetText():find("Dest02", 1, true) and fl.range:GetText() == "2-11 / 15", "flight list: mouse wheel scrolls")
+        check(TaxiButton3.dweFlightKey and TaxiButton3.dweFlightKey.text:GetText() == "1", "flight list: key 1 follows the scrolled list")
+        DWE.FlightListScroll(50)
+        check(fl.rows[10].fs:GetText():find("Dest15", 1, true), "flight list: last destination reachable")
+        fl.rows[10]._scripts.OnClick(fl.rows[10])
+        check(took == 16, "flight list: a scrolled line takes its own flight")
+        took = nil
+        DialogueWheelE_FlightSort = nil
+        nodes = saved
+        DWE.FlightKeysBuild(); DWE.FlightListRefresh()
+        check(not fl.range:IsShown(), "flight list: no range when everything fits")
+    end
     -- Manette : croix bas deux fois, puis A
     DWE.FlightPadStep(1); DWE.FlightPadStep(1)
     local function Lit(r) return r.selTex:IsShown() or r.pill:IsShown() end
