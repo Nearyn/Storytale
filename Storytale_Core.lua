@@ -9489,12 +9489,20 @@ local function AnchorTo(plate)
         end
         DWE.gpsX = okX and nx or nil
         if DWE.GpsActive() and not follow.camOn and UIParent then
-            -- Decision de Nearyn (17/12) : seule la plaque du PNJ decide. Plaque la (le jeu voit le
-            -- PNJ) : accroche ; plaque partie : disposition centree sans pointe (Unpin, suivi).
-            -- Le GPS devine la place du PNJ (le jeu ne donne ni la direction de la camera tournee
-            -- au stick ou au clic gauche, ni son inclinaison) : il se trompait et le bloc sautait
-            -- entre accroche et centre. Il ne sert plus qu'a choisir le cote de la roue.
-            if not DWE.gpsX then
+            if not DWE.gpsX and okX and why ~= nil and (DWE.CamUnsure and DWE.CamUnsure()
+                or why == "PNJ derriere la camera" or why == "PNJ sur la camera"
+                or why == "direction de la camera inconnue") then
+                -- Le PNJ peut etre hors de l'ecran et Storytale ne peut pas savoir ou (derriere la
+                -- camera, camera tournee au clic gauche sans recalage...) : le jeu donne quand meme
+                -- sa plaque, parfois a une place fausse, et la bulle y flottait avec sa pointe.
+                -- Decision de Nearyn (17/12) : jamais de bulle flottante ; la disposition centree
+                -- de tous les themes, sans pointe, jusqu'a ce que le PNJ soit revu a l'ecran.
+                -- (Avant, 05/12 : camera tournee au clic gauche, la roue restait accrochee.)
+                detach = true
+            elseif not DWE.gpsX then
+                -- Place du PNJ inconnue (PNJ propre a Forever, absent des donnees et pas encore
+                -- releve) : la roue reste accrochee, comme pour la camera incertaine. Elle se
+                -- decrochait chez tous ces PNJ, pourtant bien visibles (Nearyn 07/12).
                 if follow.flipped then m = -m end
             else
                 local half = UIParent:GetWidth() / 2
@@ -9523,11 +9531,19 @@ local function AnchorTo(plate)
                     if lo > hi then lo, hi = hi, lo end
                     return lo >= -half + 8 + err and hi <= half - 8 - err
                 end
-                -- (rien ne tient d'un cote ni de l'autre : la roue garde son cote, elle reste accrochee)
                 if Fits(m) then follow.flipped = nil
                 elseif Fits(-m) then m = -m; follow.flipped = true
-                elseif follow.flipped then m = -m end
-                follow.backSince = nil
+                else detach = true end
+                if hb * 2 > 2 * half - 16 then detach = true end
+                -- Retour a l'ecran : on raccroche seulement si le PNJ y reste un instant (sinon,
+                -- au bord, la bulle sautait entre le PNJ et la place sans PNJ).
+                if follow.gpsDetached and not detach then
+                    local now = GetTime and GetTime() or 0
+                    follow.backSince = follow.backSince or now
+                    if now - follow.backSince < (DWE.GPS_BACK_DELAY or 0.4) then detach = true end
+                else
+                    follow.backSince = nil
+                end
             end
         else
             follow.flipped = nil

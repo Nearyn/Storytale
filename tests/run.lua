@@ -1100,22 +1100,33 @@ do
     local sp = DWE.npcSpot._points and DWE.npcSpot._points[#DWE.npcSpot._points]
     check(sp and sp[2] == UIParent and math.abs(sp[4] - 0.3 * 1835 / 2) < 0.5, "gps: the NPC spot follows the GPS place on screen")
     local p4 = At(0.95)
-    check(p4 and (p4[2] == plate or p4[2] == DWE.npcSpot), "gps: NPC at the very edge stays attached (only the plate decides, 17/12)")
+    check(p4 and p4[2] ~= plate, "gps: NPC at the very edge detaches the wheel")
     local p2 = At(nil)
     check(p2 and (p2[2] == plate or p2[2] == DWE.npcSpot), "gps: unknown NPC place (Forever NPC) keeps the wheel on the NPC")
     local p3 = At(0)
     check(p3 and p3[2] == DWE.npcSpot and p3[1] == "LEFT", "gps: wheel goes back to the NPC once it fits")
-    -- 17/12 : seule la plaque decide ; le GPS (place devinee) ne centre plus jamais le bloc
-    DWE.NPCScreenX = function() return nil, "PNJ derriere la camera" end
-    follower._scripts.OnUpdate(follower, 0.2)
-    local pb = DWE.choiceBox._points[#DWE.choiceBox._points]
-    check(pb and (pb[2] == plate or pb[2] == DWE.npcSpot), "gps: GPS says behind the camera but the plate is there -> stays attached")
+    -- PNJ derriere la camera (17/12) : la plaque donnee par le jeu est a une place fausse ->
+    -- decroche, et ne raccroche qu'une fois le PNJ revenu a l'ecran depuis un instant
+    do
+        local oT, t = GetTime, 100
+        GetTime = function() return t end
+        DWE.NPCScreenX = function() return nil, "PNJ derriere la camera" end
+        follower._scripts.OnUpdate(follower, 0.2)
+        local pb = DWE.choiceBox._points[#DWE.choiceBox._points]
+        check(pb and pb[2] ~= plate and pb[2] ~= DWE.npcSpot, "gps: NPC behind the camera detaches the wheel")
+        local pc = At(0)
+        check(pc and pc[2] ~= plate and pc[2] ~= DWE.npcSpot, "gps: back on screen, the wheel waits a moment")
+        t = t + 0.5
+        local pd = At(0)
+        check(pd and pd[2] == DWE.npcSpot, "gps: NPC stays on screen, the wheel goes back to it")
+        GetTime = oT
+    end
     local realU = DWE.CamUnsure
     DWE.CamUnsure = function() return true end
     DWE.NPCScreenX = function() return nil, "camera tournee a la souris : incertaine jusqu'au prochain recalage" end
     follower._scripts.OnUpdate(follower, 0.2)
     local p5 = DWE.choiceBox._points[#DWE.choiceBox._points]
-    check(p5 and (p5[2] == plate or p5[2] == DWE.npcSpot), "gps: camera turned with the left click, plate there -> stays attached")
+    check(p5 and p5[2] ~= plate and p5[2] ~= DWE.npcSpot, "gps: camera turned with the left click (NPC place unknown on screen) -> centered, no floating bubble")
     DWE.CamUnsure = realU
     DWE.gpsSpotOn = false
     DialogueWheelE_WheelSide = nil
