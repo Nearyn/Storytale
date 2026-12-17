@@ -8816,7 +8816,9 @@ end
 -- Hauteur de depart a la manette (fraction de l'ecran, depuis le bas) : au-dessus de ses barres.
 -- Place par defaut a la manette : celle reglee par Nearyn le 06/12 (centree au-dessus de ses
 -- barres manette, ecran de 768 de haut : bas de la roue a 0,0974 de la hauteur, ecarts ci-dessous).
-DWE.PAD_LOST_BASE = 0.0974
+-- 17/12 : le bloc passait sur les barres manette (Nearyn) : bas de la roue au-dessus d'elles.
+DWE.PAD_LOST_BASE = 0.30
+DWE.PAD_LOST_BASE_V3 = 0.0974 -- (hauteur de depart jusqu'au 17/12 : places deja reglees, converties)
 DWE.PAD_LOST_OLD_BASE = 0.6 -- (premiere version du 06/12 : places deja reglees, converties)
 DWE.LOST_OFF_PAD_DEFAULT = { wx = -13, wy = 0, by = -13 }
 -- (themes en cadre a la manette : leurs ecarts du clavier, remontes comme la bulle de Nearyn)
@@ -8837,7 +8839,7 @@ function DWE.LostOffTable(inst, create)
     local root = _G[name]
     if type(root) ~= "table" then
         root = nil
-        if create then root = Copy(def); root.v = pad and 3 or 2; _G[name] = root end
+        if create then root = Copy(def); root.v = pad and 4 or 2; _G[name] = root end
     end
     if root and pad and root.v == 2 then
         -- (place manette reglee sur l'ancienne hauteur de depart : meme endroit a l'ecran)
@@ -8849,6 +8851,17 @@ function DWE.LostOffTable(inst, create)
             if type(sub) == "table" then sub.wy = (tonumber(sub.wy) or 0) + shift end
         end
         root.v = 3
+    end
+    if root and pad and root.v == 3 then
+        -- (place manette reglee sur la hauteur de depart d'avant le 17/12 : meme endroit a l'ecran)
+        local h = (UIParent.GetHeight and UIParent:GetHeight()) or 768
+        if type(h) ~= "number" or h <= 0 then h = 768 end
+        local shift = h * (DWE.PAD_LOST_BASE_V3 - DWE.PAD_LOST_BASE)
+        root.wy = (tonumber(root.wy) or 0) + shift
+        for _, sub in pairs(root) do
+            if type(sub) == "table" then sub.wy = (tonumber(sub.wy) or 0) + shift end
+        end
+        root.v = 4
     end
     if root and not root.v then
         -- ancien format : la hauteur de la bulle ne suivait pas la roue
