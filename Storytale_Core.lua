@@ -9549,6 +9549,13 @@ local function AnchorTo(plate)
             follow.flipped = nil
         end
     end
+    if DWE.followLog then
+        -- (journal : decision du GPS, seulement quand elle change)
+        local cy, cs = DWE.CamYaw and DWE.CamYaw()
+        local line = string.format("gps x=%s cam=%s%s -> %s", DWE.gpsX and string.format("%.2f", DWE.gpsX) or "?",
+            tostring(cs), (DWE.CamUnsure and DWE.CamUnsure()) and " (incertaine)" or "", detach and "centre" or "accroche")
+        if line ~= follow.gpsLogged then follow.gpsLogged = line; DWE.FLog(line) end
+    end
     if detach then
         follow.gpsDetached = true
         if DWE.FramedWheelFollows() then
