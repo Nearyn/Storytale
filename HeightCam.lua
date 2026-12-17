@@ -243,6 +243,12 @@ function DWE.CamYawTick(dt)
         if gmf then local okG, t = pcall(gmf) focus = okG and type(t) == "table" and t[1] or nil
         else local gm = rawget(_G, "GetMouseFocus") if gm then local okG, fr = pcall(gm) focus = okG and fr or nil end end
         if focus == nil or focus == WorldFrame then cam.unsure, cam.src = true, "souris (clic gauche) : incertaine" end
+        if DWE.followLog and DWE.FLog and not cam.lbLogged then
+            cam.lbLogged = true
+            DWE.FLog("clic gauche tenu, souris sur " .. tostring(focus and (focus.GetName and focus:GetName() or "sans nom") or "rien"))
+        end
+    else
+        cam.lbLogged = nil
     end
     -- Au clavier, en avancant, la camera revient derriere le personnage, sauf si le reglage du jeu
     -- "suivi de la camera" est sur "jamais" (cameraSmoothStyle = 0, le cas de Nearyn le 05/12).
