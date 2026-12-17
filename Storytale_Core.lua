@@ -9504,7 +9504,8 @@ local function AnchorTo(plate)
             -- reste accrochee, regle du 05/12)
             if not DWE.gpsX and okX and why ~= nil and not (DWE.CamUnsure and DWE.CamUnsure())
                 and (why == "PNJ derriere la camera" or why == "PNJ sur la camera"
-                or why == "direction de la camera inconnue") then
+                or why == "direction de la camera inconnue")
+                and not (why ~= "direction de la camera inconnue" and (tonumber(DWE.gpsDist) or 99) < (DWE.GPS_NEAR or 6)) then
                 -- Le PNJ peut etre hors de l'ecran et Storytale ne peut pas savoir ou (derriere la
                 -- camera, camera tournee au clic gauche sans recalage...) : le jeu donne quand meme
                 -- sa plaque, parfois a une place fausse, et la bulle y flottait avec sa pointe.
@@ -9517,18 +9518,6 @@ local function AnchorTo(plate)
                 -- releve) : la roue reste accrochee, comme pour la camera incertaine. Elle se
                 -- decrochait chez tous ces PNJ, pourtant bien visibles (Nearyn 07/12).
                 if follow.flipped then m = -m end
-            elseif not DWE.GpsActive() then
-                -- Cote de la roue fixe : on ne change pas de cote ; seul un PNJ sorti de l'ecran
-                -- (a gauche ou a droite) met la disposition centree. Meme retour que plus bas.
-                follow.flipped = nil
-                detach = math.abs(DWE.gpsX) > (DWE.GPS_OFF_X or 1.05)
-                if follow.gpsDetached and not detach then
-                    local now = GetTime and GetTime() or 0
-                    follow.backSince = follow.backSince or now
-                    if now - follow.backSince < (DWE.GPS_BACK_DELAY or 0.4) then detach = true end
-                else
-                    follow.backSince = nil
-                end
             else
                 local half = UIParent:GetWidth() / 2
                 local kx0 = f * math.min(0.7, sf)
@@ -9556,10 +9545,18 @@ local function AnchorTo(plate)
                     if lo > hi then lo, hi = hi, lo end
                     return lo >= -half + 8 + err and hi <= half - 8 - err
                 end
+                -- (cote de la roue fixe, gauche ou droite : jamais de l'autre cote ; si le bloc ne
+                -- tient pas, disposition centree plutot que bulle et roue coupees au bord de l'ecran,
+                -- video de Nearyn 17/12 11:12)
+                if not DWE.GpsActive() then follow.flipped = nil end
                 if Fits(m) then follow.flipped = nil
-                elseif Fits(-m) then m = -m; follow.flipped = true
+                elseif DWE.GpsActive() and Fits(-m) then m = -m; follow.flipped = true
                 else detach = true end
                 if hb * 2 > 2 * half - 16 then detach = true end
+                -- PNJ tout pres de la camera (zoom tres proche) : l'erreur sur sa place (quelques
+                -- metres) fausse sa place a l'ecran ; le bloc etait centre alors qu'elle etait juste
+                -- devant (meme video). On garde le bloc sur elle.
+                if detach and (tonumber(DWE.gpsDist) or 99) < (DWE.GPS_NEAR or 6) then detach = false end
                 -- Retour a l'ecran : on raccroche seulement si le PNJ y reste un instant (sinon,
                 -- au bord, la bulle sautait entre le PNJ et la place sans PNJ).
                 if follow.gpsDetached and not detach then
