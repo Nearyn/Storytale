@@ -9508,8 +9508,7 @@ local function AnchorTo(plate)
             -- reste accrochee, regle du 05/12)
             if not DWE.gpsX and okX and why ~= nil and not (DWE.CamUnsure and DWE.CamUnsure())
                 and (why == "PNJ derriere la camera" or why == "PNJ sur la camera"
-                or why == "direction de la camera inconnue")
-                and not (why ~= "direction de la camera inconnue" and (tonumber(DWE.gpsDist) or 99) < (DWE.GPS_NEAR or 6)) then
+                or why == "direction de la camera inconnue") then
                 -- Le PNJ peut etre hors de l'ecran et Storytale ne peut pas savoir ou (derriere la
                 -- camera, camera tournee au clic gauche sans recalage...) : le jeu donne quand meme
                 -- sa plaque, parfois a une place fausse, et la bulle y flottait avec sa pointe.
@@ -9557,10 +9556,6 @@ local function AnchorTo(plate)
                 elseif DWE.GpsActive() and Fits(-m) then m = -m; follow.flipped = true
                 else detach = true end
                 if hb * 2 > 2 * half - 16 then detach = true end
-                -- PNJ tout pres de la camera (zoom tres proche) : l'erreur sur sa place (quelques
-                -- metres) fausse sa place a l'ecran ; le bloc etait centre alors qu'elle etait juste
-                -- devant (meme video). On garde le bloc sur elle.
-                if detach and (tonumber(DWE.gpsDist) or 99) < (DWE.GPS_NEAR or 6) then detach = false end
                 -- Retour a l'ecran : on raccroche seulement si le PNJ y reste un instant (sinon,
                 -- au bord, la bulle sautait entre le PNJ et la place sans PNJ).
                 if follow.gpsDetached and not detach then
