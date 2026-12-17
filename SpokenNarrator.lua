@@ -445,7 +445,7 @@ local function KeepClearOfBook()
 end
 N.KeepClearOfBook = KeepClearOfBook
 frame:SetScript("OnDragStart", function(self)
-    if DialogueWheelE_Locked then return end
+    if DialogueWheelE_Locked or (DWE.BlizzMoveShift and DWE.BlizzMoveShift()) then return end
     self:StartMoving()
 end)
 frame:SetScript("OnDragStop", function(self)

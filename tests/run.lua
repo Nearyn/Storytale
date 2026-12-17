@@ -7412,6 +7412,21 @@ do
         if fh then fh:close() end
     end
 end
+-- BlizzMove "Exiger une touche" (17/12, Meta1337) : Maj demandee pour deplacer, sinon rien ne change
+do
+    local oS = IsShiftKeyDown
+    IsShiftKeyDown = function() return false end
+    check(DWE.BlizzMoveShift() == false, "blizzmove: not installed -> nothing changes")
+    BlizzMove, BlizzMoveDB = {}, { requireMoveModifier = true }
+    check(DWE.BlizzMoveShift() == true and DWE.MoveBlocked() == true, "blizzmove: modifier required, no Shift -> move blocked")
+    IsShiftKeyDown = function() return true end
+    check(DWE.MoveBlocked() == (DialogueWheelE_Locked == true), "blizzmove: Shift held -> move allowed (unless locked)")
+    BlizzMoveDB.requireMoveModifier = false
+    IsShiftKeyDown = function() return false end
+    check(DWE.BlizzMoveShift() == false, "blizzmove: option off -> nothing changes")
+    BlizzMove, BlizzMoveDB = nil, nil
+    IsShiftKeyDown = oS
+end
 print(string.format("[%s DUI=%s Spoken=%s] %d checks, %d failed, %d runtime errors", locale, tostring(withDUI), tostring(withSpoken), checks, failed, #M.errors))
 for _, e in ipairs(M.errors) do print("  ERROR: " .. e) end
 os.exit((failed == 0 and #M.errors == 0) and 0 or 1)
