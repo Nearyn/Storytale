@@ -69,6 +69,23 @@ function DWE.FlightListScroll(d)
     pcall(DWE.FlightKeysBadges)
     pcall(DWE.FlightListRefresh)
     if DWE.FlightLockRows then pcall(DWE.FlightLockRows, #slotOf) end
+    -- La ligne sous la souris ou le curseur de la manette montre maintenant une autre destination :
+    -- son trajet est redessine (il restait celui d'avant le defilement, Nearyn 17/12).
+    local cur
+    local sn = rawget(_G, "SmartNavigation")
+    if sn and type(sn.GetCurrentButton) == "function" then
+        local okC, b = pcall(sn.GetCurrentButton, sn)
+        if okC then cur = b end
+    end
+    local lf = rawget(_G, "DWE_FlightList")
+    for _, row in ipairs(lf and lf.rows or {}) do
+        local over = row.IsMouseOver and row:IsShown() and row:IsMouseOver()
+        if row:IsShown() and (row == cur or over or row.hover) then
+            local leave, enter = row:GetScript("OnLeave"), row:GetScript("OnEnter")
+            if leave then pcall(leave, row) end
+            if enter then pcall(enter, row) end
+        end
+    end
     return true
 end
 function DWE.FlightListMore()
