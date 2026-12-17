@@ -1087,6 +1087,13 @@ do
         follower._scripts.OnUpdate(follower, 0.2)
         local pb = DWE.choiceBox._points[#DWE.choiceBox._points]
         check(pb and pb[2] ~= plate and pb[2] ~= DWE.npcSpot, "side right: NPC behind the camera -> centered")
+        -- (17/12 10:30 : plaque gardee par le jeu, bloc centre -> remesure pendant que la bulle s'ecrit)
+        local realLL, n = DWE.LostLayout, 0
+        DWE.LostLayout = function(...) n = n + 1 return realLL(...) end
+        t = t + 0.3; follower._scripts.OnUpdate(follower, 0.016)
+        t = t + 0.3; follower._scripts.OnUpdate(follower, 0.016)
+        DWE.LostLayout = realLL
+        check(n >= 2, "side right: centered while the plate is kept -> layout re-measured as the bubble grows")
         DWE.NPCScreenX = function() return 1.4 end
         t = t + 1
         follower._scripts.OnUpdate(follower, 0.2)

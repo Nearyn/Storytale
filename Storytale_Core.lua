@@ -10233,6 +10233,16 @@ follower:SetScript("OnUpdate", DWE.Prof("suivi du PNJ", function(_, elapsed)
             end
         end
     end
+    -- Bloc centre par le GPS (PNJ derriere la camera) alors que le jeu garde sa plaque : la
+    -- disposition sans PNJ est remesuree comme sans plaque (plus bas) ; sinon la bulle grandissait
+    -- en s'ecrivant et chevauchait la roue (clic droit, video de Nearyn 17/12 10:30).
+    if follow.plate and follow.gpsDetached and follow.lostLaid and not dragging and not DWE.dragActive then
+        local now = GetTime and GetTime() or 0
+        if now - (follow.lostT or 0) > 0.25 then
+            follow.lostT = now
+            pcall(DWE.LostLayout, follow.layInst)
+        end
+    end
     -- Le jeu remet l'opacite de certaines plaques apres leur apparition : on les recache a
     -- chaque image (sinon elles se voyaient une demi-seconde a l'entree en conversation).
     pcall(MaskFriendlyPlates)
