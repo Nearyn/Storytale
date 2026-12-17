@@ -1756,6 +1756,9 @@ function DWE.ShouldHideCore(alwaysWithWheel, frame)
         local okN, name = pcall(frame.GetName, frame)
         if okN and type(name) == "string" and name:find("^DUI") then return true end
     end
+    -- Maitre de vol en conversation, "Montrez-moi la carte" : la carte se montre aussitot, sans
+    -- attendre la fin du fondu de la roue (elle arrivait ~2 s apres, Nearyn 17/12).
+    if frame ~= nil and frame == rawget(_G, "TaxiFrame") and DWE.flightTalk and DWE.flightTalk.map then return false end
     if not (choiceBox:IsShown() or fadeHold) then return false end
     -- Un livre lu a voix haute sans son livre a l'ecran : le lecteur Spoken reste toujours visible.
     if not alwaysWithWheel and DWE.SpokenFocus and DWE.SpokenFocus.ForeignSpeaking
