@@ -7555,6 +7555,21 @@ do
         if fh then fh:close() end
     end
 end
+-- Clic droit tenu pour tourner : le jeu dit "bouton relache", IsMouselooking() dit vrai (17/12)
+do
+    local oML, oMB, oF = IsMouselooking, IsMouseButtonDown, GetPlayerFacing
+    IsMouseButtonDown = function(b) return b == "LeftButton" end
+    GetPlayerFacing = function() return 1.0 end
+    DWE.CamYawTick(0.1)
+    check(DWE.CamUnsure() == true, "camera: left click on the world -> unsure")
+    IsMouseButtonDown = function() return false end
+    IsMouselooking = function() return true end
+    GetPlayerFacing = function() return 2.0 end
+    DWE.CamYawTick(0.03); DWE.CamYawTick(0.03)
+    local y = DWE.CamYaw()
+    check(DWE.CamUnsure() == false and y and math.abs(y - 2.0) < 1e-6, "camera: right-click mouselook (button reported up) recalibrates on the character")
+    IsMouselooking, IsMouseButtonDown, GetPlayerFacing = oML, oMB, oF
+end
 -- BlizzMove "Exiger une touche" (17/12, Meta1337) : Maj demandee pour deplacer, sinon rien ne change
 do
     local oS = IsShiftKeyDown
