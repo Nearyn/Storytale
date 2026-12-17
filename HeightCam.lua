@@ -227,6 +227,14 @@ function DWE.CamYawTick(dt)
     -- 05/12 : 101 -> 65 au clic droit). Direction de la camera = celle du personnage : recalage.
     -- (tant que le clic droit est tenu, la camera et le personnage tournent ensemble)
     local rightHeld = false
+    -- Clic droit maintenu pour tourner (vue a la souris) : pendant ce mouvement le jeu repond
+    -- "bouton droit relache" (journal de Nearyn 17/12 : jamais "recalee au clic droit" en
+    -- tournant), la camera restait "incertaine" et Storytale ne voyait plus le PNJ passer derriere.
+    -- IsMouselooking() le dit ; sans clic gauche, le personnage regarde la ou regarde la camera.
+    local okML, ml = pcall(IsMouselooking)
+    if okML and ml and not (okB and lb) then
+        rb, okR = true, true
+    end
     if okR and rb then
         cam.rbT = (cam.rbT or 0) + dt
         if cam.rbT > 0.05 then
