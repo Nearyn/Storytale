@@ -9417,7 +9417,11 @@ function DWE.PadLiftCap(lift, wyc, o, k, kx, wheelX, closeDrop, ws, bs, co)
     local room = bubbleBottom - 10 - (wyc + wh / 2)
     return math.max(0, math.min(lift, room))
 end
-local function AnchorTo(plate)
+-- Fin de la disposition sans PNJ (ou du cadre sans plaque) : seulement quand on se raccroche
+-- vraiment au PNJ. Avant, elle etait defaite a chaque appel puis refaite aussitot quand le GPS
+-- gardait le bloc centre (dix fois par seconde au clic droit) : la bulle et la roue changeaient
+-- de taille et d'echelle et se chevauchaient (videos de Nearyn 17/12).
+function DWE.LeaveLostLayout()
     if follow.framedLaid then
         follow.framedLaid = nil
         DWE.SetWheelNoTail(false)
@@ -9427,6 +9431,8 @@ local function AnchorTo(plate)
         if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(false) end
         DWE.SetWheelNoTail(false)
     end
+end
+local function AnchorTo(plate)
     local o = NPCOffset()
     local sf = SizeFactor()
     local f = ZoomFactor()
@@ -9438,9 +9444,10 @@ local function AnchorTo(plate)
     -- le zoom : camera proche, elle ne descend pas sur le visage), et un peu plus en dezoomant,
     -- ou la plaque flotte plus haut au-dessus de la tete.
     local closeDrop = 6 + 25 * math.max(0, 1 - f)
-    SetFrameScales(UIScaleFor(sf))
-    local ws, ts = choiceBox:GetScale() or 1, textBox:GetScale() or 1
-    local bs = DWE.bubble and DWE.bubble:GetScale() or 1
+    -- (echelle du suivi appliquee seulement en se raccrochant : bloc centre, elle reste normale)
+    local usc = UIScaleFor(sf)
+    if not follow.gpsDetached then SetFrameScales(usc) end
+    local ws, ts, bs = usc, usc, usc
 
     -- Milieu de la roue au niveau du bras ; avec la bulle, la roue reste sous la bulle si elles
     -- se touchent sur le cote (la bulle grandit vers le haut, son bas ne bouge pas).
@@ -9576,11 +9583,15 @@ local function AnchorTo(plate)
     end
     if detach then
         follow.gpsDetached = true
+        -- (comme une plaque perdue, Unpin : echelle normale, disposition sans PNJ)
+        SetFrameScales(1)
         if DWE.FramedWheelFollows() then
-            if DWE.FramedNoPlate then DWE.FramedNoPlate() end
-        elseif not follow.instLaid then pcall(DWE.LostLayout) end
+            if not follow.framedLaid and DWE.FramedNoPlate then DWE.FramedNoPlate() end
+        elseif not follow.lostLaid then pcall(DWE.LostLayout) end
         return
     end
+    DWE.LeaveLostLayout()
+    SetFrameScales(usc)
     follow.gpsDetached = nil
     DWE.wheelSideNow = m
     -- (cote change : la roue est redessinee en miroir tout de suite)
