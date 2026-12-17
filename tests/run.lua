@@ -1105,6 +1105,22 @@ do
     check(p2 and (p2[2] == plate or p2[2] == DWE.npcSpot), "gps: unknown NPC place (Forever NPC) keeps the wheel on the NPC")
     local p3 = At(0)
     check(p3 and p3[2] == DWE.npcSpot and p3[1] == "LEFT", "gps: wheel goes back to the NPC once it fits")
+    -- PNJ derriere la camera (17/12) : la plaque donnee par le jeu est a une place fausse ->
+    -- decroche, et ne raccroche qu'une fois le PNJ revenu a l'ecran depuis un instant
+    do
+        local oT, t = GetTime, 100
+        GetTime = function() return t end
+        DWE.NPCScreenX = function() return nil, "PNJ derriere la camera" end
+        follower._scripts.OnUpdate(follower, 0.2)
+        local pb = DWE.choiceBox._points[#DWE.choiceBox._points]
+        check(pb and pb[2] ~= plate and pb[2] ~= DWE.npcSpot, "gps: NPC behind the camera detaches the wheel")
+        local pc = At(0)
+        check(pc and pc[2] ~= plate and pc[2] ~= DWE.npcSpot, "gps: back on screen, the wheel waits a moment")
+        t = t + 0.5
+        local pd = At(0)
+        check(pd and pd[2] == DWE.npcSpot, "gps: NPC stays on screen, the wheel goes back to it")
+        GetTime = oT
+    end
     local realU = DWE.CamUnsure
     DWE.CamUnsure = function() return true end
     local p5 = At(nil)
