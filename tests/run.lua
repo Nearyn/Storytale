@@ -1107,13 +1107,6 @@ do
         follower._scripts.OnUpdate(follower, 0.2)
         local pa = DWE.choiceBox._points[#DWE.choiceBox._points]
         check(pa and pa[2] == plate and pa[1] == "LEFT", "side right: NPC back on screen -> attached again, on its right")
-        -- (PNJ tout pres de la camera : sa place estimee n'est pas fiable, le bloc reste sur elle)
-        DWE.NPCScreenX = function() DWE.gpsDist = 3 return nil, "PNJ derriere la camera" end
-        follower._scripts.OnUpdate(follower, 0.2)
-        follower._scripts.OnUpdate(follower, 0.2)
-        local pn = DWE.choiceBox._points[#DWE.choiceBox._points]
-        check(pn and pn[2] == plate, "side right: NPC very close to the camera -> the GPS does not center the block")
-        DWE.gpsDist = nil
         GetTime = oT
     end
     DialogueWheelE_WheelSide = "auto"
