@@ -678,6 +678,8 @@ function DWE.FlightListRefresh()
             row:Hide()
         end
     end
+    -- (lignes en trop, d'une liste plus longue avant : cachees)
+    for k = DWE.FLIGHT_KEYS_MAX + 1, #list.rows do list.rows[k]:Hide() end
     local n = #slotOf
     -- (la recherche commence a 46 et finit a 10 du bord : la liste s'elargit pour son texte grise)
     if eb and eb.hint then w = math.max(w, (eb.hint:GetStringWidth() or 0) + 44 + SORT_W) end
