@@ -3610,7 +3610,7 @@ local function PressEscape()
     if fr:IsShown() and fn then fn(fr, "ESCAPE") end
 end
 local mine = false
-for _, n in ipairs(UISpecialFrames or {}) do if n == "DialogueWheelEEscapeCatcher" or n == "StorytaleSpokenQueue" then mine = true end end
+for _, n in ipairs(UISpecialFrames or {}) do if n == "DialogueWheelEEscapeCatcher" or n == "StorytaleSpokenQueue" or n == "StorytaleLibraryFrame" or n == "StorytaleRubbingsFrame" then mine = true end end
 check(not mine, "nothing of Storytale in UISpecialFrames")
 M.log = {}
 M.gossipText = "Hi"; M.gossipOptions = {}; M.availQuests = {}; M.activeQuests = {}
