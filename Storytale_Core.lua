@@ -9492,8 +9492,11 @@ local function AnchorTo(plate)
         end
         DWE.gpsX = okX and nx or nil
         if DWE.gpsOn and not follow.camOn and UIParent then
-            if not DWE.gpsX and okX and why ~= nil and (DWE.CamUnsure and DWE.CamUnsure()
-                or why == "PNJ derriere la camera" or why == "PNJ sur la camera"
+            -- (camera tournee au clic gauche : on ne sait pas ou elle regarde ; centrer cachait un
+            -- PNJ bien visible pour toute la conversation, video de Nearyn 17/12 08:32 : la roue
+            -- reste accrochee, regle du 05/12)
+            if not DWE.gpsX and okX and why ~= nil and not (DWE.CamUnsure and DWE.CamUnsure())
+                and (why == "PNJ derriere la camera" or why == "PNJ sur la camera"
                 or why == "direction de la camera inconnue") then
                 -- Le PNJ peut etre hors de l'ecran et Storytale ne peut pas savoir ou (derriere la
                 -- camera, camera tournee au clic gauche sans recalage...) : le jeu donne quand meme
