@@ -9493,16 +9493,15 @@ local function AnchorTo(plate)
         end
         DWE.gpsX = okX and nx or nil
         if DWE.GpsActive() and not follow.camOn and UIParent then
-            if not DWE.gpsX and DWE.CamUnsure and DWE.CamUnsure() then
-                -- Camera tournee au clic gauche (le jeu ne dit pas de combien) : la roue reste
-                -- accrochee au PNJ, du meme cote, jusqu'au prochain recalage (clic droit, survol
-                -- d'un PNJ connu, stick, deplacement) ; choix de Nearyn le 05/12 : ne pas decrocher
-                -- un PNJ bien visible.
-                if follow.flipped then m = -m end
-            elseif not DWE.gpsX and okX and why == "PNJ derriere la camera" then
-                -- PNJ derriere la camera : le jeu donne quand meme sa plaque, a une place fausse
-                -- (en haut, sur un bord) ; la bulle et la roue y sautaient, puis au centre quand
-                -- elle disparaissait, plusieurs fois par seconde (video de Nearyn 17/12). Decroche.
+            if not DWE.gpsX and okX and why ~= nil and (DWE.CamUnsure and DWE.CamUnsure()
+                or why == "PNJ derriere la camera" or why == "PNJ sur la camera"
+                or why == "direction de la camera inconnue") then
+                -- Le PNJ peut etre hors de l'ecran et Storytale ne peut pas savoir ou (derriere la
+                -- camera, camera tournee au clic gauche sans recalage...) : le jeu donne quand meme
+                -- sa plaque, parfois a une place fausse, et la bulle y flottait avec sa pointe.
+                -- Decision de Nearyn (17/12) : jamais de bulle flottante ; la disposition centree
+                -- de tous les themes, sans pointe, jusqu'a ce que le PNJ soit revu a l'ecran.
+                -- (Avant, 05/12 : camera tournee au clic gauche, la roue restait accrochee.)
                 detach = true
             elseif not DWE.gpsX then
                 -- Place du PNJ inconnue (PNJ propre a Forever, absent des donnees et pas encore
