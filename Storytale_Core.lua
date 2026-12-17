@@ -8592,6 +8592,7 @@ function DWE.UnmaskWhenGone(stillMasking)
     C_Timer.After(0.05, Step)
 end
 
+DWE.PLATE_INSETS = { "nameplateOtherTopInset", "nameplateOtherBottomInset", "nameplateLargeTopInset", "nameplateLargeBottomInset" }
 local function SetFriendlyPlates(on)
     if not (GetCVar and SetCVar) or InCombatLockdown() then return end
     -- Aucun reglage des plaques n'est plus change en conversation : activer les plaques des PNJ
@@ -8607,6 +8608,18 @@ local function SetFriendlyPlates(on)
         -- comme cible d'interaction et le jeu la retirait a l'ouverture d'une quete.
         -- (Comme en 1.7.0 : seulement les plaques des PNJ amicaux. "Toujours afficher les
         -- plaques" faisait apparaitre celles de tous les PNJ autour.)
+        -- Plaques retenues au bord de l'ecran : un PNJ au-dessus de l'ecran (camera vers le sol) ou
+        -- en dessous garde sa plaque collee au bord, et la bulle et la roue la suivaient la-haut
+        -- (video de Nearyn 17/12). Pendant la conversation, une plaque hors de l'ecran disparait :
+        -- Storytale passe alors a la disposition sans PNJ. Valeurs du joueur rendues a la fin.
+        for _, k in ipairs(DWE.PLATE_INSETS) do
+            local okC, cur = pcall(GetCVar, k)
+            if okC and cur and tonumber(cur) ~= -1 then
+                DWE.softSaved = DWE.softSaved or {}
+                if DWE.softSaved[k] == nil then DWE.softSaved[k] = cur end
+                pcall(SetCVar, k, "-1")
+            end
+        end
         -- Garde la valeur du joueur meme apres un /reload ou une deconnexion en pleine conversation.
         if savedPlateCVar or DWE.savedShowAll or DWE.softSaved then
             DialogueWheelE_PlateRestore = { friendly = savedPlateCVar, all = DWE.savedShowAll, alpha = DWE.plateAlphaSaved, soft = DWE.softSaved }

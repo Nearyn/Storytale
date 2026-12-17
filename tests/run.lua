@@ -1558,6 +1558,13 @@ do
     M.RunTimers()
     check(M.cvars.nameplateMaxAlpha == "1", "plate opacity restored after")
     M.cvars.nameplateMaxAlpha = nil
+    -- Plaques collees au bord de l'ecran (17/12) : coupe en conversation, rendu apres
+    M.cvars.nameplateOtherTopInset = "0.08"
+    DWE.choiceBox:Show()
+    check(M.cvars.nameplateOtherTopInset == "-1", "off-screen plates are not kept at the screen edge while talking")
+    DWE.choiceBox:Hide(); M.RunTimers()
+    check(M.cvars.nameplateOtherTopInset == "0.08" and DialogueWheelE_PlateRestore == nil, "screen-edge plate setting restored after")
+    M.cvars.nameplateOtherTopInset = nil
     DialogueWheelE_PlateRestore = { all = "0" }
     M.cvars.nameplateShowAll = "1"
     DWE.RestoreLeftoverPlates()
