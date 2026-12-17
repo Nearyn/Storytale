@@ -267,6 +267,20 @@ function DWE.CamYawTick(dt)
         cam.src = "stick droit"
     end
     cam.lastFace = f
+    -- (journal du suivi : d'ou vient la direction de la camera, quand ca change)
+    if DWE.followLog and DWE.FLog then
+        local key = tostring(cam.src) .. (cam.unsure and " (incertaine)" or "")
+        if key ~= cam.loggedSrc then
+            cam.loggedSrc = key
+            local okFo, foc = pcall(function()
+                local gmf = rawget(_G, "GetMouseFoci")
+                if gmf then local t = gmf() return t and t[1] end
+                local gm = rawget(_G, "GetMouseFocus") return gm and gm()
+            end)
+            local fn = okFo and foc and (foc.GetName and foc:GetName() or "sans nom") or "rien"
+            DWE.FLog("camera : " .. key .. " | souris sur " .. tostring(fn))
+        end
+    end
 end
 -- Camera tournee par un addon (Storytale compris) : FlipCameraYaw(+90) tourne d'un quart de tour
 -- comme un glisser de la souris vers la gauche au clic gauche (vu en jeu le 05/12), sens inverse
