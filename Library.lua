@@ -1280,7 +1280,10 @@ local function Build()
     end
     Lib.ApplyBg()
     room:Hide()
-    if UISpecialFrames then table.insert(UISpecialFrames, "StorytaleLibraryFrame") end
+    -- Echap ferme la bibliotheque sans UISpecialFrames : le jeu lit cette liste dans du code
+    -- protege, et notre nom y "contaminait" la fermeture des fenetres (Echap -> erreur
+    -- SetPreferredGamepadInteractTarget des barres manette, BugSack de Nearyn 17/12).
+    if DWE.EscapeKeys then DWE.EscapeKeys(room, function(f) f:Hide() end) end
     Lib.frame = room
     ui = {}
     Lib.ui = ui
@@ -3186,7 +3189,7 @@ local function RubBuild()
         end
     end)
     rub:Hide()
-    if UISpecialFrames then table.insert(UISpecialFrames, "StorytaleRubbingsFrame") end
+    if DWE.EscapeKeys then DWE.EscapeKeys(rub, function(f) f:Hide() end) end -- (voir la bibliotheque)
     Lib.rubFrame = rub
     rui = {}
     Lib.rui = rui
