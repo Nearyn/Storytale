@@ -518,6 +518,8 @@ function DWE.NPCScreenX()
         tostring(src), okPF and pf and math.deg(pf) % 360 or -1, -dWest, dNorth, zoom)
     if cam.unsure then return nil, "camera tournee a la souris : incertaine jusqu'au prochain recalage" end
     local rel, _, dist = RelFromCamera(dWest, dNorth, yaw)
+    -- (distance a la camera : de pres, l'erreur sur la place du PNJ fausse tout, voir AnchorTo)
+    DWE.gpsDist = dist
     if not rel then return nil, "PNJ sur la camera" end
     if math.abs(rel) >= math.pi / 2 then return nil, "PNJ derriere la camera" end
     local tanH, fov, aspect = TanHalfH()
