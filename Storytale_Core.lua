@@ -9488,11 +9488,14 @@ local function AnchorTo(plate)
         -- (camera de conversation : elle cadre elle-meme le PNJ, au centre)
         local okX, nx, psrc, perr = false, nil, nil, nil
         local why
-        if DWE.GpsActive() and not follow.camOn then
+        -- (17/12 : le GPS dit aussi si le PNJ est hors de l'ecran quand la roue a un cote fixe ;
+        -- avant, il ne tournait qu'avec "cote automatique", et chez Nearyn (roue a droite) la bulle
+        -- flottait avec sa pointe des que le PNJ passait derriere la camera)
+        if DWE.gpsOn and not follow.camOn then
             okX, nx, why, psrc, perr = pcall(DWE.NPCScreenX or function() return nil end)
         end
         DWE.gpsX = okX and nx or nil
-        if DWE.GpsActive() and not follow.camOn and UIParent then
+        if DWE.gpsOn and not follow.camOn and UIParent then
             if not DWE.gpsX and okX and why ~= nil and (DWE.CamUnsure and DWE.CamUnsure()
                 or why == "PNJ derriere la camera" or why == "PNJ sur la camera"
                 or why == "direction de la camera inconnue") then
@@ -9508,6 +9511,18 @@ local function AnchorTo(plate)
                 -- releve) : la roue reste accrochee, comme pour la camera incertaine. Elle se
                 -- decrochait chez tous ces PNJ, pourtant bien visibles (Nearyn 07/12).
                 if follow.flipped then m = -m end
+            elseif not DWE.GpsActive() then
+                -- Cote de la roue fixe : on ne change pas de cote ; seul un PNJ sorti de l'ecran
+                -- (a gauche ou a droite) met la disposition centree. Meme retour que plus bas.
+                follow.flipped = nil
+                detach = math.abs(DWE.gpsX) > (DWE.GPS_OFF_X or 1.05)
+                if follow.gpsDetached and not detach then
+                    local now = GetTime and GetTime() or 0
+                    follow.backSince = follow.backSince or now
+                    if now - follow.backSince < (DWE.GPS_BACK_DELAY or 0.4) then detach = true end
+                else
+                    follow.backSince = nil
+                end
             else
                 local half = UIParent:GetWidth() / 2
                 local kx0 = f * math.min(0.7, sf)
@@ -9555,7 +9570,7 @@ local function AnchorTo(plate)
     end
     if DWE.followLog then
         -- (journal : decision du GPS, seulement quand elle change)
-        local cy, cs = DWE.CamYaw and DWE.CamYaw()
+        local cs = DWE.CamYaw and select(2, DWE.CamYaw())
         local line = string.format("gps x=%s cam=%s%s -> %s", DWE.gpsX and string.format("%.2f", DWE.gpsX) or "?",
             tostring(cs), (DWE.CamUnsure and DWE.CamUnsure()) and " (incertaine)" or "", detach and "centre" or "accroche")
         if line ~= follow.gpsLogged then follow.gpsLogged = line; DWE.FLog(line) end
@@ -10180,7 +10195,7 @@ follower:SetScript("OnUpdate", DWE.Prof("suivi du PNJ", function(_, elapsed)
         -- disparaitre. La roue se replace selon la liste actuelle, pas celle du debut.
         local h, b = DWE.WheelAnchorKey()
         if h ~= follow.wheelH or b ~= follow.bubbleOn then pcall(AnchorTo, follow.plate)
-        elseif DWE.GpsActive() and not follow.camOn and DWE.NPCScreenX then
+        elseif DWE.gpsOn and not follow.camOn and DWE.NPCScreenX then
             -- "GPS 3D" : la roue suit la plaque d'elle-meme, mais le cote de la roue et le decalage
             -- de la bulle ne se recalculent qu'en la replacant. Dix fois par seconde, si le PNJ a
             -- bouge a l'ecran (camera tournee, joueur deplace), on la replace.
