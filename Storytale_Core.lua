@@ -9737,7 +9737,7 @@ function DWE.JustDragged()
 end
 
 function DWE.DragStart(which)
-    if DWE.IsLocked() then return end
+    if DWE.MoveBlocked() then return end
     DWE.dragActive = true
     -- (suivi arrete, place fixe : un reste de la conversation precedente ne doit pas envoyer le
     -- deplacement vers le suivi, qui ne tourne plus ; la roue restait coincee, Nearyn 07/12)
@@ -9988,6 +9988,18 @@ end
 
 function DWE.IsLocked()
     return DialogueWheelE_Locked == true
+end
+-- BlizzMove avec son option "Exiger une touche" (requireMoveModifier) : ses fenetres ne se
+-- deplacent qu'en tenant Maj. Celles de Storytale font pareil, le meme geste partout (demande de
+-- Meta1337, 17/12). Sans BlizzMove ou sans cette option : rien ne change.
+function DWE.BlizzMoveShift()
+    local db = rawget(_G, "BlizzMoveDB")
+    if not (rawget(_G, "BlizzMove") and type(db) == "table" and db.requireMoveModifier) then return false end
+    return not (IsShiftKeyDown and IsShiftKeyDown())
+end
+-- Deplacement refuse : verrouille, ou Maj attendue (BlizzMove).
+function DWE.MoveBlocked()
+    return DWE.IsLocked() or DWE.BlizzMoveShift()
 end
 
 local grips = {}

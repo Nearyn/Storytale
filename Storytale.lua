@@ -348,7 +348,7 @@ function DWE.HookDUIFrame()
         q:SetMovable(true)
         q:RegisterForDrag("LeftButton", "RightButton")
         q:HookScript("OnDragStart", function(self)
-            if not DWE.ConvToDUI() or DWE.IsLocked() then return end
+            if not DWE.ConvToDUI() or DWE.MoveBlocked() then return end
             self.dweMoving = pcall(self.StartMoving, self)
         end)
         q:HookScript("OnDragStop", function(self)
