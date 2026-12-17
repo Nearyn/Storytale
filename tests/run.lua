@@ -1123,8 +1123,10 @@ do
     end
     local realU = DWE.CamUnsure
     DWE.CamUnsure = function() return true end
-    local p5 = At(nil)
-    check(p5 and p5[2] == DWE.npcSpot, "gps: camera turned with the left click keeps the wheel on the NPC")
+    DWE.NPCScreenX = function() return nil, "camera tournee a la souris : incertaine jusqu'au prochain recalage" end
+    follower._scripts.OnUpdate(follower, 0.2)
+    local p5 = DWE.choiceBox._points[#DWE.choiceBox._points]
+    check(p5 and p5[2] ~= plate and p5[2] ~= DWE.npcSpot, "gps: camera turned with the left click (NPC place unknown on screen) -> centered, no floating bubble")
     DWE.CamUnsure = realU
     DWE.gpsSpotOn = false
     DialogueWheelE_WheelSide = nil
