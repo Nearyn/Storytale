@@ -9544,14 +9544,18 @@ local function AnchorTo(plate)
                     if lo > hi then lo, hi = hi, lo end
                     return lo >= -half + 8 + err and hi <= half - 8 - err
                 end
-                -- (cote de la roue fixe, gauche ou droite : jamais de l'autre cote ; si le bloc ne
-                -- tient pas, disposition centree plutot que bulle et roue coupees au bord de l'ecran,
-                -- video de Nearyn 17/12 11:12)
-                if not DWE.GpsActive() then follow.flipped = nil end
-                if Fits(m) then follow.flipped = nil
-                elseif DWE.GpsActive() and Fits(-m) then m = -m; follow.flipped = true
-                else detach = true end
-                if hb * 2 > 2 * half - 16 then detach = true end
+                if not DWE.GpsActive() then
+                    -- Cote de la roue fixe (gauche ou droite) : jamais de l'autre cote, et seul un PNJ
+                    -- sorti de l'ecran met la disposition centree. (17/12 : centrer quand le bloc ne
+                    -- "tenait" pas centrait presque toujours, meme PNJ en face ; retire, Nearyn 18/12.)
+                    follow.flipped = nil
+                    detach = math.abs(DWE.gpsX) > (DWE.GPS_OFF_X or 1.05)
+                else
+                    if Fits(m) then follow.flipped = nil
+                    elseif Fits(-m) then m = -m; follow.flipped = true
+                    else detach = true end
+                    if hb * 2 > 2 * half - 16 then detach = true end
+                end
                 -- Retour a l'ecran : on raccroche seulement si le PNJ y reste un instant (sinon,
                 -- au bord, la bulle sautait entre le PNJ et la place sans PNJ).
                 if follow.gpsDetached and not detach then

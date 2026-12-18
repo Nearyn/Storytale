@@ -1079,8 +1079,7 @@ do
         DWE.NPCScreenX = function() return 0.95 end
         follower._scripts.OnUpdate(follower, 0.2)
         local pr = DWE.choiceBox._points[#DWE.choiceBox._points]
-        -- (17/12 : la roue ne passe jamais a gauche ; ne tenant pas a droite, bloc centre plutot que coupe)
-        check(pr and pr[1] ~= "RIGHT" and pr[2] ~= plate and pr[2] ~= DWE.npcSpot, "side right: near the right edge the wheel never goes left, the block is centered instead of cut")
+        check(pr and pr[1] == "LEFT" and pr[2] ~= UIParent, "side right: the wheel stays on the NPC's right, even near the edge")
         -- (17/12, Nearyn roue a droite : PNJ derriere la camera -> centre, sans bulle flottante)
         local oT, t = GetTime, 200
         GetTime = function() return t end
