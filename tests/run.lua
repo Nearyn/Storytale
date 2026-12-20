@@ -7419,6 +7419,22 @@ do
         if fh then fh:close() end
     end
 end
+-- Nom de PNJ "secret" (Hall of Thanes, Forever, rapport CurseForge 19/12) : jamais garde ni compare
+do
+    local F = DWE.SpokenFocus
+    local oS, oN = issecretvalue, UnitName
+    issecretvalue = function(v) return v == "SECRET-NAME" end
+    UnitName = function(u) if u == "npc" then return "SECRET-NAME" end return oN and oN(u) end
+    local wasNpc = F.npc
+    F.npc = false
+    F.SetNPC(true)
+    check(F.npcName == nil, "secret npc name: never kept")
+    F.SetNPC(false)
+    check(F.leftName == nil, "secret npc name: never kept as the NPC just left")
+    check(F.PlainName("SECRET-NAME") == nil and F.PlainName("Gwennyth") == "Gwennyth", "secret npc name: PlainName drops only secrets")
+    issecretvalue, UnitName = oS, oN
+    F.npc = wasNpc
+end
 -- Clic droit tenu pour tourner : le jeu dit "bouton relache", IsMouselooking() dit vrai (17/12)
 do
     local oML, oMB, oF = IsMouselooking, IsMouseButtonDown, GetPlayerFacing
