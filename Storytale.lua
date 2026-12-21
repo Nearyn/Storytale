@@ -2442,6 +2442,20 @@ if DWE.padCatcher.EnableGamePadButton then
             if self.SetPropagateGamePadInput and not InCombatLockdown() then self:SetPropagateGamePadInput(false) end
             return
         end
+        -- Dans la liste des objets de la quete (entree par gauche/droite) : haut/bas les parcourt,
+        -- comme la liste est verticale ; B revient a la roue (LoboOokami, CurseForge 21/12).
+        if not DWE.bookMode and DWE.padRewardBtn then
+            if button == "PADDUP" or button == "PADDDOWN" then
+                if DWE.PadRewardStep(button == "PADDUP" and -1 or 1) then
+                    if self.SetPropagateGamePadInput and not InCombatLockdown() then self:SetPropagateGamePadInput(false) end
+                    return
+                end
+            elseif button == "PAD2" then
+                DWE.PadRewardClear()
+                if self.SetPropagateGamePadInput and not InCombatLockdown() then self:SetPropagateGamePadInput(false) end
+                return
+            end
+        end
         local target = (DWE.padInteract and DWE.padInteract[button]) and "DWE_SelectBtn" or DWE.PAD_ACTIONS[button]
         if button == "PAD4" and not DWE.PadMenuAvailable() then target = nil end -- Y reste au jeu
         if (button == "PADDLEFT" or button == "PADDRIGHT") and not DWE.bookMode then
