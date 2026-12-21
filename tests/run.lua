@@ -2797,6 +2797,18 @@ DWE.PadRewardStep(-1)
 check(DWE.padRewardBtn ~= padB, "d-pad left moves to another reward")
 DWE.PadRewardStep(1)
 check(DWE.padRewardBtn == padB, "d-pad right comes back")
+-- (21/12) dans la liste : haut/bas parcourent les objets, B revient a la roue
+do
+    local h0 = DWE.padCatcher:GetScript("OnGamePadButtonDown")
+    h0(DWE.padCatcher, "PADDDOWN")
+    check(DWE.padRewardBtn and DWE.padRewardBtn ~= padB, "d-pad down moves to the next item while in the list")
+    h0(DWE.padCatcher, "PADDUP")
+    check(DWE.padRewardBtn == padB, "d-pad up comes back")
+    h0(DWE.padCatcher, "PAD2")
+    check(DWE.padRewardBtn == nil, "B leaves the items list, back to the wheel")
+    DWE.PadRewardStep(1)
+    check(DWE.padRewardBtn == padB, "d-pad right enters the list again")
+end
 -- A sur la recompense visee : la choisit sans rendre la quete, la main revient a la roue.
 local rewarded = 0
 local oldGQR = _G.GetQuestReward
