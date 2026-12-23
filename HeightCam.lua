@@ -361,11 +361,11 @@ local function NpcDelta(unit)
                 local d = (a - p1) ^ 2 + (b - p2) ^ 2
                 if tonumber(m) == map and d <= 25 * 25 and (not bd or d < bd) then bd, ba, bb = d, a, b end
             end
-            if ba then return -(ba - p1), bb - p2, "places" end
+            if ba then return bb - p2, ba - p1, "places" end
         end
         local e1, e2, how = DWE.NpcPlaceEstimate and DWE.NpcPlaceEstimate(id, map, p1, p2)
         if not e1 then return nil, "PNJ " .. id .. " absent" end
-        return -(e1 - p1), e2 - p2, how == "moyenne" and "releve" or "visee"
+        return e2 - p2, e1 - p1, how == "moyenne" and "releve" or "visee"
     end
     local best, b1, b2, count = nil, nil, nil, 0
     for m, a, b in s:gmatch("(%d+) (-?%d+) (-?%d+) %-?%d+") do
@@ -392,11 +392,14 @@ local function NpcDelta(unit)
         -- relevee pendant cette conversation (il est forcement tout pres du joueur).
         local e1, e2, how = DWE.NpcPlaceEstimate and DWE.NpcPlaceEstimate(id, map, p1, p2)
         if not e1 then return nil, "PNJ loin de sa place connue" end
-        return -(e1 - p1), e2 - p2, how == "moyenne" and "releve" or "visee"
+        return e2 - p2, e1 - p1, how == "moyenne" and "releve" or "visee"
     end
-    -- Sens des axes verifie en jeu (05/12, personnage face au PNJ, camera derriere lui) : le 1er
-    -- nombre grandit vers l'EST, le 2e vers le NORD ; l'orientation part du nord, vers l'ouest.
-    return -(b1 - p1), b2 - p2, "donnees"
+    -- Sens des axes (corrige le 23/12) : le 1er nombre grandit vers le NORD, le 2e vers l'OUEST ;
+    -- l'orientation part du nord, vers l'ouest. Du 05/12 au 23/12 le 1er etait pris pour l'est : tout
+    -- le GPS etait tourne d'un quart de tour (video de Nearyn face a Gwennyth, 23/12). Verifie sur
+    -- ses releves de PNJ aux places connues : le personnage regarde le PNJ a 12 degres pres en
+    -- moyenne avec ces axes, a 97 degres avec les anciens.
+    return b2 - p2, b1 - p1, "donnees"
 end
 -- Largeur du champ : "cameraFov" est le champ VERTICAL ; l'horizontal depend de l'ecran (05/12).
 local function TanHalfH()
@@ -601,7 +604,7 @@ local function Bearing(id)
         end
     end
     if not best or best > 60 * 60 then return nil end
-    local w, n = -(b1 - p1), b2 - p2
+    local w, n = b2 - p2, b1 - p1
     return math.deg(math.atan2(w, n)) % 360, math.sqrt(best)
 end
 local function UnitNpcId(unit)
@@ -729,8 +732,9 @@ function DWE.NpcPlaceRecord(aimOnly)
             local nx = (cx / sw) * 2 - 1
             local zoom = tonumber(GetCameraZoom and GetCameraZoom()) or 0
             -- camera : derriere le personnage, dans sa direction ; le PNJ est dans la direction yaw - angle
-            rec.cx = math.floor((p1 + zoom * math.sin(yaw)) * 10 + 0.5) / 10 -- (1er nombre : vers l'est)
-            rec.cy = math.floor((p2 - zoom * math.cos(yaw)) * 10 + 0.5) / 10
+            rec.cx = math.floor((p1 - zoom * math.cos(yaw)) * 10 + 0.5) / 10 -- (1er nombre : vers le nord)
+            rec.cy = math.floor((p2 - zoom * math.sin(yaw)) * 10 + 0.5) / 10 -- (2e : vers l'ouest)
+            rec.v = 2
             rec.b = math.floor(math.deg(Wrap(yaw - math.atan(nx * TanHalfH()))) * 10 + 0.5) / 10
         end
     end
@@ -751,6 +755,13 @@ function DWE.NpcPlaceEstimate(id, map, near1, near2)
     local t = Places(false)
     local e = t and t[id .. ":" .. map]
     if not (e and e.r and #e.r > 0) then return nil end
+    -- Releves d'avant le 23/12 : place de la camera calculee avec les axes tournes d'un quart de
+    -- tour (voir NpcDelta) ; remise dans les vrais axes, une seule fois.
+    for _, r in ipairs(e.r) do
+        if r.cx and r.cy and r.v ~= 2 then
+            r.cx, r.cy, r.v = r.x - (r.y - r.cy), r.y - (r.cx - r.x), 2
+        end
+    end
     -- Pres du joueur seulement (plusieurs PNJ du meme genre, comme les gardes, sont releves sous
     -- le meme numero a des endroits differents).
     if near1 then
@@ -769,8 +780,8 @@ function DWE.NpcPlaceEstimate(id, map, near1, near2)
         local minB, maxB
         for _, r in ipairs(rays) do
             local th = math.rad(r.b)
-            -- direction dans les axes de UnitPosition (1er : est, 2e : nord) : vers l'ouest = -est
-            local ux, uy = -math.sin(th), math.cos(th)
+            -- direction dans les axes de UnitPosition (1er : nord, 2e : ouest)
+            local ux, uy = math.cos(th), math.sin(th)
             -- projection orthogonale : I - u u^T
             local m11, m12, m22 = 1 - ux * ux, -ux * uy, 1 - uy * uy
             a11, a12, a22 = a11 + m11, a12 + m12, a22 + m22
@@ -787,8 +798,8 @@ function DWE.NpcPlaceEstimate(id, map, near1, near2)
     local sx, sy = 0, 0
     for _, r in ipairs(e.r) do
         local th = math.rad(r.f or 0)
-        sx = sx + r.x - DWE.NPC_PLACE_AHEAD * math.sin(th)
-        sy = sy + r.y + DWE.NPC_PLACE_AHEAD * math.cos(th)
+        sx = sx + r.x + DWE.NPC_PLACE_AHEAD * math.cos(th)
+        sy = sy + r.y + DWE.NPC_PLACE_AHEAD * math.sin(th)
     end
     sx, sy = sx / #e.r, sy / #e.r
     -- ... ramenee sur la derniere visee (le PNJ est sur cette droite : l'erreur ne porte plus que
@@ -796,7 +807,7 @@ function DWE.NpcPlaceEstimate(id, map, near1, near2)
     local last = rays[#rays]
     if last then
         local th = math.rad(last.b)
-        local ux, uy = -math.sin(th), math.cos(th)
+        local ux, uy = math.cos(th), math.sin(th)
         local d = math.max(0.5, (sx - last.cx) * ux + (sy - last.cy) * uy)
         return last.cx + ux * d, last.cy + uy * d, "visee"
     end
