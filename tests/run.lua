@@ -7608,6 +7608,63 @@ do
     check(DWE.CamUnsure() == false and y and math.abs(y - 2.0) < 1e-6, "camera: right-click mouselook (button reported up) recalibrates on the character")
     IsMouselooking, IsMouseButtonDown, GetPlayerFacing = oML, oMB, oF
 end
+-- Axes du GPS (23/12) : UnitPosition donne le NORD puis l'OUEST. Le 1er etait pris pour l'est : le
+-- GPS etait tourne d'un quart de tour. Releves reels de Nearyn, PNJ aux places connues.
+do
+    local oUP, oF, oG, oZ, oH = UnitPosition, GetPlayerFacing, UnitGUID, GetCameraZoom, StorytaleHeightsData
+    local oML, oMB = IsMouselooking, IsMouseButtonDown
+    local oPl, oSp = DialogueWheelE_NpcPlaces, strsplit
+    strsplit = strsplit or function(sep, str)
+        local t = {}
+        for w in (str .. sep):gmatch("(.-)%" .. sep) do t[#t + 1] = w end
+        return table.unpack(t)
+    end
+    local P, face, zoom, npc, map = { -8903.9, -158.6 }, 295, 0, 197, 0
+    StorytaleHeightsData = { n = { [197] = "0 -8903 -163 410", [823] = "0 -8934 -137 417", [10219] = "1 6342 543 80" } }
+    UnitPosition = function() return P[1], P[2], 0, map end
+    GetPlayerFacing = function() return math.rad(face) end
+    GetCameraZoom = function() return zoom end
+    UnitGUID = function() return "Creature-0-1-1-1-" .. npc .. "-0000000001" end
+    IsMouselooking = function() return true end -- (clic droit : la camera regarde comme le personnage)
+    IsMouseButtonDown = function() return false end
+    local function X()
+        DWE.CamYawTick(0.04); DWE.CamYawTick(0.04)
+        return DWE.NPCScreenX()
+    end
+    local b = DWE.NpcBearing("npc")
+    check(b and math.abs(math.deg(b)) < 20, "gps axes: Marshal McBride, the player really faced him (" .. tostring(b and math.floor(math.deg(b))) .. " deg)")
+    npc, P, face = 823, { -8929.2, -133.9 }, 212
+    b = DWE.NpcBearing("npc")
+    check(b and math.abs(math.deg(b)) < 20, "gps axes: Deputy Willem, the player really faced him")
+    -- Gwennyth au nord du joueur, a 3 metres, camera au-dela et a la premiere personne
+    npc, map, P = 10219, 1, { 6339, 543 }
+    for _, z in ipairs({ 0, 5 }) do
+        zoom = z
+        face = 0
+        local x = X()
+        check(x and math.abs(x) < 0.01, "gps axes: NPC in front -> middle of the screen (zoom " .. z .. ")")
+        face = 30 -- (vers l'ouest, a gauche : le PNJ passe a droite)
+        x = X()
+        check(x and x > 0.05 and x < 1, "gps axes: turned left -> NPC on the right (zoom " .. z .. ")")
+        face = -30
+        x = X()
+        check(x and x < -0.05 and x > -1, "gps axes: turned right -> NPC on the left (zoom " .. z .. ")")
+    end
+    zoom, face = 0, 180
+    local x, why = X()
+    check(x == nil and why == "PNJ derriere la camera", "gps axes: back to the NPC -> behind the camera")
+    -- Place d'un PNJ inconnu d'apres les visees : on retrouve la vraie. Anciens releves convertis.
+    DialogueWheelE_NpcPlaces = { ["823:0"] = { r = {
+        { x = -8929.2, y = -133.9, f = 212, b = -148.8, cx = -8937.4, cy = -120.7 },
+        { x = -8930.3, y = -135.7, f = 176, b = -176.3, cx = -8929.7, cy = -126.4 } } } }
+    for i = 1, 2 do
+        local a, o = DWE.NpcPlaceEstimate(823, 0)
+        check(a and math.abs(a + 8934) < 2 and math.abs(o + 137) < 2, "gps axes: place from the aims, old records converted once (" .. i .. ")")
+    end
+    UnitPosition, GetPlayerFacing, UnitGUID, GetCameraZoom, StorytaleHeightsData = oUP, oF, oG, oZ, oH
+    IsMouselooking, IsMouseButtonDown = oML, oMB
+    DialogueWheelE_NpcPlaces, strsplit = oPl, oSp
+end
 -- BlizzMove "Exiger une touche" (17/12, Meta1337) : Maj demandee pour deplacer, sinon rien ne change
 do
     local oS = IsShiftKeyDown
