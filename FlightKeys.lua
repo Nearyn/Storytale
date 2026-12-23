@@ -352,8 +352,9 @@ function DWE.FlightFontSize()
     local cs = DWE.ChoiceSize and DWE.ChoiceSize() or 15
     return math.max(11, math.min(16, (tonumber(cs) or 15) - 2))
 end
--- Active par defaut ; case dans les options (Commandes) pour tout couper.
-function DWE.FlightKeysEnabled() return DialogueWheelE_FlightOff ~= true end
+-- Decoche par defaut depuis 1.20.3 (Nearyn, 23/12 : la carte de vol du jeu, sauf choix du
+-- joueur) ; case dans les options (Commandes). L'ancien reglage "coupe" reste respecte.
+function DWE.FlightKeysEnabled() return DialogueWheelE_FlightListOn == true and DialogueWheelE_FlightOff ~= true end
 local inListMode = false -- (Triangle : curseur du jeu dans la liste, voir DWE.FlightPadJump)
 local list = CreateFrame("Frame", "DWE_FlightList", UIParent)
 list:Hide()

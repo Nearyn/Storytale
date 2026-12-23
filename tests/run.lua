@@ -6695,6 +6695,9 @@ do -- Fenetre qui ne prend pas la souris elle-meme (fiche du personnage) : vue q
     check(seen, "open windows: character sheet seen even if only its parts take the mouse")
     cf:Hide()
 end
+-- (1.20.3 : liste des vols decochee par defaut, la carte du jeu seule)
+check(not DWE.FlightKeysEnabled(), "flight list: off by default")
+DialogueWheelE_FlightListOn = true
 do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles sur la carte
     local nodes = { { "Here", "CURRENT", 0 }, { "Far", "REACHABLE", 500 }, { "Near", "REACHABLE", 50 },
         { "Dark", "DISTANT", 10 }, { "Mid", "REACHABLE", 120 } }

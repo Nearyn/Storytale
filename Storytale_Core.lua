@@ -13288,8 +13288,9 @@ function DWE.InitOptionsPanel()
         DWE.RefreshBindings()
     end)
     -- Maitre de vol : numeros sur la carte, liste a cote et recherche (active par defaut).
-    AddCheck(L.FLIGHT_KEYS or "Flight master: numbers, list and search", 16, keysY - 70, function() return DialogueWheelE_FlightOff ~= true end, function(self)
-        DialogueWheelE_FlightOff = (not self:GetChecked()) and true or nil
+    AddCheck(L.FLIGHT_KEYS or "Flight master: numbers, list and search", 16, keysY - 70, function() return DialogueWheelE_FlightListOn == true and DialogueWheelE_FlightOff ~= true end, function(self)
+        DialogueWheelE_FlightListOn = self:GetChecked() and true or nil
+        DialogueWheelE_FlightOff = nil
     end)
     -- Touches 1 a 9 : choisir directement un choix de la roue (comme DialogueUI).
     local numVisCheck
