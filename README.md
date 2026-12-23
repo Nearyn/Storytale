@@ -36,7 +36,6 @@ Storytale Data holds the game's readables (for the complete library) and the NPC
 
 Settings are in **Escape → Options → AddOns → Storytale**, or type `/storytale` (`/dwe` still works).
 
-### Support
 ---
 
 ## Français
@@ -72,5 +71,3 @@ Storytale Data contient les écrits du jeu (pour la bibliothèque complète) et 
 **Vous aviez DialogueWheelE ?** Supprimez l'ancien dossier `DialogueWheelE` dans `Interface\AddOns`. Pour garder vos réglages, renommez `DialogueWheelE.lua` en `Storytale.lua` dans `World of Warcraft\_forever_\WTF\Account\<votre compte>\SavedVariables` (jeu fermé).
 
 Les réglages sont dans **Échap → Options → AddOns → Storytale**, ou tapez `/storytale` (`/dwe` marche toujours).
-
-### Soutenir
