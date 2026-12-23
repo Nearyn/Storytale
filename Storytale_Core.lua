@@ -13297,9 +13297,10 @@ function DWE.InitOptionsPanel()
     AddCheck(L.FLIGHT_TALK_OPT or "Flight master in conversation", 16, keysY - 70, function() return DialogueWheelE_FlightTalkOff ~= true end, function(self)
         DialogueWheelE_FlightTalkOff = (not self:GetChecked()) and true or nil
     end)
-    -- Maitre de vol : numeros sur la carte, liste a cote et recherche (active par defaut).
-    AddCheck(L.FLIGHT_KEYS or "Flight master: numbers, list and search", 16, keysY - 98, function() return DialogueWheelE_FlightOff ~= true end, function(self)
-        DialogueWheelE_FlightOff = (not self:GetChecked()) and true or nil
+    -- Maitre de vol : numeros sur la carte, liste a cote et recherche (decoche par defaut, 1.20.3).
+    AddCheck(L.FLIGHT_KEYS or "Flight master: numbers, list and search", 16, keysY - 98, function() return DialogueWheelE_FlightListOn == true and DialogueWheelE_FlightOff ~= true end, function(self)
+        DialogueWheelE_FlightListOn = self:GetChecked() and true or nil
+        DialogueWheelE_FlightOff = nil
     end)
     -- (duree du vol dans la liste : masquable, plus immersif sans ; 14/12)
     AddCheck(L.FLIGHT_TIME_SHOW or "Show flight times", 36, keysY - 126, function() return DialogueWheelE_FlightTimeHidden ~= true end, function(self)
