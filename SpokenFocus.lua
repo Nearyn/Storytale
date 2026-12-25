@@ -61,6 +61,16 @@ end
 Focus.SourceName = SourceName
 
 -- Qui parle (nom du PNJ en tete de la ligne). nil pour un livre ou une narration sans nom.
+-- Nom d'unite lisible, ou nil : dans certaines instances (Hall of Thanes sur Forever), le jeu rend
+-- le nom du PNJ "secret" ; le comparer est refuse et l'erreur accuse Storytale (rapport d'un
+-- joueur sur CurseForge, 19/12). On ne garde donc jamais un nom secret.
+local function PlainName(v)
+    if type(v) ~= "string" then return nil end
+    local sec = rawget(_G, "issecretvalue")
+    if sec and sec(v) then return nil end
+    return v
+end
+Focus.PlainName = PlainName
 local function SpeakerOf(clip)
     if type(clip) ~= "table" or IsBook(clip) then return nil end
     local p = clip.present
@@ -334,7 +344,7 @@ function Focus.ForeignSpeaking()
     -- Dialogue en train de se fermer (plus de PNJ ouvert) : rien a doublonner, on ne cache pas
     -- (sinon le lecteur disparaissait un instant pendant le fondu de fermeture).
     local npc = UnitName and UnitName("npc")
-    if npc == nil then
+    if type(npc) ~= "string" then -- (type : le nom peut etre secret, voir PlainName)
         -- Quete donnee par un objet (aucun PNJ) : la voix lit le texte de la quete ouverte, que
         -- la bulle ou le cadre dit deja ; ce n'est pas une autre voix (Nearyn 10/12, « Nibbled-On
         -- Book » : le narrateur doublait la bulle).
@@ -466,10 +476,10 @@ function Focus.Install()
             -- l'ouverture de la fenetre) : on parle deja a quelqu'un d'autre, elle n'a pas
             -- commence, on l'ignore. Sauf si Spoken lit les quetes a la fermeture (voulu).
             if type(clip) == "table" and not IsBook(clip) and not IsGreeting(clip)
-                and Focus.leftName and SpeakerOf(clip) == Focus.leftName
+                and Focus.leftName and PlainName(SpeakerOf(clip)) == Focus.leftName
                 and GetTime and (GetTime() - (Focus.leftAt or 0)) < 1.5
                 and SourceName({ source = source }) == "quests" then
-                local now = UnitName and UnitName("npc")
+                local now = PlainName(UnitName and UnitName("npc"))
                 local ace = LibStub and LibStub("AceAddon-3.0", true)
                 local sq = ace and ace:GetAddon("SpokenQuests", true)
                 local afterClose = sq and sq.db and sq.db.profile and sq.db.profile.Audio
@@ -500,7 +510,7 @@ function Focus.Install()
                     -- Une ligne de quete parle (jamais coupee) et l'on parle maintenant a ce PNJ :
                     -- sa salutation attend la fin de cette ligne (souvent courte). Si on ferme sa
                     -- fenetre avant qu'elle commence, elle quitte la file (voir SetNPC).
-                    local name = UnitName and UnitName("npc")
+                    local name = PlainName(UnitName and UnitName("npc"))
                     if not cuttable and not IsGreeting(head) and name and SpeakerOf(clip) == name
                         and not Focus.SameSpeaker(head, clip) then
                         clip.dweWaitGreeting = true
@@ -708,7 +718,7 @@ function Focus.WatchPage(event)
     C_Timer.After(quest and 1.3 or 0.9, function()
         if Focus.pageSerial ~= serial or (Focus.lineSeq or 0) ~= seq then return end
         if not Focus.npc or DWE.NpcGUID() ~= guid then return end
-        local name = UnitName and UnitName("npc")
+        local name = PlainName(UnitName and UnitName("npc"))
         local _, queue = Env()
         for _, c in ipairs(queue and queue.sounds or {}) do
             if not IsBook(c) and name and SpeakerOf(c) == name then return end
@@ -729,7 +739,7 @@ function Focus.SetNPC(on)
     Focus.npc = on
     -- Qui l'on quitte (et quand) : sa ligne de quete pas encore lue sera ignoree (voir Add).
     if on then
-        Focus.npcName = UnitName and UnitName("npc") or nil
+        Focus.npcName = PlainName(UnitName and UnitName("npc"))
     else
         Focus.leftName, Focus.leftAt = Focus.npcName, GetTime and GetTime() or 0
         Focus.npcName = nil

@@ -81,7 +81,7 @@ local function MakeWindow()
     f:EnableMouse(true)
     f:SetMovable(true)
     f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStart", function(self) if not (DWE.BlizzMoveShift and DWE.BlizzMoveShift()) then self:StartMoving() end end)
     f:SetScript("OnDragStop", f.StopMovingOrSizing)
     f:SetClampedToScreen(true)
     -- Fond plein (on ne voit plus le jeu a travers), bord du jeu teinte par l'accent du theme.

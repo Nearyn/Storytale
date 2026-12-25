@@ -1080,6 +1080,33 @@ do
         follower._scripts.OnUpdate(follower, 0.2)
         local pr = DWE.choiceBox._points[#DWE.choiceBox._points]
         check(pr and pr[1] == "LEFT" and pr[2] ~= UIParent, "side right: the wheel stays on the NPC's right, even near the edge")
+        -- (17/12, Nearyn roue a droite : PNJ derriere la camera -> centre, sans bulle flottante)
+        local oT, t = GetTime, 200
+        GetTime = function() return t end
+        DWE.NPCScreenX = function() return nil, "PNJ derriere la camera" end
+        follower._scripts.OnUpdate(follower, 0.2)
+        local pb = DWE.choiceBox._points[#DWE.choiceBox._points]
+        check(pb and pb[2] ~= plate and pb[2] ~= DWE.npcSpot, "side right: NPC behind the camera -> centered")
+        -- (17/12 10:30 : plaque gardee par le jeu, bloc centre -> remesure pendant que la bulle s'ecrit)
+        local realLL, n = DWE.LostLayout, 0
+        DWE.LostLayout = function(...) n = n + 1 return realLL(...) end
+        t = t + 0.3; follower._scripts.OnUpdate(follower, 0.016)
+        t = t + 0.3; follower._scripts.OnUpdate(follower, 0.016)
+        DWE.LostLayout = realLL
+        check(n >= 2, "side right: centered while the plate is kept -> layout re-measured as the bubble grows")
+        DWE.NPCScreenX = function() return 1.4 end
+        t = t + 1
+        follower._scripts.OnUpdate(follower, 0.2)
+        local po = DWE.choiceBox._points[#DWE.choiceBox._points]
+        check(po and po[2] ~= plate, "side right: NPC off the screen side -> centered")
+        DWE.NPCScreenX = function() return 0.2 end
+        t = t + 1
+        follower._scripts.OnUpdate(follower, 0.2)
+        t = t + 0.5
+        follower._scripts.OnUpdate(follower, 0.2)
+        local pa = DWE.choiceBox._points[#DWE.choiceBox._points]
+        check(pa and pa[2] == plate and pa[1] == "LEFT", "side right: NPC back on screen -> attached again, on its right")
+        GetTime = oT
     end
     DialogueWheelE_WheelSide = "auto"
     DWE.gpsSpotOn = true
@@ -1105,10 +1132,28 @@ do
     check(p2 and (p2[2] == plate or p2[2] == DWE.npcSpot), "gps: unknown NPC place (Forever NPC) keeps the wheel on the NPC")
     local p3 = At(0)
     check(p3 and p3[2] == DWE.npcSpot and p3[1] == "LEFT", "gps: wheel goes back to the NPC once it fits")
+    -- PNJ derriere la camera (17/12) : la plaque donnee par le jeu est a une place fausse ->
+    -- decroche, et ne raccroche qu'une fois le PNJ revenu a l'ecran depuis un instant
+    do
+        local oT, t = GetTime, 100
+        GetTime = function() return t end
+        DWE.NPCScreenX = function() return nil, "PNJ derriere la camera" end
+        follower._scripts.OnUpdate(follower, 0.2)
+        local pb = DWE.choiceBox._points[#DWE.choiceBox._points]
+        check(pb and pb[2] ~= plate and pb[2] ~= DWE.npcSpot, "gps: NPC behind the camera detaches the wheel")
+        local pc = At(0)
+        check(pc and pc[2] ~= plate and pc[2] ~= DWE.npcSpot, "gps: back on screen, the wheel waits a moment")
+        t = t + 0.5
+        local pd = At(0)
+        check(pd and pd[2] == DWE.npcSpot, "gps: NPC stays on screen, the wheel goes back to it")
+        GetTime = oT
+    end
     local realU = DWE.CamUnsure
     DWE.CamUnsure = function() return true end
-    local p5 = At(nil)
-    check(p5 and p5[2] == DWE.npcSpot, "gps: camera turned with the left click keeps the wheel on the NPC")
+    DWE.NPCScreenX = function() return nil, "camera tournee a la souris : incertaine jusqu'au prochain recalage" end
+    follower._scripts.OnUpdate(follower, 0.2)
+    local p5 = DWE.choiceBox._points[#DWE.choiceBox._points]
+    check(p5 and (p5[2] == plate or p5[2] == DWE.npcSpot), "gps: camera turned with the left click keeps the wheel on the NPC (a visible NPC must not lose it)")
     DWE.CamUnsure = realU
     DWE.gpsSpotOn = false
     DialogueWheelE_WheelSide = nil
@@ -1542,6 +1587,13 @@ do
     M.RunTimers()
     check(M.cvars.nameplateMaxAlpha == "1", "plate opacity restored after")
     M.cvars.nameplateMaxAlpha = nil
+    -- Plaques collees au bord de l'ecran (17/12) : coupe en conversation, rendu apres
+    M.cvars.nameplateOtherTopInset = "0.08"
+    DWE.choiceBox:Show()
+    check(M.cvars.nameplateOtherTopInset == "-1", "off-screen plates are not kept at the screen edge while talking")
+    DWE.choiceBox:Hide(); M.RunTimers()
+    check(M.cvars.nameplateOtherTopInset == "0.08" and DialogueWheelE_PlateRestore == nil, "screen-edge plate setting restored after")
+    M.cvars.nameplateOtherTopInset = nil
     DialogueWheelE_PlateRestore = { all = "0" }
     M.cvars.nameplateShowAll = "1"
     DWE.RestoreLeftoverPlates()
@@ -2745,6 +2797,18 @@ DWE.PadRewardStep(-1)
 check(DWE.padRewardBtn ~= padB, "d-pad left moves to another reward")
 DWE.PadRewardStep(1)
 check(DWE.padRewardBtn == padB, "d-pad right comes back")
+-- (21/12) dans la liste : haut/bas parcourent les objets, B revient a la roue
+do
+    local h0 = DWE.padCatcher:GetScript("OnGamePadButtonDown")
+    h0(DWE.padCatcher, "PADDDOWN")
+    check(DWE.padRewardBtn and DWE.padRewardBtn ~= padB, "d-pad down moves to the next item while in the list")
+    h0(DWE.padCatcher, "PADDUP")
+    check(DWE.padRewardBtn == padB, "d-pad up comes back")
+    h0(DWE.padCatcher, "PAD2")
+    check(DWE.padRewardBtn == nil, "B leaves the items list, back to the wheel")
+    DWE.PadRewardStep(1)
+    check(DWE.padRewardBtn == padB, "d-pad right enters the list again")
+end
 -- A sur la recompense visee : la choisit sans rendre la quete, la main revient a la roue.
 local rewarded = 0
 local oldGQR = _G.GetQuestReward
@@ -3565,7 +3629,7 @@ local function PressEscape()
     if fr:IsShown() and fn then fn(fr, "ESCAPE") end
 end
 local mine = false
-for _, n in ipairs(UISpecialFrames or {}) do if n == "DialogueWheelEEscapeCatcher" or n == "StorytaleSpokenQueue" then mine = true end end
+for _, n in ipairs(UISpecialFrames or {}) do if n == "DialogueWheelEEscapeCatcher" or n == "StorytaleSpokenQueue" or n == "StorytaleLibraryFrame" or n == "StorytaleRubbingsFrame" then mine = true end end
 check(not mine, "nothing of Storytale in UISpecialFrames")
 M.log = {}
 M.gossipText = "Hi"; M.gossipOptions = {}; M.availQuests = {}; M.activeQuests = {}
@@ -6631,6 +6695,9 @@ do -- Fenetre qui ne prend pas la souris elle-meme (fiche du personnage) : vue q
     check(seen, "open windows: character sheet seen even if only its parts take the mouse")
     cf:Hide()
 end
+-- (1.20.3 : liste des vols decochee par defaut, la carte du jeu seule)
+check(not DWE.FlightKeysEnabled(), "flight list: off by default")
+DialogueWheelE_FlightListOn = true
 do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles sur la carte
     local nodes = { { "Here", "CURRENT", 0 }, { "Far", "REACHABLE", 500 }, { "Near", "REACHABLE", 50 },
         { "Dark", "DISTANT", 10 }, { "Mid", "REACHABLE", 120 } }
@@ -6698,6 +6765,38 @@ do -- Maitre de vol : touches 1 a 0 sur les 10 vols les moins chers, pastilles s
     fl.rows[1]._scripts.OnClick(fl.rows[1])
     check(took == 3, "flight list: clicking a line takes that flight")
     took = nil
+    -- Plus de 10 destinations (Horde, Kalimdor) : toutes accessibles, la liste defile et les
+    -- touches 1 a 0 suivent ce qui est affiche (Nearyn 17/12)
+    do
+        local saved = nodes
+        nodes = { { "Here", "CURRENT", 0 } }
+        for i = 1, 15 do nodes[#nodes + 1] = { string.format("Dest%02d", i), "REACHABLE", i * 10 } end
+        for i = 1, #nodes do if not _G["TaxiButton" .. i] then _G["TaxiButton" .. i] = CreateFrame("Button", "TaxiButton" .. i, UIParent) end end
+        DialogueWheelE_FlightSort = "cost"
+        DWE.FlightKeysBuild(); DWE.FlightListRefresh()
+        check(DWE.flightTotal == 15 and fl.rows[10] and fl.rows[10]:IsShown() and fl.range:IsShown()
+            and fl.range:GetText() == "1-10 / 15", "flight list: 15 destinations, 10 shown, range says so")
+        fl._scripts.OnMouseWheel(fl, -1)
+        check(fl.rows[1].fs:GetText():find("Dest02", 1, true) and fl.range:GetText() == "2-11 / 15", "flight list: mouse wheel scrolls")
+        check(TaxiButton3.dweFlightKey and TaxiButton3.dweFlightKey.text:GetText() == "1", "flight list: key 1 follows the scrolled list")
+        -- (la liste reste ou on l'a mise : la carte qui se rafraichit ne la remonte pas)
+        fl._scripts.OnMouseWheel(fl, -1); fl._scripts.OnMouseWheel(fl, -1)
+        local fkf = DWE_FlightKeys
+        for _ = 1, 20 do fkf._scripts.OnUpdate(fkf, 0.1) end
+        -- (la recherche "change" sans changer de texte, ex. police remise : rien ne bouge)
+        local sbx = DWE_FlightSearch
+        if sbx._scripts.OnTextChanged then sbx._scripts.OnTextChanged(sbx) end
+        check(DWE.flightOffset == 3 and fl.range:GetText() == "4-13 / 15", "flight list: scroll position kept while the map refreshes")
+        DWE.FlightListScroll(50)
+        check(fl.rows[10].fs:GetText():find("Dest15", 1, true), "flight list: last destination reachable")
+        fl.rows[10]._scripts.OnClick(fl.rows[10])
+        check(took == 16, "flight list: a scrolled line takes its own flight")
+        took = nil
+        DialogueWheelE_FlightSort = nil
+        nodes = saved
+        DWE.FlightKeysBuild(); DWE.FlightListRefresh()
+        check(not fl.range:IsShown(), "flight list: no range when everything fits")
+    end
     -- Manette : croix bas deux fois, puis A
     DWE.FlightPadStep(1); DWE.FlightPadStep(1)
     local function Lit(r) return r.selTex:IsShown() or r.pill:IsShown() end
@@ -7334,6 +7433,109 @@ do
         check(fh ~= nil, "book colour: image " .. f .. " shipped")
         if fh then fh:close() end
     end
+end
+-- Nom de PNJ "secret" (Hall of Thanes, Forever, rapport CurseForge 19/12) : jamais garde ni compare
+do
+    local F = DWE.SpokenFocus
+    local oS, oN = issecretvalue, UnitName
+    issecretvalue = function(v) return v == "SECRET-NAME" end
+    UnitName = function(u) if u == "npc" then return "SECRET-NAME" end return oN and oN(u) end
+    local wasNpc = F.npc
+    F.npc = false
+    F.SetNPC(true)
+    check(F.npcName == nil, "secret npc name: never kept")
+    F.SetNPC(false)
+    check(F.leftName == nil, "secret npc name: never kept as the NPC just left")
+    check(F.PlainName("SECRET-NAME") == nil and F.PlainName("Gwennyth") == "Gwennyth", "secret npc name: PlainName drops only secrets")
+    issecretvalue, UnitName = oS, oN
+    F.npc = wasNpc
+end
+-- Clic droit tenu pour tourner : le jeu dit "bouton relache", IsMouselooking() dit vrai (17/12)
+do
+    local oML, oMB, oF = IsMouselooking, IsMouseButtonDown, GetPlayerFacing
+    IsMouseButtonDown = function(b) return b == "LeftButton" end
+    GetPlayerFacing = function() return 1.0 end
+    DWE.CamYawTick(0.1)
+    check(DWE.CamUnsure() == true, "camera: left click on the world -> unsure")
+    IsMouseButtonDown = function() return false end
+    IsMouselooking = function() return true end
+    GetPlayerFacing = function() return 2.0 end
+    DWE.CamYawTick(0.03); DWE.CamYawTick(0.03)
+    local y = DWE.CamYaw()
+    check(DWE.CamUnsure() == false and y and math.abs(y - 2.0) < 1e-6, "camera: right-click mouselook (button reported up) recalibrates on the character")
+    IsMouselooking, IsMouseButtonDown, GetPlayerFacing = oML, oMB, oF
+end
+-- Axes du GPS (23/12) : UnitPosition donne le NORD puis l'OUEST. Le 1er etait pris pour l'est : le
+-- GPS etait tourne d'un quart de tour. Releves reels de Nearyn, PNJ aux places connues.
+do
+    local oUP, oF, oG, oZ, oH = UnitPosition, GetPlayerFacing, UnitGUID, GetCameraZoom, StorytaleHeightsData
+    local oML, oMB = IsMouselooking, IsMouseButtonDown
+    local oPl, oSp = DialogueWheelE_NpcPlaces, strsplit
+    strsplit = strsplit or function(sep, str)
+        local t = {}
+        for w in (str .. sep):gmatch("(.-)%" .. sep) do t[#t + 1] = w end
+        return table.unpack(t)
+    end
+    local P, face, zoom, npc, map = { -8903.9, -158.6 }, 295, 0, 197, 0
+    StorytaleHeightsData = { n = { [197] = "0 -8903 -163 410", [823] = "0 -8934 -137 417", [10219] = "1 6342 543 80" } }
+    UnitPosition = function() return P[1], P[2], 0, map end
+    GetPlayerFacing = function() return math.rad(face) end
+    GetCameraZoom = function() return zoom end
+    UnitGUID = function() return "Creature-0-1-1-1-" .. npc .. "-0000000001" end
+    IsMouselooking = function() return true end -- (clic droit : la camera regarde comme le personnage)
+    IsMouseButtonDown = function() return false end
+    local function X()
+        DWE.CamYawTick(0.04); DWE.CamYawTick(0.04)
+        return DWE.NPCScreenX()
+    end
+    local b = DWE.NpcBearing("npc")
+    check(b and math.abs(math.deg(b)) < 20, "gps axes: Marshal McBride, the player really faced him (" .. tostring(b and math.floor(math.deg(b))) .. " deg)")
+    npc, P, face = 823, { -8929.2, -133.9 }, 212
+    b = DWE.NpcBearing("npc")
+    check(b and math.abs(math.deg(b)) < 20, "gps axes: Deputy Willem, the player really faced him")
+    -- Gwennyth au nord du joueur, a 3 metres, camera au-dela et a la premiere personne
+    npc, map, P = 10219, 1, { 6339, 543 }
+    for _, z in ipairs({ 0, 5 }) do
+        zoom = z
+        face = 0
+        local x = X()
+        check(x and math.abs(x) < 0.01, "gps axes: NPC in front -> middle of the screen (zoom " .. z .. ")")
+        face = 30 -- (vers l'ouest, a gauche : le PNJ passe a droite)
+        x = X()
+        check(x and x > 0.05 and x < 1, "gps axes: turned left -> NPC on the right (zoom " .. z .. ")")
+        face = -30
+        x = X()
+        check(x and x < -0.05 and x > -1, "gps axes: turned right -> NPC on the left (zoom " .. z .. ")")
+    end
+    zoom, face = 0, 180
+    local x, why = X()
+    check(x == nil and why == "PNJ derriere la camera", "gps axes: back to the NPC -> behind the camera")
+    -- Place d'un PNJ inconnu d'apres les visees : on retrouve la vraie. Anciens releves convertis.
+    DialogueWheelE_NpcPlaces = { ["823:0"] = { r = {
+        { x = -8929.2, y = -133.9, f = 212, b = -148.8, cx = -8937.4, cy = -120.7 },
+        { x = -8930.3, y = -135.7, f = 176, b = -176.3, cx = -8929.7, cy = -126.4 } } } }
+    for i = 1, 2 do
+        local a, o = DWE.NpcPlaceEstimate(823, 0)
+        check(a and math.abs(a + 8934) < 2 and math.abs(o + 137) < 2, "gps axes: place from the aims, old records converted once (" .. i .. ")")
+    end
+    UnitPosition, GetPlayerFacing, UnitGUID, GetCameraZoom, StorytaleHeightsData = oUP, oF, oG, oZ, oH
+    IsMouselooking, IsMouseButtonDown = oML, oMB
+    DialogueWheelE_NpcPlaces, strsplit = oPl, oSp
+end
+-- BlizzMove "Exiger une touche" (17/12, Meta1337) : Maj demandee pour deplacer, sinon rien ne change
+do
+    local oS = IsShiftKeyDown
+    IsShiftKeyDown = function() return false end
+    check(DWE.BlizzMoveShift() == false, "blizzmove: not installed -> nothing changes")
+    BlizzMove, BlizzMoveDB = {}, { requireMoveModifier = true }
+    check(DWE.BlizzMoveShift() == true and DWE.MoveBlocked() == true, "blizzmove: modifier required, no Shift -> move blocked")
+    IsShiftKeyDown = function() return true end
+    check(DWE.MoveBlocked() == (DialogueWheelE_Locked == true), "blizzmove: Shift held -> move allowed (unless locked)")
+    BlizzMoveDB.requireMoveModifier = false
+    IsShiftKeyDown = function() return false end
+    check(DWE.BlizzMoveShift() == false, "blizzmove: option off -> nothing changes")
+    BlizzMove, BlizzMoveDB = nil, nil
+    IsShiftKeyDown = oS
 end
 print(string.format("[%s DUI=%s Spoken=%s] %d checks, %d failed, %d runtime errors", locale, tostring(withDUI), tostring(withSpoken), checks, failed, #M.errors))
 for _, e in ipairs(M.errors) do print("  ERROR: " .. e) end

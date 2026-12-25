@@ -1263,7 +1263,7 @@ local function Build()
     bgf:SetFrameLevel(room:GetFrameLevel())
     bgf:EnableMouse(true)
     bgf:RegisterForDrag("LeftButton")
-    bgf:SetScript("OnDragStart", function() if not DialogueWheelE_Locked then room:StartMoving() end end)
+    bgf:SetScript("OnDragStart", function() if not DWE.MoveBlocked() then room:StartMoving() end end)
     bgf:SetScript("OnDragStop", function() if Lib.RoomMoved then Lib.RoomMoved() end end)
     bgf:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
         edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
@@ -1280,7 +1280,10 @@ local function Build()
     end
     Lib.ApplyBg()
     room:Hide()
-    if UISpecialFrames then table.insert(UISpecialFrames, "StorytaleLibraryFrame") end
+    -- Echap ferme la bibliotheque sans UISpecialFrames : le jeu lit cette liste dans du code
+    -- protege, et notre nom y "contaminait" la fermeture des fenetres (Echap -> erreur
+    -- SetPreferredGamepadInteractTarget des barres manette, BugSack de Nearyn 17/12).
+    if DWE.EscapeKeys then DWE.EscapeKeys(room, function(f) f:Hide() end) end
     Lib.frame = room
     ui = {}
     Lib.ui = ui
@@ -2129,7 +2132,7 @@ function Lib.ScrollPicker()
     f:SetSize(5 * 150 + 30, 3 * 170 + 60)
     f:SetPoint("CENTER")
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    f:SetScript("OnDragStart", function(self) if not DWE.BlizzMoveShift() then self:StartMoving() end end); f:SetScript("OnDragStop", f.StopMovingOrSizing)
     f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
         edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
     f:SetBackdropColor(0.07, 0.045, 0.03, 0.95)
@@ -2214,7 +2217,7 @@ function Lib.ExhibitPicker()
     f:SetSize(6 * 150 + 30, 170 + 100)
     f:SetPoint("CENTER")
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    f:SetScript("OnDragStart", function(self) if not DWE.BlizzMoveShift() then self:StartMoving() end end); f:SetScript("OnDragStop", f.StopMovingOrSizing)
     f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
         edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
     f:SetBackdropColor(0.07, 0.045, 0.03, 0.95)
@@ -3175,7 +3178,7 @@ local function RubBuild()
     rub:SetClampedToScreen(true)
     rub:EnableMouse(true)
     rub:RegisterForDrag("LeftButton")
-    rub:SetScript("OnDragStart", function(self) if not DialogueWheelE_Locked then self:StartMoving() end end)
+    rub:SetScript("OnDragStart", function(self) if not DWE.MoveBlocked() then self:StartMoving() end end)
     rub:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
         local x, y = self:GetCenter()
@@ -3186,7 +3189,7 @@ local function RubBuild()
         end
     end)
     rub:Hide()
-    if UISpecialFrames then table.insert(UISpecialFrames, "StorytaleRubbingsFrame") end
+    if DWE.EscapeKeys then DWE.EscapeKeys(rub, function(f) f:Hide() end) end -- (voir la bibliotheque)
     Lib.rubFrame = rub
     rui = {}
     Lib.rui = rui

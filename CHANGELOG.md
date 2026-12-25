@@ -1,5 +1,43 @@
 # Changelog / Journal des versions
 
+## 1.20.3
+
+**English**
+
+### Added
+- Gamepad: in the quest items list, up/down browse the items and B / Circle goes back to the wheel.
+- BlizzMove: with its "require a modifier key" option on, Storytale's windows also move only while Shift is held.
+
+### Changed
+- Flight map: Storytale's numbers, list and search are now off by default, and you get the game's own flight map. To bring them back, tick the flight list in the options.
+- Flight list: every destination is there, 10 at a time. Scroll with the mouse wheel or the gamepad; keys 1-0 follow what is shown.
+- Gamepad: when the bubble and the wheel are centred, they sit above the gamepad action bars.
+
+### Fixed
+- Wheel and bubble: the NPC's position on screen was miscalculated. They could go to the centre while the NPC was right in front of you, or float in the air once the NPC was out of view. They now stay with the NPC while it is on screen, and go to the centre when it leaves.
+- Turning the camera with the right mouse button: the bubble and the wheel no longer overlap once centred.
+- Dungeons such as the Hall of Thanes: error with NPC names the game keeps hidden from addons.
+- Closing the library or the rubbings notebook with Escape could cause an error in the game's gamepad bars.
+- Flight list: it no longer jumps back to the top while you scroll.
+
+**Français**
+
+### Ajouts
+- Manette : dans la liste des objets de quête, haut/bas parcourent les objets et B / Rond revient à la roue.
+- BlizzMove : avec son option qui exige une touche pour déplacer, les fenêtres de Storytale ne bougent aussi que si Maj est maintenue.
+
+### Changements
+- Carte des vols : les numéros, la liste et la recherche de Storytale sont maintenant désactivés par défaut, et vous retrouvez la carte des vols du jeu. Pour les remettre, cochez la liste des vols dans les options.
+- Liste des vols : toutes les destinations y sont, 10 à la fois. Elle défile à la molette ou à la manette ; les touches 1 à 0 suivent ce qui est affiché.
+- Manette : quand la bulle et la roue sont centrées, elles se placent au-dessus des barres d'action de la manette.
+
+### Corrections
+- Roue et bulle : la position du PNJ à l'écran était mal calculée. Elles pouvaient se centrer alors que le PNJ était devant vous, ou flotter dans le vide une fois le PNJ hors de vue. Elles restent maintenant avec le PNJ tant qu'il est à l'écran, et se centrent quand il en sort.
+- Caméra tournée au clic droit : la bulle et la roue ne se chevauchent plus une fois centrées.
+- Donjons comme le Hall of Thanes : erreur avec les noms de PNJ que le jeu cache aux addons.
+- Fermer la bibliothèque ou le carnet d'estampages avec Échap pouvait provoquer une erreur dans les barres manette du jeu.
+- Liste des vols : elle ne revient plus en haut pendant le défilement.
+
 ## 1.20.2
 
 **English**

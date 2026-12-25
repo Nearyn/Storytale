@@ -37,19 +37,60 @@ local function Plain(t)
     if strtrim then t = strtrim(t) end
     return t
 end
+-- Toutes les destinations, 10 a la fois : la liste defile (molette, croix de la manette au bord) et
+-- les touches 1 a 0 suivent ce qui est affiche, comme les numeros de la roue (Nearyn 17/12 : des
+-- vols de la Horde "manquaient", seuls les 10 plus proches etaient montres).
+DWE.flightOffset = 0
+DWE.flightTotal = 0
 function DWE.FlightKeysApplyFilter()
     wipe(keyOf); wipe(slotOf)
     local f = Plain(DWE.flightFilter)
-    local k = 0
+    local vis = {}
     for _, e in ipairs(all) do
-        if k >= DWE.FLIGHT_KEYS_MAX then break end
-        if f == "" or Plain(e.name):find(f, 1, true) then
-            k = k + 1
-            keyOf[e.slot] = k
-            slotOf[k] = e.slot
-        end
+        if f == "" or Plain(e.name):find(f, 1, true) then vis[#vis + 1] = e end
+    end
+    local max = DWE.FLIGHT_KEYS_MAX
+    DWE.flightTotal = #vis
+    DWE.flightOffset = math.max(0, math.min(DWE.flightOffset or 0, #vis - max))
+    for k = 1, max do
+        local e = vis[DWE.flightOffset + k]
+        if not e then break end
+        keyOf[e.slot] = k
+        slotOf[k] = e.slot
     end
     return slotOf
+end
+-- Defile de d lignes (positif : vers le bas). Vrai si la liste a bouge.
+function DWE.FlightListScroll(d)
+    local before = DWE.flightOffset or 0
+    DWE.flightOffset = before + d
+    DWE.FlightKeysApplyFilter()
+    if DWE.flightOffset == before then return false end
+    pcall(DWE.FlightKeysBadges)
+    pcall(DWE.FlightListRefresh)
+    if DWE.FlightLockRows then pcall(DWE.FlightLockRows, #slotOf) end
+    -- La ligne sous la souris ou le curseur de la manette montre maintenant une autre destination :
+    -- son trajet est redessine (il restait celui d'avant le defilement, Nearyn 17/12).
+    local cur
+    local sn = rawget(_G, "SmartNavigation")
+    if sn and type(sn.GetCurrentButton) == "function" then
+        local okC, b = pcall(sn.GetCurrentButton, sn)
+        if okC then cur = b end
+    end
+    local lf = rawget(_G, "DWE_FlightList")
+    for _, row in ipairs(lf and lf.rows or {}) do
+        local over = row.IsMouseOver and row:IsShown() and row:IsMouseOver()
+        if row:IsShown() and (row == cur or over or row.hover) then
+            local leave, enter = row:GetScript("OnLeave"), row:GetScript("OnEnter")
+            if leave then pcall(leave, row) end
+            if enter then pcall(enter, row) end
+        end
+    end
+    return true
+end
+function DWE.FlightListMore()
+    local off = DWE.flightOffset or 0
+    return off > 0, off + DWE.FLIGHT_KEYS_MAX < (DWE.flightTotal or 0)
 end
 function DWE.FlightKeysBuild()
     wipe(all)
@@ -88,6 +129,7 @@ function DWE.FlightKeysBuild()
         if a.name ~= b.name then return a.name < b.name end
         return a.slot < b.slot
     end)
+    DWE.flightOffset = 0
     return DWE.FlightKeysApplyFilter()
 end
 local function Entry(slot)
@@ -310,8 +352,9 @@ function DWE.FlightFontSize()
     local cs = DWE.ChoiceSize and DWE.ChoiceSize() or 15
     return math.max(11, math.min(16, (tonumber(cs) or 15) - 2))
 end
--- Active par defaut ; case dans les options (Commandes) pour tout couper.
-function DWE.FlightKeysEnabled() return DialogueWheelE_FlightOff ~= true end
+-- Decoche par defaut depuis 1.20.3 (Nearyn, 23/12 : la carte de vol du jeu, sauf choix du
+-- joueur) ; case dans les options (Commandes). L'ancien reglage "coupe" reste respecte.
+function DWE.FlightKeysEnabled() return DialogueWheelE_FlightListOn == true and DialogueWheelE_FlightOff ~= true end
 local inListMode = false -- (Triangle : curseur du jeu dans la liste, voir DWE.FlightPadJump)
 local list = CreateFrame("Frame", "DWE_FlightList", UIParent)
 list:Hide()
@@ -320,6 +363,13 @@ list:SetFrameStrata("HIGH")
 list.bg = list:CreateTexture(nil, "BACKGROUND", nil, -8)
 list.bg:SetAllPoints()
 list.rows = {}
+-- (molette sur la liste : elle defile, les numeros suivent)
+list:EnableMouseWheel(true)
+list:SetScript("OnMouseWheel", function(_, delta) pcall(DWE.FlightListScroll, -delta) end)
+-- (ou l'on en est : "11-20 / 34", seulement quand tout ne tient pas)
+list.range = list:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+list.range:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", -8, 4)
+list.range:Hide()
 -- Habillage du theme Storytale, comme la roue : bulle du theme (style "pill"), cadre du theme, ou
 -- un simple fond sombre ; l'opacite est celle du reglage d'opacite de Storytale.
 local function Hex(c)
@@ -418,8 +468,13 @@ do
     end
     eb:HookScript("OnTextChanged", function(self)
         Hint(self)
-        DWE.flightFilter = self:GetText() or ""
+        -- (le jeu appelle aussi ceci sans que le texte change, ex. police remise 4 fois par
+        -- seconde : la liste remontait aussitot en haut, Nearyn 17/12)
+        local txt = self:GetText() or ""
+        if txt == DWE.flightFilter then return end
+        DWE.flightFilter = txt
         sel = nil
+        DWE.flightOffset = 0
         DWE.FlightKeysApplyFilter()
         pcall(DWE.FlightKeysBadges)
         pcall(DWE.FlightListRefresh)
@@ -636,11 +691,26 @@ function DWE.FlightListRefresh()
             row:Hide()
         end
     end
+    -- (lignes en trop, d'une liste plus longue avant : cachees)
+    for k = DWE.FLIGHT_KEYS_MAX + 1, #list.rows do list.rows[k]:Hide() end
     local n = #slotOf
     -- (la recherche commence a 46 et finit a 10 du bord : la liste s'elargit pour son texte grise)
     if eb and eb.hint then w = math.max(w, (eb.hint:GetStringWidth() or 0) + 44 + SORT_W) end
     for k = 1, n do if list.rows[k] then list.rows[k]:SetWidth(w + 8) end end
-    list:SetSize(w + 16, SEARCH_H + math.max(1, n) * ROW_H + 12)
+    local total = DWE.flightTotal or 0
+    local extra = 0
+    if total > DWE.FLIGHT_KEYS_MAX then
+        local off = DWE.flightOffset or 0
+        list.range:SetText(string.format("%d-%d / %d", off + 1, off + n, total))
+        if DWE.ApplyWheelFont then pcall(DWE.ApplyWheelFont, list.range, GameFontDisableSmall, math.max(9, fsize - 2), true) end
+        local dc = pal.dim or pal.disabled or { 0.6, 0.6, 0.6 }
+        list.range:SetTextColor(dc[1] or 0.6, dc[2] or 0.6, dc[3] or 0.6)
+        list.range:Show()
+        extra = (list.range:GetStringHeight() or 10) + 4
+    else
+        list.range:Hide()
+    end
+    list:SetSize(w + 16, SEARCH_H + math.max(1, n) * ROW_H + 12 + extra)
     -- La liste fait partie de la carte de vol : la navigation manette du jeu parcourt ses lignes
     -- comme les points de la carte (un seul curseur : droite / gauche entre carte et liste, haut /
     -- bas dans la liste, A part). Le jeu interdit a un addon de mettre sa navigation en pause
@@ -682,10 +752,12 @@ function DWE.FlightLockRows(n)
     local clear = rawget(_G, "SmartNavigation_ClearJumpNavigationOverrides")
     if type(add) ~= "function" or type(dirs) ~= "table" or (InCombatLockdown and InCombatLockdown()) then return false end
     local rows = list.rows or {}
+    local above, below = DWE.FlightListMore()
     for k, row in ipairs(rows) do
         if k <= n then
-            add(row, dirs.UP, rows[k > 1 and k - 1 or n])
-            add(row, dirs.DOWN, rows[k < n and k + 1 or 1])
+            -- (au bord : la liste defile, le curseur reste sur la ligne ; sinon il boucle)
+            add(row, dirs.UP, rows[k > 1 and k - 1 or (above and 1 or n)])
+            add(row, dirs.DOWN, rows[k < n and k + 1 or (below and n or 1)])
             add(row, dirs.LEFT, true)
             add(row, dirs.RIGHT, true)
         elseif type(clear) == "function" then
@@ -1175,8 +1247,38 @@ if keys.EnableGamePadButton and keys.HasScript and keys:HasScript("OnGamePadButt
         end
     end)
 end
+-- Croix haut / bas sur la premiere / derniere ligne : la liste defile d'une ligne (le curseur du
+-- jeu y reste, voir DWE.FlightLockRows) ; au bout, retour en haut / en bas comme avant.
+local padScroll = {}
+function DWE.FlightPadScrollTick()
+    if not (inListMode and list:IsShown()) then padScroll.cur, padScroll.up, padScroll.dn = nil, nil, nil return end
+    local sn = rawget(_G, "SmartNavigation")
+    local cur
+    if sn and type(sn.GetCurrentButton) == "function" then
+        local ok, b = pcall(sn.GetCurrentButton, sn)
+        cur = ok and b or nil
+    end
+    local up = RawDown("PADDUP")
+    local dn = RawDown("PADDDOWN")
+    local n = #slotOf
+    local last = padScroll.cur
+    if last and n > 0 then
+        if dn and not padScroll.dn and last == list.rows[n] then
+            if not DWE.FlightListScroll(1) and (DWE.flightOffset or 0) > 0 then
+                -- (bout de la liste : le curseur est reparti en haut, la liste aussi)
+                DWE.FlightListScroll(-(DWE.flightTotal or 0))
+            end
+        elseif up and not padScroll.up and last == list.rows[1] then
+            if not DWE.FlightListScroll(-1) and (DWE.flightTotal or 0) > DWE.FLIGHT_KEYS_MAX then
+                DWE.FlightListScroll(DWE.flightTotal or 0)
+            end
+        end
+    end
+    padScroll.cur, padScroll.up, padScroll.dn = cur, up, dn
+end
 keys:SetScript("OnUpdate", function(self, el)
     pcall(DWE.FlightInputTick)
+    pcall(DWE.FlightPadScrollTick)
     pcall(DWE.FlightPadZoomTick, el)
     -- (pas de zoom de la camera ici : le jeu le bloque carte ouverte, et l'imiter faisait aussi
     -- tourner la camera ; lui rendre la main demande un appel interdit aux addons. Nearyn 13/12)

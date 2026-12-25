@@ -8591,6 +8591,7 @@ function DWE.UnmaskWhenGone(stillMasking)
     C_Timer.After(0.05, Step)
 end
 
+DWE.PLATE_INSETS = { "nameplateOtherTopInset", "nameplateOtherBottomInset", "nameplateLargeTopInset", "nameplateLargeBottomInset" }
 local function SetFriendlyPlates(on)
     if not (GetCVar and SetCVar) or InCombatLockdown() then return end
     -- Aucun reglage des plaques n'est plus change en conversation : activer les plaques des PNJ
@@ -8606,6 +8607,18 @@ local function SetFriendlyPlates(on)
         -- comme cible d'interaction et le jeu la retirait a l'ouverture d'une quete.
         -- (Comme en 1.7.0 : seulement les plaques des PNJ amicaux. "Toujours afficher les
         -- plaques" faisait apparaitre celles de tous les PNJ autour.)
+        -- Plaques retenues au bord de l'ecran : un PNJ au-dessus de l'ecran (camera vers le sol) ou
+        -- en dessous garde sa plaque collee au bord, et la bulle et la roue la suivaient la-haut
+        -- (video de Nearyn 17/12). Pendant la conversation, une plaque hors de l'ecran disparait :
+        -- Storytale passe alors a la disposition sans PNJ. Valeurs du joueur rendues a la fin.
+        for _, k in ipairs(DWE.PLATE_INSETS) do
+            local okC, cur = pcall(GetCVar, k)
+            if okC and cur and tonumber(cur) ~= -1 then
+                DWE.softSaved = DWE.softSaved or {}
+                if DWE.softSaved[k] == nil then DWE.softSaved[k] = cur end
+                pcall(SetCVar, k, "-1")
+            end
+        end
         -- Garde la valeur du joueur meme apres un /reload ou une deconnexion en pleine conversation.
         if savedPlateCVar or DWE.savedShowAll or DWE.softSaved then
             DialogueWheelE_PlateRestore = { friendly = savedPlateCVar, all = DWE.savedShowAll, alpha = DWE.plateAlphaSaved, soft = DWE.softSaved }
@@ -8799,7 +8812,9 @@ end
 -- Hauteur de depart a la manette (fraction de l'ecran, depuis le bas) : au-dessus de ses barres.
 -- Place par defaut a la manette : celle reglee par Nearyn le 06/12 (centree au-dessus de ses
 -- barres manette, ecran de 768 de haut : bas de la roue a 0,0974 de la hauteur, ecarts ci-dessous).
-DWE.PAD_LOST_BASE = 0.0974
+-- 17/12 : le bloc passait sur les barres manette (Nearyn) : bas de la roue au-dessus d'elles.
+DWE.PAD_LOST_BASE = 0.30
+DWE.PAD_LOST_BASE_V3 = 0.0974 -- (hauteur de depart jusqu'au 17/12 : places deja reglees, converties)
 DWE.PAD_LOST_OLD_BASE = 0.6 -- (premiere version du 06/12 : places deja reglees, converties)
 DWE.LOST_OFF_PAD_DEFAULT = { wx = -13, wy = 0, by = -13 }
 -- (themes en cadre a la manette : leurs ecarts du clavier, remontes comme la bulle de Nearyn)
@@ -8820,7 +8835,7 @@ function DWE.LostOffTable(inst, create)
     local root = _G[name]
     if type(root) ~= "table" then
         root = nil
-        if create then root = Copy(def); root.v = pad and 3 or 2; _G[name] = root end
+        if create then root = Copy(def); root.v = pad and 4 or 2; _G[name] = root end
     end
     if root and pad and root.v == 2 then
         -- (place manette reglee sur l'ancienne hauteur de depart : meme endroit a l'ecran)
@@ -8832,6 +8847,17 @@ function DWE.LostOffTable(inst, create)
             if type(sub) == "table" then sub.wy = (tonumber(sub.wy) or 0) + shift end
         end
         root.v = 3
+    end
+    if root and pad and root.v == 3 then
+        -- (place manette reglee sur la hauteur de depart d'avant le 17/12 : meme endroit a l'ecran)
+        local h = (UIParent.GetHeight and UIParent:GetHeight()) or 768
+        if type(h) ~= "number" or h <= 0 then h = 768 end
+        local shift = h * (DWE.PAD_LOST_BASE_V3 - DWE.PAD_LOST_BASE)
+        root.wy = (tonumber(root.wy) or 0) + shift
+        for _, sub in pairs(root) do
+            if type(sub) == "table" then sub.wy = (tonumber(sub.wy) or 0) + shift end
+        end
+        root.v = 4
     end
     if root and not root.v then
         -- ancien format : la hauteur de la bulle ne suivait pas la roue
@@ -9391,7 +9417,11 @@ function DWE.PadLiftCap(lift, wyc, o, k, kx, wheelX, closeDrop, ws, bs, co)
     local room = bubbleBottom - 10 - (wyc + wh / 2)
     return math.max(0, math.min(lift, room))
 end
-local function AnchorTo(plate)
+-- Fin de la disposition sans PNJ (ou du cadre sans plaque) : seulement quand on se raccroche
+-- vraiment au PNJ. Avant, elle etait defaite a chaque appel puis refaite aussitot quand le GPS
+-- gardait le bloc centre (dix fois par seconde au clic droit) : la bulle et la roue changeaient
+-- de taille et d'echelle et se chevauchaient (videos de Nearyn 17/12).
+function DWE.LeaveLostLayout()
     if follow.framedLaid then
         follow.framedLaid = nil
         DWE.SetWheelNoTail(false)
@@ -9401,6 +9431,8 @@ local function AnchorTo(plate)
         if DWE.Bubble and DWE.Bubble.SetNoTail then DWE.Bubble.SetNoTail(false) end
         DWE.SetWheelNoTail(false)
     end
+end
+local function AnchorTo(plate)
     local o = NPCOffset()
     local sf = SizeFactor()
     local f = ZoomFactor()
@@ -9412,9 +9444,10 @@ local function AnchorTo(plate)
     -- le zoom : camera proche, elle ne descend pas sur le visage), et un peu plus en dezoomant,
     -- ou la plaque flotte plus haut au-dessus de la tete.
     local closeDrop = 6 + 25 * math.max(0, 1 - f)
-    SetFrameScales(UIScaleFor(sf))
-    local ws, ts = choiceBox:GetScale() or 1, textBox:GetScale() or 1
-    local bs = DWE.bubble and DWE.bubble:GetScale() or 1
+    -- (echelle du suivi appliquee seulement en se raccrochant : bloc centre, elle reste normale)
+    local usc = UIScaleFor(sf)
+    if not follow.gpsDetached then SetFrameScales(usc) end
+    local ws, ts, bs = usc, usc, usc
 
     -- Milieu de la roue au niveau du bras ; avec la bulle, la roue reste sous la bulle si elles
     -- se touchent sur le cote (la bulle grandit vers le haut, son bas ne bouge pas).
@@ -9457,18 +9490,28 @@ local function AnchorTo(plate)
     do
         -- (camera de conversation : elle cadre elle-meme le PNJ, au centre)
         local okX, nx, psrc, perr = false, nil, nil, nil
-        if DWE.GpsActive() and not follow.camOn then
-            local _
-            okX, nx, _, psrc, perr = pcall(DWE.NPCScreenX or function() return nil end)
+        local why
+        -- (17/12 : le GPS dit aussi si le PNJ est hors de l'ecran quand la roue a un cote fixe ;
+        -- avant, il ne tournait qu'avec "cote automatique", et chez Nearyn (roue a droite) la bulle
+        -- flottait avec sa pointe des que le PNJ passait derriere la camera)
+        if DWE.gpsOn and not follow.camOn then
+            okX, nx, why, psrc, perr = pcall(DWE.NPCScreenX or function() return nil end)
         end
         DWE.gpsX = okX and nx or nil
-        if DWE.GpsActive() and not follow.camOn and UIParent then
-            if not DWE.gpsX and DWE.CamUnsure and DWE.CamUnsure() then
-                -- Camera tournee au clic gauche (le jeu ne dit pas de combien) : la roue reste
-                -- accrochee au PNJ, du meme cote, jusqu'au prochain recalage (clic droit, survol
-                -- d'un PNJ connu, stick, deplacement) ; choix de Nearyn le 05/12 : ne pas decrocher
-                -- un PNJ bien visible.
-                if follow.flipped then m = -m end
+        if DWE.gpsOn and not follow.camOn and UIParent then
+            -- (camera tournee au clic gauche : on ne sait pas ou elle regarde ; centrer cachait un
+            -- PNJ bien visible pour toute la conversation, video de Nearyn 17/12 08:32 : la roue
+            -- reste accrochee, regle du 05/12)
+            if not DWE.gpsX and okX and why ~= nil and not (DWE.CamUnsure and DWE.CamUnsure())
+                and (why == "PNJ derriere la camera" or why == "PNJ sur la camera"
+                or why == "direction de la camera inconnue") then
+                -- Le PNJ peut etre hors de l'ecran et Storytale ne peut pas savoir ou (derriere la
+                -- camera, camera tournee au clic gauche sans recalage...) : le jeu donne quand meme
+                -- sa plaque, parfois a une place fausse, et la bulle y flottait avec sa pointe.
+                -- Decision de Nearyn (17/12) : jamais de bulle flottante ; la disposition centree
+                -- de tous les themes, sans pointe, jusqu'a ce que le PNJ soit revu a l'ecran.
+                -- (Avant, 05/12 : camera tournee au clic gauche, la roue restait accrochee.)
+                detach = true
             elseif not DWE.gpsX then
                 -- Place du PNJ inconnue (PNJ propre a Forever, absent des donnees et pas encore
                 -- releve) : la roue reste accrochee, comme pour la camera incertaine. Elle se
@@ -9501,22 +9544,50 @@ local function AnchorTo(plate)
                     if lo > hi then lo, hi = hi, lo end
                     return lo >= -half + 8 + err and hi <= half - 8 - err
                 end
-                if Fits(m) then follow.flipped = nil
-                elseif Fits(-m) then m = -m; follow.flipped = true
-                else detach = true end
-                if hb * 2 > 2 * half - 16 then detach = true end
+                if not DWE.GpsActive() then
+                    -- Cote de la roue fixe (gauche ou droite) : jamais de l'autre cote, et seul un PNJ
+                    -- sorti de l'ecran met la disposition centree. (17/12 : centrer quand le bloc ne
+                    -- "tenait" pas centrait presque toujours, meme PNJ en face ; retire, Nearyn 18/12.)
+                    follow.flipped = nil
+                    detach = math.abs(DWE.gpsX) > (DWE.GPS_OFF_X or 1.05)
+                else
+                    if Fits(m) then follow.flipped = nil
+                    elseif Fits(-m) then m = -m; follow.flipped = true
+                    else detach = true end
+                    if hb * 2 > 2 * half - 16 then detach = true end
+                end
+                -- Retour a l'ecran : on raccroche seulement si le PNJ y reste un instant (sinon,
+                -- au bord, la bulle sautait entre le PNJ et la place sans PNJ).
+                if follow.gpsDetached and not detach then
+                    local now = GetTime and GetTime() or 0
+                    follow.backSince = follow.backSince or now
+                    if now - follow.backSince < (DWE.GPS_BACK_DELAY or 0.4) then detach = true end
+                else
+                    follow.backSince = nil
+                end
             end
         else
             follow.flipped = nil
         end
     end
+    if DWE.followLog then
+        -- (journal : decision du GPS, seulement quand elle change)
+        local cs = DWE.CamYaw and select(2, DWE.CamYaw())
+        local line = string.format("gps x=%s cam=%s%s -> %s", DWE.gpsX and string.format("%.2f", DWE.gpsX) or "?",
+            tostring(cs), (DWE.CamUnsure and DWE.CamUnsure()) and " (incertaine)" or "", detach and "centre" or "accroche")
+        if line ~= follow.gpsLogged then follow.gpsLogged = line; DWE.FLog(line) end
+    end
     if detach then
         follow.gpsDetached = true
+        -- (comme une plaque perdue, Unpin : echelle normale, disposition sans PNJ)
+        SetFrameScales(1)
         if DWE.FramedWheelFollows() then
-            if DWE.FramedNoPlate then DWE.FramedNoPlate() end
-        elseif not follow.instLaid then pcall(DWE.LostLayout) end
+            if not follow.framedLaid and DWE.FramedNoPlate then DWE.FramedNoPlate() end
+        elseif not follow.lostLaid then pcall(DWE.LostLayout) end
         return
     end
+    DWE.LeaveLostLayout()
+    SetFrameScales(usc)
     follow.gpsDetached = nil
     DWE.wheelSideNow = m
     -- (cote change : la roue est redessinee en miroir tout de suite)
@@ -9672,7 +9743,7 @@ function DWE.JustDragged()
 end
 
 function DWE.DragStart(which)
-    if DWE.IsLocked() then return end
+    if DWE.MoveBlocked() then return end
     DWE.dragActive = true
     -- (suivi arrete, place fixe : un reste de la conversation precedente ne doit pas envoyer le
     -- deplacement vers le suivi, qui ne tourne plus ; la roue restait coincee, Nearyn 07/12)
@@ -9924,6 +9995,18 @@ end
 function DWE.IsLocked()
     return DialogueWheelE_Locked == true
 end
+-- BlizzMove avec son option "Exiger une touche" (requireMoveModifier) : ses fenetres ne se
+-- deplacent qu'en tenant Maj. Celles de Storytale font pareil, le meme geste partout (demande de
+-- Meta1337, 17/12). Sans BlizzMove ou sans cette option : rien ne change.
+function DWE.BlizzMoveShift()
+    local db = rawget(_G, "BlizzMoveDB")
+    if not (rawget(_G, "BlizzMove") and type(db) == "table" and db.requireMoveModifier) then return false end
+    return not (IsShiftKeyDown and IsShiftKeyDown())
+end
+-- Deplacement refuse : verrouille, ou Maj attendue (BlizzMove).
+function DWE.MoveBlocked()
+    return DWE.IsLocked() or DWE.BlizzMoveShift()
+end
 
 local grips = {}
 
@@ -10130,7 +10213,7 @@ follower:SetScript("OnUpdate", DWE.Prof("suivi du PNJ", function(_, elapsed)
         -- disparaitre. La roue se replace selon la liste actuelle, pas celle du debut.
         local h, b = DWE.WheelAnchorKey()
         if h ~= follow.wheelH or b ~= follow.bubbleOn then pcall(AnchorTo, follow.plate)
-        elseif DWE.GpsActive() and not follow.camOn and DWE.NPCScreenX then
+        elseif DWE.gpsOn and not follow.camOn and DWE.NPCScreenX then
             -- "GPS 3D" : la roue suit la plaque d'elle-meme, mais le cote de la roue et le decalage
             -- de la bulle ne se recalculent qu'en la replacant. Dix fois par seconde, si le PNJ a
             -- bouge a l'ecran (camera tournee, joueur deplace), on la replace.
@@ -10145,10 +10228,22 @@ follower:SetScript("OnUpdate", DWE.Prof("suivi du PNJ", function(_, elapsed)
                 local okX, nx = pcall(DWE.NPCScreenX)
                 nx = okX and nx or nil
                 local was = DWE.gpsX
-                if (nx == nil) ~= (was == nil) or (nx and was and math.abs(nx - was) > 0.03) then
+                -- (decroche en attendant que le PNJ reste a l'ecran : on revoit chaque fois)
+                if (nx == nil) ~= (was == nil) or (nx and was and math.abs(nx - was) > 0.03)
+                    or (follow.gpsDetached and follow.backSince) then
                     pcall(AnchorTo, follow.plate)
                 end
             end
+        end
+    end
+    -- Bloc centre par le GPS (PNJ derriere la camera) alors que le jeu garde sa plaque : la
+    -- disposition sans PNJ est remesuree comme sans plaque (plus bas) ; sinon la bulle grandissait
+    -- en s'ecrivant et chevauchait la roue (clic droit, video de Nearyn 17/12 10:30).
+    if follow.plate and follow.gpsDetached and follow.lostLaid and not dragging and not DWE.dragActive then
+        local now = GetTime and GetTime() or 0
+        if now - (follow.lostT or 0) > 0.25 then
+            follow.lostT = now
+            pcall(DWE.LostLayout, follow.layInst)
         end
     end
     -- Le jeu remet l'opacite de certaines plaques apres leur apparition : on les recache a
@@ -13193,8 +13288,9 @@ function DWE.InitOptionsPanel()
         DWE.RefreshBindings()
     end)
     -- Maitre de vol : numeros sur la carte, liste a cote et recherche (active par defaut).
-    AddCheck(L.FLIGHT_KEYS or "Flight master: numbers, list and search", 16, keysY - 70, function() return DialogueWheelE_FlightOff ~= true end, function(self)
-        DialogueWheelE_FlightOff = (not self:GetChecked()) and true or nil
+    AddCheck(L.FLIGHT_KEYS or "Flight master: numbers, list and search", 16, keysY - 70, function() return DialogueWheelE_FlightListOn == true and DialogueWheelE_FlightOff ~= true end, function(self)
+        DialogueWheelE_FlightListOn = self:GetChecked() and true or nil
+        DialogueWheelE_FlightOff = nil
     end)
     -- Touches 1 a 9 : choisir directement un choix de la roue (comme DialogueUI).
     local numVisCheck
