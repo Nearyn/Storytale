@@ -435,6 +435,19 @@ local function ByApi(api)
     return ok
 end
 
+-- Le narrateur de Storytale : Spoken ne met les boutons d'addons que dans ses propres fenetres
+-- (#1569), le notre y est donc pose par nous. nil avec un Spoken d'avant, qui le met lui-meme.
+function UI.OwnButton(parent)
+    local env = Env()
+    local Actions = env and env.Actions
+    if not (UI.viaApi and Actions and type(Actions.RoundButton) == "function") then return nil end
+    if not UI.buttons[parent] then
+        UI.buttons[parent] = MakeButton(Actions, parent)
+        UI.Refresh()
+    end
+    return UI.buttons[parent]
+end
+
 function UI.Install()
     UI.HookDUIBook()
     UI.HookDUIQuest()
@@ -442,6 +455,7 @@ function UI.Install()
     local env = Env()
     local api0 = (DWE.SpokenAPI and DWE.SpokenAPI()) or (env and env.Spoken)
     local viaApi = ByApi(api0)
+    UI.viaApi = viaApi or nil
     if not viaApi then UI.HookSubtitle() end
     local Actions = env and env.Actions
     if not viaApi and not (Actions and type(Actions.LayOutRow) == "function") then return end

@@ -4543,6 +4543,21 @@ do
         ui.Install()
         check(button and button.id == "Storytale.queue" and button.spec.addon == "Storytale" and ui.installed, "queue button: added through Spoken:AddPlayerButton")
         check(type(events.PLAYER_FRAMES_CHANGED) == "function" and pcall(events.PLAYER_FRAMES_CHANGED), "books follow PLAYER_FRAMES_CHANGED")
+        do -- le bouton de file reste dans notre narrateur, ou Spoken n'en met plus
+            local oEnv = SpokenEnv
+            SpokenEnv = setmetatable({ Actions = { RoundButton = function(p) local b = CreateFrame("Button", nil, p); b:SetSize(24, 24); b.glyph = b:CreateTexture(); return b end } }, { __index = oEnv or {} })
+            reg.info.Update(clip)
+            local q = N.queue
+            check(q and q:IsShown() and select(2, q:GetPoint(1)) == made.actions, "narrator: keeps its queue button, left of the line's buttons")
+            reg.info.Update(clip)
+            check(N.queue == q, "narrator: one queue button only")
+            ui.viaApi = nil
+            reg.info.Update(clip)
+            check(N.queue == nil, "narrator: an older Spoken places the queue button itself")
+            if q then q:Hide() end
+            for k, b in pairs(ui.buttons) do if b == q then ui.buttons[k] = nil end end
+            SpokenEnv = oEnv
+        end
         ui.installed = wasIn
         Spoken.AddPlayerButton, Spoken.GetPlayerWindows, Spoken.RegisterCallback = oAdd, nil, nil
         reg.info.Update(clip)

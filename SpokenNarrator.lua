@@ -282,11 +282,21 @@ local function Layout(clip)
         pcall(actions.SetClip, actions, clip)
         rowLeft = actions
     end
+    local ui = DWE.SpokenQueueUI
+    local queue = ui and ui.OwnButton and ui.OwnButton(content)
+    N.queue = queue
+    if queue then
+        if queue.SetScale then queue:SetScale(CARD.buttons) end
+        queue:ClearAllPoints()
+        queue:SetPoint("RIGHT", rowLeft, "LEFT", -4, 0)
+        queue:Show()
+    end
     local x = portrait and CARD.textX or 0
     -- (bord droit du nom et de l'intitule : avant la rangee de boutons, mesuree ; ancres a la
     -- rangee elle-meme, ils se retrouvaient sans largeur : "...")
     local rowW = (controls:GetWidth() or 0) * CARD.buttons
     if actions and actions:IsShown() then rowW = rowW + (actions:GetWidth() or 0) * CARD.buttons end
+    if queue then rowW = rowW + ((queue:GetWidth() or 0) + 4) * CARD.buttons end
     -- (meme place que l'intitule de la petite fenetre : il s'arretait un mot plus tot, 06/12)
     local textR = math.max(40, W - x - rowW + CARD.buttonsX)
     header:ClearAllPoints()
@@ -352,7 +362,7 @@ local function Layout(clip)
     -- Les mots de Spoken (cliquables) gardent leurs lignes reservees sous la replique : nos
     -- boutons passent au-dessus (ils ne repondaient plus, 06/12).
     local lvl = captions:GetFrameLevel() + 20
-    for _, f in ipairs({ controls, actions, N.expand }) do
+    for _, f in ipairs({ controls, N.expand, actions or controls, queue or controls }) do
         if f and f.SetFrameLevel then f:SetFrameLevel(lvl) end
     end
     for _, b in ipairs(buttons or {}) do if b.SetFrameLevel then b:SetFrameLevel(lvl + 1) end end
