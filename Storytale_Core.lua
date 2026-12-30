@@ -2431,13 +2431,27 @@ function DWE.SpokenPlayerOpt(name)
     if name == "lines" then return v == 1 and 1 or 2 end
     return v
 end
--- Style des sous-titres de Spoken : Spoken:SetCaptionStyle (#1427) s'il existe, sinon son
--- Transcript directement (comme avant).
-function DWE.SpokenCaptionStyle(style)
+-- Fenetres de Spoken a l'ecran : Spoken:GetPlayerWindows (#1569) s'il existe, sinon nil. Des places
+-- { left, bottom, width, height } en unites de l'interface, ou nil pour une fenetre cachee.
+function DWE.SpokenWindows()
     local sp = rawget(_G, "Spoken")
-    if type(sp) == "table" and type(sp.SetCaptionStyle) == "function" then
-        return pcall(sp.SetCaptionStyle, sp, style)
-    end
+    if type(sp) ~= "table" or type(sp.GetPlayerWindows) ~= "function" then return nil end
+    local ok, w = pcall(sp.GetPlayerWindows, sp)
+    return ok and type(w) == "table" and w or nil
+end
+-- Fenetre de Spoken que Storytale rend transparente : elle a une place, mais on ne la voit pas.
+function DWE.SpokenSeeThrough(name)
+    local f = rawget(_G, name)
+    return type(f) == "table" and f.IsVisible and f:IsVisible() and not DWE.PlayerFrameShown(f) or false
+end
+function DWE.SpokenWindowPlace()
+    local w = DWE.SpokenWindows()
+    if not (w and w.window) or DWE.SpokenSeeThrough("SpokenMinimalPlayerFrame") or DWE.SpokenSeeThrough("SpokenDialogueUIPlayerFrame") then return nil end
+    return w.window
+end
+-- Style des sous-titres de Spoken, par son Transcript. (Le narrateur le donne avec ShowCaptions
+-- quand Spoken l'accepte, #1569 ; ceci reste pour la petite fenetre habillee et les Spoken d'avant.)
+function DWE.SpokenCaptionStyle(style)
     local env = rawget(_G, "SpokenEnv")
     local tr = type(env) == "table" and rawget(env, "Transcript")
     if type(tr) == "table" and type(tr.SetStyle) == "function" then return pcall(tr.SetStyle, tr, style) end
@@ -2449,14 +2463,11 @@ function DWE.SpokenPlayerShown()
     -- (Nearyn 13/12 : ils ne marchaient plus depuis le passage a ce narrateur).
     local nar = DWE.Narrator and DWE.Narrator.frame
     if nar and DWE.PlayerFrameShown(nar) then return true end
-    -- Spoken avec GetPlayerFrames (#1427) : ses fenetres a l'ecran, sans lire ses noms internes.
-    local sp = rawget(_G, "Spoken")
-    if type(sp) == "table" and type(sp.GetPlayerFrames) == "function" then
-        local ok, fr = pcall(sp.GetPlayerFrames, sp)
-        if ok and type(fr) == "table" then
-            if DWE.PlayerFrameShown(fr.window) or DWE.PlayerFrameShown(fr.subtitles) then return true end
-            return DWE.PlayerFrameShown(type(spokenSkinRef) == "table" and spokenSkinRef.frame)
-        end
+    -- Spoken avec GetPlayerWindows (#1569) : ses fenetres a l'ecran, sans lire ses noms internes.
+    local w = DWE.SpokenWindows()
+    if w then
+        if DWE.SpokenWindowPlace() or (w.subtitles and not DWE.SpokenSeeThrough("SpokenSubtitleFrame")) then return true end
+        return DWE.PlayerFrameShown(type(spokenSkinRef) == "table" and spokenSkinRef.frame)
     end
     if DWE.PlayerFrameShown(rawget(_G, "SpokenMinimalPlayerFrame")) then return true end
     if DWE.PlayerFrameShown(rawget(_G, "SpokenDialogueUIPlayerFrame")) then return true end
@@ -5107,16 +5118,14 @@ local function BookPosition()
     -- Le lecteur Spoken d'une autre voix a l'ecran (a droite) : le livre se pousse a sa gauche
     -- pour ne pas le recouvrir.
     local gap = uw * 0.2
-    local fr = DWE.SpokenSideFrame and DWE.SpokenSideFrame()
-    local l = fr and fr:GetLeft()
+    local l = DWE.SpokenSideLeft()
     if l then
-        l = l * fr:GetEffectiveScale() / UIParent:GetEffectiveScale()
         local artRight = (BOOK_W - BOOK_LEFT - (textBox:GetWidth() or 380)) * sc -- le livre deborde a droite
         local want = uw - l + 24 + math.max(0, artRight)
         -- Seulement un lecteur sur la moitie droite, et sans pousser le livre hors de l'ecran.
         if l > uw * 0.5 and want > gap then gap = math.min(want, uw * 0.45) end
     end
-    DWE.bookAvoided = fr and true or false
+    DWE.bookAvoided = l and true or false
     textBox:SetPoint("RIGHT", UIParent, "RIGHT", -gap / sc, 63 / sc)
 end
 DWE.BookPosition = BookPosition
@@ -5127,12 +5136,23 @@ function DWE.SpokenSideFrame()
         if DWE.PlayerFrameShown and DWE.PlayerFrameShown(f) then return f end
     end
 end
--- Appele regulierement : replace le livre quand le lecteur apparait ou s'en va.
+-- Bord gauche de ce lecteur, en unites de l'interface ; nil s'il n'est pas a l'ecran.
+function DWE.SpokenSideLeft()
+    if DWE.SpokenWindows() then
+        local p = DWE.SpokenWindowPlace()
+        return p and p.left
+    end
+    local fr = DWE.SpokenSideFrame()
+    local l = fr and fr:GetLeft()
+    return l and l * fr:GetEffectiveScale() / UIParent:GetEffectiveScale()
+end
+-- Appele regulierement (et par PLAYER_FRAMES_CHANGED de Spoken, #1569) : replace le livre quand
+-- le lecteur apparait ou s'en va.
 function DWE.BookAvoidSpoken()
     if not (DWE.bookMode and DWE.BookByAddon() and textBox:IsShown()) or textBox.dweBook == "note" then return end
     local bp = DWE.BookPosGet()
     if type(bp) == "table" and bp.x then return end
-    local now = DWE.SpokenSideFrame() and true or false
+    local now = DWE.SpokenSideLeft() and true or false
     if now ~= (DWE.bookAvoided or false) then BookPosition() end
 end
 

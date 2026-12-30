@@ -230,9 +230,13 @@ end
 -- Le texte de Spoken (ses sous-titres) aux couleurs du theme. Seule touche a l'interieur de
 -- Spoken, facultative : sans elle, ses sous-titres gardent leurs couleurs.
 local function InkCaptions()
+    N.capStyle = nil
     local env = rawget(_G, "SpokenEnv")
     local tr = type(env) == "table" and rawget(env, "Transcript")
-    if type(tr) ~= "table" or type(tr.SetStyle) ~= "function" then return end
+    local api = Api()
+    -- (Spoken avec ShowCaptions(parent, largeur, style), #1569, arrive avec GetPlayerWindows)
+    local byCall = api and type(api.ShowCaptions) == "function" and type(api.GetPlayerWindows) == "function"
+    if not byCall and (type(tr) ~= "table" or type(tr.SetStyle) ~= "function") then return end
     local _, cfg = Theme()
     if not cfg or not cfg.body then N.linesSet = nil return end
     local face = DWE.FontPath and DWE.ThemeFontId and DWE.FontPath(DWE.ThemeFontId()) or nil
@@ -240,9 +244,11 @@ local function InkCaptions()
     -- propre bouton +/- le remplace, et la poignee regle la hauteur de chaque mode)
     N.linesSet = true
     -- (taille : celle du texte de Storytale, comme sa bulle et son cadre ; Nearyn 06/12)
-    DWE.SpokenCaptionStyle({ color = cfg.body, shadow = cfg.shadow == 1, font = face, size = CARD.wordsSize,
+    local style = { color = cfg.body, shadow = cfg.shadow == 1, font = face, size = CARD.wordsSize,
         lineGap = CARD.wordsGap, lines = N.Rows(),
-        highlight = DWE.ThemeMark and DWE.ThemeMark(cfg) or nil })
+        highlight = DWE.ThemeMark and DWE.ThemeMark(cfg) or nil }
+    N.capStyle = byCall and style or nil
+    if not byCall then DWE.SpokenCaptionStyle(style) end
 end
 
 -- Mise en page, celle de la carte : portrait a gauche ; a sa droite le nom (petit) puis l'intitule
@@ -307,7 +313,7 @@ local function Layout(clip)
     captions:SetWidth(capW)
     local capH = 0
     if api and type(api.ShowCaptions) == "function" then
-        local ok, h = pcall(api.ShowCaptions, api, captions, capW)
+        local ok, h = pcall(api.ShowCaptions, api, captions, capW, N.capStyle)
         capH = ok and tonumber(h) or 0
     end
     -- Hauteur : les lignes du mode (+/-, poignee), mais jamais plus que la replique (Spoken

@@ -4510,6 +4510,43 @@ do
     Spoken.ShowCaptions = oShow
     reg.info.Update(clip)
     check(f:IsShown(), "narrator: shown again once there are words")
+    -- Spoken avec le style dans ShowCaptions et un bouton d'addon dans sa rangee (#1569)
+    do
+        local styled, plain, button, events = nil, 0, nil, {}
+        local oCap = DWE.SpokenCaptionStyle
+        DWE.SpokenCaptionStyle = function() plain = plain + 1 end
+        reg.info.Update(clip)
+        local before = plain
+        Spoken.ShowCaptions = function(_, parent, width, st) styled = st; return 40 end
+        Spoken.GetPlayerWindows = function() return {} end
+        reg.info.Update(clip)
+        check(type(styled) == "table" and type(styled.color) == "table" and #styled.color >= 3 and type(styled.size) == "number"
+            and type(styled.lines) == "number" and plain == before, "narrator: caption style given with ShowCaptions, Spoken's own tables left alone")
+        Spoken.GetPlayerWindows = nil
+        Spoken.ShowCaptions = function(_, parent, width, st) styled = st; return 40 end
+        reg.info.Update(clip)
+        check(styled == nil, "narrator: no style given to a Spoken that does not take one")
+        DWE.SpokenCaptionStyle = oCap
+        Spoken.ShowCaptions = oShow
+        local ui = DWE.SpokenQueueUI
+        local wasIn, oAdd = ui.installed, Spoken.AddPlayerButton
+        Spoken.GetPlayerWindows = function() return {} end
+        Spoken.RegisterCallback = function(_, ev, fn) events[ev] = fn end
+        -- (les memes exigences que Spoken : il leve une erreur sinon)
+        Spoken.AddPlayerButton = function(_, id, spec)
+            assert(type(id) == "string" and id ~= "" and type(spec) == "table")
+            assert(type(spec.addon) == "string" and type(spec.label) == "string" and type(spec.onClick) == "function" and type(spec.icon) == "string")
+            assert(#spec.iconCoords == 4 and type(spec.iconSize) == "number" and type(spec.onEnter) == "function" and type(spec.setup) == "function")
+            button = { id = id, spec = spec }
+        end
+        ui.installed = nil
+        ui.Install()
+        check(button and button.id == "Storytale.queue" and button.spec.addon == "Storytale" and ui.installed, "queue button: added through Spoken:AddPlayerButton")
+        check(type(events.PLAYER_FRAMES_CHANGED) == "function" and pcall(events.PLAYER_FRAMES_CHANGED), "books follow PLAYER_FRAMES_CHANGED")
+        ui.installed = wasIn
+        Spoken.AddPlayerButton, Spoken.GetPlayerWindows, Spoken.RegisterCallback = oAdd, nil, nil
+        reg.info.Update(clip)
+    end
     -- Replique terminee : le cadre part d'un coup, sans se vider d'abord (Nearyn 07/12).
     do
         local oSE = SpokenEnv
@@ -7405,19 +7442,31 @@ do -- Spoken avec GetPlayerOptions / SetPlayerDefaultPlace (#1543) : lus et donn
     check(got and got[2] == "TOPLEFT" and #sent == n, "Spoken player placed through SetPlayerDefaultPlace, given again only when the place changes")
     _G.Spoken, _G.SpokenDialogueUIPlayerFrame = oldSp, oldDui
 end
-do -- Spoken avec SetCaptionStyle / GetPlayerFrames (#1427) : utilises quand Spoken les a
-    local oldSp = rawget(_G, "Spoken")
-    local got
-    local shown = CreateFrame("Frame"); shown:Show()
-    _G.Spoken = setmetatable({
-        SetCaptionStyle = function(_, st) got = st return true end,
-        GetPlayerFrames = function() return { window = shown } end,
-    }, { __index = oldSp })
-    DWE.SpokenCaptionStyle({ color = { 1, 0, 0 }, lines = 2 })
-    check(got and got.lines == 2, "Spoken captions styled through SetCaptionStyle when Spoken has it")
-    check(DWE.SpokenPlayerShown() == true, "Spoken player seen on screen through GetPlayerFrames")
-    shown:Hide()
-    _G.Spoken = oldSp
+do -- Spoken avec GetPlayerWindows (#1569) : les places de ses fenetres, utilisees quand Spoken les a
+    local oldSp, oldMini = rawget(_G, "Spoken"), rawget(_G, "SpokenMinimalPlayerFrame")
+    local oldDui, oldSub = rawget(_G, "SpokenDialogueUIPlayerFrame"), rawget(_G, "SpokenSubtitleFrame")
+    _G.SpokenMinimalPlayerFrame, _G.SpokenDialogueUIPlayerFrame, _G.SpokenSubtitleFrame = nil, nil, nil
+    local nar = DWE.Narrator and DWE.Narrator.frame
+    local narShown = nar and nar:IsShown()
+    if nar then nar:Hide() end
+    local windows = {}
+    _G.Spoken = setmetatable({ GetPlayerWindows = function() return windows end }, { __index = oldSp })
+    check(not DWE.SpokenPlayerShown() and DWE.SpokenSideLeft() == nil, "GetPlayerWindows: nothing on screen, no player")
+    windows = { window = { left = 900, bottom = 100, width = 300, height = 90 } }
+    check(DWE.SpokenPlayerShown() == true, "GetPlayerWindows: the window in use counts as the player")
+    check(DWE.SpokenSideLeft() == 900, "GetPlayerWindows: a book keeps clear of the window's left edge")
+    local mini = CreateFrame("Frame"); mini:Show(); mini:SetAlpha(0)
+    _G.SpokenMinimalPlayerFrame = mini
+    check(not DWE.SpokenPlayerShown() and DWE.SpokenSideLeft() == nil, "GetPlayerWindows: a window Storytale made transparent does not count")
+    mini:SetAlpha(1)
+    check(DWE.SpokenSideLeft() == 900, "GetPlayerWindows: back once it is visible again")
+    _G.SpokenMinimalPlayerFrame = nil
+    windows = { subtitles = { left = 400, bottom = 100, width = 500, height = 60 } }
+    check(DWE.SpokenPlayerShown() == true and DWE.SpokenSideLeft() == nil, "GetPlayerWindows: subtitles are the player, but no book moves for them")
+    mini:Hide()
+    if nar and narShown then nar:Show() end
+    _G.Spoken, _G.SpokenMinimalPlayerFrame = oldSp, oldMini
+    _G.SpokenDialogueUIPlayerFrame, _G.SpokenSubtitleFrame = oldDui, oldSub
 end
 do -- Spoken avec GetBookPage / ReadBookFrom / SetBookButtonsHidden (#1398) : utilises quand Spoken les a
     local oldSp = rawget(_G, "Spoken")

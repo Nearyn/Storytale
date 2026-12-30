@@ -404,12 +404,13 @@ function UI.HookSubtitle()
     hooksecurefunc(sub, "Corner", function(self) pcall(OnSubtitleCorner, self) end)
 end
 
--- Spoken avec AddPlayerButton (#1427) : il pose lui-meme notre bouton en tete de la rangee de
--- chacune de ses fenetres et des sous-titres. Plus besoin de s'accrocher a sa mise en page.
+-- Spoken avec AddPlayerButton (#1569) : il pose lui-meme notre bouton en tete de la rangee de
+-- chacune de ses fenetres et des sous-titres, avec sa case dans ses reglages. Plus besoin de s'accrocher a sa mise en page.
 local function ByApi(api)
     if not (api and type(api.AddPlayerButton) == "function") then return false end
     local env = Env()
-    local ok = pcall(api.AddPlayerButton, api, {
+    local ok = pcall(api.AddPlayerButton, api, "Storytale.queue", {
+        addon = "Storytale", label = DWE.L.SPOKEN_QUEUE,
         icon = ICON_BOOK, iconCoords = { .1, .9, .1, .9 }, iconSize = 14,
         onClick = function(b) UI.Toggle(b) end,
         onEnter = function(b)
@@ -452,6 +453,12 @@ function UI.Install()
     if api and type(api.RegisterCallback) == "function" then
         for _, ev in ipairs({ "AUDIO_CHANGED", "CLIP_QUEUED", "CLIP_STOPPED" }) do
             pcall(api.RegisterCallback, api, ev, function() pcall(UI.Refresh) end)
+        end
+        -- Une fenetre de Spoken apparait ou s'en va : nos livres s'ecartent aussitot (#1569).
+        if type(api.GetPlayerWindows) == "function" then
+            pcall(api.RegisterCallback, api, "PLAYER_FRAMES_CHANGED", function()
+                if DWE.BookAvoidSpoken then pcall(DWE.BookAvoidSpoken) end
+            end)
         end
     end
 end
